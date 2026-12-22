@@ -1263,6 +1263,8 @@ def indirect_call_possible(tree):
                       and value.value.id in module_vars)):
                 indirect_vars.add(target.id)
     for node in ast.walk(tree):
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.decorator_list:
+            return True
         if isinstance(node,ast.Call):
             func=node.func
             if isinstance(func,ast.Subscript):
@@ -1294,10 +1296,10 @@ def indirect_call_possible(tree):
 
 def file_rebinds_name(tree,bound,module):
     for node in ast.walk(tree):
-        if isinstance(node,(ast.Module,ast.ClassDef)):
+        if isinstance(node,ast.Module):
             if scope_rebinds_name(node,bound,module):
                 return True
-        elif isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
+        elif isinstance(node,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
             if scope_has_global_name(node,bound) and scope_rebinds_name(node,bound,module):
                 return True
     return False

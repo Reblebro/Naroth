@@ -1239,5 +1239,44 @@ class AcornTests(unittest.TestCase):
             "unsupported_source",
             "module alias may be rebound through an indirect call")
 
+    def test_holdout_R10_decorator_rebind_refused(self):
+        self._holdout_audit(
+            "import sample\n"
+            "import other\n"
+            "def rebinder(fn):\n"
+            "    global sample\n"
+            "    sample = other\n"
+            "    return fn\n"
+            "@rebinder\n"
+            "def work():\n"
+            "    return 1\n"
+            "sample.f(10)\n",
+            "unsupported_source",
+            "module name may be rebound through an indirect call")
+
+    def test_holdout_O03_class_attribute_with_indirect_call_checked(self):
+        self._holdout_audit(
+            "import sample\n"
+            "import other\n"
+            "class Holder:\n"
+            "    sample = other\n"
+            "handlers = {'go': lambda: 1}\n"
+            "handlers['go']()\n"
+            "sample.f(3)\n",
+            "checked", matched_calls=1)
+
+    def test_holdout_O05_class_method_with_simplenamespace_call_checked(self):
+        self._holdout_audit(
+            "import types\n"
+            "import sample\n"
+            "import other\n"
+            "class Holder:\n"
+            "    def sample(self):\n"
+            "        return other\n"
+            "handlers = types.SimpleNamespace(go=lambda: 1)\n"
+            "handlers.go()\n"
+            "sample.f(3)\n",
+            "checked", matched_calls=1)
+
 if __name__ == "__main__":
     unittest.main()

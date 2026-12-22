@@ -210,4 +210,22 @@ For a module-level call, `inspect-calls` follows the binding of the target name 
 
 #### Acorn 006 precision limit and deferred bodies
 
-A lambda that reads the module when it is created under a wildcard and is called only after a restoring `import`, or a lazy generator that reads the module when it is created under a wildcard and is iterated only after a restoring `import`, is still refused as `unsupported_source`. A nested function or method defined after a function-local `import` inherits that binding. A class body inherits the enclosing function-local `import` only when the class body does not bind the name itself. Without a wildcard, a lambda, generator or comprehension body inside a function can close over a function-local `import` of the target module and stays `checked`. A class-body `import` does not bind a nested function, method, lambda, generator or comprehension scope; without a wildcard, those calls use the default module-bound model. When a wildcard `from ... import *` exists anywhere in the module, any matched call inside a lambda, generator or comprehension body is refused as `unsupported_source`, even if source order would be safe. The check does not prove when a deferred body runs or which binding applies at call or iteration time. A refusal is chosen over a wrong `checked`. Dynamic dispatch is also a precision limit: Acorn treats a call on a subscript, a call on a `getattr` result, a function object stored in a dict, list, set or namespace, a function passed as an argument to a call, or `importlib.import_module(...)` followed by an attribute call as a possible indirect call, and when the file also contains any rebinding of the audited module name or alias (a `global` assignment, a `del`, a module-level rebind, or a class-body rebind), every call to the audited name in that file is refused as `module name may be rebound through an indirect call` (or `module alias may be rebound through an indirect call`); indirect calls without such a rebinding do not refuse the call. A module alias imported inside a nested scope is refused as `module alias must be top-level` because only top-level aliases are supported. This is a known precision limit, not a bug.
+A lambda that reads the module when it is created under a wildcard and is called only after a restoring `import`, or a lazy generator that reads the module when it is created under a wildcard and is iterated only after a restoring `import`, is still refused as `unsupported_source`. A nested function or method defined after a function-local `import` inherits that binding. A class body inherits the enclosing function-local `import` only when the class body does not bind the name itself. Without a wildcard, a lambda, generator or comprehension body inside a function can close over a function-local `import` of the target module and stays `checked`. A class-body `import` does not bind a nested function, method, lambda, generator or comprehension scope; without a wildcard, those calls use the default module-bound model. When a wildcard `from ... import *` exists anywhere in the module, any matched call inside a lambda, generator or comprehension body is refused as `unsupported_source`, even if source order would be safe. The check does not prove when a deferred body runs or which binding applies at call or iteration time. A refusal is chosen over a wrong `checked`. Dynamic dispatch is also a precision limit: Acorn treats a call on a subscript, a call on a `getattr` result, a function object stored in a dict, list, set or namespace, a function passed as an argument to a call, `importlib.import_module(...)` followed by an attribute call, a decorator application and a decorator factory call as a possible indirect call. When the file also contains a rebinding of the audited module name or alias, every call to the audited name in that file is refused as `module name may be rebound through an indirect call` (or `module alias may be rebound through an indirect call`). A rebinding is a `global` assignment, a `del`, a module-level rebind, or a `global` inside a class body. A plain class attribute or method is not a rebinding. Indirect calls without such a rebinding do not refuse the call.
+
+Refused row:
+
+```python
+import sample
+def swap(): global sample; sample = other
+{'go': swap}['go'](); sample.f(10)
+```
+
+Clean row:
+
+```python
+import sample
+class Holder: sample = other
+{'go': lambda: 1}['go'](); sample.f(3)
+```
+
+A module alias imported inside a nested scope is refused as `module alias must be top-level` because only top-level aliases are supported. This is a known precision limit, not a bug.
