@@ -151,7 +151,7 @@ def user_state_path(home=None) -> Path:
 
 
 def load_user_state(home=None) -> dict:
-    """Read saved level, approval, and last repo; ignore absent, unsafe, or bad state."""
+    """Read saved level, approval, reflow, and last repo; ignore bad state."""
     try:
         path = user_state_path(home)
     except CliError:
@@ -193,7 +193,7 @@ def load_user_state(home=None) -> dict:
     if (type(last_repo) is str and 1 <= len(last_repo) <= 4096
             and "\0" not in last_repo and Path(last_repo).is_absolute()):
         clean["last_repo"] = last_repo
-    return clean
+    return theme.with_state_reflow(clean, data)
 
 
 def save_user_state(state: dict, home=None) -> None:
@@ -228,7 +228,7 @@ def save_user_state(state: dict, home=None) -> None:
             return
         fd, tmp = tempfile.mkstemp(prefix=".state-", dir=str(parent))
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            stream.write(json.dumps(clean, sort_keys=True) + "\n")
+            stream.write(json.dumps(theme.with_state_reflow(clean, state), sort_keys=True) + "\n")
         os.chmod(tmp, 0o600)
         os.replace(tmp, path)
     except OSError:
@@ -1171,7 +1171,10 @@ class ChatSession:
     def _read(self, prompt: str) -> str:
         if self.input_fn is not None:
             return self.input_fn(prompt)
-        return theme.read_prompt_line(self.presenter, self.stream, prompt)
+        return theme.read_prompt_line(
+            self.presenter, self.stream, prompt,
+            reflow=theme.session_terminal_reflow(self),
+        )
 
     def _readline_enabled(self, *, stdin=None) -> bool:
         if self.plain:
@@ -1750,6 +1753,7 @@ class ChatSession:
             undo=voice.undo_status_line(self.undo_steps, self.redo_steps),
             diff=voice.diff_status_line(diff_command.changed_count(self)),
             history=len(self.turns),
+            reflow=theme.session_terminal_reflow(self),
         )
         self._out_panel(title, lines)
 

@@ -1015,13 +1015,21 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
                  instruction: str | None = None,
                  undo: str | None = None,
                  diff: str | None = None,
-                 history: int | None = None) -> tuple[str, list[str]]:
+                 history: int | None = None,
+                 reflow: bool | None = None) -> tuple[str, list[str]]:
     """Return the title and session status lines in the level voice and layout."""
     spec = levels.get_level(level)
     state_value = str(state_text or "unknown")
     approval_row = "  " + approve_state_line(spec.name, bool(approve))
     context_row = "  " + context_line(folded, kept)
     history_row = "  " + history_status_line(kept if history is None else history)
+    reflow_row = None
+    if reflow is not None:
+        reflow_state = "on" if reflow else "off"
+        if spec.name == "MAX":
+            reflow_row = "  REFLOW: " + reflow_state.upper()
+        else:
+            reflow_row = f"  reflow: {reflow_state}"
     instruction_row = None
     if instruction is not None and str(instruction).strip():
         text = str(instruction).strip()
@@ -1082,6 +1090,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             context_row,
             history_row,
         ]
+        if reflow_row is not None:
+            lines.append(reflow_row)
         if instruction_row is not None:
             lines.append(instruction_row)
         if undo_row is not None:
@@ -1101,6 +1111,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             context_row,
             history_row,
         ]
+        if reflow_row is not None:
+            lines.append(reflow_row)
         if instruction_row is not None:
             lines.append(instruction_row)
         if undo_row is not None:
@@ -1119,6 +1131,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             context_row,
             history_row,
         ]
+        if reflow_row is not None:
+            lines.append(reflow_row)
         if instruction_row is not None:
             lines.append(instruction_row)
         if undo_row is not None:
@@ -1145,6 +1159,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             context_row,
             history_row,
         ]
+        if reflow_row is not None:
+            lines.append(reflow_row)
         if instruction_row is not None:
             lines.append(instruction_row)
         if undo_row is not None:
@@ -1163,6 +1179,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         context_row,
         history_row,
     ]
+    if reflow_row is not None:
+        lines.append(reflow_row)
     if instruction_row is not None:
         lines.append(instruction_row)
     if undo_row is not None:

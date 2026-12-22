@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 CONFIG_NAME = ".naroth.json"
+REFLOW_CONFIG_KEYS = ("NAROTH_TERMINAL_REFLOW", "terminal_reflow")
 DEFAULT_DOCKER_IMAGE = "python:3.12-slim"
 MAX_CONFIG_BYTES = 16 * 1024
 MAX_TASK_BYTES = 256 * 1024
@@ -164,7 +165,7 @@ def load_config(repo: Path, *, allow_implicit: bool = False) -> dict:
         raise CliError(f"repo root {exc}: {path}") from exc
     if type(data) is not dict:
         raise CliError(f"{CONFIG_NAME} must contain one JSON object")
-    extra = set(data) - {"test", "docker_image"}
+    extra = set(data) - {"test", "docker_image", *REFLOW_CONFIG_KEYS}
     if extra:
         raise CliError(f"{CONFIG_NAME} has unsupported keys: {', '.join(sorted(extra))}")
     if "test" not in data:
@@ -225,3 +226,20 @@ def load_task_plan(path: Path, *, edit_budget: int = MAX_EDITS) -> dict:
             raise CliError(f"task plan edit {index} text is too large")
         clean.append({"path": path_value, "old": old, "new": new})
     return {"goal": goal.strip(), "edits": clean, "raw": raw, "source": str(Path(path))}
+
+
+def terminal_reflow_values(repo) -> dict:
+    """Return the terminal reflow entries from repo .naroth.json, else {}."""
+    if not repo:
+        return {}
+    path = Path(repo) / CONFIG_NAME
+    try:
+        if path.is_symlink() or not path.is_file():
+            return {}
+        _raw, text = _read_regular(path, MAX_CONFIG_BYTES, CONFIG_NAME)
+        data = json.loads(text)
+    except (CliError, OSError, UnicodeError, ValueError, RecursionError):
+        return {}
+    if type(data) is not dict:
+        return {}
+    return {key: data[key] for key in REFLOW_CONFIG_KEYS if key in data}

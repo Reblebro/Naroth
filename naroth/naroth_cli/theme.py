@@ -10,6 +10,7 @@ printed. JSON mode never calls this module.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 import os
 import re
 import shutil
@@ -1139,10 +1140,11 @@ def _stream_is_tty(stream) -> bool:
         return False
 
 
-def read_prompt_line(presenter, stream, prompt: str) -> str:
+def read_prompt_line(presenter, stream, prompt: str, *,
+                     reflow: bool | None = None) -> str:
     """Read one prompt line, with a newline-safe clean pipe path."""
     if stream is sys.stdout and _stream_is_tty(sys.stdin) and _stream_is_tty(stream):
-        return _read_tty_prompt_line(presenter, stream, prompt)
+        return _read_tty_prompt_line(presenter, stream, prompt, reflow=reflow)
     output_tty = _stream_is_tty(stream)
     safe_prompt = prompt if output_tty else strip_ansi(prompt)
     presenter.write(safe_prompt + "\n")
@@ -1223,7 +1225,73 @@ def _prompt_screen_rows(lines: list[str], width: int) -> int:
     return max(total, len(lines))
 
 
-def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
+TERMINAL_REFLOW_ENV = "NAROTH_TERMINAL_REFLOW"
+TERMINAL_REFLOW_KEYS = (TERMINAL_REFLOW_ENV, "terminal_reflow")
+
+
+def parse_terminal_reflow(value) -> bool | None:
+    """Return True for 1, False for 0, or None for any other value."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        text = value.strip()
+        if text == "1":
+            return True
+        if text == "0":
+            return False
+    return None
+
+
+def terminal_reflow_enabled(env=None, *more_sources) -> bool:
+    """Return the terminal reflow mode; default on, env var wins, 0 is off."""
+    environment = os.environ if env is None else env
+    for source in (environment,) + more_sources:
+        if not isinstance(source, Mapping):
+            continue
+        for key in TERMINAL_REFLOW_KEYS:
+            if key in source:
+                parsed = parse_terminal_reflow(source[key])
+                if parsed is not None:
+                    return parsed
+    return True
+
+
+def state_terminal_reflow_clean(state) -> dict:
+    """Return the clean user-state entry for the saved terminal reflow mode."""
+    if not isinstance(state, Mapping):
+        return {}
+    for key in TERMINAL_REFLOW_KEYS:
+        if key in state:
+            parsed = parse_terminal_reflow(state[key])
+            if parsed is not None:
+                return {"terminal_reflow": parsed}
+    return {}
+
+
+def with_state_reflow(clean, state) -> dict:
+    """Add the saved terminal reflow entry to a clean user-state dict."""
+    clean.update(state_terminal_reflow_clean(state))
+    return clean
+
+
+def session_terminal_reflow(session) -> bool:
+    """Return the reflow mode from env, repo config, and saved user state."""
+    from .chat import load_user_state
+    from .config import terminal_reflow_values
+
+    env = getattr(session, "env", None)
+    repo = getattr(session, "repo", None)
+    home = getattr(session, "home", None)
+    environment = os.environ if env is None else env
+    repo_values = terminal_reflow_values(repo) if repo is not None else {}
+    state = load_user_state(home) if home is not None else {}
+    return terminal_reflow_enabled(environment, repo_values, state)
+
+
+def _read_tty_prompt_line(presenter, stream, prompt: str, *,
+                          reflow: bool | None = None) -> str:
     """Read one TTY line in cbreak mode so typed words wrap without splitting."""
     import codecs
     import select
@@ -1243,6 +1311,14 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
     start_width = _terminal_width()
     level = getattr(presenter, "level", None)
     repo = getattr(presenter, "repo", None)
+    if reflow is None:
+        reflow = getattr(presenter, "terminal_reflow", None)
+    if reflow is None:
+        reflow = terminal_reflow_enabled(
+            getattr(presenter, "env", None),
+            getattr(presenter, "state", None),
+        )
+    reflow_enabled = bool(reflow)
 
     def prompt_at_width(width: int) -> str:
         if not level:
@@ -1401,7 +1477,10 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
         width = _terminal_width()
         if width != last_width:
             lines = _wrap_prompt_input_lines(current_prompt(width), typed, width)
-            old_rows = max(len(prev_lines), _prompt_screen_rows(prev_lines, width))
+            if reflow_enabled:
+                old_rows = max(len(prev_lines), _prompt_screen_rows(prev_lines, width))
+            else:
+                old_rows = len(prev_lines)
             redraw(lines, force=True, old_rows=old_rows)
             last_width = width
         elif resize_pending:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 from pathlib import Path
 import re
@@ -18,7 +19,7 @@ import time
 from types import SimpleNamespace
 from unittest import mock
 
-from naroth_cli import repo as repo_mod, theme
+from naroth_cli import chat, config, levels, repo as repo_mod, theme, voice
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -265,6 +266,24 @@ class _Round85ReflowScreen:
         return ["".join(row).rstrip() for row in self.grid]
 
 
+class _Round86NoReflowScreen(_Round82Screen):
+    """Terminal screen that keeps rows in place and does not reflow on resize."""
+
+    def resize(self, new_cols: int) -> None:
+        new_cols = max(1, int(new_cols))
+        if new_cols == self.cols:
+            return
+        for row in range(self.rows):
+            old = self.grid[row]
+            if new_cols <= self.cols:
+                self.grid[row] = old[:new_cols]
+            else:
+                self.grid[row] = old + [" "] * (new_cols - self.cols)
+        self.cols = new_cols
+        self.c = min(self.c, max(0, new_cols - 1))
+        self.wrap_pending = False
+
+
 class R82Mixin:
     def make_round82_repo(
         self, *, long_path: bool = False, name: str = "repo", tag: str = "",
@@ -301,12 +320,16 @@ class R82Mixin:
         return repo
 
     def _round82_start_pty(self, repo: Path, cols: int, rows: int, level: str = "Smart",
-                           *, allow_tests: bool = False, controlling_tty: bool = False):
+                           *, allow_tests: bool = False, controlling_tty: bool = False,
+                           reflow=None):
         home = tempfile.mkdtemp(prefix="r82-home-")
         self.addCleanup(shutil.rmtree, home, True)
         master, slave = os.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         env = os.environ.copy()
+        env.pop("NAROTH_TERMINAL_REFLOW", None)
+        if reflow is not None:
+            env["NAROTH_TERMINAL_REFLOW"] = str(reflow)
         env.update(
             HOME=home,
             PYTHONDONTWRITEBYTECODE="1",
@@ -851,7 +874,7 @@ class R82Mixin:
 
                 stream = _Stream()
                 presenter = SimpleNamespace(
-                    level=level, repo=resolved, write=stream.write
+                    level=level, repo=resolved, write=stream.write, env={}
                 )
                 fake_stdin = SimpleNamespace(fileno=lambda: read_fd)
                 fake_termios = [0, 0, 0, 0, 0, 0, [0] * 8]
@@ -1074,7 +1097,7 @@ class R82Mixin:
 
                     stream = _Stream()
                     presenter = SimpleNamespace(
-                        level=level, repo=resolved, write=stream.write
+                        level=level, repo=resolved, write=stream.write, env={}
                     )
                     fake_stdin = SimpleNamespace(fileno=lambda: read_fd)
                     fake_termios = [0, 0, 0, 0, 0, 0, [0] * 8]
@@ -1255,3 +1278,401 @@ class R82Mixin:
                 text = output.decode("utf-8", "replace")
                 self.assertEqual(process.returncode, 0, text)
                 self.assertNotIn("Traceback", text)
+
+    def test_round86_resize_clear_bytes_by_reflow_mode(self):
+        repo = self.make_round83_repo("resize-clear-modes")
+        resolved = str(repo.resolve())
+        typed = "make it better"
+        expected_rows = {
+            ("1", 80): 2,
+            ("1", 120): 3,
+            ("0", 80): 1,
+            ("0", 120): 1,
+        }
+        for reflow_value in ("1", "0"):
+            for start_width in (80, 120):
+                for level in ("Smart", "MAX"):
+                    with self.subTest(reflow=reflow_value, start_width=start_width,
+                                      level=level):
+                        prompt_start = theme.render_prompt(
+                            level, resolved, color=False, width=start_width
+                        )
+                        prompt40 = theme.render_prompt(
+                            level, resolved, color=False, width=40
+                        )
+                        old_line = prompt_start + typed
+                        rows = expected_rows[(reflow_value, start_width)]
+                        if reflow_value == "1":
+                            self.assertEqual(
+                                theme._prompt_screen_rows([old_line], 40), rows
+                            )
+                        else:
+                            self.assertGreater(
+                                theme._prompt_screen_rows([old_line], 40), rows
+                            )
+                        expected40 = theme._wrap_prompt_input_lines(
+                            prompt40, typed, 40
+                        )
+                        self.assertEqual(expected40, [prompt40 + typed])
+                        clear = "\r\x1b[2K" + "\x1b[1A\r\x1b[2K" * (rows - 1)
+                        read_fd, write_fd = os.pipe()
+                        self.addCleanup(os.close, read_fd)
+                        self.addCleanup(os.close, write_fd)
+                        chunks: list[str] = []
+                        widths = {"cols": start_width}
+                        result: dict[str, object] = {}
+
+                        class _Stream:
+                            def write(self, text):
+                                chunks.append(text)
+                                return len(text)
+
+                            def flush(self):
+                                pass
+
+                        stream = _Stream()
+                        presenter = SimpleNamespace(
+                            level=level, repo=resolved, write=stream.write,
+                            env={"NAROTH_TERMINAL_REFLOW": reflow_value},
+                        )
+                        fake_stdin = SimpleNamespace(fileno=lambda: read_fd)
+                        fake_termios = [0, 0, 0, 0, 0, 0, [0] * 8]
+
+                        def written() -> str:
+                            return "".join(chunks)
+
+                        def wait_for(marker_text: str, start: int = 0,
+                                     timeout: float = 5.0) -> bool:
+                            deadline = time.monotonic() + timeout
+                            while time.monotonic() < deadline:
+                                if marker_text in written()[start:]:
+                                    return True
+                                time.sleep(0.01)
+                            return marker_text in written()[start:]
+
+                        def feed() -> None:
+                            def stop() -> None:
+                                try:
+                                    os.write(write_fd, b"\n")
+                                except OSError:
+                                    pass
+
+                            if not wait_for(prompt_start):
+                                result["error"] = "initial prompt not drawn"
+                                stop()
+                                return
+                            os.write(write_fd, typed.encode("utf-8"))
+                            if not wait_for("better"):
+                                result["error"] = "typed text not echoed"
+                                stop()
+                                return
+                            mark = len(written())
+                            widths["cols"] = 40
+                            os.kill(os.getpid(), signal.SIGWINCH)
+                            if not wait_for(clear + expected40[0], start=mark):
+                                result["error"] = "bad 40-column redraw: " + repr(
+                                    written()[mark:]
+                                )
+                                stop()
+                                return
+                            time.sleep(0.05)
+                            result["raw"] = written()[mark:]
+                            stop()
+
+                        thread = threading.Thread(target=feed, daemon=True)
+                        with (
+                            mock.patch.dict(sys.modules, {"readline": None}),
+                            mock.patch.object(sys, "stdin", fake_stdin),
+                            mock.patch.object(
+                                theme, "_terminal_width", lambda: widths["cols"]
+                            ),
+                            mock.patch.object(
+                                termios, "tcgetattr", return_value=fake_termios
+                            ),
+                            mock.patch.object(termios, "tcsetattr", return_value=None),
+                        ):
+                            thread.start()
+                            answer = theme._read_tty_prompt_line(
+                                presenter, stream, prompt_start
+                            )
+                            thread.join(timeout=10)
+                        self.assertFalse(thread.is_alive())
+                        self.assertEqual(answer, typed)
+                        self.assertNotIn("error", result, result.get("error"))
+                        raw = str(result["raw"])
+                        self.assertEqual(raw, clear + expected40[0], repr(raw))
+                        self.assertEqual(raw.count("\x1b[1A"), rows - 1)
+                        self.assertNotIn("OMNIVARETH", raw, repr(raw))
+
+    def test_round86_reflow_off_pty_preserves_content_rows(self):
+        typed = "make it better"
+        for level in ("Smart", "MAX"):
+            with self.subTest(level=level):
+                repo = self.make_round83_repo(f"reflow-off-{level}")
+                resolved = str(repo.resolve())
+                process, master, _home = self._round82_start_pty(
+                    repo, 80, 24, level, controlling_tty=True, reflow="0",
+                )
+                output = bytearray()
+                prompt80 = theme.render_prompt(
+                    level, resolved, color=False, width=80
+                )
+                self.assertTrue(
+                    self._round82_wait_for(
+                        master, output, prompt80.encode("utf-8"), timeout=25
+                    ),
+                    output.decode("utf-8", "replace"),
+                )
+                os.write(master, typed.encode("utf-8"))
+                self.assertTrue(
+                    self._round82_wait_for(master, output, b"better", timeout=10),
+                    output.decode("utf-8", "replace"),
+                )
+                old_line = prompt80 + typed
+                screen = _Round86NoReflowScreen(80, 24)
+                screen.feed(output.decode("utf-8", "replace"))
+                rows_before = screen.lines()
+                prompt_index = len(screen.scroll) + screen.r
+                self.assertEqual(rows_before[prompt_index], old_line)
+                self.assertTrue(any(row.strip() for row in rows_before[:prompt_index]))
+                prompt40 = theme.render_prompt(
+                    level, resolved, color=False, width=40
+                )
+                expected40 = prompt40 + typed
+                self.assertLessEqual(len(expected40), 40)
+                offset = len(output)
+                fcntl.ioctl(
+                    master, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 40, 0, 0)
+                )
+                self.assertTrue(
+                    self._round82_wait_for(
+                        master, output, expected40.encode("utf-8"),
+                        timeout=10, start=offset,
+                    ),
+                    output.decode("utf-8", "replace"),
+                )
+                self._round82_read(master, output, 0.1)
+                raw40 = bytes(output[offset:])
+                self.assertEqual(raw40, b"\r\x1b[2K" + expected40.encode("utf-8"))
+                self.assertNotIn(b"\x1b[1A", raw40)
+                screen.resize(40)
+                content_at_40 = screen.lines()[:prompt_index]
+                screen.feed(raw40.decode("utf-8", "replace"))
+                rows_after = screen.lines()
+                self.assertEqual(rows_after[:prompt_index], content_at_40)
+                self.assertTrue(any(row.strip() for row in rows_after[:prompt_index]))
+                self.assertTrue(
+                    any("OMNIVARETH" in row for row in rows_after[:prompt_index]),
+                    "\n".join(rows_after),
+                )
+                self.assertEqual(rows_after[prompt_index], expected40)
+                stale = old_line[:40].rstrip()
+                self.assertTrue(stale)
+                self.assertNotIn(stale, rows_after, "\n".join(rows_after))
+                self.assertNotIn("OMNIVARETH", rows_after[prompt_index])
+                self.assertEqual(
+                    sum(typed in row for row in rows_after), 1,
+                    "\n".join(rows_after),
+                )
+                os.write(master, b"\x7f" * len(typed) + b"/exit\n")
+                deadline = time.monotonic() + 20
+                while process.poll() is None and time.monotonic() < deadline:
+                    self._round82_read(master, output, 0.05)
+                    process.poll()
+                if process.poll() is None:
+                    process.kill()
+                process.wait(timeout=5)
+                text = output.decode("utf-8", "replace")
+                self.assertEqual(process.returncode, 0, text)
+                self.assertNotIn("Traceback", text)
+
+    def test_round86_reflow_on_long_typed_text_wraps_without_stray_row(self):
+        typed = "make it better now please"
+        for start_width in (80, 120):
+            for level in ("Smart", "MAX"):
+                with self.subTest(start_width=start_width, level=level):
+                    repo = self.make_round83_repo(
+                        f"reflow-long-{start_width}-{level}"
+                    )
+                    resolved = str(repo.resolve())
+                    process, master, _home = self._round82_start_pty(
+                        repo, start_width, 24, level, controlling_tty=True,
+                    )
+                    output = bytearray()
+                    prompt_start = theme.render_prompt(
+                        level, resolved, color=False, width=start_width
+                    )
+                    self.assertTrue(
+                        self._round82_wait_for(
+                            master, output, prompt_start.encode("utf-8"),
+                            timeout=25,
+                        ),
+                        output.decode("utf-8", "replace"),
+                    )
+                    os.write(master, typed.encode("utf-8"))
+                    self.assertTrue(
+                        self._round82_wait_for(
+                            master, output, b"please", timeout=10
+                        ),
+                        output.decode("utf-8", "replace"),
+                    )
+                    old_line = prompt_start + typed
+                    self.assertEqual(
+                        theme._prompt_screen_rows([old_line], start_width), 1
+                    )
+                    prompt40 = theme.render_prompt(
+                        level, resolved, color=False, width=40
+                    )
+                    expected40 = theme._wrap_prompt_input_lines(
+                        prompt40, typed, 40
+                    )
+                    self.assertEqual(len(expected40), 2)
+                    self.assertTrue(expected40[0].startswith(prompt40))
+                    for line in expected40:
+                        self.assertLessEqual(theme._display_width(line), 40)
+                    old_rows = theme._prompt_screen_rows([old_line], 40)
+                    self.assertGreaterEqual(old_rows, 2)
+                    clear = (
+                        "\r\x1b[2K" + "\x1b[1A\r\x1b[2K" * (old_rows - 1)
+                    ).encode("utf-8")
+                    offset = len(output)
+                    fcntl.ioctl(
+                        master, termios.TIOCSWINSZ,
+                        struct.pack("HHHH", 24, 40, 0, 0),
+                    )
+                    self.assertTrue(
+                        self._round82_wait_for(
+                            master, output, expected40[-1].encode("utf-8"),
+                            timeout=10, start=offset,
+                        ),
+                        output.decode("utf-8", "replace"),
+                    )
+                    self._round82_read(master, output, 0.1)
+                    raw40 = bytes(output[offset:])
+                    expected_raw = (
+                        clear
+                        + expected40[0].encode("utf-8")
+                        + b"\r\r\n"
+                        + expected40[1].encode("utf-8")
+                    )
+                    self.assertEqual(raw40, expected_raw)
+                    screen = _Round85ReflowScreen(start_width, 24)
+                    screen.feed(output[:offset].decode("utf-8", "replace"))
+                    screen.resize(40)
+                    screen.feed(raw40.decode("utf-8", "replace"))
+                    rows = screen.lines()
+                    self.assertIn(expected40[0], rows, "\n".join(rows))
+                    index = rows.index(expected40[0])
+                    self.assertEqual(rows[index:index + 2], expected40)
+                    if index + 2 < len(rows):
+                        self.assertEqual(rows[index + 2].strip(), "")
+                    self.assertEqual(
+                        [row for row in rows if row.startswith(prompt40)],
+                        [expected40[0]],
+                        "\n".join(rows),
+                    )
+                    self.assertEqual(
+                        sum("please" in row for row in rows), 1,
+                        "\n".join(rows),
+                    )
+                    for chunk_start in range(0, len(old_line), 40):
+                        chunk = old_line[chunk_start:chunk_start + 40].rstrip()
+                        if len(chunk) > 4:
+                            self.assertNotIn(chunk, rows, "\n".join(rows))
+                    os.write(master, b"\x7f" * len(typed) + b"/exit\n")
+                    deadline = time.monotonic() + 20
+                    while process.poll() is None and time.monotonic() < deadline:
+                        self._round82_read(master, output, 0.05)
+                        process.poll()
+                    if process.poll() is None:
+                        process.kill()
+                    process.wait(timeout=5)
+                    text = output.decode("utf-8", "replace")
+                    self.assertEqual(process.returncode, 0, text)
+                    self.assertNotIn("Traceback", text)
+
+    def test_round86_reflow_setting_sources_and_status_line(self):
+        repo = self.make_round83_repo("reflow-setting")
+        resolved = str(repo.resolve())
+        for level in levels.LEVEL_NAMES:
+            for enabled in (True, False):
+                with self.subTest(level=level, enabled=enabled):
+                    _title, lines = voice.status_panel(
+                        level, level_name=level, repo_text=resolved,
+                        chosen_text="explicit", state_text="ready",
+                        reflow=enabled,
+                    )
+                    rows = [
+                        line for line in lines
+                        if line.strip().lower().startswith("reflow:")
+                    ]
+                    if level == "MAX":
+                        expected = "  REFLOW: " + ("ON" if enabled else "OFF")
+                    else:
+                        expected = "  reflow: " + ("on" if enabled else "off")
+                    self.assertEqual(rows, [expected])
+        rc, out, _stream, _session = self._collect_chat(
+            repo, "Smart", ["/status", "/exit"], plain=True, env={},
+        )
+        self.assertEqual(rc, 0)
+        flat = self._flat_panel_text(out)
+        self.assertIn("reflow: on", flat)
+        self.assertNotIn("reflow: off", flat)
+        state_dir = self.home / ".naroth"
+        state_dir.mkdir(mode=0o700, exist_ok=True)
+        state_path = state_dir / "state.json"
+        state_path.write_text(json.dumps({"terminal_reflow": 0}) + "\n",
+                              encoding="utf-8")
+        rc, out, _stream, _session = self._collect_chat(
+            repo, "Smart", ["/status", "/exit"], plain=True, env={},
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("reflow: off", self._flat_panel_text(out))
+        self.assertIs(chat.load_user_state(self.home).get("terminal_reflow"), False)
+        rc, out, _stream, _session = self._collect_chat(
+            repo, "MAX", ["/status", "/exit"], plain=True, env={},
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("REFLOW: OFF", out)
+        rc, out, _stream, _session = self._collect_chat(
+            repo, "Smart", ["/status", "/exit"], plain=True,
+            env={"NAROTH_TERMINAL_REFLOW": "1"},
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("reflow: on", self._flat_panel_text(out))
+        state_path.write_text(
+            json.dumps({"NAROTH_TERMINAL_REFLOW": 0}) + "\n", encoding="utf-8"
+        )
+        rc, out, _stream, _session = self._collect_chat(
+            repo, "Smart", ["/status", "/exit"], plain=True, env={},
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("reflow: off", self._flat_panel_text(out))
+        state_path.write_text(json.dumps({"terminal_reflow": 1}) + "\n",
+                              encoding="utf-8")
+        rc, out, _stream, _session = self._collect_chat(
+            repo, "Smart", ["/status", "/exit"], plain=True,
+            env={"NAROTH_TERMINAL_REFLOW": "0"},
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("reflow: off", self._flat_panel_text(out))
+        state_path.unlink()
+        cfg_path = repo / ".naroth.json"
+        base_cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        for cfg_key in config.REFLOW_CONFIG_KEYS:
+            with self.subTest(cfg_key=cfg_key):
+                cfg = dict(base_cfg)
+                cfg[cfg_key] = 0
+                cfg_path.write_text(json.dumps(cfg) + "\n", encoding="utf-8")
+                rc, out, _stream, _session = self._collect_chat(
+                    repo, "Smart", ["/status", "/exit"], plain=True, env={},
+                )
+                self.assertEqual(rc, 0)
+                self.assertIn("reflow: off", self._flat_panel_text(out))
+                rc, out, _stream, _session = self._collect_chat(
+                    repo, "Smart", ["/status", "/exit"], plain=True,
+                    env={"NAROTH_TERMINAL_REFLOW": "1"},
+                )
+                self.assertEqual(rc, 0)
+                self.assertIn("reflow: on", self._flat_panel_text(out))
+        self.assertEqual(config.load_config(repo)["test"], base_cfg["test"])
