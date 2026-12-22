@@ -382,6 +382,16 @@ def scan_suite_import(body,child,bound,module):
     return None
 
 
+def scan_node_suites(node,child,bound,module):
+    for attr in ("body","orelse","finalbody"):
+        body=getattr(node,attr,None)
+        if isinstance(body,list):
+            result=scan_suite_import(body,child,bound,module)
+            if result is not None:
+                return result
+    return None
+
+
 def visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_class_shadow=True):
     scopes=ancestor_scopes(call,parents)
     if stop_scope is None:
@@ -439,9 +449,8 @@ def visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_cl
             child=node
             node=parents.get(node)
             continue
-        body=getattr(node,"body",None)
-        if isinstance(body,list) and not isinstance(node,ast.Module):
-            result=scan_suite_import(body,child,bound,module)
+        if not isinstance(node,ast.Module):
+            result=scan_node_suites(node,child,bound,module)
             if result is not None:
                 return result
         if node is stop_scope:

@@ -394,6 +394,103 @@ class AcornTests(unittest.TestCase):
         self.assertEqual(result["calls"],[])
         self.assertFalse(result["source_executed"])
 
+    def test_source_call_audit_accepts_explicit_import_in_same_suite(self):
+        _,sha,receipt=self.unpacking_fixture()
+        callers=[
+            ("from other import *\n"
+             "if c:\n"
+             "    import sample\n"
+             "    sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "if c:\n"
+             "    pass\n"
+             "else:\n"
+             "    import sample\n"
+             "    sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "with ctx():\n"
+             "    import sample\n"
+             "    sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "try:\n"
+             "    import sample\n"
+             "    sample.f(1, 2, flag=True)\n"
+             "except Exception:\n"
+             "    pass\n"),
+            ("from other import *\n"
+             "try:\n"
+             "    pass\n"
+             "finally:\n"
+             "    import sample\n"
+             "    sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "try:\n"
+             "    pass\n"
+             "except Exception:\n"
+             "    pass\n"
+             "else:\n"
+             "    import sample\n"
+             "    sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "for x in items:\n"
+             "    import sample\n"
+             "    sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "while c:\n"
+             "    import sample\n"
+             "    sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "match x:\n"
+             "    case 1:\n"
+             "        import sample\n"
+             "        sample.f(1, 2, flag=True)\n"),
+        ]
+        for caller in callers:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"checked",caller)
+            self.assertEqual(result["matched_calls"],1,caller)
+            self.assertEqual(result["calls"][0]["status"],"binding_matches_declaration",caller)
+            self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"],caller)
+            self.assertFalse(result["source_executed"],caller)
+
+    def test_source_call_audit_accepts_enclosing_function_import_in_nested_scope(self):
+        _,sha,receipt=self.unpacking_fixture()
+        callers=[
+            ("from other import *\n"
+             "def h():\n"
+             "    import sample\n"
+             "    def inner():\n"
+             "        sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "def h():\n"
+             "    import sample\n"
+             "    class C:\n"
+             "        sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "def h():\n"
+             "    import sample\n"
+             "    class C:\n"
+             "        def m(self):\n"
+             "            sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "def h():\n"
+             "    import sample\n"
+             "    class A:\n"
+             "        class B:\n"
+             "            sample.f(1, 2, flag=True)\n"),
+            ("from other import *\n"
+             "def h():\n"
+             "    import sample\n"
+             "    def inner(x=sample.f(1, 2, flag=True)): pass\n"),
+        ]
+        for caller in callers:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"checked",caller)
+            self.assertEqual(result["matched_calls"],1,caller)
+            self.assertEqual(result["calls"][0]["status"],"binding_matches_declaration",caller)
+            self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"],caller)
+            self.assertFalse(result["source_executed"],caller)
+
     def test_source_call_audit_accepts_submodule_import_binding_package(self):
         _,sha,receipt=self.unpacking_fixture()
         callers=[
