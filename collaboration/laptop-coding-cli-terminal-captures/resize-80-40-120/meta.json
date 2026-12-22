@@ -1,0 +1,61 @@
+{
+  "kind": "pty",
+  "level": "Smart",
+  "cols": 80,
+  "rows": 24,
+  "env": {},
+  "command": "/tmp/naroth-cli-target/bin/naroth chat --level Smart",
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 3826
+    },
+    {
+      "action": "resize",
+      "cols": 40,
+      "at_bytes": 3826
+    },
+    {
+      "action": "after_resize",
+      "at_bytes": 3950
+    },
+    {
+      "action": "send",
+      "text": "make it better",
+      "wait": "prompt",
+      "ok": true,
+      "at_bytes": 4634,
+      "out_bytes": 684
+    },
+    {
+      "action": "resize",
+      "cols": 120,
+      "at_bytes": 4634
+    },
+    {
+      "action": "after_resize",
+      "at_bytes": 4765
+    },
+    {
+      "action": "send",
+      "text": "/status",
+      "wait": "prompt",
+      "ok": true,
+      "at_bytes": 7410,
+      "out_bytes": 2645
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "at_bytes": 7435,
+      "out_bytes": 25
+    }
+  ],
+  "exit_code": 0,
+  "raw_bytes": 7435,
+  "esc_count": 254,
+  "sgr_count": 254
+}

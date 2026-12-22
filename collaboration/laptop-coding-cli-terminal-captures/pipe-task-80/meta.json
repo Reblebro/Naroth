@@ -1,0 +1,16 @@
+{
+  "kind": "pipe",
+  "level": "Smart",
+  "command": "/tmp/naroth-cli-target/bin/naroth chat --level Smart --allow-tests",
+  "input_file": "Fix add() so 2 + 3 = 5.\n/exit\n",
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 1.63,
+  "stdout_bytes": 8806,
+  "stderr_bytes": 317,
+  "stdout_esc": 0,
+  "stderr_esc": 0,
+  "stdout_sgr": 0,
+  "stderr_sgr": 0,
+  "stderr_text": "naroth planner round 1 planned tool=native_planner path=calc.py reason=example-repair\nWARNING: running project tests directly on the host WITHOUT a sandbox: python3 -m unittest -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\n"
+}

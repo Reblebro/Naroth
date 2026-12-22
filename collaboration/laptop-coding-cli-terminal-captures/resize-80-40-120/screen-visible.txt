@@ -1,0 +1,24 @@
+│   level: Smart
+                                       │
+│   repo: /tmp/naroth-term-w5-24405f95/runs/resize-80-40-120/repo
+                                       │
+│   chosen: scan
+                                       │
+│   state: ready
+                                       │
+│   approval: off (edit approval gate; change it with /approve on or /approve of
+f)                                     │
+│   context: 0 folded, 1 kept (turn budget target: keep newest 6)
+                                       │
+│   history: 1 turn(s)
+                                       │
+│   undo: 0  redo: 0
+                                       │
+│   diff: 0 file(s)
+                                       │
+╰───────────────────────────────────────────────────────────────────────────────
+───────────────────────────────────────╯
+› repo /tmp/naroth-term-w5-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Sma
+rt] > /exit
+naroth: goodbye.
+

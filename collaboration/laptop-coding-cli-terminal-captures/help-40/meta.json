@@ -1,0 +1,35 @@
+{
+  "kind": "pty",
+  "level": "Smart",
+  "cols": 40,
+  "rows": 24,
+  "env": {},
+  "command": "/tmp/naroth-cli-target/bin/naroth chat --level Smart",
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 3643
+    },
+    {
+      "action": "send",
+      "text": "/help",
+      "wait": "prompt",
+      "ok": true,
+      "at_bytes": 8635,
+      "out_bytes": 4992
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "at_bytes": 8660,
+      "out_bytes": 25
+    }
+  ],
+  "exit_code": 0,
+  "raw_bytes": 8660,
+  "esc_count": 502,
+  "sgr_count": 502
+}

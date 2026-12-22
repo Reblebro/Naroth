@@ -1,0 +1,24 @@
+│ edit Naroth undid                    │
+│   /diff [PATH]  review the applied   │
+│ change, one file, or --stat counts   │
+│   /approve on or /approve off        │
+│ switch the edit approval gate on or  │
+│ off                                  │
+│   /repo [PATH]   view or switch the  │
+│ target Git repository                │
+│   /repos         list the            │
+│ repositories the auto-scan found     │
+│   /level [NAME]  change the voice:   │
+│ Simple, Smart, Super, Ultra, MAX     │
+│   /exit, /quit   leave the chat      │
+│ (Ctrl+D also leaves)                 │
+│ Tasks run locally in an isolated     │
+│ copy. Full access, root,             │
+│ apply-patch, and allow-tests stay    │
+│ off unless set at startup.           │
+╰──────────────────────────────────────╯
+› repo /tmp/naroth-term-w5-24405f95/runs
+/help-40/repo │ OMNIVARETH [Smart] > /ex
+it
+naroth: goodbye.
+

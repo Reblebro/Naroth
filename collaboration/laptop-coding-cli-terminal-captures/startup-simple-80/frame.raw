@@ -1,0 +1,21 @@
+[1m[38;2;104;214;156m╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮[0m
+[1m[38;2;104;214;156m│[0m [1m[38;2;104;214;156mOMNIVARETH[0m                                                                   [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m [38;2;255;222;128mlocal coding CLI v1.0.0[0m                                                      [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m╰──────────────────────────────────────────────────────────────────────────────╯[0m
+[1m[38;2;104;214;156m╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮[0m
+[1m[38;2;104;214;156m│[0m Omnivareth chat | level: Simple | repo:                                      [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m /tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo                     [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m naroth coding CLI v1.0.0 | local only | stdlib only                          [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m NAROTH // OMNIVARETH // level Simple // repo                                 [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m /tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo                     [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m repo name: repo | repo path:                                                 [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m /tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo                     [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m git: branch main | tree clean                                                [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m leaves.                                                                      [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m hint: type a task, or use /repos, /level, /help.                             [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m╰──────────────────────────────────────────────────────────────────────────────╯[0m
+[1m[38;2;104;214;156m│[0m [1m[38;2;104;214;156m· LEVEL Simple[0m[1m[38;2;190;24;62m | [0m[38;2;255;222;128mREPO[0m                                                        [1m[38;2;104;214;156m│[0m
+[1m[38;2;104;214;156m│[0m [38;2;255;222;128m/tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo[0m[1m[38;2;190;24;62m | [0m[1m[38;2;104;214;156mSTATE ready[0m       [1m[38;2;104;214;156m│[0m
+[38;2;104;214;156m$ repo /tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo │ OMNIVARETH [Simple] > [0m/exit
+naroth: goodbye.
