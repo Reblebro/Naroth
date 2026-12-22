@@ -1,0 +1,1711 @@
+{
+  "target": "876fa7d00a74d53621c401b0f73535a6d252d69a",
+  "target_files_sha256": {
+    "naroth/acorn.py": "976d263d76679bc4a526f002cff6f67d132865013a98737c91cc5c78ec3a3822",
+    "naroth/test_acorn.py": "86c0f44468911ee7be49d9e764ce22784dd02548903a1e90e54863947632658d",
+    "naroth/tests/test_acorn_verification.py": "2301e053ac8addabf8807016b39405c080a02b940ea7d475aaa16a83047a8ca0",
+    "README.md": "e04213c21d47ccc514982fe905f0779ec19f8b308b9ac8ae4cf86bff111823bd"
+  },
+  "learn_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+  "summary": {
+    "total": 60,
+    "passed": 58,
+    "failed": 2,
+    "by_category": {
+      "scope_rules": {
+        "passed": 19,
+        "total": 20
+      },
+      "pep695_types": {
+        "passed": 15,
+        "total": 15
+      },
+      "shadowing": {
+        "passed": 14,
+        "total": 15
+      },
+      "bad_input": {
+        "passed": 10,
+        "total": 10
+      }
+    },
+    "failed_rows": [
+      {
+        "id": "SC07",
+        "category": "scope_rules",
+        "note": "module-level conditional import can leave sample unbound at call",
+        "failure": "status 'checked' != 'unsupported_source'"
+      },
+      {
+        "id": "SH08",
+        "category": "shadowing",
+        "note": "global statement rebinds module name in function before top-level call",
+        "failure": "status 'checked' != 'unsupported_source'"
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "SC01",
+      "category": "scope_rules",
+      "note": "module-level if/else both import sample before call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.167,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC02",
+      "category": "scope_rules",
+      "note": "if/elif/else all branches import sample with explicit self-alias",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":11,\"function\":\"f\",\"knowledge\":1,\"line\":8,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.175,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 11,
+            "function": "f",
+            "knowledge": 1,
+            "line": 8,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC03",
+      "category": "scope_rules",
+      "note": "finally import before later call after try",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":11,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.18,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 11,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC04",
+      "category": "scope_rules",
+      "note": "try/except/finally with finally import before later call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":11,\"function\":\"f\",\"knowledge\":1,\"line\":8,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.182,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 11,
+            "function": "f",
+            "knowledge": 1,
+            "line": 8,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC05",
+      "category": "scope_rules",
+      "note": "with body imports sample before later call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":3,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.172,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 3,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC06",
+      "category": "scope_rules",
+      "note": "both branches import submodule, binding top-level package",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.171,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC07",
+      "category": "scope_rules",
+      "note": "module-level conditional import can leave sample unbound at call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": false,
+      "failure": "status 'checked' != 'unsupported_source'",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.164,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC08",
+      "category": "scope_rules",
+      "note": "function-local if branch import leaves else path unbound",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.167,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SC09",
+      "category": "scope_rules",
+      "note": "try body raises before import; except path leaves local unbound",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.169,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SC10",
+      "category": "scope_rules",
+      "note": "try imports in except only; call after try unbound on no-exception path",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.181,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SC11",
+      "category": "scope_rules",
+      "note": "call inside except after import in same except suite",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":15,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.177,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 15,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC12",
+      "category": "scope_rules",
+      "note": "call in try, local import only in except: unbound local at call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.175,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SC13",
+      "category": "scope_rules",
+      "note": "class body call before own later import despite enclosing function import",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.176,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SC14",
+      "category": "scope_rules",
+      "note": "class body call before own later import with no enclosing import",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.171,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SC15",
+      "category": "scope_rules",
+      "note": "class body own import before call with enclosing function import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":17,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.165,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 17,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC16",
+      "category": "scope_rules",
+      "note": "three-deep nested function inherits outer function-local import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":19,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.186,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 19,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC17",
+      "category": "scope_rules",
+      "note": "three-deep innermost function own later import shadows enclosing import",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.17,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SC18",
+      "category": "scope_rules",
+      "note": "middle function later import makes sample local unbound when inner runs",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.181,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SC19",
+      "category": "scope_rules",
+      "note": "class-body call uses module binding; method local import binds its own later call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 2
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":12,\"function\":\"f\",\"knowledge\":1,\"line\":3,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"},{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":15,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":2,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.173,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 12,
+            "function": "f",
+            "knowledge": 1,
+            "line": 3,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          },
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 15,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 2,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SC20",
+      "category": "scope_rules",
+      "note": "call in except before local import in finally is unbound",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.173,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "TP01",
+      "category": "pep695_types",
+      "note": "function type parameter m covers call in body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.171,
+      "result": {
+        "reason": "module alias shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "TP02",
+      "category": "pep695_types",
+      "note": "class type parameter m covers method call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.162,
+      "result": {
+        "reason": "module alias shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "TP03",
+      "category": "pep695_types",
+      "note": "type alias type parameter m covers calls in RHS",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.176,
+      "result": {
+        "reason": "module alias shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "TP04",
+      "category": "pep695_types",
+      "note": "method type parameter covers call in method body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.168,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "TP05",
+      "category": "pep695_types",
+      "note": "method one type parameter does not cover call in sibling method two",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":15,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.182,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 15,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "TP06",
+      "category": "pep695_types",
+      "note": "class type parameter m covers call in class body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.198,
+      "result": {
+        "reason": "module alias shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "TP07",
+      "category": "pep695_types",
+      "note": "class type parameter scoped to First; method in Second and top-level call bound",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 2
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":15,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"},{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":2,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.21,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 15,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          },
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 2,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "TP08",
+      "category": "pep695_types",
+      "note": "alias type parameter m scoped to alias RHS; top-level call bound",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":3,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.176,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 3,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "TP09",
+      "category": "pep695_types",
+      "note": "type alias type parameter sample does not cover later function call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":11,\"function\":\"f\",\"knowledge\":1,\"line\":4,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.174,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 11,
+            "function": "f",
+            "knowledge": 1,
+            "line": 4,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "TP10",
+      "category": "pep695_types",
+      "note": "several functions; type parameter in one does not cover call in plain",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":11,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.185,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 11,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "TP11",
+      "category": "pep695_types",
+      "note": "several functions/classes; Beta type parameter m does not cover gamma call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":11,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.176,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 11,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "TP12",
+      "category": "pep695_types",
+      "note": "class type parameter m covers nested function inside method",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.174,
+      "result": {
+        "reason": "module alias shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "TP13",
+      "category": "pep695_types",
+      "note": "alias type parameter used in RHS does not cover call in later function",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":11,\"function\":\"f\",\"knowledge\":1,\"line\":4,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.196,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 11,
+            "function": "f",
+            "knowledge": 1,
+            "line": 4,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "TP14",
+      "category": "pep695_types",
+      "note": "method type parameter sample does not cover call in class body",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":12,\"function\":\"f\",\"knowledge\":1,\"line\":3,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.185,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 12,
+            "function": "f",
+            "knowledge": 1,
+            "line": 3,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "TP15",
+      "category": "pep695_types",
+      "note": "outer function type parameter sample covers nested inner call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.194,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SH01",
+      "category": "shadowing",
+      "note": "argument in unrelated function named m does not shadow module alias",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":4,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.192,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 4,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SH02",
+      "category": "shadowing",
+      "note": "local variable in unrelated function does not shadow module call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.17,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SH03",
+      "category": "shadowing",
+      "note": "local in nested function does not shadow call in enclosing function",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":4,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.163,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 4,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SH04",
+      "category": "shadowing",
+      "note": "local in nested function shadows enclosing import for call inside inner",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.174,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SH05",
+      "category": "shadowing",
+      "note": "class attribute named sample does not shadow module binding in method",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":15,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.179,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 15,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SH06",
+      "category": "shadowing",
+      "note": "class attribute sample shadows call directly in class body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.212,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SH07",
+      "category": "shadowing",
+      "note": "module-level global rebinding before call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.18,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SH08",
+      "category": "shadowing",
+      "note": "global statement rebinds module name in function before top-level call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": false,
+      "failure": "status 'checked' != 'unsupported_source'",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.172,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SH09",
+      "category": "shadowing",
+      "note": "name used before module-level shadow in same module",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.204,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SH10",
+      "category": "shadowing",
+      "note": "name used before local shadow later in same function",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.185,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SH11",
+      "category": "shadowing",
+      "note": "function definition named s inside unrelated function does not shadow alias",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.181,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SH12",
+      "category": "shadowing",
+      "note": "attribute in unrelated class named s does not shadow alias call in other class",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":15,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.19,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 15,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "SH13",
+      "category": "shadowing",
+      "note": "enclosing function local assignment shadows alias for call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.167,
+      "result": {
+        "reason": "module alias shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SH14",
+      "category": "shadowing",
+      "note": "enclosing function parameter named s shadows alias",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.173,
+      "result": {
+        "reason": "module alias shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "SH15",
+      "category": "shadowing",
+      "note": "class body call before class attribute shadow in same class body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.174,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "BI01",
+      "category": "bad_input",
+      "note": "invalid UTF-8 continuation byte after valid code",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source must be valid UTF-8\n",
+      "seconds": 0.181,
+      "result": null
+    },
+    {
+      "id": "BI02",
+      "category": "bad_input",
+      "note": "truncated multibyte UTF-8 sequence in comment",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source must be valid UTF-8\n",
+      "seconds": 0.186,
+      "result": null
+    },
+    {
+      "id": "BI03",
+      "category": "bad_input",
+      "note": "null byte in source",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source code string cannot contain null bytes\n",
+      "seconds": 0.172,
+      "result": null
+    },
+    {
+      "id": "BI04",
+      "category": "bad_input",
+      "note": "syntax error: missing colon in if header",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: expected ':' (<unknown>, line 2)\n",
+      "seconds": 0.18,
+      "result": null
+    },
+    {
+      "id": "BI05",
+      "category": "bad_input",
+      "note": "syntax error: malformed class header",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: invalid syntax (<unknown>, line 2)\n",
+      "seconds": 0.172,
+      "result": null
+    },
+    {
+      "id": "BI06",
+      "category": "bad_input",
+      "note": "deeply nested parentheses (3000)",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: too many nested parentheses (<unknown>, line 1)\n",
+      "seconds": 0.169,
+      "result": null
+    },
+    {
+      "id": "BI07",
+      "category": "bad_input",
+      "note": "20000 nested brackets",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: too many nested parentheses (<unknown>, line 1)\n",
+      "seconds": 0.168,
+      "result": null
+    },
+    {
+      "id": "BI08",
+      "category": "bad_input",
+      "note": "unary minus stress (15000)",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source nesting limit\n",
+      "seconds": 0.168,
+      "result": null
+    },
+    {
+      "id": "BI09",
+      "category": "bad_input",
+      "note": "deeply nested dict literals (2500)",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: too many nested parentheses (<unknown>, line 1)\n",
+      "seconds": 0.168,
+      "result": null
+    },
+    {
+      "id": "BI10",
+      "category": "bad_input",
+      "note": "1 MB source file exceeds 64 KiB source limit",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source limit\n",
+      "seconds": 0.172,
+      "result": null
+    }
+  ]
+}
