@@ -643,6 +643,18 @@ class AcornTests(unittest.TestCase):
             self.assertIn(expected,proc.stderr)
             self.assertNotIn("Traceback",proc.stderr)
 
+    def test_holdout_bi10_deep_unary_minus_reports_clean_cli_error(self):
+        _,sha,_=self.unpacking_fixture()
+        bad_input=Path(self.temp.name)/"deep_unary.py"
+        bad_input.write_bytes(b"x = " + b"-"*10000 + b"1\nsample.f(1)\n")
+        proc=subprocess.run([sys.executable,"-B",str(Path(acorn.__file__)),"--db",str(self.db),
+            "inspect-calls","--module","sample","--sha",sha,"--source",str(bad_input)],
+            capture_output=True,text=True)
+        self.assertEqual(proc.returncode,2,proc.stderr)
+        self.assertEqual(proc.stdout,"")
+        self.assertIn("acorn error:",proc.stderr)
+        self.assertNotIn("Traceback",proc.stderr)
+
     def test_source_call_audit_refuses_deeply_nested_source(self):
         _,sha,_=self.unpacking_fixture()
         caller="x="+"+".join(["1"]*10000)+"\nsample.f(1)\n"

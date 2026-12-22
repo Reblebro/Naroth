@@ -33,7 +33,7 @@ def parse(source, mode="exec"):
         raise ValueError("source limit")
     try:
         return ast.parse(source, mode=mode)
-    except RecursionError:
+    except (RecursionError,MemoryError):
         raise ValueError("source nesting limit") from None
 
 def declaration(source, function):
