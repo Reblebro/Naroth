@@ -303,6 +303,18 @@ def parent_map(tree):
             parents[child]=node
     return parents
 
+def expression_body(call,parents):
+    child=call
+    node=parents.get(call)
+    while node is not None:
+        if isinstance(node,ast.Lambda) and child is node.body:
+            return True
+        if isinstance(node,(ast.GeneratorExp,ast.ListComp,ast.SetComp,ast.DictComp)):
+            return True
+        child=node
+        node=parents.get(node)
+    return False
+
 def local_import_binds(call,bound,module,parents):
     position=(call.lineno,call.col_offset)
     child=call
@@ -358,6 +370,8 @@ def wildcard_shadowed(tree,bound,module,call,parents):
         if (isinstance(node,ast.ImportFrom) and id(node) not in top
             and any(alias.name=="*" for alias in node.names)):
             return True
+    if expression_body(call,parents) and any(kind==0 for _,_,kind in events):
+        return True
     if local_import_binds(call,bound,module,parents):
         return False
     events.sort()

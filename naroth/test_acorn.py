@@ -529,6 +529,57 @@ class AcornTests(unittest.TestCase):
         self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"])
         self.assertFalse(result["source_executed"])
 
+    def test_source_call_audit_rejects_deferred_body_under_wildcard(self):
+        _,sha,_=self.unpacking_fixture()
+        cases=[
+            ("from other import *\n"
+             "class C:\n"
+             "    import sample\n"
+             "    f = lambda: sample.f(1)\n"),
+            ("from other import *\n"
+             "class C:\n"
+             "    import sample\n"
+             "    g = (sample.f(1, 2, flag=True) for _ in range(1))\n"),
+            ("from other import *\n"
+             "class C:\n"
+             "    import sample\n"
+             "    values = [sample.f(1, 2, flag=True) for _ in range(1)]\n"),
+            ("from other import *\n"
+             "def h():\n"
+             "    import sample\n"
+             "    f = lambda: sample.f(1, 2, flag=True)\n"),
+        ]
+        for caller in cases:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"unsupported_source",caller)
+            self.assertEqual(result["reason"],"module name shadowed",caller)
+            self.assertFalse(result["source_executed"],caller)
+            self.assertNotIn("calls",result,caller)
+
+    def test_source_call_audit_deferred_bodies_without_wildcard_stay_checked(self):
+        _,sha,receipt=self.unpacking_fixture()
+        callers=[
+            ("class C:\n"
+             "    import sample\n"
+             "    f = lambda: sample.f(1, 2, flag=True)\n"),
+            ("class C:\n"
+             "    import sample\n"
+             "    g = (sample.f(1, 2, flag=True) for _ in range(1))\n"),
+            ("class C:\n"
+             "    import sample\n"
+             "    values = [sample.f(1, 2, flag=True) for _ in range(1)]\n"),
+            ("def h():\n"
+             "    import sample\n"
+             "    f = lambda: sample.f(1, 2, flag=True)\n"),
+        ]
+        for caller in callers:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"checked",caller)
+            self.assertEqual(result["matched_calls"],1,caller)
+            self.assertEqual(result["calls"][0]["status"],"binding_matches_declaration",caller)
+            self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"],caller)
+            self.assertFalse(result["source_executed"],caller)
+
     def test_source_call_audit_fresh_process(self):
         _,sha,receipt=self.unpacking_fixture()
         path=Path(self.temp.name)/"caller.py"
