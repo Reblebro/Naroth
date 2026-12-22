@@ -110,14 +110,16 @@ class _Round82Screen:
 
 class R82Mixin:
     def make_round82_repo(
-        self, *, long_path: bool = False, name: str = "repo", tag: str = ""
+        self, *, long_path: bool = False, name: str = "repo", tag: str = "",
+        base: Path | None = None,
     ) -> Path:
-        base = self.root
-        if long_path:
-            base = self.root / (
-                "naroth-r82-check-very-long-directory-name-0123456789" + tag
-            )
-        repo = base / name
+        if base is None:
+            base = self.root
+            if long_path:
+                base = self.root / (
+                    "naroth-r82-check-very-long-directory-name-0123456789" + tag
+                )
+        repo = Path(base) / name
         repo.mkdir(parents=True, exist_ok=True)
         (repo / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
         (repo / "test_calc.py").write_text(
@@ -141,7 +143,8 @@ class R82Mixin:
         )
         return repo
 
-    def _round82_start_pty(self, repo: Path, cols: int, rows: int, level: str = "Smart"):
+    def _round82_start_pty(self, repo: Path, cols: int, rows: int, level: str = "Smart",
+                           *, allow_tests: bool = False):
         home = tempfile.mkdtemp(prefix="r82-home-")
         self.addCleanup(shutil.rmtree, home, True)
         master, slave = os.openpty()
@@ -154,9 +157,12 @@ class R82Mixin:
             TERM="xterm-256color",
         )
         env.pop("NO_COLOR", None)
+        command = [sys.executable, "-B", "-m", "naroth_cli", "--repo", str(repo),
+                   "--level", level]
+        if allow_tests:
+            command.append("--allow-tests")
         process = subprocess.Popen(
-            [sys.executable, "-B", "-m", "naroth_cli", "--repo", str(repo),
-             "--level", level],
+            command,
             cwd=str(repo), env=env, stdin=slave, stdout=slave, stderr=slave,
             close_fds=True, preexec_fn=os.setsid,
         )
@@ -515,3 +521,123 @@ class R82Mixin:
         self.assertNotIn("Traceback", text)
         self.assertNotIn("error:", text.lower())
         self.assertLessEqual(len(prompt70), 70)
+
+    def make_round83_repo(self, directory: str) -> Path:
+        root = Path(tempfile.mkdtemp(prefix="naroth-term-r83-"))
+        self.addCleanup(shutil.rmtree, str(root), True)
+        return self.make_round82_repo(base=root, name=f"runs/{directory}/repo")
+
+    def test_round83_prompt_typed_line_exact_rows_at_20_40_80_and_wide(self):
+        typed = "make it better"
+        expected_by_width = {
+            20: ["› Smart > make it", "  better"],
+            40: ["› repo …/repo │ Smart > make it better"],
+            80: ["› repo …/repo │ OMNIVARETH [Smart] > make it better"],
+        }
+        for cols in (20, 40, 80, 120, 200):
+            with self.subTest(cols=cols):
+                repo = self.make_round83_repo(f"widths-{cols}")
+                process, master, _home = self._round82_start_pty(repo, cols, 24, "Smart")
+                prompt = theme.render_prompt("Smart", str(repo.resolve()), color=False, width=cols)
+                if cols in expected_by_width:
+                    first_expected = expected_by_width[cols][0]
+                    self.assertEqual(
+                        prompt,
+                        "› Smart > " if cols == 20 else
+                        "› repo …/repo │ Smart > " if cols == 40 else
+                        "› repo …/repo │ OMNIVARETH [Smart] > ",
+                    )
+                else:
+                    self.assertEqual(
+                        prompt,
+                        f"› repo {repo.resolve()} │ OMNIVARETH [Smart] > ",
+                    )
+                    first_expected = prompt + typed
+                output = bytearray()
+                self.assertTrue(
+                    self._round82_wait_for(master, output, prompt.encode("utf-8"), timeout=25),
+                    output.decode("utf-8", "replace"),
+                )
+                os.write(master, typed.encode("utf-8"))
+                self.assertTrue(
+                    self._round82_wait_for(master, output, b"better", timeout=10),
+                    output.decode("utf-8", "replace"),
+                )
+                screen = _Round82Screen(cols, 24)
+                screen.feed(output.decode("utf-8", "replace"))
+                rows = screen.lines()
+                for row in rows:
+                    self.assertLessEqual(len(row), cols, repr(row))
+                expected_rows = expected_by_width.get(cols, [first_expected])
+                match = [i for i in range(len(rows)) if rows[i:i + len(expected_rows)] == expected_rows]
+                self.assertTrue(match, "\n".join(rows))
+                os.write(master, b"\x7f" * len(typed) + b"/exit\n")
+                deadline = time.monotonic() + 20
+                while process.poll() is None and time.monotonic() < deadline:
+                    self._round82_read(master, output, 0.05)
+                    process.poll()
+                process.wait(timeout=5)
+                self.assertEqual(process.returncode, 0, output.decode("utf-8", "replace"))
+                self.assertNotIn("Traceback", output.decode("utf-8", "replace"))
+
+    def test_round83_plain_status_scrollback_clean_at_80(self):
+        repo = self.make_round83_repo("long200-80")
+        process, master, _home = self._round82_start_pty(
+            repo, 80, 24, "Smart", allow_tests=True,
+        )
+        prompt = theme.render_prompt("Smart", str(repo.resolve()), color=False, width=80)
+        output = bytearray()
+        self.assertTrue(
+            self._round82_wait_for(master, output, prompt.encode("utf-8"), timeout=25),
+            output.decode("utf-8", "replace"),
+        )
+        os.write(master, b"Fix add() so 2 + 3 = 5.\n/exit\n")
+        deadline = time.monotonic() + 45
+        while process.poll() is None and time.monotonic() < deadline:
+            self._round82_read(master, output, 0.05)
+            process.poll()
+        if process.poll() is None:
+            process.kill()
+        process.wait(timeout=5)
+        raw_text = output.decode("utf-8", "replace")
+        self.assertEqual(process.returncode, 0, raw_text)
+        self.assertNotIn("Traceback", raw_text)
+        expected_plain = [
+            "naroth: running task at level Smart in …/runs/long200-80/repo",
+            "naroth: thinking at level Smart",
+            "naroth: reading repository at level Smart",
+            "naroth: running tests at level Smart",
+            "naroth: editing files at level Smart",
+            "naroth: running tests at level Smart",
+        ]
+        for line in expected_plain:
+            occurrences = expected_plain.count(line)
+            self.assertEqual(raw_text.count(line), occurrences, raw_text)
+            search_from = 0
+            for _ in range(occurrences):
+                index = raw_text.index(line, search_from)
+                before = raw_text[:index].rsplit("\n", 1)[-1].replace("\r", "")
+                after = raw_text[index + len(line):]
+                self.assertEqual(before, "", repr(raw_text[max(0, index - 60):index + len(line)]))
+                self.assertTrue(after.startswith("\r\n") or after.startswith("\n"), repr(after[:20]))
+                search_from = index + len(line)
+        screen = _Round82Screen(80, 24)
+        screen.feed(raw_text)
+        rows = screen.lines()
+        for row in rows:
+            self.assertLessEqual(len(row), 80, repr(row))
+        plain_set = set(expected_plain)
+        plain_indices = [i for i, row in enumerate(rows) if row in plain_set]
+        start = min(plain_indices)
+        end = max(plain_indices) + 1
+        saved_scrollback = rows[start:end]
+        for line in expected_plain:
+            self.assertIn(line, saved_scrollback)
+        for row in saved_scrollback:
+            if row.startswith("naroth: "):
+                self.assertLessEqual(len(row), 80, repr(row))
+                continue
+            self.assertFalse(
+                any(glyph in row for glyph in theme.spinner_frames("Smart")) and bool(row.strip()),
+                f"spinner fragment in saved scrollback row: {row!r}",
+            )

@@ -1071,6 +1071,14 @@ def _fit_prompt_text(level: str, repo, width: int | None = None) -> str:
         return full
     compact_prefix = f"{marker} repo "
     compact_suffix = f" {BOX_V} {spec.name} > "
+    stripped_repo = repo_text.rstrip("/")
+    repo_name = stripped_repo.rsplit("/", 1)[-1] if "/" in stripped_repo else stripped_repo
+    leaf = f"…/{repo_name}" if repo_name and "/" in stripped_repo else repo_text
+    shorten_more = _visible_len(full) - available >= 4
+    if shorten_more and _visible_len(leaf) < _visible_len(repo_text):
+        candidate = full_prefix + leaf + full_suffix
+        if _visible_len(candidate) <= available:
+            return candidate
     compact = compact_prefix + repo_text + compact_suffix
     if _visible_len(compact) <= available:
         return compact
@@ -1082,6 +1090,10 @@ def _fit_prompt_text(level: str, repo, width: int | None = None) -> str:
             return candidate
     path_budget = available - _visible_len(compact_prefix + compact_suffix)
     if path_budget >= 3:
+        if shorten_more and _visible_len(leaf) < _visible_len(repo_text):
+            candidate = compact_prefix + leaf + compact_suffix
+            if _visible_len(candidate) <= available:
+                return candidate
         shortened = _shorten_path(repo_text, path_budget)
         candidate = compact_prefix + shortened + compact_suffix
         if _visible_len(candidate) <= available:
@@ -1124,7 +1136,7 @@ def _stream_is_tty(stream) -> bool:
 def read_prompt_line(presenter, stream, prompt: str) -> str:
     """Read one prompt line, with a newline-safe clean pipe path."""
     if stream is sys.stdout and _stream_is_tty(sys.stdin) and _stream_is_tty(stream):
-        return input(strip_ansi(prompt))
+        return _read_tty_prompt_line(presenter, stream, prompt)
     output_tty = _stream_is_tty(stream)
     safe_prompt = prompt if output_tty else strip_ansi(prompt)
     presenter.write(safe_prompt + "\n")
@@ -1132,6 +1144,142 @@ def read_prompt_line(presenter, stream, prompt: str) -> str:
     if line == "":
         raise EOFError
     return line.rstrip("\n")
+
+
+def _wrap_prompt_input_lines(prompt: str, typed: str, width: int) -> list[str]:
+    """Wrap the prompt and typed text on word boundaries with a continuation indent."""
+    effective = max(1, int(width) - 1)
+    hang = min(2, max(0, effective - 1))
+    words = re.findall(r"\S+", typed)
+    if not words:
+        return [prompt]
+    lines: list[str] = []
+    current = prompt
+    first = True
+    for word in words:
+        if first:
+            sep = "" if current.endswith(" ") or not current else " "
+        else:
+            sep = " "
+        if _display_width(current) + _display_width(sep) + _display_width(word) <= effective:
+            current += sep + word
+            first = False
+            continue
+        if current.strip():
+            lines.append(current.rstrip())
+        hang_prefix = " " * hang
+        row = hang_prefix
+        remaining = word
+        while remaining:
+            available = effective - _display_width(row)
+            if available <= 0:
+                lines.append(row.rstrip())
+                row = hang_prefix
+                available = effective - _display_width(row)
+            cut = ""
+            cells = 0
+            for char in remaining:
+                char_cells = _char_width(char)
+                if cut and cells + char_cells > available:
+                    break
+                if not cut and char_cells > available:
+                    cut = char
+                    break
+                cut += char
+                cells += char_cells
+            row += cut
+            remaining = remaining[len(cut):]
+            if remaining:
+                lines.append(row.rstrip())
+                row = hang_prefix
+        current = row
+        first = False
+    lines.append(current if current.strip() or not lines else " " * hang)
+    return lines
+
+
+def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
+    """Read one TTY line in cbreak mode so typed words wrap without splitting."""
+    import codecs
+    import termios
+
+    display_prompt = strip_ansi(prompt)
+    fd = sys.stdin.fileno()
+    original = termios.tcgetattr(fd)
+    mode = list(original)
+    mode[3] = int(mode[3]) & ~(termios.ECHO | termios.ICANON)
+    mode[6] = list(mode[6])
+    mode[6][termios.VMIN] = 1
+    mode[6][termios.VTIME] = 0
+    termios.tcsetattr(fd, termios.TCSANOW, mode)
+    decoder = codecs.getincrementaldecoder("utf-8")("ignore")
+    typed = ""
+    prev_lines = [display_prompt]
+    escape_pending = False
+
+    def write_raw(text: str) -> None:
+        stream.write(text)
+        stream.flush()
+
+    def redraw(new_lines: list[str]) -> None:
+        nonlocal prev_lines
+        if new_lines == prev_lines:
+            return
+        if (
+            len(new_lines) == len(prev_lines)
+            and new_lines[:-1] == prev_lines[:-1]
+            and new_lines[-1].startswith(prev_lines[-1])
+        ):
+            write_raw(new_lines[-1][len(prev_lines[-1]):])
+            prev_lines = new_lines
+            return
+        sequence = "\r\x1b[2K"
+        for _ in range(len(prev_lines) - 1):
+            sequence += "\x1b[1A\r\x1b[2K"
+        sequence += new_lines[0]
+        for line in new_lines[1:]:
+            sequence += "\r\n" + line
+        write_raw(sequence)
+        prev_lines = new_lines
+
+    try:
+        presenter.write(display_prompt)
+        while True:
+            try:
+                data = os.read(fd, 1)
+            except InterruptedError:
+                continue
+            if not data:
+                raise EOFError
+            for char in decoder.decode(data):
+                if escape_pending:
+                    if char in "0123456789;[?":
+                        continue
+                    escape_pending = False
+                    continue
+                if char == "\x1b":
+                    escape_pending = True
+                    continue
+                if char in ("\r", "\n"):
+                    write_raw("\r\n")
+                    return typed
+                if char in ("\x7f", "\x08"):
+                    if typed:
+                        typed = typed[:-1]
+                        redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+                    continue
+                if char == "\x03":
+                    raise KeyboardInterrupt
+                if char == "\x04":
+                    if not typed:
+                        raise EOFError
+                    continue
+                if ord(char) < 32:
+                    continue
+                typed += char
+                redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, original)
 
 
 def render_task_report(report: dict, *, level=None, color=False, width: int | None = None,
