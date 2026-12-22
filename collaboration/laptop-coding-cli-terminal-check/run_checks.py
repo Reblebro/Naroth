@@ -26,8 +26,8 @@ import time
 import unicodedata
 from pathlib import Path
 
-DEFAULT_COMMIT = "976662d7d301cea4818884f101e26a69d30435a9"
-DEFAULT_WORKDIR = Path("/tmp/naroth-term-r83-24405f95")
+DEFAULT_COMMIT = "f40148b0144279bfe6aa384638ac5f1e8a3382a3"
+DEFAULT_WORKDIR = Path("/tmp/naroth-term-r85-24405f95")
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 CAP_ROOT = HERE / "captures"
@@ -64,6 +64,14 @@ SPINNER_PHRASES = (
     "reading repository at level Smart",
     "editing files at level Smart",
     "running tests at level Smart",
+)
+SMART_SPINNER_GLYPHS = ("·", "•", "●", "◉")
+WORK_LABEL_STEMS = (
+    "running task at level ",
+    "thinking at level ",
+    "reading repository at level ",
+    "editing files at level ",
+    "running tests at level ",
 )
 OTHER_MARKERS = (
     "naroth planner", "WARNING:", "naroth: error", "naroth: goodbye",
@@ -958,6 +966,175 @@ def spinner_check(cap: dict, *, check_glue: bool, check_scrollback: bool, label:
     return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
 
 
+def long_task_spinner_check(cap: dict) -> dict:
+    """Row 2.3: split glue and scrollback-fragment verdicts.
+
+    A complete plain line that starts at column 0 with 'naroth:' and ends with
+    a newline is allowed in scrollback. It is not a spinner fragment.
+    """
+    raw = Path(cap["raw"]).read_bytes()
+    sc = screen_from_capture(cap)
+    all_rows = sc.all_lines(trim=True)
+    scroll = sc.all_lines(trim=True)[:len(sc.scrollback)]
+    visible = sc.visible_lines(trim=True)
+
+    allowed_plain_texts: set[str] = set()
+    allowed_plain_items: list[dict] = []
+    for match in re.finditer(rb"naroth: ", raw):
+        pos = match.start()
+        prev_nl = raw.rfind(b"\n", 0, pos)
+        prefix = raw[prev_nl + 1:pos] if prev_nl >= 0 else raw[:pos]
+        nl = raw.find(b"\n", pos)
+        line_bytes = raw[pos:nl + 1] if nl >= 0 else raw[pos:]
+        content = line_bytes.rstrip(b"\r\n")
+        text = content.decode("utf-8", "replace")
+        complete = (
+            prefix == b""
+            and nl >= 0
+            and line_bytes.endswith(b"\n")
+            and b"\x1b" not in content
+        )
+        if not complete:
+            continue
+        allowed_plain_texts.add(text)
+        allowed_plain_items.append({
+            "text": text,
+            "width": display_width(text),
+            "starts_col0": True,
+            "ends_newline": True,
+            "plain_no_ansi": True,
+        })
+    allowed_scroll = []
+    for index, row in enumerate(scroll):
+        if row in allowed_plain_texts and row.strip():
+            allowed_scroll.append({
+                "line": index,
+                "width": display_width(row),
+                "text": row,
+            })
+
+    # Glue part: spinner frame glyph next to other text on the same row.
+    glue_items: list[dict] = []
+    for index, row in enumerate(all_rows):
+        glyphs = [g for g in SMART_SPINNER_GLYPHS if g in row]
+        other_marker = any(marker in row for marker in OTHER_MARKERS)
+        phrase = any(p in row for p in SPINNER_PHRASES) or any(
+            stem in row for stem in WORK_LABEL_STEMS
+        )
+        adjacency = any(
+            pattern in row
+            for pattern in (
+                "Smartnaroth", "Smart•", "Smart·", "Smart●", "Smart◉",
+                "•naroth", "·naroth", "●naroth", "◉naroth",
+            )
+        )
+        boxed_status = row.startswith("│") and row.endswith("│")
+        reasons = []
+        if phrase and other_marker:
+            reasons.append("spinner phrase with other output marker")
+        if glyphs and other_marker and not boxed_status:
+            reasons.append("spinner glyph with other output marker")
+        if adjacency:
+            reasons.append("spinner glyph adjacent to other text")
+        if reasons:
+            glue_items.append({
+                "line": index,
+                "width": display_width(row),
+                "text": row,
+                "glyphs": glyphs,
+                "reasons": reasons,
+            })
+    glue_ok = not glue_items
+
+    # Scrollback fragment part: partial spinner frame or spinner glyph fragment.
+    fragments: list[dict] = []
+    for index, row in enumerate(scroll):
+        if not row.strip() or row in allowed_plain_texts:
+            continue
+        glyphs = [g for g in SMART_SPINNER_GLYPHS if g in row]
+        phrase = any(p in row for p in SPINNER_PHRASES) or any(
+            stem in row for stem in WORK_LABEL_STEMS
+        )
+        boxed_status = row.startswith("│") and row.endswith("│")
+        reasons = []
+        if glyphs and not (boxed_status and not phrase):
+            reasons.append("spinner glyph " + " ".join(glyphs))
+        if phrase:
+            reasons.append("spinner label text")
+        if reasons:
+            fragments.append({
+                "line": index,
+                "width": display_width(row),
+                "text": row,
+                "glyphs": glyphs,
+                "reasons": reasons,
+            })
+    frag_ok = not fragments
+
+    if glue_ok:
+        glue_evidence = "glue PASS: 0 rows with a spinner frame glyph next to other text"
+    else:
+        glue_evidence = (
+            f"glue FAIL: {len(glue_items)} rows: "
+            + " | ".join(
+                f"line {item['line']} (width {item['width']}): {item['text']!r}"
+                for item in glue_items[:6]
+            )
+        )
+    if frag_ok:
+        frag_evidence = (
+            f"scrollback fragment PASS: 0 partial spinner frames or glyph fragments in "
+            f"{len(sc.scrollback)}-line scrollback; {len(allowed_scroll)} complete plain "
+            f"'naroth:' lines allowed (not fragments)"
+        )
+    else:
+        frag_evidence = (
+            f"scrollback fragment FAIL: {len(fragments)} rows in "
+            f"{len(sc.scrollback)}-line scrollback: "
+            + " | ".join(
+                f"line {item['line']} (width {item['width']}): {item['text']!r}"
+                for item in fragments[:8]
+            )
+        )
+    passed = glue_ok and frag_ok
+    evidence = f"Glue: {glue_evidence}; Scrollback fragment: {frag_evidence}"
+    detail = {
+        "part_verdicts": {
+            "glue": {
+                "passed": glue_ok,
+                "evidence": glue_evidence,
+                "rows": glue_items,
+            },
+            "scrollback_fragment": {
+                "passed": frag_ok,
+                "evidence": frag_evidence,
+                "fragments": fragments,
+                "allowed_plain_lines": allowed_scroll,
+            },
+        },
+        "glue_rows": [item["text"] for item in glue_items],
+        "glue_row_items": glue_items,
+        "scrollback_fragments": [item["text"] for item in fragments],
+        "scrollback_fragment_rows": fragments,
+        "scrollback_lines": len(sc.scrollback),
+        "total_lines": len(all_rows),
+        "allowed_plain_lines": allowed_scroll,
+        "allowed_plain_items": allowed_plain_items,
+        "visible_fragment_rows": [
+            row for row in visible
+            if any(p in row for p in SPINNER_PHRASES)
+            or any(g in row for g in SMART_SPINNER_GLYPHS)
+        ],
+        "raw_glue_catv": glue_raw_snippet(raw),
+        "raw_scroll_catv": raw_snippet(raw, b"running task at level Smart in", 35, 85),
+    }
+    return {"passed": passed, "label": "Spinner at 80 long task (long200-80)",
+            "check": "no spinner frame glyph next to other text on one row; "
+                     "no partial spinner frame or spinner glyph fragment in scrollback; "
+                     "complete plain 'naroth:' lines allowed",
+            "evidence": evidence, "detail": detail}
+
+
 def max_startup_check(cap: dict, label: str) -> dict:
     meta = json.loads(Path(cap["meta"]).read_text())
     cols, rows = int(meta["cols"]), int(meta["rows"])
@@ -1343,6 +1520,128 @@ def step_check(cap: dict, which: str, label: str) -> dict:
     return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
 
 
+def _redraw_rows(chunk: bytes) -> list[str]:
+    """Return the visible prompt rows written by a resize redraw chunk."""
+    text = strip_ansi_bytes(chunk).decode("utf-8", "replace")
+    rows = []
+    for part in text.split("\n"):
+        cleaned = part.replace("\r", "").rstrip()
+        if cleaned:
+            rows.append(cleaned)
+    return rows
+
+
+def prompt_redraw_verdict(chunk: bytes, cols: int, level: str, repo: str,
+                          typed: str) -> dict:
+    """Check that a resize redraw chunk contains the expected prompt rows."""
+    rows = _redraw_rows(chunk)
+    marker = "█" if level == "MAX" else "›"
+    first = rows[0] if rows else ""
+    widths = [display_width(row) for row in rows]
+    indents = [len(row) - len(row.lstrip(" ")) for row in rows[1:]]
+    checks: dict[str, bool] = {}
+    checks["has_rows"] = bool(rows)
+    checks["fits_width"] = bool(rows) and all(width <= cols for width in widths)
+    checks["starts_with_marker"] = first.startswith(marker + " repo ")
+    if cols >= 120:
+        checks["repo_fit"] = bool(repo) and repo in first
+    else:
+        checks["repo_fit"] = "…/repo" in first and bool(repo) and repo not in first
+    if cols <= 40:
+        checks["level_label"] = f"│ {level} >" in first
+    else:
+        checks["level_label"] = f"OMNIVARETH [{level}] >" in first
+    split_tokens: list[str] = []
+    if typed:
+        joined = " ".join(row.strip() for row in rows)
+        checks["typed_preserved"] = joined.endswith("> " + typed)
+        expected_tokens = set(typed.split())
+        for index in range(len(rows) - 1):
+            left_words = rows[index].split()
+            right_words = rows[index + 1].strip().split()
+            if not left_words or not right_words:
+                continue
+            combined = left_words[-1] + right_words[0]
+            if combined in expected_tokens and combined not in split_tokens:
+                split_tokens.append(combined)
+        checks["no_split_word"] = not split_tokens
+        checks["uppercase_not_applied"] = (
+            typed == typed.upper() or typed.upper() not in joined
+        )
+    else:
+        checks["typed_preserved"] = True
+        checks["no_split_word"] = True
+        checks["uppercase_not_applied"] = True
+    checks["continuation_indent"] = (
+        all(indent == 2 for indent in indents) if len(rows) > 1 else True
+    )
+    return {
+        "rows": rows,
+        "widths": widths,
+        "indents": indents,
+        "split_tokens": split_tokens,
+        "checks": checks,
+        "correct": all(checks.values()),
+    }
+
+
+def nonreflow_probe_check(cap: dict) -> dict:
+    """Apply the first resize redraw to the non-reflowing screen emulator.
+
+    The Screen class keeps old text in place when the terminal width changes
+    (no reflow), like xterm and the kernel PTY. This reports which visible rows
+    the clear sequence erases in such a terminal.
+    """
+    meta = json.loads(Path(cap["meta"]).read_text())
+    raw = Path(cap["raw"]).read_bytes()
+    cols, rows = int(meta["cols"]), int(meta["rows"])
+    resize_steps = [s for s in meta.get("steps", []) if s.get("action") == "resize"]
+    steps_out = []
+    for step in resize_steps[:1]:
+        before_bytes = int(step["before_bytes"])
+        after_bytes = int(step["after_bytes"])
+        chunk = raw[before_bytes:after_bytes]
+        sc_before = Screen(cols, rows)
+        sc_before.feed(raw[:before_bytes].decode("utf-8", "replace"))
+        sc_after = Screen(cols, rows)
+        sc_after.feed(raw[:after_bytes].decode("utf-8", "replace"))
+        before_lines = sc_before.visible_lines()
+        rows_cleared = chunk.count(b"\x1b[1A") + 1
+        prompt_row = sc_before.row
+        first_cleared = max(0, prompt_row - (rows_cleared - 1))
+        erased_rows = [
+            {
+                "line": index + 1,
+                "width": display_width(before_lines[index]),
+                "text": before_lines[index],
+                "is_prompt_row": bool(
+                    re.match(r"^(?:›|█) repo ", before_lines[index])
+                ),
+            }
+            for index in range(first_cleared, prompt_row + 1)
+        ]
+        content_rows_erased = [
+            row for row in erased_rows
+            if not row["is_prompt_row"] and row["text"].strip()
+        ]
+        prompt_rows_erased = [
+            row for row in erased_rows if row["is_prompt_row"]
+        ]
+        steps_out.append({
+            "to_cols": step.get("cols"),
+            "chunk_bytes": len(chunk),
+            "rows_cleared": rows_cleared,
+            "catv": catv(chunk),
+            "prompt_row_before": prompt_row + 1,
+            "new_prompt_row_after": sc_after.row + 1,
+            "erased_rows": erased_rows,
+            "content_rows_erased": content_rows_erased,
+            "prompt_rows_erased": prompt_rows_erased,
+            "content_erased": bool(content_rows_erased),
+        })
+    return {"cols": cols, "rows": rows, "steps": steps_out}
+
+
 def resize_check(cap: dict, label: str) -> dict:
     meta = json.loads(Path(cap["meta"]).read_text())
     raw = Path(cap["raw"]).read_bytes()
@@ -1357,7 +1656,12 @@ def resize_check(cap: dict, label: str) -> dict:
             "chunk_bytes": len(chunk),
             "prompt_marker": bool(prompt_re.search(chunk)),
             "erase_code": (b"\x1b[K" in chunk or b"\x1b[2K" in chunk),
-            "catv": catv(chunk[:180]),
+            "catv": catv(chunk),
+            "bytes_literal": repr(chunk),
+            "hex": chunk.hex(),
+            "redrawn_rows": [
+                row for row in _redraw_rows(chunk) if row.strip()
+            ],
         })
     prompt_redrawn = bool(redraws) and all(item["prompt_marker"] for item in redraws)
     text = strip_ansi_bytes(raw).decode("utf-8", "replace").lower()
@@ -1377,9 +1681,19 @@ def resize_check(cap: dict, label: str) -> dict:
             f"({[item['chunk_bytes'] for item in redraws]} bytes); no panic text"
         )
     else:
+        brief = [
+            {
+                "cols": item["cols"],
+                "chunk_bytes": item["chunk_bytes"],
+                "prompt_marker": item["prompt_marker"],
+                "erase_code": item["erase_code"],
+                "catv": item["catv"][:220],
+            }
+            for item in redraws
+        ]
         evidence = (
             f"exit={meta.get('exit_code')}; prompt_redrawn={prompt_redrawn}; "
-            f"redraws={redraws}; panic_hits={panic_hits}"
+            f"redraws={brief}; panic_hits={panic_hits}"
         )
     return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
 
@@ -1696,6 +2010,349 @@ def claims_checks(caps: dict, probe: dict) -> list[dict]:
     return claims
 
 
+def run_resize_probe(target: Path, workdir: Path, name: str, level: str,
+                     start_cols: int, rows: int, typed: str,
+                     resizes: list[int], target_commit: str = "") -> dict:
+    """Capture exact bytes after each resize while the prompt is open."""
+    base, repo, home = make_fixture(workdir, name)
+    r = PtyRun(target, base, repo, home, cols=start_cols, rows=rows, level=level).start()
+    t0 = time.time()
+    steps = []
+    ok0 = r.wait_prompt(0, timeout=20.0)
+    steps.append({"action": "wait_prompt_startup", "ok": ok0, "at_bytes": len(r.buf)})
+    if not ok0:
+        r.finish()
+        raise RuntimeError(f"resize probe {name} startup prompt failed")
+    if typed:
+        before = len(r.buf)
+        os.write(r.fd, typed.encode("utf-8"))
+        time.sleep(0.3)
+        r.drain(idle=0.25, timeout=2.0)
+        steps.append({"action": "type", "text": typed,
+                      "before_bytes": before, "after_bytes": len(r.buf),
+                      "out_bytes": len(r.buf) - before})
+    probes = []
+    current_cols = start_cols
+    repo_text = str(repo.resolve())
+    for new_cols in resizes:
+        before = len(r.buf)
+        r.resize(new_cols, rows)
+        time.sleep(0.3)
+        r.drain(idle=0.3, timeout=5.0)
+        after = len(r.buf)
+        chunk = bytes(r.buf[before:after])
+        verdict = prompt_redraw_verdict(chunk, new_cols, level, repo_text, typed)
+        probes.append({
+            "from_cols": current_cols,
+            "to_cols": new_cols,
+            "before_bytes": before,
+            "after_bytes": after,
+            "chunk_bytes": len(chunk),
+            "catv": catv(chunk),
+            "bytes_literal": repr(chunk),
+            "hex": chunk.hex(),
+            "redrawn_rows": verdict["rows"],
+            "widths": verdict["widths"],
+            "indents": verdict["indents"],
+            "split_tokens": verdict["split_tokens"],
+            "checks": verdict["checks"],
+            "correct": verdict["correct"],
+            "rows_cleared": chunk.count(b"\x1b[1A") + 1,
+        })
+        steps.append({
+            "action": "resize", "cols": new_cols, "rows": rows,
+            "before_bytes": before, "after_bytes": after,
+            "chunk_bytes": after - before,
+        })
+        current_cols = new_cols
+    if typed:
+        before = len(r.buf)
+        os.write(r.fd, b"\x7f" * len(typed.encode("utf-8")))
+        time.sleep(0.25)
+        r.drain(idle=0.2, timeout=2.0)
+        steps.append({"action": "backspace", "count": len(typed),
+                      "before_bytes": before, "after_bytes": len(r.buf)})
+    before = len(r.buf)
+    os.write(r.fd, b"/exit\r")
+    ok_exit = r.wait_exit(25.0)
+    steps.append({"action": "send", "text": "/exit", "wait": "exit",
+                  "ok": ok_exit, "before_bytes": before, "after_bytes": len(r.buf)})
+    exit_code = r.finish()
+    raw = bytes(r.buf)
+    meta = {
+        "kind": "pty-resize-probe",
+        "name": name,
+        "target_commit": target_commit,
+        "level": level,
+        "cols": start_cols,
+        "rows": rows,
+        "repo": repo_text,
+        "home": str(home),
+        "command": r.cmd,
+        "args": [],
+        "typed": typed,
+        "resizes": resizes,
+        "steps": steps,
+        "probes": probes,
+        "exit_code": exit_code,
+        "raw_bytes": len(raw),
+        "esc_count": raw.count(b"\x1b"),
+        "elapsed_seconds": round(time.time() - t0, 2),
+    }
+    cap = finish_capture(name, raw, meta, target_commit)
+    save_text(Path(cap["dir"]) / "probe.json", json.dumps(
+        {"probes": probes, "steps": steps, "exit_code": exit_code},
+        indent=2, ensure_ascii=False) + "\n")
+    cap["probes"] = probes
+    cap["meta_data"] = meta
+    return cap
+
+
+def run_tmux_resize_probe(target: Path, workdir: Path, name: str, level: str,
+                          start_cols: int, rows: int, typed: str,
+                          resizes: list[int], pty_probes: list[dict],
+                          cap_dir: Path, session: str,
+                          socket_name: str = "naroth-r85-probe-24405f95") -> dict:
+    """Check the prompt and history in tmux, a terminal that reflows rows."""
+    if not shutil.which("tmux"):
+        return {"available": False, "reason": "tmux not found"}
+    base, repo, home = make_fixture(workdir, name)
+    repo_text = str(repo.resolve())
+    tmux_prefix = [shutil.which("tmux") or "tmux", "-L", socket_name]
+
+    def tm(*args, check: bool = True):
+        proc = subprocess.run(
+            tmux_prefix + list(args), stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True,
+        )
+        if check and proc.returncode != 0:
+            raise RuntimeError(f"tmux {args}: rc={proc.returncode} {proc.stderr.strip()}")
+        return proc
+
+    def capture_lines() -> list[str] | None:
+        proc = tm("capture-pane", "-t", session, "-p", "-S", "-", check=False)
+        if proc.returncode != 0:
+            return None
+        return proc.stdout.splitlines()
+
+    result: dict = {
+        "available": True,
+        "tool": "tmux",
+        "version": tm("-V", check=False).stdout.strip(),
+        "reflows_rows_on_resize": True,
+    }
+    tm("kill-session", "-t", session, check=False)
+    command = (
+        f"cd '{repo}' && HOME='{home}' TERM=xterm-256color "
+        f"'{target / 'bin' / 'naroth'}' chat --level {level}"
+    )
+    proc = tm("new-session", "-d", "-s", session, "-x", str(start_cols),
+              "-y", str(rows), command, check=False)
+    if proc.returncode != 0:
+        tm("kill-server", check=False)
+        return {"available": False, "reason": proc.stderr.strip() or "new-session failed"}
+    try:
+        prompt_start_re = re.compile(r"^(?:›|█) repo ")
+        promptish_re = re.compile(
+            r"(?:(?:›|█) repo |OMNIVARETH \[(?:Smart|MAX)\] >|│ (?:Smart|MAX) >)"
+        )
+
+        def is_prompt_line(line: str) -> bool:
+            return bool(re.match(r"^(?:›|█) repo .* > ?$", line.rstrip()))
+
+        deadline = time.time() + 20.0
+        before_lines: list[str] = []
+        while time.time() < deadline:
+            lines = capture_lines()
+            if lines is not None:
+                before_lines = lines
+                nonempty = [line for line in lines if line.strip()]
+                if any(is_prompt_line(line) for line in nonempty[-2:]):
+                    break
+            time.sleep(0.2)
+        tm("set-option", "-w", "-t", session, "window-size", "manual", check=False)
+        time.sleep(0.2)
+        if typed:
+            tm("send-keys", "-t", session, "-l", typed)
+            time.sleep(0.5)
+            typed_deadline = time.time() + 5.0
+            while time.time() < typed_deadline:
+                lines = capture_lines() or []
+                nonempty = [line for line in lines if line.strip()]
+                if nonempty and nonempty[-1].rstrip().endswith(typed):
+                    break
+                time.sleep(0.1)
+        baseline = capture_lines() or before_lines
+        base_prompt_rows = [line.rstrip() for line in baseline if prompt_start_re.match(line)]
+        old_prompt_text = "".join(base_prompt_rows)
+        snapshots = {"before": baseline}
+        steps = []
+        baseline_content_lines = [
+            line.rstrip() for line in baseline
+            if line.strip() and not prompt_start_re.match(line.rstrip())
+        ]
+        baseline_content_set = set(baseline_content_lines)
+        prompt_sources = [old_prompt_text]
+        for probe in pty_probes:
+            prompt_sources.extend(row.rstrip() for row in probe.get("redrawn_rows", []))
+        for new_cols, pty_probe in zip(resizes, pty_probes):
+            resize_proc = tm("resize-window", "-t", session, "-x", str(new_cols),
+                             "-y", str(rows), check=False)
+            time.sleep(0.7)
+            after_lines = capture_lines() or []
+            snapshots[f"after_{new_cols}"] = after_lines
+            expected_rows = [row.rstrip() for row in pty_probe.get("redrawn_rows", [])]
+            expected_set = set(expected_rows)
+            new_line_index = None
+            if expected_rows:
+                for index in range(0, len(after_lines) - len(expected_rows) + 1):
+                    window = [line.rstrip() for line in after_lines[index:index + len(expected_rows)]]
+                    if window == expected_rows:
+                        new_line_index = index
+            stale_rows = []
+            index = 0
+            while index < len(after_lines):
+                text = after_lines[index].rstrip()
+                is_old_prompt_start = (
+                    bool(text.strip())
+                    and text not in expected_set
+                    and prompt_start_re.match(text)
+                    and bool(old_prompt_text)
+                    and len(text) >= 12
+                    and (old_prompt_text.startswith(text) or text in old_prompt_text)
+                )
+                if not is_old_prompt_start:
+                    index += 1
+                    continue
+                stale_indices_local = [index]
+                cursor = index + 1
+                while cursor < len(after_lines):
+                    next_text = after_lines[cursor].rstrip()
+                    if (
+                        not next_text.strip()
+                        or next_text in expected_set
+                        or len(next_text) < 12
+                        or not old_prompt_text
+                        or next_text not in old_prompt_text
+                    ):
+                        break
+                    stale_indices_local.append(cursor)
+                    cursor += 1
+                for stale_index in stale_indices_local:
+                    stale_text = after_lines[stale_index].rstrip()
+                    stale_rows.append({
+                        "line": stale_index + 1,
+                        "width": display_width(stale_text),
+                        "text": stale_text,
+                    })
+                index = cursor
+            # Any other prompt-like row or prompt-text fragment is also stale.
+            # Rows of wrapped baseline content (for example the status box rows
+            # that hold the repo path) share text with the old prompt; they are
+            # not stale prompt rows.
+            reflowed_baseline: set[str] = set()
+            for line in baseline_content_lines:
+                if not line:
+                    continue
+                for start in range(0, len(line), new_cols):
+                    reflowed_baseline.add(line[start:start + new_cols].rstrip())
+            flagged_lines = {item["line"] for item in stale_rows}
+            for index, line in enumerate(after_lines):
+                text = line.rstrip()
+                stripped = text.strip()
+                if not stripped or text in expected_set:
+                    continue
+                if text in baseline_content_set or text in reflowed_baseline:
+                    continue
+                if index + 1 in flagged_lines:
+                    continue
+                is_fragment = bool(promptish_re.search(text)) or (
+                    len(stripped) >= 8
+                    and any(stripped in source for source in prompt_sources if source)
+                )
+                if is_fragment:
+                    stale_rows.append({
+                        "line": index + 1,
+                        "width": display_width(text),
+                        "text": text,
+                    })
+            stale_rows.sort(key=lambda item: item["line"])
+            stale_indices = {item["line"] - 1 for item in stale_rows}
+            prompt_rows_on_screen = [
+                {
+                    "line": index + 1,
+                    "width": display_width(line.rstrip()),
+                    "text": line.rstrip(),
+                }
+                for index, line in enumerate(after_lines)
+                if line.rstrip() and promptish_re.search(line.rstrip())
+            ]
+
+            def norm(lines: list[str]) -> str:
+                return re.sub(r"\s+", "", "".join(lines))
+
+            base_content = [
+                line for line in baseline
+                if not prompt_start_re.match(line)
+            ]
+            after_content = [
+                line for index, line in enumerate(after_lines)
+                if index not in stale_indices and line.rstrip() not in expected_set
+            ]
+            prior_preserved = norm(base_content) == norm(after_content)
+            new_row_info = []
+            if new_line_index is not None:
+                for offset in range(len(expected_rows)):
+                    line = after_lines[new_line_index + offset]
+                    new_row_info.append({
+                        "line": new_line_index + offset + 1,
+                        "width": display_width(line.rstrip()),
+                        "text": line.rstrip(),
+                    })
+            steps.append({
+                "from_cols": steps[-1]["to_cols"] if steps else start_cols,
+                "to_cols": new_cols,
+                "resize_ok": resize_proc.returncode == 0,
+                "resize_error": resize_proc.stderr.strip(),
+                "new_prompt_rows": new_row_info,
+                "new_prompt_found": new_line_index is not None,
+                "prompt_rows_on_screen": prompt_rows_on_screen,
+                "old_prompt_row_fully_gone": (
+                    not stale_rows
+                    and new_line_index is not None
+                    and len(prompt_rows_on_screen) == len(expected_rows)
+                ),
+                "stale_old_prompt_rows": stale_rows,
+                "old_prompt_left_behind": bool(stale_rows),
+                "prior_content_preserved": prior_preserved,
+                "captured_lines": len(after_lines),
+                "tail_lines": [
+                    {"line": i + 1, "width": display_width(after_lines[i].rstrip()),
+                     "text": after_lines[i].rstrip()}
+                    for i in range(max(0, len(after_lines) - 8), len(after_lines))
+                    if after_lines[i].strip()
+                ],
+            })
+        if typed:
+            tm("send-keys", "-t", session, *(["BSpace"] * len(typed)), check=False)
+            time.sleep(0.3)
+        tm("send-keys", "-t", session, "-l", "/exit", check=False)
+        tm("send-keys", "-t", session, "Enter", check=False)
+        time.sleep(0.8)
+        still_alive = tm("has-session", "-t", session, check=False).returncode == 0
+        result.update({
+            "steps": steps,
+            "exit_detected": not still_alive,
+            "snapshots": snapshots,
+        })
+        save_text(cap_dir / "tmux-probe.json",
+                  json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+        return result
+    finally:
+        tm("kill-session", "-t", session, check=False)
+        tm("kill-server", check=False)
+
+
 def ensure_target(target: Path, workdir: Path, commit: str) -> None:
     if (target / "bin" / "naroth").exists():
         return
@@ -1796,6 +2453,41 @@ def main() -> int:
         target_commit=full_commit,
     )
     print("captured input probe", flush=True)
+    resize_probe_specs = [
+        ("rs-smart-80-40-120", "Smart", 80, "make it better", [40, 120]),
+        ("rs-max-80-40-120", "MAX", 80, "make it better", [40, 120]),
+        ("rs-smart-120-40", "Smart", 120, "make it better", [40]),
+        ("rs-max-120-40", "MAX", 120, "make it better", [40]),
+        ("rs-smart-notext-80-40", "Smart", 80, "", [40]),
+        ("rs-max-notext-80-40", "MAX", 80, "", [40]),
+    ]
+    resize_probes: list[dict] = []
+    for probe_index, (probe_name, probe_level, probe_start, probe_typed, probe_resizes) in enumerate(resize_probe_specs):
+        probe_cap = run_resize_probe(
+            target, workdir, probe_name, probe_level, probe_start, 24,
+            probe_typed, probe_resizes, target_commit=full_commit,
+        )
+        print("captured resize probe", probe_name, flush=True)
+        probe_nonreflow = nonreflow_probe_check(probe_cap)
+        tmux_result = run_tmux_resize_probe(
+            target, workdir, probe_name, probe_level, probe_start, 24,
+            probe_typed, probe_resizes, probe_cap["probes"],
+            Path(probe_cap["dir"]), session=f"p{probe_index}",
+            socket_name="naroth-r85-probe-24405f95",
+        )
+        print("tmux resize probe", probe_name, flush=True)
+        resize_probes.append({
+            "name": probe_name,
+            "level": probe_level,
+            "start_cols": probe_start,
+            "rows": 24,
+            "typed": probe_typed,
+            "resizes": probe_resizes,
+            "exit_code": probe_cap["meta_data"]["exit_code"],
+            "probes": probe_cap["probes"],
+            "nonreflow": probe_nonreflow,
+            "tmux": tmux_result,
+        })
 
     rows: list[dict] = []
 
@@ -1845,11 +2537,12 @@ def main() -> int:
     res["capture"] = "task80"
     add("2.2", "2. Spinner at 80", "Spinner fragment in scrollback (task80)", "80",
         "no spinner fragment in scrollback", res)
-    res = spinner_check(caps["long200-80"], check_glue=True, check_scrollback=True,
-                        label="Spinner at 80 long task (long200-80)")
+    res = long_task_spinner_check(caps["long200-80"])
     res["capture"] = "long200-80"
-    add("2.3", "2. Spinner at 80", "Long task at 80: no glue and no scrollback fragment (long200-80)", "80",
-        "no spinner text and other output on one row; no spinner fragment in scrollback", res)
+    add("2.3", "2. Spinner at 80", "Long task at 80: glue and scrollback fragment (long200-80)", "80",
+        "glue: no spinner frame glyph next to other text on one row; "
+        "scrollback: no partial spinner frame or spinner glyph fragment in scrollback; "
+        "complete plain 'naroth:' lines allowed", res)
 
     # 3. MAX startup, 3 rows.
     for row_id, name, cols, rows_n, cap_name in (
@@ -1923,6 +2616,7 @@ def main() -> int:
         "claims": claims,
         "claims_passed": sum(1 for claim in claims if claim["passed"]),
         "claims_total": len(claims),
+        "resize_probes": resize_probes,
     }
     save_text(HERE / "results.json", json.dumps(results, indent=2, ensure_ascii=False) + "\n")
 
@@ -1936,7 +2630,9 @@ def main() -> int:
     lines.append("- Re-run: `python3 collaboration/laptop-coding-cli-terminal-check/run_checks.py "
                  f"--commit {full_commit}`")
     lines.append("- Prompt widths 120 and 200 share row 1.4 to keep the required total of 18 rows; all five widths are checked.")
-    lines.append("- Round 83 wraps typed TTY input on word boundaries; rows 1.1-1.3 test rendered rows, and two-space continuation rows are recognized from the final screen. Pass rules are unchanged.")
+    lines.append("- Round 85 changes the prompt resize clear path. Rows 1.1-1.3 keep the round 83 rendered-row checks with two-space continuation rows recognized from the final screen; rows 1-8 use the same 18 pass rules as before, with the clarified row 2.3 rule (split-word rule only: complete plain `naroth:` lines are not spinner fragments).")
+    lines.append("- Row 2.3 is split into two part verdicts: Glue (a spinner frame glyph next to other text on the same row) and Scrollback fragment (a partial spinner frame or spinner glyph fragment left in scrollback). Complete plain lines that start at column 0 with `naroth:` and end with a newline are allowed in scrollback and are not fragments.")
+    lines.append("- Row 8.1 keeps its pass rule (exit 0; prompt redrawn; no panic text). Extra resize probes record the exact bytes after each resize at Smart and MAX, and check the screen and history in tmux, a terminal that reflows wrapped rows on shrink.")
     lines.append("- On boxed reply rows, trailing spaces are the run of 0x20 bytes between the last text byte and the closing border; literal end-of-line trailing spaces are also checked (max 0).")
     lines.append("- For /help indent, a wrapped description must keep at least the 2-space indent of its command entry; a flush-left continuation fails.")
     lines.append("- MAX history means scrollback plus final screen rows from the PTY screen emulator; a static banner is measured as one frame, and animated frames are measured from the raw animation bytes.")
@@ -1951,6 +2647,266 @@ def main() -> int:
             f"| {row['id']} | {row['name']} | {row['width']} | {row['check']} | "
             f"**{row['status']}** | {ev} |"
         )
+    lines.append("")
+
+    row23 = next(row for row in rows if row["id"] == "2.3")
+    pv = row23["detail"].get("part_verdicts", {})
+    glue = pv.get("glue", {})
+    frag = pv.get("scrollback_fragment", {})
+    lines.append("## Row 2.3 part verdicts (long200-80)")
+    lines.append("")
+    lines.append("| Part | Result | Evidence |")
+    lines.append("|---|---|---|")
+    lines.append(
+        f"| Glue | **{'PASS' if glue.get('passed') else 'FAIL'}** | "
+        f"{str(glue.get('evidence', '')).replace('|', '\\|')} |"
+    )
+    lines.append(
+        f"| Scrollback fragment | **{'PASS' if frag.get('passed') else 'FAIL'}** | "
+        f"{str(frag.get('evidence', '')).replace('|', '\\|')} |"
+    )
+    lines.append("")
+    lines.append("Rule: Glue fails when a spinner frame glyph is next to other text on the same row. Scrollback fragment fails when a partial spinner frame or a spinner glyph fragment is left in scrollback. A complete plain line that starts at column 0 with `naroth:` and ends with a newline is allowed and is not a fragment.")
+    lines.append("")
+    allowed = row23["detail"].get("allowed_plain_lines", [])
+    if allowed:
+        lines.append(f"Complete plain `naroth:` lines in scrollback (allowed, not fragments): {len(allowed)}")
+        lines.append("")
+        lines.append("Line numbers are 0-based positions in history+screen rows; scrollback starts at line 0.")
+        lines.append("")
+        lines.append("```text")
+        for item in allowed:
+            lines.append(f"line {item['line']} (width {item['width']}): {item['text']!r}")
+        lines.append("```")
+        lines.append("")
+    frag_rows = frag.get("fragments", [])
+    if frag_rows:
+        lines.append(f"Scrollback fragments found: {len(frag_rows)}")
+        lines.append("")
+        lines.append("```text")
+        for item in frag_rows:
+            lines.append(
+                f"line {item['line']} (width {item['width']}): {item['text']!r} "
+                f"[{', '.join(item.get('reasons', []))}]"
+            )
+        lines.append("```")
+        lines.append("")
+    glue_rows = glue.get("rows", [])
+    if glue_rows:
+        lines.append(f"Glue rows found: {len(glue_rows)}")
+        lines.append("")
+        lines.append("```text")
+        for item in glue_rows:
+            lines.append(
+                f"line {item['line']} (width {item['width']}): {item['text']!r} "
+                f"[{', '.join(item.get('reasons', []))}]"
+            )
+        lines.append("```")
+        lines.append("")
+
+    row81 = next(row for row in rows if row["id"] == "8.1")
+    lines.append("## Row 8.1 close judgment: resize bytes and screen")
+    lines.append("")
+    lines.append(
+        f"Row 8.1 unchanged pass rule: `{row81['check']}` -> **{row81['status']}** "
+        f"({row81['evidence']})"
+    )
+    lines.append("")
+    lines.append("### Row 8.1 capture `resize-80-40-120` exact resize bytes")
+    lines.append("")
+    for item in row81["detail"].get("redraws", []):
+        lines.append(f"#### Resize to {item.get('cols')} cols ({item.get('chunk_bytes')} bytes)")
+        lines.append("")
+        lines.append("```text")
+        lines.append(
+            f"prompt_marker={item.get('prompt_marker')}; erase_code={item.get('erase_code')}; "
+            f"chunk_bytes={item.get('chunk_bytes')}"
+        )
+        for redrawn in item.get("redrawn_rows", []):
+            lines.append(f"redrawn row (width {display_width(redrawn)}): {redrawn!r}")
+        lines.append(f"cat -v: {item.get('catv', '')}")
+        lines.append(f"bytes:  {item.get('bytes_literal', '')}")
+        lines.append(f"hex:    {item.get('hex', '')}")
+        lines.append("```")
+        lines.append("")
+    lines.append("### Close judgment: old prompt row fully gone (round 85)")
+    lines.append("")
+    case_specs = (
+        ("Smart", "make it better", "rs-smart-80-40-120"),
+        ("MAX", "make it better", "rs-max-80-40-120"),
+        ("Smart", "make it better", "rs-smart-120-40"),
+        ("MAX", "make it better", "rs-max-120-40"),
+        ("Smart", "", "rs-smart-notext-80-40"),
+        ("MAX", "", "rs-max-notext-80-40"),
+    )
+    lines.append("| Level | Typed at prompt | Resize | PTY bytes and rows cleared | tmux old prompt row fully gone | tmux screen rows counted | non-reflow PTY: content rows erased above prompt |")
+    lines.append("|---|---|---|---|---|---|---|")
+    case_details = []
+    for case_level, case_typed, case_name in case_specs:
+        probe = next((item for item in resize_probes if item["name"] == case_name), None)
+        if probe is None:
+            lines.append(f"| {case_level} | {case_typed or 'no'} | missing | MISSING | MISSING | MISSING | MISSING |")
+            continue
+        pty_step = probe["probes"][0]
+        tmux_step = (probe.get("tmux", {}).get("steps") or [{}])[0]
+        nonreflow_step = (probe.get("nonreflow", {}).get("steps") or [{}])[0]
+        old_gone = bool(tmux_step.get("old_prompt_row_fully_gone"))
+        prompt_rows = tmux_step.get("prompt_rows_on_screen", [])
+        new_rows = tmux_step.get("new_prompt_rows", [])
+        stale_rows = tmux_step.get("stale_old_prompt_rows", [])
+        content_erased = nonreflow_step.get("content_rows_erased", [])
+        erased_label = (
+            "; ".join(
+                f"line {row['line']}: `{row['text']}`" for row in content_erased
+            ) if content_erased else "0"
+        )
+        lines.append(
+            f"| {case_level} | {('yes: `' + case_typed + '`') if case_typed else 'no'} | "
+            f"{pty_step['from_cols']} -> {pty_step['to_cols']} | "
+            f"{pty_step['chunk_bytes']} B; clears {pty_step.get('rows_cleared')} row(s); "
+            f"redraw `{pty_step['redrawn_rows']!r}` | "
+            f"**{'YES' if old_gone else 'NO'}** | "
+            f"{tmux_step.get('captured_lines', 0)} lines; prompt-like rows={len(prompt_rows)} "
+            f"(expected {len(new_rows)}); new prompt line(s) {[row['line'] for row in new_rows]}; "
+            f"stale rows={len(stale_rows)} | "
+            f"{len(content_erased)} ({erased_label}) |"
+        )
+        case_details.append((case_level, case_typed, case_name, probe, pty_step, tmux_step))
+    lines.append("")
+    lines.append("In tmux (a terminal that reflows wrapped rows on shrink), `old prompt row fully gone` means: no stale prompt-like row or prompt-text fragment remains outside the expected new prompt rows, the new prompt rows are found, and the number of prompt-like rows on screen equals the number of expected new prompt rows.")
+    lines.append("")
+    for case_level, case_typed, case_name, probe, pty_step, tmux_step in case_details:
+        typed_label = f"typed {case_typed!r}" if case_typed else "untyped"
+        lines.append(
+            f"#### {case_level}, {typed_label}, {pty_step['from_cols']} -> {pty_step['to_cols']} "
+            f"({probe['name']})"
+        )
+        lines.append("")
+        lines.append("```text")
+        lines.append(f"cat -v: {pty_step['catv']}")
+        lines.append(f"bytes:  {pty_step['bytes_literal']}")
+        for row in tmux_step.get("new_prompt_rows", []):
+            lines.append(
+                f"tmux new prompt row line {row['line']} (width {row['width']}): {row['text']!r}"
+            )
+        for row in tmux_step.get("stale_old_prompt_rows", []):
+            lines.append(
+                f"tmux STALE row line {row['line']} (width {row['width']}): {row['text']!r}"
+            )
+        nonreflow_step = (probe.get("nonreflow", {}).get("steps") or [{}])[0]
+        content_erased = nonreflow_step.get("content_rows_erased", [])
+        lines.append(
+            f"non-reflow PTY screen (xterm-like): clears {nonreflow_step.get('rows_cleared')} row(s); "
+            f"old prompt row line {nonreflow_step.get('prompt_row_before')} cleared; "
+            f"new prompt drawn at line {nonreflow_step.get('new_prompt_row_after')}; "
+            f"content rows erased above prompt={len(content_erased)}"
+        )
+        for row in content_erased:
+            lines.append(
+                f"  content row erased line {row['line']} (width {row['width']}): {row['text']!r}"
+            )
+        lines.append("```")
+        lines.append("")
+
+    lines.append("### Extra resize probes")
+    lines.append("")
+    lines.append("Each probe reports the exact PTY bytes after each resize and the tmux screen/history after the same resize. In tmux line numbers are 1-based positions in `capture-pane -S -` output (history plus screen).")
+    lines.append("")
+    for probe in resize_probes:
+        resizes_text = " -> ".join(str(cols) for cols in [probe["start_cols"]] + list(probe["resizes"]))
+        lines.append(
+            f"### {probe['level']}, typed {probe['typed']!r}, {resizes_text} cols "
+            f"(exit {probe['exit_code']})"
+        )
+        lines.append("")
+        for step in probe["probes"]:
+            lines.append(
+                f"#### PTY bytes {step['from_cols']} -> {step['to_cols']}: "
+                f"{step['chunk_bytes']} bytes, clears {step.get('rows_cleared')} row(s)"
+            )
+            lines.append("")
+            lines.append("```text")
+            lines.append(
+                f"redrawn rows: {step['redrawn_rows']!r}; widths: {step['widths']}; "
+                f"indents: {step['indents']}; correct={step['correct']}"
+            )
+            failed_checks = [name for name, ok in step.get("checks", {}).items() if not ok]
+            lines.append(f"failed checks: {failed_checks}")
+            lines.append(f"cat -v: {step['catv']}")
+            lines.append(f"bytes:  {step['bytes_literal']}")
+            lines.append(f"hex:    {step['hex']}")
+            lines.append("```")
+            lines.append("")
+        tmux_result = probe.get("tmux", {})
+        if tmux_result.get("available"):
+            lines.append(
+                f"{tmux_result.get('version', 'tmux')} screen/history "
+                "(terminal reflows wrapped rows on shrink):"
+            )
+            lines.append("")
+            for step in tmux_result.get("steps", []):
+                new_rows = step.get("new_prompt_rows", [])
+                new_desc = ", ".join(
+                    f"line {item['line']} (width {item['width']}): {item['text']!r}"
+                    for item in new_rows
+                ) or "NOT FOUND"
+                lines.append(
+                    f"- after {step['from_cols']} -> {step['to_cols']} ({step['to_cols']} cols): "
+                    f"redrawn row(s): {new_desc}; "
+                    f"old prompt row left behind: {'YES' if step.get('old_prompt_left_behind') else 'no'}; "
+                    f"prior content preserved: {step.get('prior_content_preserved')}"
+                )
+                for stale in step.get("stale_old_prompt_rows", []):
+                    lines.append(
+                        f"  - stale old prompt row line {stale['line']} "
+                        f"(width {stale['width']}): {stale['text']!r}"
+                    )
+            lines.append("")
+        else:
+            lines.append(f"tmux not available for this probe: {tmux_result.get('reason', 'unknown')}")
+            lines.append("")
+    lines.append("## New ways to break prompt redraw (not covered by 18 rows)")
+    lines.append("")
+    lines.append("### 1. Shrink on a terminal that does not reflow rows, with typed text at the prompt")
+    lines.append("")
+    lines.append("Exact test steps:")
+    lines.append("")
+    lines.append("1. Start the CLI chat at 80x24 (or 120x24) in a terminal that keeps old rows in place when the width changes, without reflowing them: xterm, or the kernel PTY screen used by this checker. Keep the prompt directly below the startup banner, or run `/help` so the last output row sits directly above the prompt.")
+    lines.append("2. Type text at the prompt, for example `make it better`. Do not press Enter.")
+    lines.append("3. Shrink the window to 40 columns (`SIGWINCH` with the new size).")
+    lines.append("4. Read the redraw bytes and count the cleared rows: `\\r\\x1b[2K` clears the prompt row, and each `\\x1b[1A\\r\\x1b[2K` moves up one row and clears it.")
+    lines.append("")
+    lines.append("Observed at `f40148b` with the non-reflow PTY screen (the old prompt stays one row at the new width because rows do not reflow):")
+    lines.append("")
+    lines.append("| Level | Typed | Resize | Bytes | Rows cleared | Old prompt row | Content rows erased above prompt |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for probe in resize_probes:
+        pty_step = probe["probes"][0]
+        nr = (probe.get("nonreflow", {}).get("steps") or [{}])[0]
+        content = nr.get("content_rows_erased", [])
+        desc = "; ".join(
+            f"line {row['line']} (width {row['width']}): `{row['text']}`"
+            for row in content
+        ) or "0"
+        lines.append(
+            f"| {probe['level']} | {('`' + probe['typed'] + '`') if probe['typed'] else 'no'} | "
+            f"{pty_step['from_cols']} -> {pty_step['to_cols']} | {pty_step['chunk_bytes']} B | "
+            f"{nr.get('rows_cleared')} | line {nr.get('prompt_row_before')} cleared, new prompt at line {nr.get('new_prompt_row_after')} | "
+            f"{len(content)} ({desc}) |"
+        )
+    lines.append("")
+    lines.append("Result: **FAIL at `f40148b` in non-reflowing terminals.** The extra clears erase 1 content row for typed 80 -> 40 (2 rows cleared for 1 old prompt row) and 2 content rows for typed 120 -> 40 (3 rows cleared for 1 old prompt row). Untyped 80 -> 40 clears 1 row and loses no content. In tmux, which reflows the old prompt row into 2 or 3 rows before the clear, the same bytes erase only old prompt rows (see the close judgment table above). Row 8.1 does not catch this because it shrinks at 80 before any typed text (the old prompt fits at 40, so one row is cleared) and the extra probes judged the tmux screen.")
+    lines.append("")
+    lines.append("### 2. Resize while a task is running (spinner and task output active)")
+    lines.append("")
+    lines.append("Exact test steps:")
+    lines.append("")
+    lines.append("1. Run `bin/naroth chat --level Smart --allow-tests` at 80x24 in tmux.")
+    lines.append("2. Enter `Fix add() so 2 + 3 = 5.` and press Enter.")
+    lines.append("3. While the spinner and task lines print, resize the window to 40 columns (`tmux resize-window -x 40 -y 24`), then wait for the task to finish and the prompt to return.")
+    lines.append("4. Resize to 120 columns and compare the task reply, the `› result` line, and the prompt rows; check for clipped or duplicated rows, lost output, or a stale prompt row.")
+    lines.append("")
+    lines.append("Expected: task output is not clipped or erased, the prompt redraws at the new width, and scrollback stays intact. Status: not run in this round; the round 85 note says a resize during a running task still does not clear task output.")
     lines.append("")
     lines.append("## CLI claims")
     lines.append("")
@@ -2010,7 +2966,47 @@ def main() -> int:
                 )
             lines.append("```")
             lines.append("")
-        elif row["id"] in ("2.1", "2.2", "2.3"):
+        elif row["id"] == "2.3":
+            part = detail.get("part_verdicts", {})
+            lines.append("Expected: Glue part: no spinner frame glyph next to other text on the same row. Scrollback fragment part: no partial spinner frame or spinner glyph fragment left in scrollback. Complete plain lines that start at column 0 with `naroth:` and end with a newline are allowed and are not fragments.")
+            lines.append("")
+            lines.append("```text")
+            for part_name in ("glue", "scrollback_fragment"):
+                item = part.get(part_name, {})
+                lines.append(
+                    f"{part_name}: {'PASS' if item.get('passed') else 'FAIL'} - "
+                    f"{item.get('evidence', '')}"
+                )
+            lines.append("```")
+            lines.append("")
+            items = part.get("scrollback_fragment", {}).get("allowed_plain_lines", [])
+            if items:
+                lines.append("Allowed complete plain `naroth:` lines in scrollback (0-based line numbers):")
+                lines.append("")
+                lines.append("```text")
+                for item in items:
+                    lines.append(f"line {item['line']} (width {item['width']}): {item['text']!r}")
+                lines.append("```")
+                lines.append("")
+            frags = part.get("scrollback_fragment", {}).get("fragments", [])
+            if frags:
+                lines.append("Scrollback fragments:")
+                lines.append("")
+                lines.append("```text")
+                for item in frags:
+                    lines.append(f"line {item['line']} (width {item['width']}): {item['text']!r}")
+                lines.append("```")
+                lines.append("")
+            glue_items = part.get("glue", {}).get("rows", [])
+            if glue_items:
+                lines.append("Glue rows:")
+                lines.append("")
+                lines.append("```text")
+                for item in glue_items:
+                    lines.append(f"line {item['line']} (width {item['width']}): {item['text']!r}")
+                lines.append("```")
+                lines.append("")
+        elif row["id"] in ("2.1", "2.2"):
             lines.append("Expected: no spinner text with other output on one row; no spinner label rows left in scrollback.")
             lines.append("")
             if detail.get("check_glue"):
@@ -2123,6 +3119,15 @@ def main() -> int:
             ev = row["evidence"].replace("\n", " ")
             lines.append(f"- **{row['id']}** {row['name']} ({row['width']}): {ev}")
     lines.append("")
+    lines.append("## What was not verified")
+    lines.append("")
+    lines.append("- Only levels Smart and MAX were run for prompt, task, help, and resize probes; Simple, Super, and Ultra were not run.")
+    lines.append("- Real terminal behavior was checked with tmux (which reflows wrapped rows on shrink) and with the byte-level PTY screen emulator (no reflow). No real xterm, GNOME Terminal, kitty, Alacritty, or other terminal window was run. The non-reflow finding uses the screen emulator's xterm-style no-reflow behavior and the exact bytes sent to the PTY.")
+    lines.append("- The saved resize probes use typed text `make it better`; typed text long enough to wrap at 40 columns was not saved as a full tmux probe.")
+    lines.append("- Each resize probe was run once. Rapid repeated resizes, resizes while a task is running (new way 2), and resizes while a panel is printing were not tested.")
+    lines.append("- Product unit tests were not run, and no product code was edited.")
+    lines.append("- tmux exit is detected by the session closing; exact exit codes come from the PTY probes.")
+    lines.append("")
     save_text(HERE / "report.md", "\n".join(lines))
 
     print(f"rows={len(rows)} pass={pass_count} fail={fail_count}")
@@ -2131,6 +3136,20 @@ def main() -> int:
     print(f"claims={sum(1 for c in claims if c['passed'])}/{len(claims)}")
     for claim in claims:
         print(f"claim {claim['id']} {'PASS' if claim['passed'] else 'FAIL'}: {claim['evidence']}")
+    for probe in resize_probes:
+        parts = []
+        for step in probe["probes"]:
+            parts.append(f"{step['from_cols']}->{step['to_cols']}: {step['chunk_bytes']}B correct={step['correct']}")
+        tmux_steps = probe.get("tmux", {}).get("steps", [])
+        stale = any(step.get("old_prompt_left_behind") for step in tmux_steps)
+        preserved = all(step.get("prior_content_preserved") for step in tmux_steps)
+        nr = (probe.get("nonreflow", {}).get("steps") or [{}])[0]
+        print(
+            f"resize-probe {probe['name']} ({probe['level']}, typed={probe['typed']!r}, exit={probe['exit_code']}): "
+            + "; ".join(parts)
+            + f"; tmux old_prompt_left_behind={stale}; prior_content_preserved={preserved}"
+            + f"; nonreflow_content_rows_erased={len(nr.get('content_rows_erased', []))}"
+        )
     return 0
 
 

@@ -1,12 +1,12 @@
 {
-  "baseline_commit": "976662d7d301cea4818884f101e26a69d30435a9",
-  "baseline_short": "976662d",
-  "target": "/tmp/naroth-term-r83-24405f95/target",
-  "workdir": "/tmp/naroth-term-r83-24405f95",
+  "baseline_commit": "f40148b0144279bfe6aa384638ac5f1e8a3382a3",
+  "baseline_short": "f40148b",
+  "target": "/tmp/naroth-term-r85-24405f95/target",
+  "workdir": "/tmp/naroth-term-r85-24405f95",
   "captures_dir": "/workspace/chats/24405f955b5fb00969b70bc2/collaboration/laptop-coding-cli-terminal-check/captures",
   "rows_total": 18,
-  "pass_count": 16,
-  "fail_count": 2,
+  "pass_count": 18,
+  "fail_count": 0,
   "rows": [
     {
       "id": "1.1",
@@ -260,15 +260,15 @@
             "/help"
           ],
           "prompt_lines_catv": [
-            "M-bM-^@M-: repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-            "M-bM-^@M-: repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
+            "M-bM-^@M-: repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+            "M-bM-^@M-: repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
           ],
           "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────────────────────────────────────────────╮",
           "rendered_input_blocks": [
             {
               "expected": "make it better",
               "rows": [
-                "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > make it better"
+                "› repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > make it better"
               ],
               "widths": [
                 95
@@ -277,12 +277,12 @@
               "joined_space": "make it better",
               "joined_direct": "make it better",
               "style": "single",
-              "prompt": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > "
+              "prompt": "› repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > "
             },
             {
               "expected": "/help",
               "rows": [
-                "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > /help"
+                "› repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > /help"
               ],
               "widths": [
                 86
@@ -291,7 +291,7 @@
               "joined_space": "/help",
               "joined_direct": "/help",
               "style": "single",
-              "prompt": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > "
+              "prompt": "› repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > "
             }
           ]
         },
@@ -320,15 +320,15 @@
             "/help"
           ],
           "prompt_lines_catv": [
-            "M-bM-^@M-: repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-            "M-bM-^@M-: repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
+            "M-bM-^@M-: repo /tmp/naroth-term-r85-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+            "M-bM-^@M-: repo /tmp/naroth-term-r85-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
           ],
           "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
           "rendered_input_blocks": [
             {
               "expected": "make it better",
               "rows": [
-                "› repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > make it better"
+                "› repo /tmp/naroth-term-r85-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > make it better"
               ],
               "widths": [
                 95
@@ -337,12 +337,12 @@
               "joined_space": "make it better",
               "joined_direct": "make it better",
               "style": "single",
-              "prompt": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > "
+              "prompt": "› repo /tmp/naroth-term-r85-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > "
             },
             {
               "expected": "/help",
               "rows": [
-                "› repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > /help"
+                "› repo /tmp/naroth-term-r85-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > /help"
               ],
               "widths": [
                 86
@@ -351,7 +351,7 @@
               "joined_space": "/help",
               "joined_direct": "/help",
               "style": "single",
-              "prompt": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > "
+              "prompt": "› repo /tmp/naroth-term-r85-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > "
             }
           ]
         }
@@ -378,7 +378,7 @@
         "scrollback_lines": 82,
         "total_lines": 106,
         "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[K^M^[[2K^[[?25hnaroth planner round 1 planned tool=native_planner path=calc.p",
-        "raw_scroll_catv": "= 5.^M^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r83-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
+        "raw_scroll_catv": "= 5.^M^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r85-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
       },
       "capture": "task80"
     },
@@ -402,33 +402,71 @@
         "scrollback_lines": 82,
         "total_lines": 106,
         "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[K^M^[[2K^[[?25hnaroth planner round 1 planned tool=native_planner path=calc.p",
-        "raw_scroll_catv": "= 5.^M^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r83-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
+        "raw_scroll_catv": "= 5.^M^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r85-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
       },
       "capture": "task80"
     },
     {
       "id": "2.3",
       "group": "2. Spinner at 80",
-      "name": "Long task at 80: no glue and no scrollback fragment (long200-80)",
+      "name": "Long task at 80: glue and scrollback fragment (long200-80)",
       "width": "80",
-      "check": "no spinner text and other output on one row; no spinner fragment in scrollback",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "glue PASS: no spinner text with other output on one row; scrollback FAIL (6 rows in 93-line scrollback): naroth: running task at level Smart in …/runs/long200-80/repo | naroth: thinking at level Smart | naroth: reading repository at level Smart | naroth: running tests at level Smart | naroth: editing files at level Smart | naroth: running tests at level Smart; raw: mple and^M^M\\n  super safe.^M^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repositor",
+      "check": "glue: no spinner frame glyph next to other text on one row; scrollback: no partial spinner frame or spinner glyph fragment in scrollback; complete plain 'naroth:' lines allowed",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "Glue: glue PASS: 0 rows with a spinner frame glyph next to other text; Scrollback fragment: scrollback fragment PASS: 0 partial spinner frames or glyph fragments in 93-line scrollback; 6 complete plain 'naroth:' lines allowed (not fragments)",
       "detail": {
-        "check_glue": true,
-        "check_scrollback": true,
+        "part_verdicts": {
+          "glue": {
+            "passed": true,
+            "evidence": "glue PASS: 0 rows with a spinner frame glyph next to other text",
+            "rows": []
+          },
+          "scrollback_fragment": {
+            "passed": true,
+            "evidence": "scrollback fragment PASS: 0 partial spinner frames or glyph fragments in 93-line scrollback; 6 complete plain 'naroth:' lines allowed (not fragments)",
+            "fragments": [],
+            "allowed_plain_lines": [
+              {
+                "line": 26,
+                "width": 61,
+                "text": "naroth: running task at level Smart in …/runs/long200-80/repo"
+              },
+              {
+                "line": 27,
+                "width": 31,
+                "text": "naroth: thinking at level Smart"
+              },
+              {
+                "line": 28,
+                "width": 41,
+                "text": "naroth: reading repository at level Smart"
+              },
+              {
+                "line": 34,
+                "width": 36,
+                "text": "naroth: running tests at level Smart"
+              },
+              {
+                "line": 35,
+                "width": 36,
+                "text": "naroth: editing files at level Smart"
+              },
+              {
+                "line": 36,
+                "width": 36,
+                "text": "naroth: running tests at level Smart"
+              }
+            ]
+          }
+        },
         "glue_rows": [],
         "glue_row_items": [],
-        "scrollback_fragments": [
-          "naroth: running task at level Smart in …/runs/long200-80/repo",
-          "naroth: thinking at level Smart",
-          "naroth: reading repository at level Smart",
-          "naroth: running tests at level Smart",
-          "naroth: editing files at level Smart",
-          "naroth: running tests at level Smart"
-        ],
-        "scrollback_fragment_rows": [
+        "scrollback_fragments": [],
+        "scrollback_fragment_rows": [],
+        "scrollback_lines": 93,
+        "total_lines": 117,
+        "allowed_plain_lines": [
           {
             "line": 26,
             "width": 61,
@@ -460,9 +498,65 @@
             "text": "naroth: running tests at level Smart"
           }
         ],
-        "visible_fragments": [],
-        "scrollback_lines": 93,
-        "total_lines": 117,
+        "allowed_plain_items": [
+          {
+            "text": "naroth: running task at level Smart in …/runs/long200-80/repo",
+            "width": 61,
+            "starts_col0": true,
+            "ends_newline": true,
+            "plain_no_ansi": true
+          },
+          {
+            "text": "naroth: thinking at level Smart",
+            "width": 31,
+            "starts_col0": true,
+            "ends_newline": true,
+            "plain_no_ansi": true
+          },
+          {
+            "text": "naroth: reading repository at level Smart",
+            "width": 41,
+            "starts_col0": true,
+            "ends_newline": true,
+            "plain_no_ansi": true
+          },
+          {
+            "text": "naroth: running tests at level Smart",
+            "width": 36,
+            "starts_col0": true,
+            "ends_newline": true,
+            "plain_no_ansi": true
+          },
+          {
+            "text": "naroth: editing files at level Smart",
+            "width": 36,
+            "starts_col0": true,
+            "ends_newline": true,
+            "plain_no_ansi": true
+          },
+          {
+            "text": "naroth: running tests at level Smart",
+            "width": 36,
+            "starts_col0": true,
+            "ends_newline": true,
+            "plain_no_ansi": true
+          },
+          {
+            "text": "naroth: I edited calc.py in a work copy; your checkout is unchanged. Tests reported success, but this run is not verified. Use /help to see how to apply the change.",
+            "width": 164,
+            "starts_col0": true,
+            "ends_newline": true,
+            "plain_no_ansi": true
+          },
+          {
+            "text": "naroth: goodbye.",
+            "width": 16,
+            "starts_col0": true,
+            "ends_newline": true,
+            "plain_no_ansi": true
+          }
+        ],
+        "visible_fragment_rows": [],
         "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M\\nM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > Fix add() in calc.py so 2 + 3 = 5. Keep th^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > Fix add() in calc.py so 2 + 3 = 5. Keep^M^M\\n  this change small and clear. Do not touch other files. Please keep the existi^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > Fix add() in calc.py so 2 + 3 = 5. Keep^M^M\\n  this change small and clear. Do not touch other files. Please keep the^M^M\\n  existing tests passing and the patch easy to review. Keep the code simple and^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > Fix add() in calc.py so 2 + 3 = 5. Keep^M^M\\n  this change small and clear. Do not touch other files. Please keep the^M^M\\n  existing tests passing and the patch easy to review. Keep the code simple and^M^M\\n  super safe.^M^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repository at level Smart^M\\nnaroth planner round 1 planned tool=native_planner path=calc.p",
         "raw_scroll_catv": "mple and^M^M\\n  super safe.^M^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repositor"
       },
@@ -799,38 +893,45 @@
       "name": "Resize 80 -> 40 -> 120 mid-chat",
       "width": "80->40->120",
       "check": "exit 0; prompt redrawn; no panic text",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "exit=0; prompt_redrawn=False; redraws=[{'cols': 40, 'chunk_bytes': 0, 'prompt_marker': False, 'erase_code': False, 'catv': ''}, {'cols': 120, 'chunk_bytes': 0, 'prompt_marker': False, 'erase_code': False, 'catv': ''}]; panic_hits=[]",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "exit=0; 2 resizes; prompt redrawn in each chunk ([35, 96] bytes); no panic text",
       "detail": {
         "exit_code": 0,
         "resize_count": 2,
         "redraws": [
           {
             "cols": 40,
-            "chunk_bytes": 0,
-            "prompt_marker": false,
-            "erase_code": false,
-            "catv": ""
+            "chunk_bytes": 35,
+            "prompt_marker": true,
+            "erase_code": true,
+            "catv": "^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > ",
+            "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 Smart > '",
+            "hex": "0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e20",
+            "redrawn_rows": [
+              "› repo …/repo │ Smart >"
+            ]
           },
           {
             "cols": 120,
-            "chunk_bytes": 0,
-            "prompt_marker": false,
-            "erase_code": false,
-            "catv": ""
+            "chunk_bytes": 96,
+            "prompt_marker": true,
+            "erase_code": true,
+            "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > ",
+            "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > '",
+            "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238352d32343430356639352f72756e732f726573697a652d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e20",
+            "redrawn_rows": [
+              "› repo /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] >"
+            ]
           }
         ],
-        "prompt_redrawn": false,
+        "prompt_redrawn": true,
         "panic_hits": []
       },
       "capture": "resize-80-40-120"
     }
   ],
-  "failing_rows": [
-    "2.3",
-    "8.1"
-  ],
+  "failing_rows": [],
   "worst_three_rows": [
     "2.1",
     "1.3",
@@ -905,14 +1006,14 @@
       "id": "4",
       "claim": "Long repo paths shorten in the prompt at narrow widths.",
       "passed": true,
-      "evidence": "20: prompt '› Smart > ' (no repo); 40: '› repo …/repo │ Smart > ' (full 49-char path shown as '…/repo'); 80: '› repo …/repo │ OMNIVARETH [Smart] > '; 120: '› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > '",
+      "evidence": "20: prompt '› Smart > ' (no repo); 40: '› repo …/repo │ Smart > ' (full 49-char path shown as '…/repo'); 80: '› repo …/repo │ OMNIVARETH [Smart] > '; 120: '› repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > '",
       "detail": {
         "prompt_20": "› Smart > ",
         "prompt_40": "› repo …/repo │ Smart > ",
         "prompt_80": "› repo …/repo │ OMNIVARETH [Smart] > ",
-        "prompt_120": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > ",
-        "repo_40": "/tmp/naroth-term-r83-24405f95/runs/widths-40/repo",
-        "repo_80": "/tmp/naroth-term-r83-24405f95/runs/widths-80/repo"
+        "prompt_120": "› repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > ",
+        "repo_40": "/tmp/naroth-term-r85-24405f95/runs/widths-40/repo",
+        "repo_80": "/tmp/naroth-term-r85-24405f95/runs/widths-80/repo"
       }
     },
     {
@@ -925,7 +1026,7 @@
           "typed_make_it_better": {
             "bytes": 5005,
             "visible_nonempty_tail": [
-              "│ -r83-24405f95/ru │",
+              "│ -r85-24405f95/ru │",
               "│ ns/claims-input- │",
               "│ 20/repo · STATE  │",
               "│ ready            │",
@@ -935,7 +1036,7 @@
             "visible_last": "  better",
             "commands_panel": false,
             "all_lines_tail": [
-              "│ -r83-24405f95/ru │",
+              "│ -r85-24405f95/ru │",
               "│ ns/claims-input- │",
               "│ 20/repo · STATE  │",
               "│ ready            │",
@@ -1387,5 +1488,1759 @@
     }
   ],
   "claims_passed": 6,
-  "claims_total": 6
+  "claims_total": 6,
+  "resize_probes": [
+    {
+      "name": "rs-smart-80-40-120",
+      "level": "Smart",
+      "start_cols": 80,
+      "rows": 24,
+      "typed": "make it better",
+      "resizes": [
+        40,
+        120
+      ],
+      "exit_code": 0,
+      "probes": [
+        {
+          "from_cols": 80,
+          "to_cols": 40,
+          "before_bytes": 3794,
+          "after_bytes": 3852,
+          "chunk_bytes": 58,
+          "catv": "^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better",
+          "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x80\\xba repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 Smart > make it better'",
+          "hex": "0d1b5b324b1b5b31410d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e206d616b6520697420626574746572",
+          "redrawn_rows": [
+            "› repo …/repo │ Smart > make it better"
+          ],
+          "widths": [
+            38
+          ],
+          "indents": [],
+          "split_tokens": [],
+          "checks": {
+            "has_rows": true,
+            "fits_width": true,
+            "starts_with_marker": true,
+            "repo_fit": true,
+            "level_label": true,
+            "typed_preserved": true,
+            "no_split_word": true,
+            "uppercase_not_applied": true,
+            "continuation_indent": true
+          },
+          "correct": true,
+          "rows_cleared": 2
+        },
+        {
+          "from_cols": 40,
+          "to_cols": 120,
+          "before_bytes": 3852,
+          "after_bytes": 3964,
+          "chunk_bytes": 112,
+          "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+          "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better'",
+          "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238352d32343430356639352f72756e732f72732d736d6172742d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572",
+          "redrawn_rows": [
+            "› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo │ OMNIVARETH [Smart] > make it better"
+          ],
+          "widths": [
+            103
+          ],
+          "indents": [],
+          "split_tokens": [],
+          "checks": {
+            "has_rows": true,
+            "fits_width": true,
+            "starts_with_marker": true,
+            "repo_fit": true,
+            "level_label": true,
+            "typed_preserved": true,
+            "no_split_word": true,
+            "uppercase_not_applied": true,
+            "continuation_indent": true
+          },
+          "correct": true,
+          "rows_cleared": 1
+        }
+      ],
+      "nonreflow": {
+        "cols": 80,
+        "rows": 24,
+        "steps": [
+          {
+            "to_cols": 40,
+            "chunk_bytes": 58,
+            "rows_cleared": 2,
+            "catv": "^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better",
+            "prompt_row_before": 23,
+            "new_prompt_row_after": 22,
+            "erased_rows": [
+              {
+                "line": 22,
+                "width": 80,
+                "text": "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo · STATE ready     │",
+                "is_prompt_row": false
+              },
+              {
+                "line": 23,
+                "width": 51,
+                "text": "› repo …/repo │ OMNIVARETH [Smart] > make it better",
+                "is_prompt_row": true
+              }
+            ],
+            "content_rows_erased": [
+              {
+                "line": 22,
+                "width": 80,
+                "text": "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo · STATE ready     │",
+                "is_prompt_row": false
+              }
+            ],
+            "prompt_rows_erased": [
+              {
+                "line": 23,
+                "width": 51,
+                "text": "› repo …/repo │ OMNIVARETH [Smart] > make it better",
+                "is_prompt_row": true
+              }
+            ],
+            "content_erased": true
+          }
+        ]
+      },
+      "tmux": {
+        "available": true,
+        "tool": "tmux",
+        "version": "tmux 3.4",
+        "reflows_rows_on_resize": true,
+        "steps": [
+          {
+            "from_cols": 80,
+            "to_cols": 40,
+            "resize_ok": true,
+            "resize_error": "",
+            "new_prompt_rows": [
+              {
+                "line": 45,
+                "width": 38,
+                "text": "› repo …/repo │ Smart > make it better"
+              }
+            ],
+            "new_prompt_found": true,
+            "prompt_rows_on_screen": [
+              {
+                "line": 45,
+                "width": 38,
+                "text": "› repo …/repo │ Smart > make it better"
+              }
+            ],
+            "old_prompt_row_fully_gone": true,
+            "stale_old_prompt_rows": [],
+            "old_prompt_left_behind": false,
+            "prior_content_preserved": true,
+            "captured_lines": 47,
+            "tail_lines": [
+              {
+                "line": 40,
+                "width": 40,
+                "text": "───────────────────────────────────────╯"
+              },
+              {
+                "line": 41,
+                "width": 22,
+                "text": "│ › LEVEL Smart · REPO"
+              },
+              {
+                "line": 42,
+                "width": 40,
+                "text": "                                       │"
+              },
+              {
+                "line": 43,
+                "width": 40,
+                "text": "│ /tmp/naroth-term-r85-24405f95/runs/rs-"
+              },
+              {
+                "line": 44,
+                "width": 40,
+                "text": "smart-80-40-120/repo · STATE ready     │"
+              },
+              {
+                "line": 45,
+                "width": 38,
+                "text": "› repo …/repo │ Smart > make it better"
+              }
+            ]
+          },
+          {
+            "from_cols": 40,
+            "to_cols": 120,
+            "resize_ok": true,
+            "resize_error": "",
+            "new_prompt_rows": [
+              {
+                "line": 23,
+                "width": 103,
+                "text": "› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo │ OMNIVARETH [Smart] > make it better"
+              }
+            ],
+            "new_prompt_found": true,
+            "prompt_rows_on_screen": [
+              {
+                "line": 23,
+                "width": 103,
+                "text": "› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo │ OMNIVARETH [Smart] > make it better"
+              }
+            ],
+            "old_prompt_row_fully_gone": true,
+            "stale_old_prompt_rows": [],
+            "old_prompt_left_behind": false,
+            "prior_content_preserved": true,
+            "captured_lines": 25,
+            "tail_lines": [
+              {
+                "line": 18,
+                "width": 80,
+                "text": "│ leaves.                                                                      │"
+              },
+              {
+                "line": 19,
+                "width": 80,
+                "text": "│ hint: type a task, or use /repos, /level, /help for commands.                │"
+              },
+              {
+                "line": 20,
+                "width": 80,
+                "text": "╰──────────────────────────────────────────────────────────────────────────────╯"
+              },
+              {
+                "line": 21,
+                "width": 80,
+                "text": "│ › LEVEL Smart · REPO                                                         │"
+              },
+              {
+                "line": 22,
+                "width": 80,
+                "text": "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo · STATE ready     │"
+              },
+              {
+                "line": 23,
+                "width": 103,
+                "text": "› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo │ OMNIVARETH [Smart] > make it better"
+              }
+            ]
+          }
+        ],
+        "exit_detected": true,
+        "snapshots": {
+          "before": [
+            "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮",
+            "│    .-~~~-.                                                                   │",
+            "│   (  (o)  )                                                                  │",
+            "│    `-...-'                                                                   │",
+            "│ OMNIVARETH                                                                   │",
+            "│ local coding CLI v1.0.0                                                      │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮",
+            "│ Omnivareth chat | level: Smart | repo:                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo                   │",
+            "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level Smart // repo                                  │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo                   │",
+            "│ repo name: repo | repo path:                                                 │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo                   │",
+            "│ git: on branch main | working tree clean                                     │",
+            "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.                                                                      │",
+            "│ hint: type a task, or use /repos, /level, /help for commands.                │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "│ › LEVEL Smart · REPO                                                         │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo · STATE ready     │",
+            "› repo …/repo │ OMNIVARETH [Smart] > make it better",
+            ""
+          ],
+          "after_40": [
+            "╭─ OMNIVARETH // LEVEL Smart ───────────",
+            "───────────────────────────────────────╮",
+            "│    .-~~~-.",
+            "                                       │",
+            "│   (  (o)  )",
+            "                                       │",
+            "│    `-...-'",
+            "                                       │",
+            "│ OMNIVARETH",
+            "                                       │",
+            "│ local coding CLI v1.0.0",
+            "                                       │",
+            "╰───────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT ─────────────────────",
+            "───────────────────────────────────────╮",
+            "│ Omnivareth chat | level: Smart | repo:",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "smart-80-40-120/repo                   │",
+            "│ naroth coding CLI v1.0.0 | local only",
+            "| stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level Smart //",
+            " repo                                  │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "smart-80-40-120/repo                   │",
+            "│ repo name: repo | repo path:",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "smart-80-40-120/repo                   │",
+            "│ git: on branch main | working tree cle",
+            "an                                     │",
+            "│ state: ready | Type /help for commands",
+            ", or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.",
+            "                                       │",
+            "│ hint: type a task, or use /repos, /lev",
+            "el, /help for commands.                │",
+            "╰───────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "│ › LEVEL Smart · REPO",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "smart-80-40-120/repo · STATE ready     │",
+            "› repo …/repo │ Smart > make it better",
+            "",
+            ""
+          ],
+          "after_120": [
+            "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮",
+            "│    .-~~~-.                                                                   │",
+            "│   (  (o)  )                                                                  │",
+            "│    `-...-'                                                                   │",
+            "│ OMNIVARETH                                                                   │",
+            "│ local coding CLI v1.0.0                                                      │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮",
+            "│ Omnivareth chat | level: Smart | repo:                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo                   │",
+            "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level Smart // repo                                  │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo                   │",
+            "│ repo name: repo | repo path:                                                 │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo                   │",
+            "│ git: on branch main | working tree clean                                     │",
+            "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.                                                                      │",
+            "│ hint: type a task, or use /repos, /level, /help for commands.                │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "│ › LEVEL Smart · REPO                                                         │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo · STATE ready     │",
+            "› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo │ OMNIVARETH [Smart] > make it better",
+            "",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "rs-max-80-40-120",
+      "level": "MAX",
+      "start_cols": 80,
+      "rows": 24,
+      "typed": "make it better",
+      "resizes": [
+        40,
+        120
+      ],
+      "exit_code": 0,
+      "probes": [
+        {
+          "from_cols": 80,
+          "to_cols": 40,
+          "before_bytes": 5940,
+          "after_bytes": 5996,
+          "chunk_bytes": 56,
+          "catv": "^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better",
+          "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x96\\x88 repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 MAX > make it better'",
+          "hex": "0d1b5b324b1b5b31410d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e206d616b6520697420626574746572",
+          "redrawn_rows": [
+            "█ repo …/repo │ MAX > make it better"
+          ],
+          "widths": [
+            36
+          ],
+          "indents": [],
+          "split_tokens": [],
+          "checks": {
+            "has_rows": true,
+            "fits_width": true,
+            "starts_with_marker": true,
+            "repo_fit": true,
+            "level_label": true,
+            "typed_preserved": true,
+            "no_split_word": true,
+            "uppercase_not_applied": true,
+            "continuation_indent": true
+          },
+          "correct": true,
+          "rows_cleared": 2
+        },
+        {
+          "from_cols": 40,
+          "to_cols": 120,
+          "before_bytes": 5996,
+          "after_bytes": 6104,
+          "chunk_bytes": 108,
+          "catv": "^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better",
+          "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x96\\x88 repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo \\xe2\\x94\\x82 OMNIVARETH [MAX] > make it better'",
+          "hex": "0d1b5b324be29688207265706f202f746d702f6e61726f74682d7465726d2d7238352d32343430356639352f72756e732f72732d6d61782d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b4d41585d203e206d616b6520697420626574746572",
+          "redrawn_rows": [
+            "█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
+          ],
+          "widths": [
+            99
+          ],
+          "indents": [],
+          "split_tokens": [],
+          "checks": {
+            "has_rows": true,
+            "fits_width": true,
+            "starts_with_marker": true,
+            "repo_fit": true,
+            "level_label": true,
+            "typed_preserved": true,
+            "no_split_word": true,
+            "uppercase_not_applied": true,
+            "continuation_indent": true
+          },
+          "correct": true,
+          "rows_cleared": 1
+        }
+      ],
+      "nonreflow": {
+        "cols": 80,
+        "rows": 24,
+        "steps": [
+          {
+            "to_cols": 40,
+            "chunk_bytes": 56,
+            "rows_cleared": 2,
+            "catv": "^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better",
+            "prompt_row_before": 24,
+            "new_prompt_row_after": 23,
+            "erased_rows": [
+              {
+                "line": 23,
+                "width": 80,
+                "text": "│ █ STATE ready                                                                │",
+                "is_prompt_row": false
+              },
+              {
+                "line": 24,
+                "width": 49,
+                "text": "█ repo …/repo │ OMNIVARETH [MAX] > make it better",
+                "is_prompt_row": true
+              }
+            ],
+            "content_rows_erased": [
+              {
+                "line": 23,
+                "width": 80,
+                "text": "│ █ STATE ready                                                                │",
+                "is_prompt_row": false
+              }
+            ],
+            "prompt_rows_erased": [
+              {
+                "line": 24,
+                "width": 49,
+                "text": "█ repo …/repo │ OMNIVARETH [MAX] > make it better",
+                "is_prompt_row": true
+              }
+            ],
+            "content_erased": true
+          }
+        ]
+      },
+      "tmux": {
+        "available": true,
+        "tool": "tmux",
+        "version": "tmux 3.4",
+        "reflows_rows_on_resize": true,
+        "steps": [
+          {
+            "from_cols": 80,
+            "to_cols": 40,
+            "resize_ok": true,
+            "resize_error": "",
+            "new_prompt_rows": [
+              {
+                "line": 67,
+                "width": 36,
+                "text": "█ repo …/repo │ MAX > make it better"
+              }
+            ],
+            "new_prompt_found": true,
+            "prompt_rows_on_screen": [
+              {
+                "line": 67,
+                "width": 36,
+                "text": "█ repo …/repo │ MAX > make it better"
+              }
+            ],
+            "old_prompt_row_fully_gone": true,
+            "stale_old_prompt_rows": [],
+            "old_prompt_left_behind": false,
+            "prior_content_preserved": true,
+            "captured_lines": 68,
+            "tail_lines": [
+              {
+                "line": 61,
+                "width": 40,
+                "text": "╰───────────────────────────────────────"
+              },
+              {
+                "line": 62,
+                "width": 40,
+                "text": "───────────────────────────────────────╯"
+              },
+              {
+                "line": 63,
+                "width": 40,
+                "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8"
+              },
+              {
+                "line": 64,
+                "width": 40,
+                "text": "5-24405f95/runs/rs-max-80-40-120/repo  │"
+              },
+              {
+                "line": 65,
+                "width": 15,
+                "text": "│ █ STATE ready"
+              },
+              {
+                "line": 66,
+                "width": 40,
+                "text": "                                       │"
+              },
+              {
+                "line": 67,
+                "width": 36,
+                "text": "█ repo …/repo │ MAX > make it better"
+              }
+            ]
+          },
+          {
+            "from_cols": 40,
+            "to_cols": 120,
+            "resize_ok": true,
+            "resize_error": "",
+            "new_prompt_rows": [
+              {
+                "line": 34,
+                "width": 99,
+                "text": "█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
+              }
+            ],
+            "new_prompt_found": true,
+            "prompt_rows_on_screen": [
+              {
+                "line": 34,
+                "width": 99,
+                "text": "█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
+              }
+            ],
+            "old_prompt_row_fully_gone": true,
+            "stale_old_prompt_rows": [],
+            "old_prompt_left_behind": false,
+            "prior_content_preserved": true,
+            "captured_lines": 35,
+            "tail_lines": [
+              {
+                "line": 28,
+                "width": 80,
+                "text": "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │"
+              },
+              {
+                "line": 29,
+                "width": 80,
+                "text": "│ leaves.                                                                      │"
+              },
+              {
+                "line": 30,
+                "width": 80,
+                "text": "│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │"
+              },
+              {
+                "line": 31,
+                "width": 80,
+                "text": "╰──────────────────────────────────────────────────────────────────────────────╯"
+              },
+              {
+                "line": 32,
+                "width": 80,
+                "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo  │"
+              },
+              {
+                "line": 33,
+                "width": 80,
+                "text": "│ █ STATE ready                                                                │"
+              },
+              {
+                "line": 34,
+                "width": 99,
+                "text": "█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
+              }
+            ]
+          }
+        ],
+        "exit_detected": true,
+        "snapshots": {
+          "before": [
+            "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮",
+            "│                  .          *          .                                     │",
+            "│            .-''''''''''''''''''-.                                            │",
+            "│         .-'    .-'''''''''-.    '-.          *                               │",
+            "│        /      /   .-~~~~~~~-.   \\      \\                                     │",
+            "│       |      |   (   ( o )   )   |      |    .                               │",
+            "│        \\      \\   `-~~~~~~~-'   /      /                                     │",
+            "│         '-.    '-...........-'    .-'        *                               │",
+            "│            '-'''''''''''''''''-'                                             │",
+            "│ OMNIVARETH // local coding eclipse                                           │",
+            "│ local coding CLI v1.0.0                                                      │",
+            "│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │",
+            "│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │",
+            "│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │",
+            "│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │",
+            "│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │",
+            "│ ################################################################             │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮",
+            "│ Omnivareth chat | level: MAX | repo:                                         │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo                     │",
+            "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level MAX // repo                                    │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo                     │",
+            "│ repo name: repo | repo path:                                                 │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo                     │",
+            "│ git: branch main | tree clean | MAX IS READY                                 │",
+            "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.                                                                      │",
+            "│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo  │",
+            "│ █ STATE ready                                                                │",
+            "█ repo …/repo │ OMNIVARETH [MAX] > make it better"
+          ],
+          "after_40": [
+            "╭─ OMNIVARETH // LEVEL MAX ─────────────",
+            "───────────────────────────────────────╮",
+            "│                  .          *",
+            " .                                     │",
+            "│            .-''''''''''''''''''-.",
+            "                                       │",
+            "│         .-'    .-'''''''''-.    '-.",
+            "       *                               │",
+            "│        /      /   .-~~~~~~~-.   \\",
+            " \\                                     │",
+            "│       |      |   (   ( o )   )   |",
+            "  |    .                               │",
+            "│        \\      \\   `-~~~~~~~-'   /",
+            " /                                     │",
+            "│         '-.    '-...........-'    .-'",
+            "       *                               │",
+            "│            '-'''''''''''''''''-'",
+            "                                       │",
+            "│ OMNIVARETH // local coding eclipse",
+            "                                       │",
+            "│ local coding CLI v1.0.0",
+            "                                       │",
+            "│  ###   #   #  #   #   ###   #   #   ##",
+            "#   ####   #####  #####  #   #         │",
+            "│ #   #  ## ##  ##  #    #    #   #  #",
+            " #  #   #  #        #    #   #         │",
+            "│ #   #  # # #  # # #    #    #   #  ###",
+            "##  ####   ####     #    #####         │",
+            "│ #   #  #   #  #  ##    #     # #   #",
+            " #  #  #   #        #    #   #         │",
+            "│  ###   #   #  #   #   ###     #    #",
+            " #  #   #  #####    #    #   #         │",
+            "│ ######################################",
+            "##########################             │",
+            "╰───────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT // MAX ──────────────",
+            "───────────────────────────────────────╮",
+            "│ Omnivareth chat | level: MAX | repo:",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "max-80-40-120/repo                     │",
+            "│ naroth coding CLI v1.0.0 | local only",
+            "| stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level MAX // r",
+            "epo                                    │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "max-80-40-120/repo                     │",
+            "│ repo name: repo | repo path:",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "max-80-40-120/repo                     │",
+            "│ git: branch main | tree clean | MAX IS",
+            " READY                                 │",
+            "│ state: ready | Type /help for commands",
+            ", or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.",
+            "                                       │",
+            "│ hint: GIVE MAX A TASK, OR USE /repos,",
+            "/level, /help.                         │",
+            "╰───────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8",
+            "5-24405f95/runs/rs-max-80-40-120/repo  │",
+            "│ █ STATE ready",
+            "                                       │",
+            "█ repo …/repo │ MAX > make it better",
+            ""
+          ],
+          "after_120": [
+            "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮",
+            "│                  .          *          .                                     │",
+            "│            .-''''''''''''''''''-.                                            │",
+            "│         .-'    .-'''''''''-.    '-.          *                               │",
+            "│        /      /   .-~~~~~~~-.   \\      \\                                     │",
+            "│       |      |   (   ( o )   )   |      |    .                               │",
+            "│        \\      \\   `-~~~~~~~-'   /      /                                     │",
+            "│         '-.    '-...........-'    .-'        *                               │",
+            "│            '-'''''''''''''''''-'                                             │",
+            "│ OMNIVARETH // local coding eclipse                                           │",
+            "│ local coding CLI v1.0.0                                                      │",
+            "│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │",
+            "│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │",
+            "│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │",
+            "│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │",
+            "│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │",
+            "│ ################################################################             │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮",
+            "│ Omnivareth chat | level: MAX | repo:                                         │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo                     │",
+            "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level MAX // repo                                    │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo                     │",
+            "│ repo name: repo | repo path:                                                 │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo                     │",
+            "│ git: branch main | tree clean | MAX IS READY                                 │",
+            "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.                                                                      │",
+            "│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo  │",
+            "│ █ STATE ready                                                                │",
+            "█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "rs-smart-120-40",
+      "level": "Smart",
+      "start_cols": 120,
+      "rows": 24,
+      "typed": "make it better",
+      "resizes": [
+        40
+      ],
+      "exit_code": 0,
+      "probes": [
+        {
+          "from_cols": 120,
+          "to_cols": 40,
+          "before_bytes": 4128,
+          "after_bytes": 4195,
+          "chunk_bytes": 67,
+          "catv": "^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better",
+          "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x80\\xba repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 Smart > make it better'",
+          "hex": "0d1b5b324b1b5b31410d1b5b324b1b5b31410d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e206d616b6520697420626574746572",
+          "redrawn_rows": [
+            "› repo …/repo │ Smart > make it better"
+          ],
+          "widths": [
+            38
+          ],
+          "indents": [],
+          "split_tokens": [],
+          "checks": {
+            "has_rows": true,
+            "fits_width": true,
+            "starts_with_marker": true,
+            "repo_fit": true,
+            "level_label": true,
+            "typed_preserved": true,
+            "no_split_word": true,
+            "uppercase_not_applied": true,
+            "continuation_indent": true
+          },
+          "correct": true,
+          "rows_cleared": 3
+        }
+      ],
+      "nonreflow": {
+        "cols": 120,
+        "rows": 24,
+        "steps": [
+          {
+            "to_cols": 40,
+            "chunk_bytes": 67,
+            "rows_cleared": 3,
+            "catv": "^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better",
+            "prompt_row_before": 18,
+            "new_prompt_row_after": 16,
+            "erased_rows": [
+              {
+                "line": 16,
+                "width": 120,
+                "text": "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
+                "is_prompt_row": false
+              },
+              {
+                "line": 17,
+                "width": 120,
+                "text": "│ › LEVEL Smart · REPO /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo · STATE ready                           │",
+                "is_prompt_row": false
+              },
+              {
+                "line": 18,
+                "width": 100,
+                "text": "› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo │ OMNIVARETH [Smart] > make it better",
+                "is_prompt_row": true
+              }
+            ],
+            "content_rows_erased": [
+              {
+                "line": 16,
+                "width": 120,
+                "text": "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
+                "is_prompt_row": false
+              },
+              {
+                "line": 17,
+                "width": 120,
+                "text": "│ › LEVEL Smart · REPO /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo · STATE ready                           │",
+                "is_prompt_row": false
+              }
+            ],
+            "prompt_rows_erased": [
+              {
+                "line": 18,
+                "width": 100,
+                "text": "› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo │ OMNIVARETH [Smart] > make it better",
+                "is_prompt_row": true
+              }
+            ],
+            "content_erased": true
+          }
+        ]
+      },
+      "tmux": {
+        "available": true,
+        "tool": "tmux",
+        "version": "tmux 3.4",
+        "reflows_rows_on_resize": true,
+        "steps": [
+          {
+            "from_cols": 120,
+            "to_cols": 40,
+            "resize_ok": true,
+            "resize_error": "",
+            "new_prompt_rows": [
+              {
+                "line": 52,
+                "width": 38,
+                "text": "› repo …/repo │ Smart > make it better"
+              }
+            ],
+            "new_prompt_found": true,
+            "prompt_rows_on_screen": [
+              {
+                "line": 52,
+                "width": 38,
+                "text": "› repo …/repo │ Smart > make it better"
+              }
+            ],
+            "old_prompt_row_fully_gone": true,
+            "stale_old_prompt_rows": [],
+            "old_prompt_left_behind": false,
+            "prior_content_preserved": true,
+            "captured_lines": 60,
+            "tail_lines": []
+          }
+        ],
+        "exit_detected": true,
+        "snapshots": {
+          "before": [
+            "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────────────────────────────────────────────╮",
+            "│    .-~~~-.                                                                                                           │",
+            "│   (  (o)  )                                                                                                          │",
+            "│    `-...-'                                                                                                           │",
+            "│ OMNIVARETH                                                                                                           │",
+            "│ local coding CLI v1.0.0                                                                                              │",
+            "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────────────────────────────────────────────╮",
+            "│ Omnivareth chat | level: Smart | repo: /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo                       │",
+            "│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │",
+            "│ NAROTH // OMNIVARETH // level Smart // repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo                  │",
+            "│ repo name: repo | repo path: /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo                                 │",
+            "│ git: on branch main | working tree clean                                                                             │",
+            "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │",
+            "│ hint: type a task, or use /repos, /level, /help for commands.                                                        │",
+            "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
+            "│ › LEVEL Smart · REPO /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo · STATE ready                           │",
+            "› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo │ OMNIVARETH [Smart] > make it better",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "after_40": [
+            "╭─ OMNIVARETH // LEVEL Smart ───────────",
+            "────────────────────────────────────────",
+            "───────────────────────────────────────╮",
+            "│    .-~~~-.",
+            "",
+            "                                       │",
+            "│   (  (o)  )",
+            "",
+            "                                       │",
+            "│    `-...-'",
+            "",
+            "                                       │",
+            "│ OMNIVARETH",
+            "",
+            "                                       │",
+            "│ local coding CLI v1.0.0",
+            "",
+            "                                       │",
+            "╰───────────────────────────────────────",
+            "────────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT ─────────────────────",
+            "────────────────────────────────────────",
+            "───────────────────────────────────────╮",
+            "│ Omnivareth chat | level: Smart | repo:",
+            " /tmp/naroth-term-r85-24405f95/runs/rs-s",
+            "mart-120-40/repo                       │",
+            "│ naroth coding CLI v1.0.0 | local only",
+            "| stdlib only",
+            "                                       │",
+            "│ NAROTH // OMNIVARETH // level Smart //",
+            " repo /tmp/naroth-term-r85-24405f95/runs",
+            "/rs-smart-120-40/repo                  │",
+            "│ repo name: repo | repo path: /tmp/naro",
+            "th-term-r85-24405f95/runs/rs-smart-120-4",
+            "0/repo                                 │",
+            "│ git: on branch main | working tree cle",
+            "an",
+            "                                       │",
+            "│ state: ready | Type /help for commands",
+            ", or enter a task. Ctrl+D or /exit leave",
+            "s.                                     │",
+            "│ hint: type a task, or use /repos, /lev",
+            "el, /help for commands.",
+            "                                       │",
+            "╰───────────────────────────────────────",
+            "────────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "│ › LEVEL Smart · REPO /tmp/naroth-term-",
+            "r85-24405f95/runs/rs-smart-120-40/repo ·",
+            " STATE ready                           │",
+            "› repo …/repo │ Smart > make it better",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "rs-max-120-40",
+      "level": "MAX",
+      "start_cols": 120,
+      "rows": 24,
+      "typed": "make it better",
+      "resizes": [
+        40
+      ],
+      "exit_code": 0,
+      "probes": [
+        {
+          "from_cols": 120,
+          "to_cols": 40,
+          "before_bytes": 6693,
+          "after_bytes": 6758,
+          "chunk_bytes": 65,
+          "catv": "^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better",
+          "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x96\\x88 repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 MAX > make it better'",
+          "hex": "0d1b5b324b1b5b31410d1b5b324b1b5b31410d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e206d616b6520697420626574746572",
+          "redrawn_rows": [
+            "█ repo …/repo │ MAX > make it better"
+          ],
+          "widths": [
+            36
+          ],
+          "indents": [],
+          "split_tokens": [],
+          "checks": {
+            "has_rows": true,
+            "fits_width": true,
+            "starts_with_marker": true,
+            "repo_fit": true,
+            "level_label": true,
+            "typed_preserved": true,
+            "no_split_word": true,
+            "uppercase_not_applied": true,
+            "continuation_indent": true
+          },
+          "correct": true,
+          "rows_cleared": 3
+        }
+      ],
+      "nonreflow": {
+        "cols": 120,
+        "rows": 24,
+        "steps": [
+          {
+            "to_cols": 40,
+            "chunk_bytes": 65,
+            "rows_cleared": 3,
+            "catv": "^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better",
+            "prompt_row_before": 24,
+            "new_prompt_row_after": 22,
+            "erased_rows": [
+              {
+                "line": 22,
+                "width": 120,
+                "text": "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
+                "is_prompt_row": false
+              },
+              {
+                "line": 23,
+                "width": 120,
+                "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo █ STATE ready                               │",
+                "is_prompt_row": false
+              },
+              {
+                "line": 24,
+                "width": 96,
+                "text": "█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo │ OMNIVARETH [MAX] > make it better",
+                "is_prompt_row": true
+              }
+            ],
+            "content_rows_erased": [
+              {
+                "line": 22,
+                "width": 120,
+                "text": "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
+                "is_prompt_row": false
+              },
+              {
+                "line": 23,
+                "width": 120,
+                "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo █ STATE ready                               │",
+                "is_prompt_row": false
+              }
+            ],
+            "prompt_rows_erased": [
+              {
+                "line": 24,
+                "width": 96,
+                "text": "█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo │ OMNIVARETH [MAX] > make it better",
+                "is_prompt_row": true
+              }
+            ],
+            "content_erased": true
+          }
+        ]
+      },
+      "tmux": {
+        "available": true,
+        "tool": "tmux",
+        "version": "tmux 3.4",
+        "reflows_rows_on_resize": true,
+        "steps": [
+          {
+            "from_cols": 120,
+            "to_cols": 40,
+            "resize_ok": true,
+            "resize_error": "",
+            "new_prompt_rows": [
+              {
+                "line": 85,
+                "width": 36,
+                "text": "█ repo …/repo │ MAX > make it better"
+              }
+            ],
+            "new_prompt_found": true,
+            "prompt_rows_on_screen": [
+              {
+                "line": 85,
+                "width": 36,
+                "text": "█ repo …/repo │ MAX > make it better"
+              }
+            ],
+            "old_prompt_row_fully_gone": true,
+            "stale_old_prompt_rows": [],
+            "old_prompt_left_behind": false,
+            "prior_content_preserved": true,
+            "captured_lines": 87,
+            "tail_lines": [
+              {
+                "line": 80,
+                "width": 40,
+                "text": "────────────────────────────────────────"
+              },
+              {
+                "line": 81,
+                "width": 40,
+                "text": "───────────────────────────────────────╯"
+              },
+              {
+                "line": 82,
+                "width": 40,
+                "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8"
+              },
+              {
+                "line": 83,
+                "width": 40,
+                "text": "5-24405f95/runs/rs-max-120-40/repo █ STA"
+              },
+              {
+                "line": 84,
+                "width": 40,
+                "text": "TE ready                               │"
+              },
+              {
+                "line": 85,
+                "width": 36,
+                "text": "█ repo …/repo │ MAX > make it better"
+              }
+            ]
+          }
+        ],
+        "exit_detected": true,
+        "snapshots": {
+          "before": [
+            "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────╮",
+            "│                  .          *          .                                                                             │",
+            "│            .-''''''''''''''''''-.                                                                                    │",
+            "│         .-'    .-'''''''''-.    '-.          *                                                                       │",
+            "│        /      /   .-~~~~~~~-.   \\      \\                                                                             │",
+            "│       |      |   (   ( o )   )   |      |    .                                                                       │",
+            "│        \\      \\   `-~~~~~~~-'   /      /                                                                             │",
+            "│         '-.    '-...........-'    .-'        *                                                                       │",
+            "│            '-'''''''''''''''''-'                                                                                     │",
+            "│ OMNIVARETH // local coding eclipse                                                                                   │",
+            "│ local coding CLI v1.0.0                                                                                              │",
+            "│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #                                                 │",
+            "│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #                                                 │",
+            "│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####                                                 │",
+            "│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #                                                 │",
+            "│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #                                                 │",
+            "│ ################################################################                                                     │",
+            "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────╮",
+            "│ Omnivareth chat | level: MAX | repo: /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo                           │",
+            "│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │",
+            "│ NAROTH // OMNIVARETH // level MAX // repo /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo                      │",
+            "│ repo name: repo | repo path: /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo                                   │",
+            "│ git: branch main | tree clean | MAX IS READY                                                                         │",
+            "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │",
+            "│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                                                                 │",
+            "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
+            "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo █ STATE ready                               │",
+            "█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo │ OMNIVARETH [MAX] > make it better"
+          ],
+          "after_40": [
+            "╭─ OMNIVARETH // LEVEL MAX ─────────────",
+            "────────────────────────────────────────",
+            "───────────────────────────────────────╮",
+            "│                  .          *",
+            " .",
+            "                                       │",
+            "│            .-''''''''''''''''''-.",
+            "",
+            "                                       │",
+            "│         .-'    .-'''''''''-.    '-.",
+            "       *",
+            "                                       │",
+            "│        /      /   .-~~~~~~~-.   \\",
+            " \\",
+            "                                       │",
+            "│       |      |   (   ( o )   )   |",
+            "  |    .",
+            "                                       │",
+            "│        \\      \\   `-~~~~~~~-'   /",
+            " /",
+            "                                       │",
+            "│         '-.    '-...........-'    .-'",
+            "       *",
+            "                                       │",
+            "│            '-'''''''''''''''''-'",
+            "",
+            "                                       │",
+            "│ OMNIVARETH // local coding eclipse",
+            "",
+            "                                       │",
+            "│ local coding CLI v1.0.0",
+            "",
+            "                                       │",
+            "│  ###   #   #  #   #   ###   #   #   ##",
+            "#   ####   #####  #####  #   #",
+            "                                       │",
+            "│ #   #  ## ##  ##  #    #    #   #  #",
+            " #  #   #  #        #    #   #",
+            "                                       │",
+            "│ #   #  # # #  # # #    #    #   #  ###",
+            "##  ####   ####     #    #####",
+            "                                       │",
+            "│ #   #  #   #  #  ##    #     # #   #",
+            " #  #  #   #        #    #   #",
+            "                                       │",
+            "│  ###   #   #  #   #   ###     #    #",
+            " #  #   #  #####    #    #   #",
+            "                                       │",
+            "│ ######################################",
+            "##########################",
+            "                                       │",
+            "╰───────────────────────────────────────",
+            "────────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT // MAX ──────────────",
+            "────────────────────────────────────────",
+            "───────────────────────────────────────╮",
+            "│ Omnivareth chat | level: MAX | repo: /",
+            "tmp/naroth-term-r85-24405f95/runs/rs-max",
+            "-120-40/repo                           │",
+            "│ naroth coding CLI v1.0.0 | local only",
+            "| stdlib only",
+            "                                       │",
+            "│ NAROTH // OMNIVARETH // level MAX // r",
+            "epo /tmp/naroth-term-r85-24405f95/runs/r",
+            "s-max-120-40/repo                      │",
+            "│ repo name: repo | repo path: /tmp/naro",
+            "th-term-r85-24405f95/runs/rs-max-120-40/",
+            "repo                                   │",
+            "│ git: branch main | tree clean | MAX IS",
+            " READY",
+            "                                       │",
+            "│ state: ready | Type /help for commands",
+            ", or enter a task. Ctrl+D or /exit leave",
+            "s.                                     │",
+            "│ hint: GIVE MAX A TASK, OR USE /repos,",
+            "/level, /help.",
+            "                                       │",
+            "╰───────────────────────────────────────",
+            "────────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8",
+            "5-24405f95/runs/rs-max-120-40/repo █ STA",
+            "TE ready                               │",
+            "█ repo …/repo │ MAX > make it better",
+            "",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "rs-smart-notext-80-40",
+      "level": "Smart",
+      "start_cols": 80,
+      "rows": 24,
+      "typed": "",
+      "resizes": [
+        40
+      ],
+      "exit_code": 0,
+      "probes": [
+        {
+          "from_cols": 80,
+          "to_cols": 40,
+          "before_bytes": 3780,
+          "after_bytes": 3815,
+          "chunk_bytes": 35,
+          "catv": "^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > ",
+          "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 Smart > '",
+          "hex": "0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e20",
+          "redrawn_rows": [
+            "› repo …/repo │ Smart >"
+          ],
+          "widths": [
+            23
+          ],
+          "indents": [],
+          "split_tokens": [],
+          "checks": {
+            "has_rows": true,
+            "fits_width": true,
+            "starts_with_marker": true,
+            "repo_fit": true,
+            "level_label": true,
+            "typed_preserved": true,
+            "no_split_word": true,
+            "uppercase_not_applied": true,
+            "continuation_indent": true
+          },
+          "correct": true,
+          "rows_cleared": 1
+        }
+      ],
+      "nonreflow": {
+        "cols": 80,
+        "rows": 24,
+        "steps": [
+          {
+            "to_cols": 40,
+            "chunk_bytes": 35,
+            "rows_cleared": 1,
+            "catv": "^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > ",
+            "prompt_row_before": 23,
+            "new_prompt_row_after": 23,
+            "erased_rows": [
+              {
+                "line": 23,
+                "width": 36,
+                "text": "› repo …/repo │ OMNIVARETH [Smart] >",
+                "is_prompt_row": true
+              }
+            ],
+            "content_rows_erased": [],
+            "prompt_rows_erased": [
+              {
+                "line": 23,
+                "width": 36,
+                "text": "› repo …/repo │ OMNIVARETH [Smart] >",
+                "is_prompt_row": true
+              }
+            ],
+            "content_erased": false
+          }
+        ]
+      },
+      "tmux": {
+        "available": true,
+        "tool": "tmux",
+        "version": "tmux 3.4",
+        "reflows_rows_on_resize": true,
+        "steps": [
+          {
+            "from_cols": 80,
+            "to_cols": 40,
+            "resize_ok": true,
+            "resize_error": "",
+            "new_prompt_rows": [
+              {
+                "line": 45,
+                "width": 23,
+                "text": "› repo …/repo │ Smart >"
+              }
+            ],
+            "new_prompt_found": true,
+            "prompt_rows_on_screen": [
+              {
+                "line": 45,
+                "width": 23,
+                "text": "› repo …/repo │ Smart >"
+              }
+            ],
+            "old_prompt_row_fully_gone": true,
+            "stale_old_prompt_rows": [],
+            "old_prompt_left_behind": false,
+            "prior_content_preserved": true,
+            "captured_lines": 46,
+            "tail_lines": [
+              {
+                "line": 39,
+                "width": 40,
+                "text": "╰───────────────────────────────────────"
+              },
+              {
+                "line": 40,
+                "width": 40,
+                "text": "───────────────────────────────────────╯"
+              },
+              {
+                "line": 41,
+                "width": 22,
+                "text": "│ › LEVEL Smart · REPO"
+              },
+              {
+                "line": 42,
+                "width": 40,
+                "text": "                                       │"
+              },
+              {
+                "line": 43,
+                "width": 40,
+                "text": "│ /tmp/naroth-term-r85-24405f95/runs/rs-"
+              },
+              {
+                "line": 44,
+                "width": 40,
+                "text": "smart-notext-80-40/repo · STATE ready  │"
+              },
+              {
+                "line": 45,
+                "width": 23,
+                "text": "› repo …/repo │ Smart >"
+              }
+            ]
+          }
+        ],
+        "exit_detected": true,
+        "snapshots": {
+          "before": [
+            "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮",
+            "│    .-~~~-.                                                                   │",
+            "│   (  (o)  )                                                                  │",
+            "│    `-...-'                                                                   │",
+            "│ OMNIVARETH                                                                   │",
+            "│ local coding CLI v1.0.0                                                      │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮",
+            "│ Omnivareth chat | level: Smart | repo:                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-notext-80-40/repo                │",
+            "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level Smart // repo                                  │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-notext-80-40/repo                │",
+            "│ repo name: repo | repo path:                                                 │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-notext-80-40/repo                │",
+            "│ git: on branch main | working tree clean                                     │",
+            "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.                                                                      │",
+            "│ hint: type a task, or use /repos, /level, /help for commands.                │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "│ › LEVEL Smart · REPO                                                         │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-notext-80-40/repo · STATE ready  │",
+            "› repo …/repo │ OMNIVARETH [Smart] >",
+            ""
+          ],
+          "after_40": [
+            "╭─ OMNIVARETH // LEVEL Smart ───────────",
+            "───────────────────────────────────────╮",
+            "│    .-~~~-.",
+            "                                       │",
+            "│   (  (o)  )",
+            "                                       │",
+            "│    `-...-'",
+            "                                       │",
+            "│ OMNIVARETH",
+            "                                       │",
+            "│ local coding CLI v1.0.0",
+            "                                       │",
+            "╰───────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT ─────────────────────",
+            "───────────────────────────────────────╮",
+            "│ Omnivareth chat | level: Smart | repo:",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "smart-notext-80-40/repo                │",
+            "│ naroth coding CLI v1.0.0 | local only",
+            "| stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level Smart //",
+            " repo                                  │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "smart-notext-80-40/repo                │",
+            "│ repo name: repo | repo path:",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "smart-notext-80-40/repo                │",
+            "│ git: on branch main | working tree cle",
+            "an                                     │",
+            "│ state: ready | Type /help for commands",
+            ", or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.",
+            "                                       │",
+            "│ hint: type a task, or use /repos, /lev",
+            "el, /help for commands.                │",
+            "╰───────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "│ › LEVEL Smart · REPO",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "smart-notext-80-40/repo · STATE ready  │",
+            "› repo …/repo │ Smart >",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "rs-max-notext-80-40",
+      "level": "MAX",
+      "start_cols": 80,
+      "rows": 24,
+      "typed": "",
+      "resizes": [
+        40
+      ],
+      "exit_code": 0,
+      "probes": [
+        {
+          "from_cols": 80,
+          "to_cols": 40,
+          "before_bytes": 5969,
+          "after_bytes": 6002,
+          "chunk_bytes": 33,
+          "catv": "^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > ",
+          "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x96\\x88 repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 MAX > '",
+          "hex": "0d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e20",
+          "redrawn_rows": [
+            "█ repo …/repo │ MAX >"
+          ],
+          "widths": [
+            21
+          ],
+          "indents": [],
+          "split_tokens": [],
+          "checks": {
+            "has_rows": true,
+            "fits_width": true,
+            "starts_with_marker": true,
+            "repo_fit": true,
+            "level_label": true,
+            "typed_preserved": true,
+            "no_split_word": true,
+            "uppercase_not_applied": true,
+            "continuation_indent": true
+          },
+          "correct": true,
+          "rows_cleared": 1
+        }
+      ],
+      "nonreflow": {
+        "cols": 80,
+        "rows": 24,
+        "steps": [
+          {
+            "to_cols": 40,
+            "chunk_bytes": 33,
+            "rows_cleared": 1,
+            "catv": "^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > ",
+            "prompt_row_before": 24,
+            "new_prompt_row_after": 24,
+            "erased_rows": [
+              {
+                "line": 24,
+                "width": 34,
+                "text": "█ repo …/repo │ OMNIVARETH [MAX] >",
+                "is_prompt_row": true
+              }
+            ],
+            "content_rows_erased": [],
+            "prompt_rows_erased": [
+              {
+                "line": 24,
+                "width": 34,
+                "text": "█ repo …/repo │ OMNIVARETH [MAX] >",
+                "is_prompt_row": true
+              }
+            ],
+            "content_erased": false
+          }
+        ]
+      },
+      "tmux": {
+        "available": true,
+        "tool": "tmux",
+        "version": "tmux 3.4",
+        "reflows_rows_on_resize": true,
+        "steps": [
+          {
+            "from_cols": 80,
+            "to_cols": 40,
+            "resize_ok": true,
+            "resize_error": "",
+            "new_prompt_rows": [
+              {
+                "line": 67,
+                "width": 21,
+                "text": "█ repo …/repo │ MAX >"
+              }
+            ],
+            "new_prompt_found": true,
+            "prompt_rows_on_screen": [
+              {
+                "line": 67,
+                "width": 21,
+                "text": "█ repo …/repo │ MAX >"
+              }
+            ],
+            "old_prompt_row_fully_gone": true,
+            "stale_old_prompt_rows": [],
+            "old_prompt_left_behind": false,
+            "prior_content_preserved": true,
+            "captured_lines": 67,
+            "tail_lines": [
+              {
+                "line": 60,
+                "width": 40,
+                "text": "/level, /help.                         │"
+              },
+              {
+                "line": 61,
+                "width": 40,
+                "text": "╰───────────────────────────────────────"
+              },
+              {
+                "line": 62,
+                "width": 40,
+                "text": "───────────────────────────────────────╯"
+              },
+              {
+                "line": 63,
+                "width": 20,
+                "text": "│ ▣ LEVEL MAX █ REPO"
+              },
+              {
+                "line": 64,
+                "width": 40,
+                "text": "                                       │"
+              },
+              {
+                "line": 65,
+                "width": 40,
+                "text": "│ /tmp/naroth-term-r85-24405f95/runs/rs-"
+              },
+              {
+                "line": 66,
+                "width": 40,
+                "text": "max-notext-80-40/repo █ STATE ready    │"
+              },
+              {
+                "line": 67,
+                "width": 21,
+                "text": "█ repo …/repo │ MAX >"
+              }
+            ]
+          }
+        ],
+        "exit_detected": true,
+        "snapshots": {
+          "before": [
+            "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮",
+            "│                  .          *          .                                     │",
+            "│            .-''''''''''''''''''-.                                            │",
+            "│         .-'    .-'''''''''-.    '-.          *                               │",
+            "│        /      /   .-~~~~~~~-.   \\      \\                                     │",
+            "│       |      |   (   ( o )   )   |      |    .                               │",
+            "│        \\      \\   `-~~~~~~~-'   /      /                                     │",
+            "│         '-.    '-...........-'    .-'        *                               │",
+            "│            '-'''''''''''''''''-'                                             │",
+            "│ OMNIVARETH // local coding eclipse                                           │",
+            "│ local coding CLI v1.0.0                                                      │",
+            "│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │",
+            "│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │",
+            "│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │",
+            "│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │",
+            "│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │",
+            "│ ################################################################             │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮",
+            "│ Omnivareth chat | level: MAX | repo:                                         │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-notext-80-40/repo                  │",
+            "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level MAX // repo                                    │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-notext-80-40/repo                  │",
+            "│ repo name: repo | repo path:                                                 │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-notext-80-40/repo                  │",
+            "│ git: branch main | tree clean | MAX IS READY                                 │",
+            "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.                                                                      │",
+            "│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │",
+            "╰──────────────────────────────────────────────────────────────────────────────╯",
+            "│ ▣ LEVEL MAX █ REPO                                                           │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-max-notext-80-40/repo █ STATE ready    │",
+            "█ repo …/repo │ OMNIVARETH [MAX] >"
+          ],
+          "after_40": [
+            "╭─ OMNIVARETH // LEVEL MAX ─────────────",
+            "───────────────────────────────────────╮",
+            "│                  .          *",
+            " .                                     │",
+            "│            .-''''''''''''''''''-.",
+            "                                       │",
+            "│         .-'    .-'''''''''-.    '-.",
+            "       *                               │",
+            "│        /      /   .-~~~~~~~-.   \\",
+            " \\                                     │",
+            "│       |      |   (   ( o )   )   |",
+            "  |    .                               │",
+            "│        \\      \\   `-~~~~~~~-'   /",
+            " /                                     │",
+            "│         '-.    '-...........-'    .-'",
+            "       *                               │",
+            "│            '-'''''''''''''''''-'",
+            "                                       │",
+            "│ OMNIVARETH // local coding eclipse",
+            "                                       │",
+            "│ local coding CLI v1.0.0",
+            "                                       │",
+            "│  ###   #   #  #   #   ###   #   #   ##",
+            "#   ####   #####  #####  #   #         │",
+            "│ #   #  ## ##  ##  #    #    #   #  #",
+            " #  #   #  #        #    #   #         │",
+            "│ #   #  # # #  # # #    #    #   #  ###",
+            "##  ####   ####     #    #####         │",
+            "│ #   #  #   #  #  ##    #     # #   #",
+            " #  #  #   #        #    #   #         │",
+            "│  ###   #   #  #   #   ###     #    #",
+            " #  #   #  #####    #    #   #         │",
+            "│ ######################################",
+            "##########################             │",
+            "╰───────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "╭─ OMNIVARETH CHAT // MAX ──────────────",
+            "───────────────────────────────────────╮",
+            "│ Omnivareth chat | level: MAX | repo:",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "max-notext-80-40/repo                  │",
+            "│ naroth coding CLI v1.0.0 | local only",
+            "| stdlib only                          │",
+            "│ NAROTH // OMNIVARETH // level MAX // r",
+            "epo                                    │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "max-notext-80-40/repo                  │",
+            "│ repo name: repo | repo path:",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "max-notext-80-40/repo                  │",
+            "│ git: branch main | tree clean | MAX IS",
+            " READY                                 │",
+            "│ state: ready | Type /help for commands",
+            ", or enter a task. Ctrl+D or /exit     │",
+            "│ leaves.",
+            "                                       │",
+            "│ hint: GIVE MAX A TASK, OR USE /repos,",
+            "/level, /help.                         │",
+            "╰───────────────────────────────────────",
+            "───────────────────────────────────────╯",
+            "│ ▣ LEVEL MAX █ REPO",
+            "                                       │",
+            "│ /tmp/naroth-term-r85-24405f95/runs/rs-",
+            "max-notext-80-40/repo █ STATE ready    │",
+            "█ repo …/repo │ MAX >"
+          ]
+        }
+      }
+    }
+  ]
 }

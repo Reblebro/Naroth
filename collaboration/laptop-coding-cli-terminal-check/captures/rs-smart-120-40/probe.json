@@ -1,0 +1,72 @@
+{
+  "probes": [
+    {
+      "from_cols": 120,
+      "to_cols": 40,
+      "before_bytes": 4128,
+      "after_bytes": 4195,
+      "chunk_bytes": 67,
+      "catv": "^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better",
+      "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x80\\xba repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 Smart > make it better'",
+      "hex": "0d1b5b324b1b5b31410d1b5b324b1b5b31410d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e206d616b6520697420626574746572",
+      "redrawn_rows": [
+        "› repo …/repo │ Smart > make it better"
+      ],
+      "widths": [
+        38
+      ],
+      "indents": [],
+      "split_tokens": [],
+      "checks": {
+        "has_rows": true,
+        "fits_width": true,
+        "starts_with_marker": true,
+        "repo_fit": true,
+        "level_label": true,
+        "typed_preserved": true,
+        "no_split_word": true,
+        "uppercase_not_applied": true,
+        "continuation_indent": true
+      },
+      "correct": true,
+      "rows_cleared": 3
+    }
+  ],
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 4114
+    },
+    {
+      "action": "type",
+      "text": "make it better",
+      "before_bytes": 4114,
+      "after_bytes": 4128,
+      "out_bytes": 14
+    },
+    {
+      "action": "resize",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 4128,
+      "after_bytes": 4195,
+      "chunk_bytes": 67
+    },
+    {
+      "action": "backspace",
+      "count": 14,
+      "before_bytes": 4195,
+      "after_bytes": 4693
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 4693,
+      "after_bytes": 4719
+    }
+  ],
+  "exit_code": 0
+}

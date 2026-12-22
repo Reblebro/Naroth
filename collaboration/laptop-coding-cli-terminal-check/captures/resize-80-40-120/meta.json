@@ -1,14 +1,14 @@
 {
   "kind": "pty",
   "name": "resize-80-40-120",
-  "target_commit": "976662d7d301cea4818884f101e26a69d30435a9",
+  "target_commit": "f40148b0144279bfe6aa384638ac5f1e8a3382a3",
   "level": "Smart",
   "cols": 80,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/repo",
-  "home": "/tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/home",
+  "repo": "/tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo",
+  "home": "/tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/home",
   "command": [
-    "/tmp/naroth-term-r83-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r85-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -25,33 +25,33 @@
       "cols": 40,
       "rows": 24,
       "before_bytes": 3780,
-      "after_bytes": 3780,
-      "chunk_bytes": 0
+      "after_bytes": 3815,
+      "chunk_bytes": 35
     },
     {
       "action": "send",
       "text": "make it better",
       "wait": "prompt",
       "ok": true,
-      "before_bytes": 3780,
-      "after_bytes": 4437,
-      "out_bytes": 657
+      "before_bytes": 3815,
+      "after_bytes": 4418,
+      "out_bytes": 603
     },
     {
       "action": "resize",
       "cols": 120,
       "rows": 24,
-      "before_bytes": 4437,
-      "after_bytes": 4437,
-      "chunk_bytes": 0
+      "before_bytes": 4418,
+      "after_bytes": 4514,
+      "chunk_bytes": 96
     },
     {
       "action": "send",
       "text": "/status",
       "wait": "prompt",
       "ok": true,
-      "before_bytes": 4437,
-      "after_bytes": 7062,
+      "before_bytes": 4514,
+      "after_bytes": 7139,
       "out_bytes": 2625
     },
     {
@@ -59,13 +59,13 @@
       "text": "/exit",
       "wait": "exit",
       "ok": true,
-      "before_bytes": 7062,
-      "after_bytes": 7088,
+      "before_bytes": 7139,
+      "after_bytes": 7165,
       "out_bytes": 26
     }
   ],
   "exit_code": 0,
-  "raw_bytes": 7088,
-  "esc_count": 239,
-  "elapsed_seconds": 2.63
+  "raw_bytes": 7165,
+  "esc_count": 240,
+  "elapsed_seconds": 2.58
 }

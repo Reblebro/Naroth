@@ -7,31 +7,30 @@
 [1m[38;2;236;188;72m╰──────────────────────────────────────────────────────────────────────────────╯[0m
 [1m[38;2;236;188;72m╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮[0m
 [1m[38;2;236;188;72m│[0m Omnivareth chat | level: Smart | repo:                                       [1m[38;2;236;188;72m│[0m
-[1m[38;2;236;188;72m│[0m /tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/repo                     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo                     [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m naroth coding CLI v1.0.0 | local only | stdlib only                          [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m NAROTH // OMNIVARETH // level Smart // repo                                  [1m[38;2;236;188;72m│[0m
-[1m[38;2;236;188;72m│[0m /tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/repo                     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo                     [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m repo name: repo | repo path:                                                 [1m[38;2;236;188;72m│[0m
-[1m[38;2;236;188;72m│[0m /tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/repo                     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo                     [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m git: on branch main | working tree clean                                     [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m leaves.                                                                      [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m hint: type a task, or use /repos, /level, /help for commands.                [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m╰──────────────────────────────────────────────────────────────────────────────╯[0m
 [1m[38;2;236;188;72m│[0m [1m[38;2;236;188;72m› LEVEL Smart[0m[1m[38;2;190;24;62m · [0m[38;2;255;222;128mREPO[0m                                                         [1m[38;2;236;188;72m│[0m
-[1m[38;2;236;188;72m│[0m [38;2;255;222;128m/tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/repo[0m[1m[38;2;190;24;62m · [0m[1m[38;2;236;188;72mSTATE ready[0m       [1m[38;2;236;188;72m│[0m
-› repo …/repo │ OMNIVARETH [Smart] > ma[2K› repo …/repo │ OMNIVARETH [Smart] >
-  make it better
+[1m[38;2;236;188;72m│[0m [38;2;255;222;128m/tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo[0m[1m[38;2;190;24;62m · [0m[1m[38;2;236;188;72mSTATE ready[0m       [1m[38;2;236;188;72m│[0m
+› repo …/repo │ OMNIVARETH [Smart] > [2K› repo …/repo │ Smart > make it better
 [1m[38;2;236;188;72m╭─ NAROTH // Smart ────────────────────╮[0m
 [1m[38;2;236;188;72m│[0m I'm not sure what you want yet. Tell [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m me what to fix, or type /help and    [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m I'll show the commands.              [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m╰──────────────────────────────────────╯[0m
-› repo …/repo │ Smart > /status
+› repo …/repo │ Smart > [2K› repo /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] > /status
 [1m[38;2;236;188;72m╭─ SESSION STATUS ─────────────────────────────────────────────────────────────────────────────────────────────────────╮[0m
 [1m[38;2;236;188;72m│[0m Here is your current session.                                                                                        [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m   level: Smart                                                                                                       [1m[38;2;236;188;72m│[0m
-[1m[38;2;236;188;72m│[0m   repo: /tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/repo                                                     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   repo: /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo                                                     [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m   chosen: scan                                                                                                       [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m   state: ready                                                                                                       [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m   approval: off (edit approval gate; change it with /approve on or /approve off)                                     [1m[38;2;236;188;72m│[0m
@@ -40,5 +39,5 @@
 [1m[38;2;236;188;72m│[0m   undo: 0  redo: 0                                                                                                   [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m│[0m   diff: 0 file(s)                                                                                                    [1m[38;2;236;188;72m│[0m
 [1m[38;2;236;188;72m╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯[0m
-› repo /tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] > /exit
+› repo /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] > /exit
 naroth: goodbye.
