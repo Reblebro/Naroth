@@ -10,7 +10,8 @@ import stat
 import sys
 from pathlib import Path
 
-from . import __version__, chat, levels, repo_answers, runner, selfdev, session_resume, talk, theme, voice
+from . import __version__, chat, levels, release_startup_sigint_guard, repo_answers, runner, selfdev, session_resume, talk, theme, voice
+from . import startup_interrupt_level, startup_interrupt_reply
 from .config import CliError, config_missing
 from .core import TaskConfirmationRequired, TaskPathRefused, run_task
 from .selftest import run_self_test
@@ -666,6 +667,7 @@ def _run_verify_ci(args) -> int:
 
 
 def main(argv=None) -> int:
+    release_startup_sigint_guard()
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.prompt is not None:
@@ -721,8 +723,15 @@ def main(argv=None) -> int:
             _print_error(exc)
             return 1
         except KeyboardInterrupt as exc:
+            level_name = level_arg if isinstance(level_arg, str) else startup_interrupt_level()
+            line = "naroth: " + startup_interrupt_reply(level_name)
             detail = str(exc).strip()
-            print("naroth: interrupted" + (": " + detail if detail else ""), file=sys.stderr)
+            if detail:
+                line += " " + detail
+            try:
+                print(line)
+            except OSError:
+                pass
             return 130
     if not args.full_access:
         if args.root:
@@ -779,4 +788,11 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        try:
+            print("naroth: " + startup_interrupt_reply(startup_interrupt_level()))
+        except OSError:
+            pass
+        raise SystemExit(130)

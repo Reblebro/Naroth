@@ -1564,6 +1564,16 @@ def approve_path_mismatch_line(level: str, named, planned) -> str:
     return templates[spec.name].format(named=named_text, planned=planned_text)
 
 
+def startup_interrupt_reply(level: str) -> str:
+    """Return the clean startup Ctrl+C line in the level voice."""
+    from . import startup_interrupt_reply as package_reply
+    try:
+        name = levels.get_level(level).name
+    except (ValueError, TypeError):
+        name = "Smart"
+    return package_reply(name)
+
+
 def task_path_outside_reply(level: str, path: str) -> str:
     """Return the task refusal when a named path is outside the repo root."""
     spec = levels.get_level(level)

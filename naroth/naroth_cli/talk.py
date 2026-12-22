@@ -153,10 +153,10 @@ def classify_intent(text: str, *, repo=None) -> str:
         return "follow_up"
     if is_test_run_request(value):
         return "test_run"
-    if voice.is_task_request(value) or core.is_secret_task_request(value):
-        return "change_request"
     if repo_answers.is_repo_question(value, repo=repo):
         return "repo_question"
+    if voice.is_task_request(value) or core.is_secret_task_request(value):
+        return "change_request"
     category = voice.classify_small_talk(value)
     if category is not None:
         return "general_question" if category == "question" else "small_talk"

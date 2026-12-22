@@ -6,9 +6,11 @@ edits the repository and never calls an external model service.
 from __future__ import annotations
 
 import ast
+import difflib
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import shlex
 import stat
@@ -18,14 +20,25 @@ SKIP_DIRS = frozenset({
     "site-packages", ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache",
     "dist", "build", ".next",
 })
+_VCS_DIRS = frozenset({".git", ".hg", ".svn"})
+_MAX_HIDDEN_SKIPPED = 100000
 MAX_FILES = 600
 MAX_READ_BYTES = 256 * 1024
 MAX_TOTAL_READ = 4 * 1024 * 1024
 MAX_LIST = 20
 _TEST_FILE_RE = re.compile(r"(^test_.*\.py$|.*_test\.py$|^tests?/.*\.(?:py|js|ts)$)", re.I)
 _FILE_MENTION_RE = re.compile(
-    r"\b([A-Za-z0-9_./-]+\.(?:py|md|txt|json|toml|ya?ml|js|jsx|ts|tsx|css|html|sh|rs|go|c|h|cpp|java|rb|php|ini|cfg))\b",
+    r"(?<![A-Za-z0-9_./\\-])"
+    r"((?:\.{1,2}/)*\.?[A-Za-z0-9_][A-Za-z0-9_./\\-]*\."
+    r"(?:py|pyw|pyi|md|markdown|txt|text|json|jsonl|toml|ya?ml|js|jsx|mjs|cjs|"
+    r"ts|tsx|css|html?|sh|bash|zsh|rs|go|c|h|cc|cpp|cxx|hpp|java|kt|kts|rb|php|"
+    r"ini|cfg|conf|rst|xml|sql|lock|bat|ps1|env|patch|diff|csv|tsv|tex))\b",
     re.I,
+)
+_KNOWN_FILE_EXTENSIONS = frozenset(
+    "py pyw pyi md markdown txt text json jsonl toml yaml yml js jsx mjs cjs "
+    "ts tsx css html htm sh bash zsh rs go c h cc cpp cxx hpp java kt kts rb "
+    "php ini cfg conf rst xml sql lock bat ps1 env patch diff csv tsv tex".split()
 )
 _CODE_CALL_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\s*\(\)")
 _REPO_WORDS = re.compile(
@@ -88,6 +101,7 @@ _LANGUAGES = {
     "css": ("CSS", (".css",)),
     "yaml": ("YAML", (".yaml", ".yml")), "yml": ("YAML", (".yaml", ".yml")),
     "toml": ("TOML", (".toml",)), "xml": ("XML", (".xml",)),
+    "rst": ("RST", (".rst",)), "restructuredtext": ("RST", (".rst",)),
     "sql": ("SQL", (".sql",)), "kotlin": ("Kotlin", (".kt", ".kts")),
     "swift": ("Swift", (".swift",)), "scala": ("Scala", (".scala",)),
     "haskell": ("Haskell", (".hs",)), "lua": ("Lua", (".lua",)),
@@ -164,8 +178,35 @@ def _safe_text(path: Path, limit: int = MAX_READ_BYTES) -> str | None:
     return raw.decode("utf-8", "replace")
 
 
+def _count_skipped_hidden(root: Path, budget: int) -> int:
+    """Count real files under one skipped hidden directory, up to a budget."""
+    count = 0
+    if budget <= 0:
+        return 0
+    try:
+        for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
+            dirnames[:] = [name for name in dirnames if name not in _VCS_DIRS]
+            for name in filenames:
+                try:
+                    info = os.lstat(os.path.join(dirpath, name))
+                except OSError:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    count += 1
+                    if count >= budget:
+                        return count
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return count
+
+
 def scan_repo(repo) -> dict | None:
-    """Return a bounded read-only inventory of real repository files."""
+    """Return a bounded read-only inventory of real repository files.
+
+    Dot files and hidden directories are counted and readable. VCS metadata is
+    always skipped, and files under other skipped hidden directories are
+    reported as hidden entries not counted.
+    """
     try:
         root = Path(repo).resolve(strict=True)
         if not root.is_dir():
@@ -175,17 +216,22 @@ def scan_repo(repo) -> dict | None:
     files: list[str] = []
     dirs: list[str] = []
     truncated = False
+    hidden_skipped = 0
     for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
         current = Path(dirpath)
         keep_dirs = []
         for name in sorted(dirnames):
-            if name in SKIP_DIRS or name.startswith("."):
-                continue
             candidate = current / name
             try:
                 if candidate.is_symlink():
                     continue
             except OSError:
+                continue
+            if name in SKIP_DIRS:
+                if name.startswith(".") and name not in _VCS_DIRS and hidden_skipped < _MAX_HIDDEN_SKIPPED:
+                    hidden_skipped += _count_skipped_hidden(
+                        candidate, _MAX_HIDDEN_SKIPPED - hidden_skipped,
+                    )
                 continue
             keep_dirs.append(name)
             rel_dir = candidate.relative_to(root).as_posix()
@@ -206,7 +252,8 @@ def scan_repo(repo) -> dict | None:
         if truncated:
             break
     return {"root": root, "name": root.name or str(root), "files": sorted(files),
-            "dirs": sorted(set(dirs)), "truncated": truncated}
+            "dirs": sorted(set(dirs)), "truncated": truncated,
+            "hidden_skipped": hidden_skipped}
 
 
 def _return_values(node, text: str) -> list[str]:
@@ -335,30 +382,60 @@ def _all_symbols(inventory: dict[str, dict]) -> list[dict]:
     return symbols
 
 
+def _hidden_note(scan: dict) -> str:
+    count = int(scan.get("hidden_skipped") or 0)
+    if count <= 0:
+        return ""
+    return f" {count} hidden entries not counted."
+
+
 def _near_file_matches(scan: dict, mention: str) -> list[str]:
     """Return existing file names near a missing mention, names only."""
     needle = Path(mention.replace("\\", "/")).name.casefold()
-    stem = Path(needle).stem
+    stem = needle.rsplit(".", 1)[0] if "." in needle else needle
     if len(stem) < 2:
         return []
-    names = []
+    needle_tokens = {token for token in re.findall(r"[a-z0-9]+", stem) if len(token) >= 3}
+    scored: list[tuple[float, float, str, str]] = []
     seen = {needle}
     for rel in scan["files"]:
         name = Path(rel).name
         folded = name.casefold()
         if folded in seen:
             continue
-        other = Path(folded).stem
-        if stem in folded or (len(other) >= 2 and other in stem):
-            seen.add(folded)
-            names.append(name)
-        if len(names) >= 3:
-            break
-    return sorted(names)
+        other_stem = folded.rsplit(".", 1)[0] if "." in folded else folded
+        other_tokens = {token for token in re.findall(r"[a-z0-9]+", other_stem) if len(token) >= 3}
+        shared = needle_tokens & other_tokens
+        ratio = difflib.SequenceMatcher(None, stem, other_stem).ratio()
+        shorter, longer = sorted((len(stem), len(other_stem)))
+        substring = (
+            shorter >= 2
+            and shorter >= 0.6 * longer
+            and (stem in other_stem or other_stem in stem)
+        )
+        strong_shared = len(shared) >= 2 or bool(needle_tokens and shared == needle_tokens)
+        if not (substring or strong_shared or ratio >= 0.62):
+            continue
+        score = (2.0 if substring else 0.0) + float(len(shared)) + ratio
+        scored.append((-score, -ratio, folded, name))
+        seen.add(folded)
+    scored.sort()
+    return [item[3] for item in scored[:3]]
 
 
 def _match_repo_file(scan: dict, mention: str) -> str | None:
-    needle = mention.replace("\\", "/").strip().lstrip("./").casefold()
+    raw = str(mention or "").replace("\\", "/").strip().strip("\"'`")
+    if not raw:
+        return None
+    while raw.startswith("./"):
+        raw = raw[2:]
+    if raw.startswith("/") or raw == ".." or raw.startswith("../"):
+        return None
+    if ".." in raw.split("/"):
+        raw = posixpath.normpath(raw)
+        if raw in (".", "..") or raw.startswith("../") or raw.startswith("/"):
+            return None
+    needle = raw.casefold()
     files = scan["files"]
     for rel in files:
         if rel.casefold() == needle:
@@ -369,6 +446,233 @@ def _match_repo_file(scan: dict, mention: str) -> str | None:
     for rel in files:
         if rel.casefold().endswith("/" + needle):
             return rel
+    return None
+
+
+def _path_boundaries(text: str, start: int, end: int) -> bool:
+    """Return True when [start, end) is a whole path token in text."""
+    path_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./\\-"
+    if start > 0 and text[start - 1] in path_chars:
+        return False
+    if end < len(text):
+        after = text[end]
+        if after in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/\\-":
+            return False
+        if after == "." and end + 1 < len(text) and text[end + 1].isalnum():
+            return False
+    return True
+
+
+def _clean_path_token(raw: str) -> str:
+    token = str(raw or "").strip()
+    token = token.strip("\"'`<>()[]{}")
+    token = token.rstrip(",;:!?")
+    if token.endswith(".") and len(token) > 1 and not token.endswith("..") and not token.endswith("/."):
+        token = token[:-1]
+    return token
+
+
+def _extract_path_tokens(text: str, root: Path) -> tuple[list[tuple[str, str]], list[str]]:
+    """Return normalized in-repo path tokens and outside path tokens."""
+    inside: list[tuple[str, str]] = []
+    outside: list[str] = []
+    root_posix = root.as_posix().rstrip("/")
+    for piece in str(text or "").split():
+        token = _clean_path_token(piece)
+        if not token or "://" in token:
+            continue
+        clean = token.replace("\\", "/")
+        is_absolute = (clean.startswith("/") or clean.startswith("~")
+                       or bool(re.match(r"^[A-Za-z]:/", clean)))
+        if is_absolute:
+            if clean.startswith("/"):
+                normalized = posixpath.normpath(clean)
+                if normalized == root_posix or normalized.startswith(root_posix + "/"):
+                    rel = "" if normalized == root_posix else normalized[len(root_posix) + 1:]
+                    if rel and rel != "." and rel not in {item[1] for item in inside}:
+                        inside.append((token, rel))
+                elif token not in outside:
+                    outside.append(token)
+            elif token not in outside:
+                outside.append(token)
+            continue
+        if "/" not in clean and not clean.startswith("..") and clean != "..":
+            continue
+        parts: list[str] = []
+        escaped = False
+        for part in clean.split("/"):
+            if part in ("", "."):
+                continue
+            if part == "..":
+                if parts:
+                    parts.pop()
+                else:
+                    escaped = True
+                    break
+            else:
+                parts.append(part)
+        if escaped or not parts:
+            if token not in outside:
+                outside.append(token)
+            continue
+        rel = "/".join(parts)
+        if rel not in {item[1] for item in inside}:
+            inside.append((token, rel))
+    return inside, outside
+
+
+def _literal_path_matches(text: str, scan: dict, *, include_dirs: bool = False) -> list[tuple[int, int, str, str]]:
+    """Find literal real paths in text, longest path first with boundaries."""
+    lower_text = str(text or "").lower()
+    entries: list[tuple[str, str, str]] = []
+    seen_literals: set[str] = set()
+    base_groups: dict[str, list[str]] = {}
+    for rel in scan["files"]:
+        entries.append((rel, "file", rel))
+        seen_literals.add(rel.lower())
+        base_groups.setdefault(rel.rsplit("/", 1)[-1], []).append(rel)
+    for base, rels in base_groups.items():
+        key = base.lower()
+        if key in seen_literals or len(rels) != 1:
+            continue
+        entries.append((base, "file", rels[0]))
+        seen_literals.add(key)
+    if include_dirs:
+        dir_bases: dict[str, list[str]] = {}
+        for rel in scan["dirs"]:
+            key = rel.lower()
+            if key not in seen_literals:
+                entries.append((rel, "dir", rel))
+                seen_literals.add(key)
+            dir_bases.setdefault(rel.rsplit("/", 1)[-1], []).append(rel)
+        for base, rels in dir_bases.items():
+            key = base.lower()
+            if key in seen_literals or len(rels) != 1:
+                continue
+            entries.append((base, "dir", rels[0]))
+            seen_literals.add(key)
+    entries.sort(key=lambda item: (-len(item[0]), item[1], item[0]))
+    used = [False] * len(lower_text)
+    matches: list[tuple[int, int, str, str]] = []
+    for literal, kind, rel in entries:
+        needle = literal.lower()
+        start = 0
+        while needle:
+            index = lower_text.find(needle, start)
+            if index < 0:
+                break
+            end = index + len(needle)
+            if _path_boundaries(lower_text, index, end) and not any(used[index:end]):
+                matches.append((index, end, kind, rel))
+                for position in range(index, end):
+                    used[position] = True
+            start = index + 1
+    return sorted(matches)
+
+
+_PHRASE_STOP_WORDS = frozenset(
+    "what which where who how when why is are was were does do did can could will would "
+    "should shall may might must the a an in on at of for from to with about inside under "
+    "into over by as and or but show tell list give name count read open explain describe "
+    "file files directory folder dir please me this that these those there it its".split()
+)
+
+
+def _extend_missing_name(text: str, start: int, end: int) -> tuple[str, int]:
+    """Extend a loose file mention leftward over filename words, not question words."""
+    base_name = text[start:end]
+    prefix = text[:start]
+    window = re.search(
+        r"([A-Za-z0-9_.()\[\]-]+(?:[ \t]+[A-Za-z0-9_.()\[\]-]+){0,4})[ \t]+$", prefix,
+    )
+    if window is None:
+        return base_name, start
+    words = list(re.finditer(r"[A-Za-z0-9_.()\[\]-]+", window.group(1)))
+    chosen: list[str] = []
+    for word_match in reversed(words):
+        word = word_match.group(0)
+        if word.casefold() in _PHRASE_STOP_WORDS:
+            break
+        if len(" ".join(chosen + [word, base_name])) > 120:
+            break
+        chosen.insert(0, word)
+    if not chosen:
+        return base_name, start
+    phrase_start = window.start(1) + words[len(words) - len(chosen)].start()
+    return " ".join(chosen + [base_name]), phrase_start
+
+
+_EXT_LANGUAGE = {}
+for _lang_key, _lang_value in _LANGUAGES.items():
+    for _lang_ext in _lang_value[1]:
+        _EXT_LANGUAGE.setdefault(_lang_ext.lstrip("."), _lang_value)
+
+
+def _requested_language(value: str):
+    """Return the language tuple asked about by an extension or language name."""
+    match = _LANGUAGE_QUESTION.search(value)
+    if match:
+        language = _LANGUAGES.get(match.group(1).casefold())
+        if language is not None:
+            return language
+    keys = sorted(_LANGUAGES, key=len, reverse=True)
+    pattern = "|".join(re.escape(key) for key in keys)
+    match = re.search(r"(?<![A-Za-z0-9_])\.?(" + pattern + r")\s+files?\b", value, re.I)
+    if match:
+        language = _LANGUAGES.get(match.group(1).casefold())
+        if language is not None:
+            return language
+    match = re.search(
+        r"\bfiles?\s+(?:that\s+)?(?:are|end(?:ing)?\s+(?:in|with)|with(?:\s+extension)?)\s+\.?("
+        + pattern + r")\b", value, re.I,
+    )
+    if match:
+        language = _LANGUAGES.get(match.group(1).casefold())
+        if language is not None:
+            return language
+    for extension, language in _EXT_LANGUAGE.items():
+        if re.search(
+            r"(?<![A-Za-z0-9_.-])\." + re.escape(extension) + r"\b", value, re.I,
+        ):
+            return language
+    return None
+
+
+def _find_directory_scope(text: str, scan: dict, consumed_spans) -> str | None:
+    """Return the real directory a question asks about, if any."""
+    candidates = [(rel, rel) for rel in scan["dirs"]]
+    base_groups: dict[str, list[str]] = {}
+    for rel in scan["dirs"]:
+        base_groups.setdefault(rel.rsplit("/", 1)[-1], []).append(rel)
+    for base, rels in base_groups.items():
+        if len(rels) == 1:
+            candidates.append((base, rels[0]))
+    candidates.sort(key=lambda item: (-len(item[0]), item[0]))
+    lower = str(text or "").lower()
+    for literal, rel in candidates:
+        needle = literal.lower()
+        start = 0
+        while needle:
+            index = lower.find(needle, start)
+            if index < 0:
+                break
+            end = index + len(needle)
+            start = index + 1
+            if not _path_boundaries(lower, index, end):
+                continue
+            if any(index < c_end and end > c_start for c_start, c_end in consumed_spans):
+                continue
+            before = lower[:index]
+            after = lower[end:]
+            explicit = literal.startswith(".") or "/" in literal
+            followed_dir = re.match(
+                r"\s*(?:/)?\s*(?:directory|folder|dir)\b", after,
+            ) is not None
+            preceded_scope = re.search(
+                r"\b(?:in|inside|under|within|from|for)\s+(?:the\s+)?[`\"']?$", before,
+            ) is not None
+            if explicit or followed_dir or preceded_scope:
+                return rel
     return None
 
 
@@ -521,6 +825,25 @@ def is_repo_question(text: str, repo=None) -> bool:
         return True
     if re.search(r"\bwhere\s+is\s+[A-Za-z_][A-Za-z0-9_]*\s+defined\b", value):
         return True
+    if repo is not None:
+        scan = scan_repo(repo)
+        if scan is not None:
+            root = scan["root"]
+            _inside, outside = _extract_path_tokens(raw, root)
+            if outside:
+                return True
+            literal = _literal_path_matches(raw, scan)
+            if literal:
+                return True
+            consumed = [(item[0], item[1]) for item in literal]
+            if _find_directory_scope(raw, scan, consumed) is not None:
+                return True
+            if _requested_language(value) is not None and re.search(r"\bfiles?\b", value):
+                return True
+    if re.search(r"(?:^|\s)\.[A-Za-z0-9_][A-Za-z0-9_.-]*", raw):
+        return True
+    if _requested_language(value) is not None and re.search(r"\bfiles?\b", raw, re.I):
+        return True
     return False
 
 
@@ -629,14 +952,14 @@ def _flatten_json(value, prefix="") -> list[tuple[str, object]]:
     return pairs
 
 
-def _json_answer(level: str, raw_text: str, root: Path, rel: str):
+def _json_body(raw_text: str, root: Path, rel: str) -> str:
     text = _safe_text(root / rel)
     if text is None:
-        return _format_voice(level, f"{rel} is binary or too large to read as text.")
+        return f"{rel} is binary or too large to read as text."
     try:
         data = json.loads(text)
     except (ValueError, RecursionError):
-        return _format_voice(level, f"{rel} is not valid JSON, so its value cannot be read.")
+        return f"{rel} is not valid JSON, so its value cannot be read."
     pairs = _flatten_json(data)
     clean = raw_text
     for name in sorted({rel, Path(rel).name}, key=len, reverse=True):
@@ -658,7 +981,7 @@ def _json_answer(level: str, raw_text: str, root: Path, rel: str):
             for path, item in items
         )
     if matched:
-        return _format_voice(level, f"In {rel}: {render(matched)}.")
+        return f"In {rel}: {render(matched)}."
     asked = re.search(
         r"\b(?:value\s+of|key\s+(?:named\s+)?|setting\s+(?:for\s+)?|for)\s+"
         r"[`'\"]?([A-Za-z_][A-Za-z0-9_.-]*)", clean, re.I,
@@ -669,20 +992,24 @@ def _json_answer(level: str, raw_text: str, root: Path, rel: str):
         body = f"In {rel}, no key named {asked.group(1)} was found."
         if names:
             body += f" Available keys: {names}."
-        return _format_voice(level, body)
+        return body
     if pairs:
         raw_value = json.dumps(data, ensure_ascii=False, sort_keys=True)
-        return _format_voice(level, f"In {rel}: {render(pairs)}. JSON: {raw_value}")
+        return f"In {rel}: {render(pairs)}. JSON: {raw_value}"
     raw_value = json.dumps(data, ensure_ascii=False, sort_keys=True)
-    return _format_voice(level, f"In {rel}: {raw_value}.")
+    return f"In {rel}: {raw_value}."
 
 
-def _markdown_answer(level: str, raw_text: str, root: Path, rel: str, value: str):
+def _json_answer(level: str, raw_text: str, root: Path, rel: str):
+    return _format_voice(level, _json_body(raw_text, root, rel))
+
+
+def _markdown_body(raw_text: str, root: Path, rel: str, value: str):
     if not re.search(r"\b(?:heading|headings|section|sections|title|titles)\b", value):
         return None
     text = _safe_text(root / rel)
     if text is None:
-        return _format_voice(level, f"{rel} is binary or too large to read as text.")
+        return f"{rel} is binary or too large to read as text."
     headings: list[tuple[int, str]] = []
     for number, line in enumerate(text.splitlines(), 1):
         match = re.match(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$", line)
@@ -691,7 +1018,7 @@ def _markdown_answer(level: str, raw_text: str, root: Path, rel: str, value: str
             if title:
                 headings.append((number, title))
     if not headings:
-        return _format_voice(level, f"{rel} has no Markdown headings.")
+        return f"{rel} has no Markdown headings."
     clean = raw_text
     for name in sorted({rel, Path(rel).name}, key=len, reverse=True):
         clean = re.sub(re.escape(name), " ", clean, flags=re.I)
@@ -709,7 +1036,14 @@ def _markdown_answer(level: str, raw_text: str, root: Path, rel: str, value: str
     shown = "; ".join(f"{rel} line {number} heading: {title}" for number, title in selected[:20])
     if len(selected) > 20:
         shown += f", and {len(selected) - 20} more"
-    return _format_voice(level, shown + ".")
+    return shown + "."
+
+
+def _markdown_answer(level: str, raw_text: str, root: Path, rel: str, value: str):
+    body = _markdown_body(raw_text, root, rel, value)
+    if body is None:
+        return None
+    return _format_voice(level, body)
 
 
 def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path,
@@ -718,7 +1052,7 @@ def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path
     if re.search(r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b", value) or "lines of code" in value:
         total, read_files = _total_text_lines(root, files)
         suffix = " (scan capped)" if scan["truncated"] else ""
-        return f"{total} lines in {read_files} readable text file(s){suffix}."
+        return f"{total} lines in {read_files} readable text file(s){suffix}." + _hidden_note(scan)
     if re.search(r"\b(?:how many|count|number of)\b.*\btests?\b", value) or "test count" in value:
         test_files = [rel for rel in files if _TEST_FILE_RE.search(rel)]
         test_count = sum(len(info.get("test_functions", [])) for info in inventory.values())
@@ -736,19 +1070,18 @@ def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path
         return (f"{len(test_files)} test file(s)"
                 + (f" ({names})" if names else "")
                 + f" and {test_count} Python test function(s).")
-    language_match = _LANGUAGE_QUESTION.search(value)
-    if language_match:
+    language = _requested_language(value)
+    if language is not None:
         if mentions:
             return None
-        language = _LANGUAGES.get(language_match.group(1))
-        if language is not None:
-            display_name, extensions = language
-            matched = [rel for rel in files
-                       if any(rel.casefold().endswith(ext) for ext in extensions)]
-            names = ", ".join(matched[:MAX_LIST])
-            if len(matched) > MAX_LIST:
-                names += f", +{len(matched) - MAX_LIST} more"
-            return f"{len(matched)} {display_name} file(s)" + (f": {names}." if names else ".")
+        display_name, extensions = language
+        matched = [rel for rel in files
+                   if any(rel.casefold().endswith(ext) for ext in extensions)]
+        names = ", ".join(matched[:MAX_LIST])
+        if len(matched) > MAX_LIST:
+            names += f", +{len(matched) - MAX_LIST} more"
+        return (f"{len(matched)} {display_name} file(s)"
+                + (f": {names}." if names else ".") + _hidden_note(scan))
     if re.search(r"\b(?:how many|count|number of)\b.*\bmethods?\b", value):
         method_items = [(rel, item) for rel, info in inventory.items()
                         for item in info.get("functions", [])
@@ -821,8 +1154,77 @@ def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path
         breakdown = ", ".join(f"{suffix} {count}" for suffix, count in top)
         suffix = " (scan capped)" if scan["truncated"] else ""
         return (f"{len(files)} file(s) in {len(scan['dirs'])} director(y/ies){suffix}"
-                + (f"; by extension: {breakdown}" if breakdown else "") + ".")
+                + (f"; by extension: {breakdown}" if breakdown else "") + "."
+                + _hidden_note(scan))
     return None
+
+
+def _join_bodies(bodies: list[str]) -> str:
+    joined = ""
+    for body in bodies:
+        text = str(body or "").strip()
+        if not text:
+            continue
+        if joined:
+            if not joined.endswith((".", "!", "?")):
+                joined += "."
+            joined += " "
+        joined += text
+    return joined
+
+
+def _directory_answer(scan: dict, inventory: dict[str, dict], rel: str,
+                      value: str, root: Path) -> str:
+    """Answer a file/count question about one directory and nothing else."""
+    prefix = rel.rstrip("/") + "/"
+    dir_files = [item for item in scan["files"] if item.startswith(prefix)]
+    truncated_note = " (scan capped)" if scan["truncated"] else ""
+    hidden_note = _hidden_note(scan)
+    if (re.search(r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b", value)
+            or "lines of code" in value):
+        total, read_files = _total_text_lines(root, dir_files)
+        return (f"{total} lines in {read_files} readable text file(s) in {rel}"
+                + f"{truncated_note}." + hidden_note)
+    if re.search(r"\b(?:how many|count|number of)\b.*\btests?\b", value) or "test count" in value:
+        test_files = [item for item in dir_files if _TEST_FILE_RE.search(item)]
+        test_count = sum(len(inventory[item].get("test_functions", []))
+                         for item in dir_files if item in inventory)
+        return (f"{rel} has {len(test_files)} test file(s) and {test_count} "
+                f"Python test function(s){truncated_note}." + hidden_note)
+    language = _requested_language(value)
+    if language is not None:
+        display_name, extensions = language
+        matched = [item for item in dir_files
+                   if any(item.casefold().endswith(ext) for ext in extensions)]
+        names = ", ".join(matched[:MAX_LIST])
+        if len(matched) > MAX_LIST:
+            names += f", +{len(matched) - MAX_LIST} more"
+        return (f"{len(matched)} {display_name} file(s) in {rel}"
+                + (f": {names}." if names else ".") + hidden_note)
+    scoped = [inventory[item] for item in dir_files if item in inventory]
+    if re.search(r"\b(?:how many|count|number of)\b.*\bmethods?\b", value):
+        count = sum(
+            len([item for item in info.get("functions", []) if item.get("kind") == "method"])
+            for info in scoped
+        )
+        return f"{rel} has {count} Python method(s){truncated_note}." + hidden_note
+    if re.search(r"\b(?:how many|count|number of)\b.*\bfunctions?\b", value):
+        top = sum(len(info.get("top_functions", [])) for info in scoped)
+        every = sum(len(info.get("functions", [])) for info in scoped)
+        return (f"{rel} has {top} top-level Python function(s) and {every} "
+                f"function(s) counting methods{truncated_note}." + hidden_note)
+    if re.search(r"\b(?:how many|count|number of)\b.*\bclasses?\b", value):
+        count = sum(len(info.get("classes", [])) for info in scoped)
+        return f"{rel} has {count} top-level Python class(es){truncated_note}." + hidden_note
+    if (re.search(r"\b(?:how many|count|number of)\b.*\b(?:files?|folders?|directories)\b", value)
+            or "file count" in value):
+        return f"{len(dir_files)} file(s) in {rel}{truncated_note}." + hidden_note
+    shown = ", ".join(dir_files[:MAX_LIST])
+    if len(dir_files) > MAX_LIST:
+        shown += f", +{len(dir_files) - MAX_LIST} more"
+    if shown:
+        return f"{len(dir_files)} file(s) in {rel}{truncated_note}: {shown}." + hidden_note
+    return f"0 file(s) in {rel}{truncated_note}." + hidden_note
 
 
 def answer_question(repo, text: str, level: str = "Smart") -> str:
@@ -833,18 +1235,72 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
     root = scan["root"]
     files = scan["files"]
     dirs = scan["dirs"]
-    value = " ".join(str(text or "").casefold().split())
+    file_set = set(files)
+    dir_set = set(dirs)
+    raw_text = str(text or "")
+    value = " ".join(raw_text.casefold().split())
     inventory = _python_inventory(root, files)
-    mentions = []
-    missing = []
-    for match in _FILE_MENTION_RE.finditer(str(text or "")):
-        mention = match.group(1)
+
+    inside_tokens, outside_tokens = _extract_path_tokens(raw_text, root)
+    if outside_tokens:
+        from . import voice as voice_mod
+        return voice_mod.task_path_outside_reply(level, outside_tokens[0])
+
+    literal_matches = _literal_path_matches(raw_text, scan)
+    consumed = [(item[0], item[1]) for item in literal_matches]
+    mentions: list[str] = []
+    missing: list[str] = []
+
+    def add_mention(rel: str) -> None:
+        if rel and rel not in mentions:
+            mentions.append(rel)
+
+    def add_missing(name: str) -> None:
+        clean = str(name or "").strip().strip("\"'`")
+        if clean and clean not in missing:
+            missing.append(clean)
+
+    for _start, _end, _kind, rel in literal_matches:
+        add_mention(rel)
+    for _token, rel in inside_tokens:
+        if rel in file_set:
+            add_mention(rel)
+        elif rel in dir_set:
+            continue
+        else:
+            base = rel.rsplit("/", 1)[-1]
+            extension = base.rsplit(".", 1)[-1].lower() if "." in base else ""
+            if extension in _KNOWN_FILE_EXTENSIONS:
+                add_missing(rel)
+    for match in _FILE_MENTION_RE.finditer(raw_text):
+        start, end = match.span(1)
+        if any(start < c_end and end > c_start for c_start, c_end in consumed):
+            continue
+        mention = _clean_path_token(match.group(1))
+        if not mention:
+            continue
+        while mention.startswith("./"):
+            mention = mention[2:]
+        if mention.startswith("/") or mention == ".." or mention.startswith("../"):
+            continue
+        if ".." in mention.split("/"):
+            normalized = posixpath.normpath(mention)
+            if normalized in (".", "..") or normalized.startswith("../") or normalized.startswith("/"):
+                continue
+            mention = normalized
         rel = _match_repo_file(scan, mention)
         if rel:
-            if rel not in mentions:
-                mentions.append(rel)
-        elif mention not in missing:
-            missing.append(mention)
+            add_mention(rel)
+            continue
+        phrase, _phrase_start = _extend_missing_name(raw_text, start, end)
+        if phrase != mention:
+            rel = _match_repo_file(scan, phrase)
+            if rel:
+                add_mention(rel)
+                continue
+            add_missing(phrase)
+        else:
+            add_missing(mention)
     if missing:
         target = missing[0]
         body = f"the file {target} is missing from this repository."
@@ -852,19 +1308,28 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
         if near:
             body += " Near matches: " + ", ".join(near) + "."
         return _format_voice(level, body)
-    answer = _return_answer(level, str(text or ""), inventory, mentions)
+
+    directory = _find_directory_scope(raw_text, scan, consumed)
+    if directory is not None and not mentions:
+        return _format_voice(level, _directory_answer(scan, inventory, directory, value, root))
+
+    answer = _return_answer(level, raw_text, inventory, mentions)
     if answer is not None:
         return answer
     if mentions and re.search(
             r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b|\blines of code\b", value):
-        rel = mentions[0]
-        info = inventory.get(rel)
-        if info is not None:
-            return _format_voice(level, f"{rel} has {info['lines']} lines.")
-        body_text = _safe_text(root / rel)
-        if body_text is None:
-            return _format_voice(level, f"{rel} is binary or too large to read as text.")
-        return _format_voice(level, f"{rel} has {len(body_text.splitlines())} lines.")
+        parts = []
+        for rel in mentions:
+            info = inventory.get(rel)
+            if info is not None:
+                parts.append(f"{rel} has {info['lines']} lines.")
+                continue
+            body_text = _safe_text(root / rel)
+            if body_text is None:
+                parts.append(f"{rel} is binary or too large to read as text.")
+            else:
+                parts.append(f"{rel} has {len(body_text.splitlines())} lines.")
+        return _format_voice(level, " ".join(parts))
 
     count = _count_answer(scan, inventory, value, root, mentions=mentions)
     if count is not None:
@@ -898,14 +1363,20 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
         return _format_voice(level, body)
 
     if mentions:
-        rel = mentions[0]
-        suffix = Path(rel).suffix.lower()
-        if suffix == ".json":
-            return _json_answer(level, str(text or ""), root, rel)
-        if suffix in (".md", ".markdown"):
-            markdown = _markdown_answer(level, str(text or ""), root, rel, value)
-            if markdown is not None:
-                return markdown
+        direct_bodies = []
+        for rel in mentions:
+            suffix = Path(rel).suffix.lower()
+            body = None
+            if suffix == ".json":
+                body = _json_body(raw_text, root, rel)
+            elif suffix in (".md", ".markdown"):
+                body = _markdown_body(raw_text, root, rel, value)
+            if body is None:
+                direct_bodies = []
+                break
+            direct_bodies.append(body)
+        if direct_bodies and len(direct_bodies) == len(mentions):
+            return _format_voice(level, _join_bodies(direct_bodies))
     elif re.search(r"\b(?:readme|heading|headings|section|sections|title|titles)\b", value):
         lookup = {Path(rel).name.casefold(): rel for rel in files if "/" not in rel}
         readme_rel = next(
@@ -913,17 +1384,27 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
              if wanted.casefold() in lookup), None,
         )
         if readme_rel:
-            markdown = _markdown_answer(level, str(text or ""), root, readme_rel, value)
+            markdown = _markdown_answer(level, raw_text, root, readme_rel, value)
             if markdown is not None:
                 return markdown
 
-    symbol = _symbol_answer(level, str(text or ""), value, inventory, mentions)
+    symbol = _symbol_answer(level, raw_text, value, inventory, mentions)
     if symbol is not None:
         return symbol
 
     if mentions:
-        rel = mentions[0]
-        return _format_voice(level, _file_description(root, rel, inventory.get(rel)))
+        bodies = []
+        for rel in mentions:
+            suffix = Path(rel).suffix.lower()
+            body = None
+            if suffix == ".json":
+                body = _json_body(raw_text, root, rel)
+            elif suffix in (".md", ".markdown"):
+                body = _markdown_body(raw_text, root, rel, value)
+            if body is None:
+                body = _file_description(root, rel, inventory.get(rel))
+            bodies.append(body)
+        return _format_voice(level, _join_bodies(bodies))
 
     top_functions = [item for info in inventory.values() for item in info.get("top_functions", [])]
     classes = [item for info in inventory.values() for item in info.get("classes", [])]
@@ -1025,11 +1506,13 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
             body += f". The repo has {len(files)} file(s) in {len(dirs)} director(y/ies)."
             if scan["truncated"]:
                 body += " The scan hit its file cap."
+            body += _hidden_note(scan)
             return _format_voice(level, body)
         body = (f"no README file was found. The repo has {len(files)} file(s) in "
                 f"{len(dirs)} director(y/ies).")
         if scan["truncated"]:
             body += " The scan hit its file cap."
+        body += _hidden_note(scan)
         return _format_voice(level, body)
 
     if re.search(r"\b(?:what is the )?(?:repo|repository) name\b", value):
@@ -1048,6 +1531,7 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
             body = f"{len(files)} file(s): {shown}." if shown else "0 files were found."
         if scan["truncated"]:
             body += " The scan hit its file cap."
+        body += _hidden_note(scan)
         return _format_voice(level, body)
 
     top_entries = [Path(rel).parts[0] + ("/" if len(Path(rel).parts) > 1 else "")
@@ -1063,4 +1547,5 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
             f"{len(dirs)} director(y/ies). Top-level entries: {shown}.")
     if scan["truncated"]:
         body += " The scan hit its file cap."
+    body += _hidden_note(scan)
     return _format_voice(level, body)

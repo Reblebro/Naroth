@@ -2319,7 +2319,7 @@ class ChatSession:
                     talk.route_chat(self, text, routed)
         except KeyboardInterrupt:
             self._out("")
-            self._out("naroth: interrupted; chat closed.")
+            self._out("naroth: " + voice.startup_interrupt_reply(self.level))
             return 130
         except BrokenPipeError:
             return 0
