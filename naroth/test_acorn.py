@@ -355,6 +355,49 @@ class AcornTests(unittest.TestCase):
             self.assertFalse(result["source_executed"],caller)
             self.assertNotIn("calls",result,caller)
 
+    def test_holdout_tp15_type_parameter_scoped_to_class(self):
+        _,sha,_=self.unpacking_fixture()
+        caller=("import sample\n"
+                "class C[sample]:\n"
+                "    pass\n"
+                "sample.f(1)\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],1)
+        self.assertFalse(result["source_executed"])
+
+    def test_holdout_tp16_type_parameter_scoped_to_function(self):
+        _,sha,_=self.unpacking_fixture()
+        caller=("import sample\n"
+                "def h[sample]():\n"
+                "    pass\n"
+                "sample.f(1)\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],1)
+        self.assertFalse(result["source_executed"])
+
+    def test_holdout_tp17_alias_type_parameter_scoped_to_function(self):
+        _,sha,_=self.unpacking_fixture()
+        caller=("import sample as s\n"
+                "def h[s]():\n"
+                "    pass\n"
+                "s.f(1)\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],1)
+        self.assertFalse(result["source_executed"])
+
+    def test_holdout_tp18_type_parameter_scoped_to_type_alias(self):
+        _,sha,_=self.unpacking_fixture()
+        caller=("import sample\n"
+                "type A[sample] = int\n"
+                "sample.f(1)\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],1)
+        self.assertFalse(result["source_executed"])
+
     def test_source_call_audit_rejects_type_parameter_shadowing(self):
         _,sha,_=self.unpacking_fixture()
         callers=[

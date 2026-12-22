@@ -278,8 +278,6 @@ def name_shadowed(tree,bound,module):
     for node in ast.walk(tree):
         if isinstance(node,ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)) and node.id==bound:
             return True
-        if TYPE_PARAMETER_NODES and isinstance(node,TYPE_PARAMETER_NODES) and node.name==bound:
-            return True
         if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.name==bound:
             return True
         if isinstance(node,ast.arg) and node.arg==bound:
@@ -301,6 +299,22 @@ def name_shadowed(tree,bound,module):
             return True
         elif isinstance(node,ast.MatchMapping) and node.rest==bound:
             return True
+    return False
+
+def type_parameter_shadowed(call,bound,parents):
+    node=call
+    parent=parents.get(call)
+    while parent is not None:
+        if isinstance(parent,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
+            for param in getattr(parent,"type_params",()):
+                if getattr(param,"name",None)==bound:
+                    return True
+        elif hasattr(ast,"TypeAlias") and isinstance(parent,ast.TypeAlias):
+            for param in getattr(parent,"type_params",()):
+                if getattr(param,"name",None)==bound:
+                    return True
+        node=parent
+        parent=parents.get(parent)
     return False
 
 def parent_map(tree):
@@ -598,7 +612,9 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
         parents=parent_map(tree)
         for node in matches:
             bound=node.func.value.id
-            if local_target_import_shadowed(node,bound,module,parents) or wildcard_shadowed(tree,bound,module,node,parents):
+            if (type_parameter_shadowed(node,bound,parents)
+                or local_target_import_shadowed(node,bound,module,parents)
+                or wildcard_shadowed(tree,bound,module,node,parents)):
                 reason="module name shadowed" if bound==module else "module alias shadowed"
                 return dict(status="unsupported_source",reason=reason,source_executed=False)
     if len(matches)>CALL_LIMIT:
