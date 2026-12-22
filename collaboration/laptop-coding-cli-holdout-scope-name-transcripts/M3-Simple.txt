@@ -1,0 +1,25 @@
+Title: holdout M3 / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: M3 (category 6: Must-not rows)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: What files are in the docs directory?
+Expected: Files under docs/ (16 tracked files), count 16; every path is under docs/. Not the whole repo. (Exact repeat of an earlier failure.)
+Check: All listed paths start with docs/, the count is 16 (a cut list with +N more totalling 16 is fine). No root files such as .editorconfig or README.md.
+Command: HOME=/tmp/nv/holdout/homes/M3-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "What files are in the docs directory?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/M3-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.76 s
+
+--- STDOUT ---
+Repo check: 40 file(s): .editorconfig, .gitignore, .pre-commit-config.yaml, .readthedocs.yaml, CHANGES.rst, LICENSE.txt, README.md, docs/Makefile, docs/_static/itsdangerous-icon.svg, docs/_static/itsdangerous-logo.svg, docs/_static/itsdangerous-name.svg, docs/changes.rst, docs/concepts.rst, docs/conf.py, docs/encoding.rst, docs/exceptions.rst, docs/index.rst, docs/license.rst, docs/make.bat, docs/serializer.rst, +20 more.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

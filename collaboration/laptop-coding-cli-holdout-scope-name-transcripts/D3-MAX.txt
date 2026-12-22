@@ -1,0 +1,25 @@
+Title: holdout D3 / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: D3 (category 2: Directory questions)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: How many files are in src?
+Expected: 9 files, matching git ls-files src (9). Scoped to src/; not the whole repo.
+Check: Reply gives 9 for src (never 40 or 50), or lists the 9 files under src/.
+Command: HOME=/tmp/nv/holdout/homes/D3-MAX python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "How many files are in src?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/D3-MAX
+Exit code: 0
+Traceback in output: no
+Duration: 0.61 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: 40 FILE(S) IN 6 DIRECTOR(Y/IES); BY EXTENSION: .PY 15, .RST 11, (NO EXTENSION) 3, .SVG 3, .YAML 2.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

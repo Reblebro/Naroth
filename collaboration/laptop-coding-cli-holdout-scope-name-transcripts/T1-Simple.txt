@@ -1,0 +1,25 @@
+Title: holdout T1 / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: T1 (category 4: Two-file and multi-scope questions)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: How many lines are in src/itsdangerous/encoding.py and src/itsdangerous/exc.py?
+Expected: Answers both files: 54 lines for src/itsdangerous/encoding.py and 106 lines for src/itsdangerous/exc.py. Or asks a short question which one to answer. No silent one-file answer.
+Check: Both 54 and 106 appear with their file names, or there is an explicit which-one question.
+Command: HOME=/tmp/nv/holdout/homes/T1-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "How many lines are in src/itsdangerous/encoding.py and src/itsdangerous/exc.py?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/T1-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.64 s
+
+--- STDOUT ---
+Repo check: src/itsdangerous/encoding.py has 54 lines.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

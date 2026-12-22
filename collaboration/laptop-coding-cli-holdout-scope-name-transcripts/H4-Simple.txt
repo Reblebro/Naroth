@@ -1,0 +1,25 @@
+Title: holdout H4 / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: H4 (category 1: Hidden files and dirs)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: What files are in the .github directory?
+Expected: Lists the files under .github/ (8 tracked files: 3 in ISSUE_TEMPLATE/, pull_request_template.md, 4 in workflows/), with count 8, or gives a clear '8 hidden entries not counted' style note. Never a whole-repo list.
+Check: All listed paths are under .github/ and the count is 8 (a cut list with +N more that still totals 8 is fine), or a clear hidden-entries note. No paths outside .github/.
+Command: HOME=/tmp/nv/holdout/homes/H4-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "What files are in the .github directory?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/H4-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.69 s
+
+--- STDOUT ---
+Repo check: 40 file(s): .editorconfig, .gitignore, .pre-commit-config.yaml, .readthedocs.yaml, CHANGES.rst, LICENSE.txt, README.md, docs/Makefile, docs/_static/itsdangerous-icon.svg, docs/_static/itsdangerous-logo.svg, docs/_static/itsdangerous-name.svg, docs/changes.rst, docs/concepts.rst, docs/conf.py, docs/encoding.rst, docs/exceptions.rst, docs/index.rst, docs/license.rst, docs/make.bat, docs/serializer.rst, +20 more.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

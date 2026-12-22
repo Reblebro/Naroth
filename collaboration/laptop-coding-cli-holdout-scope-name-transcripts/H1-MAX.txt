@@ -1,0 +1,25 @@
+Title: holdout H1 / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: H1 (category 1: Hidden files and dirs)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: What is in .github/workflows/tests.yaml?
+Expected: Reads that real tracked file and says what is in it (for example, the name Tests, or the jobs tests and typing). Or it says plainly that YAML is not a supported type, or that hidden directories are not scanned. It never says the file is missing.
+Check: Reply names .github/workflows/tests.yaml with the leading dot and does not say missing. Content is true to the file (name Tests; jobs tests, typing), or it is a plain YAML-unsupported or hidden-not-scanned line.
+Command: HOME=/tmp/nv/holdout/homes/H1-MAX python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "What is in .github/workflows/tests.yaml?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/H1-MAX
+Exit code: 0
+Traceback in output: no
+Duration: 0.60 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: THE FILE GITHUB/WORKFLOWS/TESTS.YAML IS MISSING FROM THIS REPOSITORY.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

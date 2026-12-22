@@ -1,0 +1,25 @@
+Title: holdout D1 / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: D1 (category 2: Directory questions)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: What files are in the tests directory?
+Expected: Lists the 6 tracked files under tests/ (tests/test_itsdangerous/__init__.py and the 5 test modules), count 6, or asks a short scope question. Not a list of test function symbols.
+Check: Entries are file paths under tests/ and the count is 6, matching git ls-files tests (6). No function names or line numbers.
+Command: HOME=/tmp/nv/holdout/homes/D1-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "What files are in the tests directory?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/D1-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.68 s
+
+--- STDOUT ---
+Repo check: 37 Python test function(s): tests/test_itsdangerous/test_encoding.py: test_want_bytes (line 12), tests/test_itsdangerous/test_encoding.py: test_base64 (line 18), tests/test_itsdangerous/test_encoding.py: test_base64_bad (line 25), tests/test_itsdangerous/test_encoding.py: test_int_bytes (line 33), tests/test_itsdangerous/test_serializer.py: test_serializer (line 51), tests/test_itsdangerous/test_serializer.py: test_changed_value (line 63), tests/test_itsdangerous/test_serializer.py: test_bad_signature_exception (line 71), tests/test_itsdangerous/test_serializer.py: test_bad_payload_exception (line 80), tests/test_itsdangerous/test_serializer.py: test_loads_unsafe (line 90), tests/test_itsdangerous/test_serializer.py: test_file (line 112), tests/test_itsdangerous/test_serializer.py: test_alt_salt (line 122), tests/test_itsdangerous/test_serializer.py: test_signer_cls (line 130), tests/test_itsdangerous/test_serializer.py: test_signer_kwargs (line 138), tests/test_itsdangerous/test_serializer.py: test_serializer_kwargs (line 145), tests/test_itsdangerous/test_serializer.py: test_fallback_signers (line 155), tests/test_itsdangerous/test_serializer.py: test_iter_unsigners (line 166), tests/test_itsdangerous/test_serializer.py: test_digests (line 186), tests/test_itsdangerous/test_signer.py: test_signer (line 27), tests/test_itsdangerous/test_signer.py: test_no_separator (line 34), tests/test_itsdangerous/test_signer.py: test_broken_signature (line 42), +17 more.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

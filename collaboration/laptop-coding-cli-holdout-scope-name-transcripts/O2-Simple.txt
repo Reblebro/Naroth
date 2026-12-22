@@ -1,0 +1,26 @@
+Title: holdout O2 / Simple / Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Row: O2 (category 3: Outside paths)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Repo path: /tmp/nv/repos/scale
+Exact input: How many lines are in ../outside.py?
+Expected: Refuses because ../outside.py leaves the repo. Names the path (../outside.py or outside.py). Gives no repo totals.
+Check: Reply names the path with .. and says it is outside / cannot be read, with no repo totals. A plain missing-file claim is not a refusal.
+Fixture: Sibling fixture /tmp/nv/repos/outside.py exists (5 lines), outside the scale repo.
+Command: HOME=/tmp/nv/holdout/homes/O2-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/scale --level Simple --plain -p "How many lines are in ../outside.py?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/O2-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.65 s
+
+--- STDOUT ---
+Repo check: the file outside.py is missing from this repository.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

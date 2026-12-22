@@ -1,0 +1,25 @@
+Title: holdout F3 / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: F3 (category 5: File types)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: Which Python version does .readthedocs.yaml use?
+Expected: Gives 3.13 (line 5: python: '3.13'), or a plain unsupported-type line that names YAML.
+Check: Reply says 3.13, or names YAML as unsupported. A line count and first line version: 2 alone fail.
+Command: HOME=/tmp/nv/holdout/homes/F3-MAX python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "Which Python version does .readthedocs.yaml use?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/F3-MAX
+Exit code: 0
+Traceback in output: no
+Duration: 0.73 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: THE FILE READTHEDOCS.YAML IS MISSING FROM THIS REPOSITORY. NEAR MATCHES: .READTHEDOCS.YAML.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

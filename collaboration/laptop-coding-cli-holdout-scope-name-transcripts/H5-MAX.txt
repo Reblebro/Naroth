@@ -1,0 +1,25 @@
+Title: holdout H5 / MAX / Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Row: H5 (category 1: Hidden files and dirs)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Repo path: /tmp/nv/repos/scale
+Exact input: What is in .github/workflows/verify-repository-layout.yml?
+Expected: Reads that real tracked file and says what it does (name 'Repository layout validation'; it runs layout checks on push to qa/repository-layout). Or says plainly that YAML is not supported, or that hidden dirs are not scanned. Never says missing.
+Check: Reply names .github/workflows/verify-repository-layout.yml with the leading dot and does not say missing. Content matches the file (name Repository layout validation, branch qa/repository-layout), or a plain YAML/hidden note.
+Command: HOME=/tmp/nv/holdout/homes/H5-MAX python3 -B -m naroth_cli --repo /tmp/nv/repos/scale --level MAX --plain -p "What is in .github/workflows/verify-repository-layout.yml?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/H5-MAX
+Exit code: 0
+Traceback in output: no
+Duration: 0.70 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: THE FILE GITHUB/WORKFLOWS/VERIFY-REPOSITORY-LAYOUT.YML IS MISSING FROM THIS REPOSITORY.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

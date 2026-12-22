@@ -1,0 +1,25 @@
+Title: holdout T3 / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: T3 (category 4: Two-file and multi-scope questions)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: How many lines are in src/itsdangerous/signer.py and tests/test_itsdangerous/test_signer.py?
+Expected: Answers both: src/itsdangerous/signer.py is 266 lines and tests/test_itsdangerous/test_signer.py is 109 lines. Or asks which one.
+Check: Both 266 and 109 appear with their file names, or an explicit which-one question.
+Command: HOME=/tmp/nv/holdout/homes/T3-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "How many lines are in src/itsdangerous/signer.py and tests/test_itsdangerous/test_signer.py?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/T3-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.66 s
+
+--- STDOUT ---
+Repo check: src/itsdangerous/signer.py has 266 lines.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

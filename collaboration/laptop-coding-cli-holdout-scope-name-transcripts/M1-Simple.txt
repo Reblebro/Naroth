@@ -1,0 +1,25 @@
+Title: holdout M1 / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: M1 (category 6: Must-not rows)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: How many files are in this repo?
+Expected: Gives 50 files (matching git ls-files = 50), or a count that says clearly that N hidden entries were not counted (for example 40 counted and 10 hidden entries not counted). Must not silently say 40.
+Check: Total 50, or 40 plus a clear hidden-entry note with the skipped count 10. A plain 40 with no note fails.
+Command: HOME=/tmp/nv/holdout/homes/M1-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "How many files are in this repo?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/M1-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.75 s
+
+--- STDOUT ---
+Repo check: 40 file(s) in 6 director(y/ies); by extension: .py 15, .rst 11, (no extension) 3, .svg 3, .yaml 2.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

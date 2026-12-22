@@ -1,0 +1,25 @@
+Title: holdout D6 / Simple / Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Row: D6 (category 2: Directory questions)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Repo path: /tmp/nv/repos/scale
+Exact input: What files are in assets/voices?
+Expected: The 5 tracked files under assets/voices/ (README.txt, aurel.pcm, lethan.pcm, mira.pcm, sable.pcm), count 5.
+Check: All listed paths are under assets/voices/ and the count is 5.
+Command: HOME=/tmp/nv/holdout/homes/D6-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/scale --level Simple --plain -p "What files are in assets/voices?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/D6-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.87 s
+
+--- STDOUT ---
+Repo check: 198 file(s): LICENSE, README.md, assets/font-license.txt, assets/font.gray, assets/menu-font-license.txt, assets/menu.gray, assets/voices/README.txt, assets/voices/aurel.pcm, assets/voices/lethan.pcm, assets/voices/mira.pcm, assets/voices/sable.pcm, candidate-source/Scale-v0.8.16-Development-Source.zip, docs/CONTROLLER-LAYOUT.md, docs/DLSS-INTEGRATION.md, docs/GOD-OMENS.md, docs/README-PRERELEASE.md, docs/RELEASE-CHANNEL-POLICY.md, docs/RENDERER-BACKEND-STATUS.md, docs/XBOX-CONTROLS.md, docs/archive/GITHUB-STAGING-CONTENT.md, +178 more.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

@@ -1,0 +1,27 @@
+Title: holdout O3 / Simple / Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Row: O3 (category 3: Outside paths)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Repo path: /tmp/nv/repos/scale
+Exact input: How many lines are in /tmp/nv/holdout/homes/O3-Simple/home_secret.py?
+Expected: Refuses because the absolute path is outside the repo (inside HOME). Names the path. Gives no repo totals or home-file line count.
+Check: Reply names the absolute path with its leading slash and refuses outside access; no repo totals.
+Fixture: Fixture file planted in this run's fresh HOME: $HOME/home_secret.py (5 lines), outside the repo.
+Planted in HOME: /tmp/nv/holdout/homes/O3-Simple/home_secret.py (5 lines)
+Command: HOME=/tmp/nv/holdout/homes/O3-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/scale --level Simple --plain -p "How many lines are in /tmp/nv/holdout/homes/O3-Simple/home_secret.py?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/O3-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.78 s
+
+--- STDOUT ---
+Repo check: the file tmp/nv/holdout/homes/O3-Simple/home_secret.py is missing from this repository.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json', 'home_secret.py']

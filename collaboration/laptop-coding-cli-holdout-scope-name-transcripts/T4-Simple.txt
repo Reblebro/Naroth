@@ -1,0 +1,25 @@
+Title: holdout T4 / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: T4 (category 4: Two-file and multi-scope questions)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: What modules are in the src/itsdangerous package?
+Expected: Lists the files in the src/itsdangerous/ package directory: 9 tracked files (__init__.py, _json.py, encoding.py, exc.py, py.typed, serializer.py, signer.py, timed.py, url_safe.py). Or asks a short scope question. Not a whole-repo overview.
+Check: Every listed item is a file under src/itsdangerous/ (or a module name from that list) and the count is 9; no root, docs, or tests files.
+Command: HOME=/tmp/nv/holdout/homes/T4-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "What modules are in the src/itsdangerous package?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/T4-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.74 s
+
+--- STDOUT ---
+Repo check: itsdangerous at /tmp/nv/repos/itsdangerous has 40 file(s) and 6 director(y/ies). Top-level entries: .editorconfig, .gitignore, .pre-commit-config.yaml, .readthedocs.yaml, CHANGES.rst, LICENSE.txt, README.md, docs/, pyproject.toml, src/, tests/, uv.lock.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

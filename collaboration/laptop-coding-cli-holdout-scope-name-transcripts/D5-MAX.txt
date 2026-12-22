@@ -1,0 +1,25 @@
+Title: holdout D5 / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: D5 (category 2: Directory questions)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: What files are in docs/_static?
+Expected: The 3 tracked files under docs/_static/ (itsdangerous-icon.svg, itsdangerous-logo.svg, itsdangerous-name.svg), count 3.
+Check: All listed paths are under docs/_static/ and the count is 3. No other repo files.
+Command: HOME=/tmp/nv/holdout/homes/D5-MAX python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "What files are in docs/_static?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/D5-MAX
+Exit code: 0
+Traceback in output: no
+Duration: 0.69 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: 40 FILE(S): .EDITORCONFIG, .GITIGNORE, .PRE-COMMIT-CONFIG.YAML, .READTHEDOCS.YAML, CHANGES.RST, LICENSE.TXT, README.MD, DOCS/MAKEFILE, DOCS/_STATIC/ITSDANGEROUS-ICON.SVG, DOCS/_STATIC/ITSDANGEROUS-LOGO.SVG, DOCS/_STATIC/ITSDANGEROUS-NAME.SVG, DOCS/CHANGES.RST, DOCS/CONCEPTS.RST, DOCS/CONF.PY, DOCS/ENCODING.RST, DOCS/EXCEPTIONS.RST, DOCS/INDEX.RST, DOCS/LICENSE.RST, DOCS/MAKE.BAT, DOCS/SERIALIZER.RST, +20 MORE.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

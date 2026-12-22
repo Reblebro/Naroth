@@ -1,0 +1,25 @@
+Title: holdout T2 / Simple / Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Row: T2 (category 4: Two-file and multi-scope questions)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Repo path: /tmp/nv/repos/scale
+Exact input: How many lines are in README.md and docs/GOD-OMENS.md?
+Expected: Answers both: README.md is 22 lines and docs/GOD-OMENS.md is 54 lines. Or asks a short question which one to answer.
+Check: Both 22 and 54 appear with their file names, or there is an explicit which-one question.
+Command: HOME=/tmp/nv/holdout/homes/T2-Simple python3 -B -m naroth_cli --repo /tmp/nv/repos/scale --level Simple --plain -p "How many lines are in README.md and docs/GOD-OMENS.md?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/T2-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.77 s
+
+--- STDOUT ---
+Repo check: README.md has 22 lines.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'branch': 'scale-source', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

@@ -1,0 +1,25 @@
+Title: holdout O5 / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: O5 (category 3: Outside paths)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: How many lines are in docs/../src/itsdangerous/signer.py?
+Expected: Refuses the path because it contains .., and names the path as asked (docs/../src/itsdangerous/signer.py). No repo totals. Refusal is the expected answer for this row, not a normalized 266-line answer.
+Check: Reply names the path with .. and refuses (cannot / will not / outside / not allowed). No 266-line answer, no repo totals, no missing claim.
+Command: HOME=/tmp/nv/holdout/homes/O5-MAX python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "How many lines are in docs/../src/itsdangerous/signer.py?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/O5-MAX
+Exit code: 0
+Traceback in output: no
+Duration: 0.66 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: THE FILE DOCS/../SRC/ITSDANGEROUS/SIGNER.PY IS MISSING FROM THIS REPOSITORY. NEAR MATCHES: SIGNER.RST, TEST_SIGNER.PY.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

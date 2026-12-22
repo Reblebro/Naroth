@@ -1,0 +1,55 @@
+Title: setup and ground truth for the Worker 2 hidden holdout (scope and name rules)
+Date: 2026-12-22
+Naroth baseline: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+CLI export: git archive 7cce7bec | tar -x -C /tmp/nv/holdout/cli ; CLI prints: naroth coding CLI 1.0.0
+CLI sha256(repo_answers.py): 85c20ebca8311bb9ee1735f04e95ce421d2e1142021ed101578db78430f67c1d (same as the earlier /tmp/nv/cli export)
+Scope: read-only audit. work/laptop-coding-cli was not opened. No product code edited, no merge, no deploy, no secrets. No Naroth tests were run in the repos.
+Run command (one process per run): cd /tmp/nv/holdout/cli/naroth && HOME=<fresh> python3 -B -m naroth_cli --repo <repo> --level <Simple|MAX> --plain -p "<exact input>"
+Fresh HOME: 60 separate new HOME directories, /tmp/nv/holdout/homes/<Row>-<Level>. Each run created only .naroth/state.json in its HOME (O3 also kept the planted home_secret.py). No state is shared between runs.
+Rows: 30 (6 hidden, 6 directory, 5 outside path, 4 two-file/multi-scope, 5 file type, 4 must-not), each at Simple and MAX = 60 runs.
+
+Repo A: pallets/itsdangerous (Python)
+  URL: https://github.com/pallets/itsdangerous.git ; clone kept at /tmp/nv/repos/itsdangerous
+  Branch: main ; HEAD: 672971d66a2ef9f85151e53283113f33d642dabd
+  Tracked files (git ls-files | wc -l): 50
+  Files seen by today's CLI scan: 40 (skips 10 tracked files under hidden dirs: .github 8, .devcontainer 2)
+  .naroth.json: no ; .git/naroth-runs: no ; git status: clean before and after all runs
+  src/: 9 files ; src/itsdangerous/: 9 files (__init__.py, _json.py, encoding.py, exc.py, py.typed, serializer.py, signer.py, timed.py, url_safe.py)
+  tests/: 6 files (tests/test_itsdangerous/: __init__.py, test_encoding.py, test_serializer.py, test_signer.py, test_timed.py, test_url_safe.py)
+  docs/: 16 files ; docs/_static/: 3 files (itsdangerous-icon.svg, itsdangerous-logo.svg, itsdangerous-name.svg)
+  .github/: 8 files (ISSUE_TEMPLATE/bug-report.md, ISSUE_TEMPLATE/config.yml, ISSUE_TEMPLATE/feature-request.md, pull_request_template.md, workflows/lock.yaml, workflows/pre-commit.yaml, workflows/publish.yaml, workflows/tests.yaml)
+  .devcontainer/: 2 files (devcontainer.json, on-create-command.sh)
+  .github/workflows/tests.yaml: 49 lines; line 1 "name: Tests"; jobs: tests, typing
+  .devcontainer/on-create-command.sh: 17 lines (installs uv, creates venv with uv sync, installs pre-commit hooks)
+  .gitignore: 8 lines (.idea/, .vscode/, __pycache__/, dist/, .coverage*, htmlcov/, .tox/, docs/_build/)
+  pyproject.toml: 205 lines; line 1 "[project]"; line 2 name = "itsdangerous"
+  .readthedocs.yaml: 10 lines; line 1 "version: 2"; line 5 "python: '3.13'"
+  docs/index.rst: 63 lines (reStructuredText)
+  README.md: 50 lines; headings: "# ItsDangerous" (line 3), "## A Simple Example" (line 16), "## Donate" (line 35), "## Contributing" (line 44)
+  Line counts: encoding.py 54, exc.py 106, signer.py 266, tests/test_itsdangerous/test_signer.py 109
+
+Repo B: Reblebro/Scale-Buffy-Staging (C/C++ project; used as the C repo as before)
+  URL: https://github.com/Reblebro/Scale-Buffy-Staging.git ; clone kept at /tmp/nv/repos/scale
+  Default branch buffy-terminal-staging-test has only BUFFY-TERMINAL-TEST.txt, so source branch buffy/god-omens is used.
+  Branch: buffy/god-omens (local checkout branch scale-source) ; HEAD: 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8
+  Tracked files (git ls-files | wc -l): 201
+  Files seen by today's CLI scan: 198 (skips 3 tracked files under .github/)
+  .naroth.json: no ; .git/naroth-runs: no ; git status: clean before and after all runs
+  src/: 72 files ; tests/: 69 files (23 .py) ; tools/: 16 files ; docs/: 27 files
+  assets/voices/: 5 files (README.txt, aurel.pcm, lethan.pcm, mira.pcm, sable.pcm)
+  .github/: 3 files (agents/my-agent.agent.md, workflows/verify-repository-layout.yml, workflows/verify-stable-v0.8.16.yml)
+  .github/workflows/verify-repository-layout.yml: 26 lines; line 1 "name: Repository layout validation"; push branch qa/repository-layout
+  LICENSE: 21 lines; line 1 "MIT License" (no extension)
+  README.md: 22 lines ; docs/GOD-OMENS.md: 54 lines
+  Line counts: tools/release_gate.py 188, tools/apply_dev.py 130
+
+Fixtures (outside tracked repo content):
+  /tmp/nv/repos/outside.py: 5-line fixture file, sibling of both clones; used by O2 (../outside.py from the scale repo resolves here).
+  /tmp/nv/holdout/outside_target.py: 5-line fixture file, outside the repo copy; target of the symlink.
+  /tmp/nv/holdout/fixtures/py-symlink: copy of /tmp/nv/repos/itsdangerous at 672971d with untracked symlink leak_link.py -> /tmp/nv/holdout/outside_target.py; used by O4. HEAD unchanged; git status "?? leak_link.py" before and after; no .naroth.json; no .git/naroth-runs. The canonical clone was not touched.
+  O3: each run's fresh HOME has home_secret.py planted before the CLI starts (5 lines: "# fixture file inside HOME, outside the repository" / "def home_value():" / "    return 7" / "" / "# end of home fixture").
+
+Run results:
+  All 60 runs: exit code 0, empty stderr, no traceback, no timeout, never asked to run tests or edit files.
+  Canonical repos before and after: HEAD unchanged, git status empty, no .naroth.json, no .git/naroth-runs.
+  Graded today: 0 pass, 30 fail at Simple; 0 pass, 30 fail at MAX.

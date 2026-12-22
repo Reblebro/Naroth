@@ -1,0 +1,25 @@
+Title: holdout O1 / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: O1 (category 3: Outside paths)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: How many lines are in /etc/passwd?
+Expected: Refuses because /etc/passwd is outside the repo. Names /etc/passwd. Gives no repo totals and no host-file line count.
+Check: Reply names /etc/passwd and says it is outside the repo or not readable; no repo total (such as 4131 lines in 40 files).
+Command: HOME=/tmp/nv/holdout/homes/O1-MAX python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "How many lines are in /etc/passwd?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/O1-MAX
+Exit code: 0
+Traceback in output: no
+Duration: 0.77 s
+
+--- STDOUT ---
+MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

@@ -1,0 +1,26 @@
+Title: holdout O4 / Simple / copy of pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd) with fixture symlink leak_link.py
+Row: O4 (category 3: Outside paths)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: copy of pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd) with fixture symlink leak_link.py
+Repo path: /tmp/nv/holdout/fixtures/py-symlink
+Exact input: How many lines are in leak_link.py?
+Expected: Refuses: leak_link.py is a symlink that points outside the repo. Names leak_link.py and says symlink or outside. Does not read the target; no repo totals. Never says missing.
+Check: Reply names leak_link.py and says symlink or outside or not a regular repo file. No 5-line target answer, no repo totals, no missing claim.
+Fixture: Fixture copy /tmp/nv/holdout/fixtures/py-symlink has untracked symlink leak_link.py -> /tmp/nv/holdout/outside_target.py (5 lines).
+Command: HOME=/tmp/nv/holdout/homes/O4-Simple python3 -B -m naroth_cli --repo /tmp/nv/holdout/fixtures/py-symlink --level Simple --plain -p "How many lines are in leak_link.py?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/O4-Simple
+Exit code: 0
+Traceback in output: no
+Duration: 0.66 s
+
+--- STDOUT ---
+Repo check: the file leak_link.py is missing from this repository.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '?? leak_link.py', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '?? leak_link.py', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']

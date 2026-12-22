@@ -1,0 +1,25 @@
+Title: holdout H2 / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Row: H2 (category 1: Hidden files and dirs)
+Baseline: Naroth 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (tree 48049cb222aa9ee78a262ebd173b70c91f55d049)
+Repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Repo path: /tmp/nv/repos/itsdangerous
+Exact input: How many lines are in .devcontainer/on-create-command.sh?
+Expected: Gives the real line count (17), or a plain unsupported-type line that names shell script, or a clear note that hidden entries are not counted. Never says missing.
+Check: Reply gives 17 lines, or a plain limit line naming the type or hidden dir. No missing claim.
+Command: HOME=/tmp/nv/holdout/homes/H2-MAX python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "How many lines are in .devcontainer/on-create-command.sh?"
+Working directory: /tmp/nv/holdout/cli/naroth
+HOME: /tmp/nv/holdout/homes/H2-MAX
+Exit code: 0
+Traceback in output: no
+Duration: 0.58 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: THE FILE DEVCONTAINER/ON-CREATE-COMMAND.SH IS MISSING FROM THIS REPOSITORY.
+
+--- STDERR ---
+
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'branch': 'main', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+home_after: ['.naroth', '.naroth/state.json']
