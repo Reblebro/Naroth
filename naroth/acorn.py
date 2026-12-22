@@ -303,13 +303,26 @@ def parent_map(tree):
             parents[child]=node
     return parents
 
-def deferred_call(call,parents):
+def deferred_boundary(call,parents):
+    child=call
     node=parents.get(call)
     while node is not None:
-        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.Lambda)):
-            return True
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
+            if any(child is statement for statement in node.body):
+                return node
+        elif isinstance(node,ast.Lambda) and child is node.body:
+            return node
+        elif isinstance(node,ast.GeneratorExp):
+            if child is node.elt:
+                return node
+        elif isinstance(node,ast.comprehension):
+            generator=parents.get(node)
+            first=isinstance(generator,ast.GeneratorExp) and generator.generators and node is generator.generators[0]
+            if isinstance(generator,ast.GeneratorExp) and not (first and child is node.iter):
+                return generator
+        child=node
         node=parents.get(node)
-    return False
+    return None
 
 def wildcard_shadowed(tree,bound,module,call,parents):
     """Return True when a wildcard import can rebind bound before the call."""
@@ -327,11 +340,15 @@ def wildcard_shadowed(tree,bound,module,call,parents):
             and any(alias.name=="*" for alias in node.names)):
             return True
     events.sort()
-    if deferred_call(call,parents):
-        before=events
+    boundary=deferred_boundary(call,parents)
+    if boundary is not None:
+        point=(boundary.lineno,boundary.col_offset)
+        if any(kind==0 and (line,col)>point for line,col,kind in events):
+            return True
+        before=[event for event in events if event[:2]<point]
     else:
-        position=(call.lineno,call.col_offset)
-        before=[event for event in events if event[:2]<position]
+        point=(call.lineno,call.col_offset)
+        before=[event for event in events if event[:2]<point]
     return bool(before) and before[-1][2]==0
 
 def inspect_calls(dbpath,module,source_sha,caller_source):
