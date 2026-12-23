@@ -9,6 +9,7 @@ from unittest import mock
 
 from naroth_cli import gap_discovery, repo as repo_mod, selfdev, skills, symbol_graph
 from tests.cli_memory_fixtures import MISSING_IMAGE, NAROTH_DIR
+from tests.cli_phase2_round95_tests import R95Mixin
 
 _FG_OLD = (
     "def _fg(rgb, bright=False):\n"
@@ -37,7 +38,7 @@ _REAL_TEST_NAMES = (
 )
 
 
-class R94Mixin:
+class R94Mixin(R95Mixin):
     def _r94_theme_copy(self, name="r94-selfdev-theme"):
         copy = self.root / name
         base = copy / "naroth"

@@ -10,7 +10,9 @@ The default ``build`` uses an in-memory per-run cache of that probe data.  Each
 cache entry is keyed by the test file path, ``mtime_ns``, ``size`` and the
 sorted tuple of local ``naroth_cli`` module names.  A cache hit does not read or
 parse the test file.  The cache has no entry cap, so a warm build parses nothing
-for a tree of any size.  On a cold cache miss, default ``build`` reads and
+for a tree of any size.  On each scan, entries under that tree for test files
+that were deleted or renamed away are dropped, so the cache size tracks the
+live test files in the tree.  On a cold cache miss, default ``build`` reads and
 parses each ``tests/test_*.py`` file once and runs the gap probe's own tree
 extractor twice on that one tree (strict calls, then full call sites with nested
 scopes, references and embedded Python strings); embedded strings are parsed
@@ -204,6 +206,7 @@ def _cached_gap_data(naroth_dir, *, parsed_test=None):
             parsed_text = None
     pairs: set[tuple[str, str]] = set()
     sites: list[dict] = []
+    live_paths: set[str] = set()
     for path in gap_discovery._test_file_paths(base):
         try:
             info = path.lstat()
@@ -211,6 +214,7 @@ def _cached_gap_data(naroth_dir, *, parsed_test=None):
             key = (resolved, info.st_mtime_ns, info.st_size, module_key)
         except OSError:
             continue
+        live_paths.add(resolved)
         cached = _SCAN_CACHE.get(key)
         if cached is None:
             if parsed_tree is not None and resolved == parsed_path:
@@ -223,17 +227,32 @@ def _cached_gap_data(naroth_dir, *, parsed_test=None):
             for old_key in [item for item in _SCAN_CACHE if item[0] == resolved]:
                 _SCAN_CACHE.pop(old_key, None)
             _SCAN_CACHE[key] = cached
-        strict, _full = cached
+        strict, full = cached
         for site in strict:
             pair = _clean_pair(site.get("module"), site.get("name"))
             if pair is not None:
                 pairs.add(pair)
-        sites.extend(strict)
+        sites.extend(full)
+    try:
+        base_resolved = base.resolve()
+    except (OSError, RuntimeError, ValueError):
+        base_resolved = None
+    if base_resolved is not None:
+        for old_key in list(_SCAN_CACHE):
+            try:
+                stale = Path(old_key[0]).is_relative_to(base_resolved)
+            except (OSError, ValueError):
+                stale = False
+            if stale and old_key[0] not in live_paths:
+                _SCAN_CACHE.pop(old_key, None)
     return pairs, sites
 
 
 def gap_data(naroth_dir, *, parsed_test=None):
-    """Return (called pairs, direct call sites) from the per-run cache."""
+    """Return (called pairs, call sites) from the per-run cache.
+
+    Call sites include nested scopes, references, and embedded Python strings.
+    """
     return _cached_gap_data(naroth_dir, parsed_test=parsed_test)
 
 

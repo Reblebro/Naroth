@@ -899,6 +899,20 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
         strategy = planner.get("strategy")
         if strategy:
             plan_bits.append("strategy=" + _clean_step_value(strategy))
+        callers_raw = planner.get("callers")
+        caller_names: list[str] = []
+        if isinstance(callers_raw, (list, tuple)):
+            for item in callers_raw:
+                if not isinstance(item, str) or not item.strip():
+                    continue
+                cleaned = _clean_step_value(item)
+                if cleaned and cleaned not in caller_names:
+                    caller_names.append(cleaned)
+        if caller_names:
+            shown_callers = ", ".join(caller_names[:3])
+            if len(caller_names) > 3:
+                shown_callers += f" (+{len(caller_names) - 3} more)"
+            plan_bits.append("callers: " + shown_callers)
         edit_count = planner.get("edit_count")
         if isinstance(edit_count, int) and not isinstance(edit_count, bool):
             plan_bits.append(f"{edit_count} edit" + ("" if edit_count == 1 else "s"))
@@ -908,7 +922,7 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
         planner_status = _clean_step_value(planner.get("status"))
         if planner_status == "unsupported":
             plan_bits.append("could not plan")
-        plan = _clip_visible(", ".join(plan_bits))
+        plan = _clip_visible(", ".join(plan_bits), limit=300)
 
     changed_raw = data.get("changed_files")
     changed = []
@@ -1641,6 +1655,14 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     else:
         planner_text = planner_kind + " (explicit edit plan)"
     result_rows.append(row("planner", planner_text))
+    plan_callers = planner.get("callers")
+    if isinstance(plan_callers, (list, tuple)):
+        caller_names = [
+            str(item) for item in plan_callers
+            if isinstance(item, str) and item.strip()
+        ]
+        if caller_names:
+            result_rows.append(row("callers", ", ".join(caller_names)))
     attempts_value = planner.get("attempts")
     steps_value = planner.get("steps")
     attempts_text = (

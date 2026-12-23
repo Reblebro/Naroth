@@ -1783,6 +1783,7 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
             report = core.run_task(
                 repo_root, task=gap["goal"], allow_tests=bool(allow_tests),
                 level="MAX", apply_patch=True, full_access=False, root=False,
+                callers=list(callers),
             )
         else:
             edits = (_clip_gap_edits(base, repo_root)
@@ -1798,6 +1799,7 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
                 report = core.run_task(
                     repo_root, task_file=plan_path, allow_tests=bool(allow_tests),
                     level="MAX", apply_patch=True, full_access=False, root=False,
+                    callers=list(callers),
                 )
     except Exception as exc:  # keep the loop free of raw tracebacks
         error = _clean_text(exc, 200)

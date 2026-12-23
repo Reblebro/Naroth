@@ -928,7 +928,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
              root: bool = False, apply_patch: bool = False,
              allow_implicit_config: bool = False, emit=None,
              test_only: bool = False, progress=None, memory_hint=None,
-             confirmed: bool = False) -> dict:
+             confirmed: bool = False, callers=None) -> dict:
     """Run one coding task in a working copy of the target repository.
 
     Default mode writes only inside the target repo's .git/naroth-runs folder.
@@ -975,6 +975,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 )
     _ensure_repo_writable(target)
     hint = memory_hint if isinstance(memory_hint, dict) else {}
+    caller_list = native_mod._clean_callers(callers)
     retry_floor = hint.get("retry_floor")
     if type(retry_floor) is not int or not 0 <= retry_floor <= 5:
         retry_floor = 0
@@ -1088,6 +1089,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "retry_budget": effective_retry,
         "attempts": 0 if test_only else (None if plan is not None else 0),
         "strategy": None,
+        "callers": list(caller_list),
         "memory": None,
         "steps": 0,
         "modules": list(native_mod.MODULES) if plan is None else [],
@@ -1263,7 +1265,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 work, goal, step_budget=budgets["step_budget"],
                 retry_budget=effective_retry, emit=emit,
                 test_command=config["test"], memory_hint=hint or None,
-                named_paths=named_inside or None,
+                named_paths=named_inside or None, callers=caller_list or None,
             )
             planner_report.update({
                 "status": native_result.get("status", "unsupported"),
@@ -1277,6 +1279,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 ),
                 "chain_cap": native_result.get("chain_cap", native_mod.MAX_CHAIN_STEPS),
                 "retry_budget": native_result.get("retry_budget", effective_retry),
+                "callers": list(native_result.get("callers", caller_list)),
                 "memory": native_result.get("memory"),
                 "evidence": native_result.get("evidence", {}),
                 "modules": native_result.get("modules", list(native_mod.MODULES)),

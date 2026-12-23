@@ -6012,13 +6012,35 @@ def format_multi_step_plan(plan) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _clean_callers(callers) -> list[str]:
+    """Return bounded unique caller ids in input order."""
+    clean: list[str] = []
+    if not isinstance(callers, (list, tuple)):
+        return clean
+    for item in callers:
+        if not isinstance(item, str):
+            continue
+        text = " ".join(item.split())
+        if not text or "\x00" in text or len(text) > 240:
+            continue
+        if text in clean:
+            continue
+        clean.append(text)
+        if len(clean) >= 50:
+            break
+    return clean
+
+
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
-         test_command=None, memory_hint=None, named_paths=None) -> dict:
+         test_command=None, memory_hint=None, named_paths=None, callers=None) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
     result = _plan_impl(
         work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
         test_command=test_command, memory_hint=memory_hint, named_paths=named_paths,
+        callers=callers,
     )
+    if isinstance(result, dict) and isinstance(result.get("plan"), dict):
+        result["plan"]["callers"] = list(result.get("callers") or [])
     evidence = result.get("evidence") if isinstance(result, dict) else None
     note = _scan_summary_note(evidence)
     summary = result.get("summary") if isinstance(result, dict) else None
@@ -6034,7 +6056,8 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
 
 
 def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
-               test_command=None, memory_hint=None, named_paths=None) -> dict:
+               test_command=None, memory_hint=None, named_paths=None, callers=None) -> dict:
+    caller_list = _clean_callers(callers)
     requested_step_budget = (
         step_budget if type(step_budget) is int and step_budget > 0 else 1
     )
@@ -6078,6 +6101,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         "chain_cap": MAX_CHAIN_STEPS,
         "attempts": 0,
         "retry_budget": retry_budget,
+        "callers": list(caller_list),
         "evidence": {},
         "modules": list(MODULES),
         "note": NATIVE_NOTE,
