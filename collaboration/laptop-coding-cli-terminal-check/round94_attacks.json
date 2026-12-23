@@ -1,0 +1,1231 @@
+{
+  "checked_head": "f5d8113fcc18ce6e8432b11f835683e3c948976f",
+  "expected_head": "f5d8113fcc18ce6e8432b11f835683e3c948976f",
+  "parent_head": "aa47d547ab7952e49610046f62f339124cf4871f",
+  "expected_parent": "aa47d547ab7952e49610046f62f339124cf4871f",
+  "passed": false,
+  "failed": [
+    "B4-DELETE-RENAME-LEAK",
+    "B5-DEFAULT-BUILD-EDGES-MATCH-PROBE-DATA"
+  ],
+  "counts": {
+    "total": 26,
+    "pass": 24,
+    "fail": 2,
+    "limit": 0
+  },
+  "checks": [
+    {
+      "id": "A1-NEW-LOCAL-MODULE-INVALIDATES",
+      "name": "Adding naroth_cli/newmod.py invalidates the warm entry once and the next build sees the new pair",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "before pairs=[('alpha', 'one')] fresh=[('alpha', 'one')] cold_calls=['test_x.py']; after add pairs=[('alpha', 'one'), ('newmod', 'f')] fresh=[('alpha', 'one'), ('newmod', 'f')] calls=['test_x.py']; who_calls newmod.f=['tests.test_x.T.test_x']; warm calls=[]; cache_for_base=1 key_module_tuple=('alpha', 'newmod')."
+    },
+    {
+      "id": "A5-CACHE-KEY-SHAPE",
+      "name": "Every cache key for the fixture is (resolved path, mtime_ns, size, sorted local module tuple)",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "keys=[('test_x.py', 1798047960956454784, 185, ('alpha', 'newmod'))]; expected_module_tuple=('alpha', 'newmod'); mismatches=[]."
+    },
+    {
+      "id": "A2-UNRELATED-EDIT-STAYS-WARM",
+      "name": "Editing README.md and the body of an existing local module does not invalidate the test scan cache",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "alpha mtime_ns 1798047960956286294->1798047960960395652; README edited; build calls=[]; pairs=[('alpha', 'one'), ('newmod', 'f')] (same as warm=[('alpha', 'one'), ('newmod', 'f')]); who_calls alpha.one=['tests.test_x.T.test_x']."
+    },
+    {
+      "id": "A3-LOCAL-MODULE-RENAME-DELETE-INVALIDATES",
+      "name": "Renaming or deleting a local module changes the key, re-scans once, and matches the fresh probe",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "cold pairs=[('alpha', 'one'), ('beta', 'f')] calls=['test_x.py']; after rename pairs=[('alpha', 'one')] calls=['test_x.py'] fresh=[('alpha', 'one')]; after delete pairs=[('alpha', 'one')] calls=['test_x.py'] fresh=[('alpha', 'one')]; cache_for_base=1."
+    },
+    {
+      "id": "A4-ONE-FILE-EDIT-PRUNES-OLD-KEY",
+      "name": "A same-size edit of test_b.py parses only test_b.py, prunes its old key, and updates pairs",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "cold calls=['test_a.py', 'test_b.py'] pairs=[('alpha', 'one'), ('alpha', 'two')]; edit calls=['test_b.py'] pairs=[('alpha', 'one')] fresh=[('alpha', 'one')]; cache_for_base=2 distinct_paths=2."
+    },
+    {
+      "id": "B1-300-FILES-WARM-ZERO-PARSE",
+      "name": "A 300-test-file tree parses 300 files cold, holds 300 entries, and parses 0 on the unchanged warm build",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "cold parse calls=300 in 0.170s; cold cache entries=300; warm parse calls=0 in 0.016s; warm cache entries=300; pairs=[('alpha', 'one')] fresh=[('alpha', 'one')]; edges count=300."
+    },
+    {
+      "id": "B2-2000-FILES-WARM-ZERO-PARSE",
+      "name": "A 2,000-test-file tree parses 2,000 files cold, holds 2,000 entries, and parses 0 on the unchanged warm build",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "cold parse calls=2000 in 1.764s; cold cache entries=2000; warm parse calls=0 in 0.132s; warm cache entries=2000; pairs=[('alpha', 'one')] edges count=2000."
+    },
+    {
+      "id": "B3-STATIC-REPO-CACHE-STAYS-BOUNDED",
+      "name": "Repeated edits of one test file keep 300 entries; adding a module re-keys once and still leaves 300 entries",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "fresh cold calls=300; edit calls=[['test_m0000.py'], ['test_m0000.py'], ['test_m0000.py'], ['test_m0000.py'], ['test_m0000.py']]; cache entries after 5 edits=300; module-add parse calls=300; cache entries after module add=300; all keys carry new module tuple=True; pairs=[('alpha', 'one')]."
+    },
+    {
+      "id": "B4-DELETE-RENAME-LEAK",
+      "name": "Deleted and renamed test paths leave old cache entries; cache grows without bound with path churn",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "cold cache=1; after rename cache=2; after delete cache=2 with live test files=0 and stale names=['test_a.py', 'test_b.py']; 20 rename cycles with 1 live file leave cache entries after each cycle=[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]; live files at end=['test_r020.py']; builds after delete rename cycles: pairs after delete=[] calls=[], pairs after rename=[('alpha', 'one')] calls=['test_b.py']. Old entries are pruned only for the same resolved path on insert (symbol_graph.py:223-225), so delete/rename entries stay forever now that the cap is gone (symbol_graph.py:207-232)."
+    },
+    {
+      "id": "B5-DEFAULT-BUILD-EDGES-MATCH-PROBE-DATA",
+      "name": "Default build who_calls and edges match fresh test_call_sites probe data for direct, nested, lambda, reference and string callers",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "graph edges=[('alpha', 'one', 'tests.test_a.T.test_plain')]; probe edges=[('alpha', 'one', 'tests.test_a.T.test_lambda'), ('alpha', 'one', 'tests.test_a.T.test_nested'), ('alpha', 'one', 'tests.test_a.T.test_plain'), ('alpha', 'one', 'tests.test_a.T.test_ref'), ('alpha', 'one', 'tests.test_a.T.test_string')]; graph callers=['tests.test_a.T.test_plain']; probe callers=['tests.test_a.T.test_lambda', 'tests.test_a.T.test_nested', 'tests.test_a.T.test_plain', 'tests.test_a.T.test_ref', 'tests.test_a.T.test_string']; R93 same fixture={'edges': [['alpha', 'one', 'tests.test_a.T.test_lambda'], ['alpha', 'one', 'tests.test_a.T.test_nested'], ['alpha', 'one', 'tests.test_a.T.test_plain'], ['alpha', 'one', 'tests.test_a.T.test_ref'], ['alpha', 'one', 'tests.test_a.T.test_string']], 'callers': ['tests.test_a.T.test_lambda', 'tests.test_a.T.test_nested', 'tests.test_a.T.test_plain', 'tests.test_a.T.test_ref', 'tests.test_a.T.test_string']}. R94 symbol_graph.py:226 does 'strict, _full = cached' and :231 'sites.extend(strict)', so the full call sites are computed at :176-182 but discarded; the docstring at :13-17 still claims the cache stores 'full call sites with nested scopes, references and embedded Python strings'."
+    },
+    {
+      "id": "D1-TESTER-LIKE-NAMES-RECORD-SKILL",
+      "name": "tester.py, testimonial.py, testing_utils.py and testament.py (plus pkg/tester.py) each record one source-change skill",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; results={'tester.py': {'is_test_file': False, 'changed_source_files': ['tester.py'], 'skills_for_report': ['source-change:tester.py'], 'language': 'python', 'library_record': ['source-change:tester.py'], 'library_skills': ['source-change:tester.py']}, 'testimonial.py': {'is_test_file': False, 'changed_source_files': ['testimonial.py'], 'skills_for_report': ['source-change:testimonial.py'], 'language': 'python', 'library_record': ['source-change:testimonial.py'], 'library_skills': ['source-change:testimonial.py']}, 'testing_utils.py': {'is_test_file': False, 'changed_source_files': ['testing_utils.py'], 'skills_for_report': ['source-change:testing_utils.py'], 'language': 'python', 'library_record': ['source-change:testing_utils.py'], 'library_skills': ['source-change:testing_utils.py']}, 'testament.py': {'is_test_file': False, 'changed_source_files': ['testament.py'], 'skills_for_report': ['source-change:testament.py'], 'language': 'python', 'library_record': ['source-change:testament.py'], 'library_skills': ['source-change:testament.py']}, 'pkg/tester.py': {'is_test_file': False, 'changed_source_files': ['pkg/tester.py'], 'skills_for_report': ['source-change:pkg/tester.py'], 'language': 'python', 'library_record': ['source-change:pkg/tester.py'], 'library_skills': ['source-change:pkg/tester.py']}}."
+    },
+    {
+      "id": "D2-ROUND93-TEST-PATHS-STILL-REJECTED",
+      "name": "All 7 named Round 93 test paths and all old test forms are still rejected in every skill API",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "tested=24; failures=[]; results={'test.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'tests.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'pkg/tests.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'foo_tests.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'TestFoo.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'pkg/testing.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'pkg/testdata/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'tests/test_x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'test_calc.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'pkg/tests/helper.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'src/component.test.js': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'spec/thing.spec.ts': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'web/app_test.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'conftest.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'tests/__init__.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'foo_test.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'src/foo_spec.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'test/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'spec/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, '__tests__/x.js': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'specs/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'testing/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'testdata/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'test_data/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}}."
+    },
+    {
+      "id": "D3-OWN-SHAPES",
+      "name": "conftest.py, test_helpers.py, spec/*_spec.rb and testdata directories are rejected; extensionless 'test' records no skill",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "required_ok=True; results={'conftest.py': {'is_test_file': True, 'is_source': True, 'changed_source_files': [], 'skills_for_report': [], 'library_record': [], 'library_count': 0}, 'test_helpers.py': {'is_test_file': True, 'is_source': True, 'changed_source_files': [], 'skills_for_report': [], 'library_record': [], 'library_count': 0}, 'tests_common.py': {'is_test_file': False, 'is_source': True, 'changed_source_files': ['tests_common.py'], 'skills_for_report': ['source-change:tests_common.py'], 'library_record': ['source-change:tests_common.py'], 'library_count': 1}, 'spec/foo_spec.rb': {'is_test_file': True, 'is_source': True, 'changed_source_files': [], 'skills_for_report': [], 'library_record': [], 'library_count': 0}, 'foo_spec.rb': {'is_test_file': True, 'is_source': True, 'changed_source_files': [], 'skills_for_report': [], 'library_record': [], 'library_count': 0}, 'testdata/x.py': {'is_test_file': True, 'is_source': True, 'changed_source_files': [], 'skills_for_report': [], 'library_record': [], 'library_count': 0}, 'pkg/testdata/x.py': {'is_test_file': True, 'is_source': True, 'changed_source_files': [], 'skills_for_report': [], 'library_record': [], 'library_count': 0}, 'testdata/helper.js': {'is_test_file': True, 'is_source': True, 'changed_source_files': [], 'skills_for_report': [], 'library_record': [], 'library_count': 0}, 'test': {'is_test_file': False, 'is_source': False, 'changed_source_files': [], 'skills_for_report': [], 'library_record': [], 'library_count': 0}, 'src/test': {'is_test_file': False, 'is_source': False, 'changed_source_files': [], 'skills_for_report': [], 'library_record': [], 'library_count': 0}}. Note: tests_common.py is not classified as a test file and records source-change:tests_common.py; extensionless 'test' has is_test_file=False but is not a source suffix so records no skill."
+    },
+    {
+      "id": "D4-SOURCE-PATHS-MIXED",
+      "name": "calc.py, pkg/calc.py, app.js and src/util.ts each record one skill; a mixed report keeps only real sources",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; results={'calc.py': {'is_test_file': False, 'changed_source_files': ['calc.py'], 'skills_for_report': ['source-change:calc.py'], 'language': 'python', 'library_record': ['source-change:calc.py'], 'library_count': 1}, 'pkg/calc.py': {'is_test_file': False, 'changed_source_files': ['pkg/calc.py'], 'skills_for_report': ['source-change:pkg/calc.py'], 'language': 'python', 'library_record': ['source-change:pkg/calc.py'], 'library_count': 1}, 'app.js': {'is_test_file': False, 'changed_source_files': ['app.js'], 'skills_for_report': ['source-change:app.js'], 'language': 'javascript', 'library_record': ['source-change:app.js'], 'library_count': 1}, 'src/util.ts': {'is_test_file': False, 'changed_source_files': ['src/util.ts'], 'skills_for_report': ['source-change:src/util.ts'], 'language': 'typescript', 'library_record': ['source-change:src/util.ts'], 'library_count': 1}}; mixed=['source-change:app.js', 'source-change:calc.py', 'source-change:pkg/calc.py', 'source-change:src/util.ts', 'source-change:tester.py']."
+    },
+    {
+      "id": "D5-RENAME-MOVE-DELETE",
+      "name": "Rename, move, delete and test-only changes through core._changed_files keep the Round 93 skill results",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "results={'rename': {'changed': ['pkg/new.py', 'pkg/old.py'], 'skills': ['source-change:pkg/new.py', 'source-change:pkg/old.py']}, 'move': {'changed': ['pkg/old.py', 'src/moved.py'], 'skills': ['source-change:pkg/old.py', 'source-change:src/moved.py']}, 'delete': {'changed': ['pkg/old.py'], 'skills': ['source-change:pkg/old.py']}, 'test_only': {'changed': ['tests/test_x.py'], 'skills': []}}."
+    },
+    {
+      "id": "E1-REAL-SELFDEV-RUN-ONE-BUILD",
+      "name": "A real self_develop run calls symbol_graph.build once with the run's cached gap data, uses who_calls in gap discovery and the attempt gate, records the skill, and keeps the 4-step cap",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "fn_counts={'ast.parse': 111, 'symbol_graph._scan_test_file': 2, 'symbol_graph.gap_data': 1, 'selfdev._inspect_code': 1, 'symbol_graph.build': 1, 'SymbolGraph.who_calls': 407, 'selfdev._gap_with_callers': 406, 'gap_discovery._run_unittest_targets': 1, 'gap_discovery._run_unittest_count': 1, 'selfdev._call_count_gate': 1, 'selfdev._record_run_skills': 1, 'selfdev._attempt_known_gap': 1}; build_events=[{'fn': 'symbol_graph.build', 'caller': 'self_develop', 'called_pairs_none': False, 'call_sites_none': False, 'called_pairs_len': 1, 'call_sites_len': 1, 'pairs': [('theme', '_fg')]}]; gap_events=[{'fn': 'symbol_graph.gap_data', 'caller': '_inspect_code', 'parsed_test_none': False, 'parsed_path': '/tmp/naroth-r94-attacks-6zwv0wbr/e1-selfdev-theme/naroth/tests/test_naroth_cli.py', 'pairs_len': 1, 'sites_len': 1}]; scan_parse=['test_theme_fg.py']; inspect_parse_count_test_naroth_cli=1; scan_events=[('test_naroth_cli.py', True), ('test_theme_fg.py', False)]; who_calls events=[('_gap_with_callers', 'theme', '_fg', ['tests.test_theme_fg.T.test_fg']), ('_gap_with_callers', '__init__', 'startup_interrupt_reply', []), ('_gap_with_callers', '__init__', 'startup_interrupt_level', []), ('_gap_with_callers', '__init__', 'startup_interrupt_line', []), ('_gap_with_callers', '__init__', 'install_startup_sigint_guard', []), ('_gap_with_callers', '__init__', 'release_startup_sigint_guard', []), ('_gap_with_callers', '__main__', 'build_parser', []), ('_gap_with_callers', '__main__', 'main', []), ('_gap_with_callers', '__main__', 'number', []), ('_gap_with_callers', '__main__', 'usage', []), ('_gap_with_callers', 'chat', 'slash_command_matches', []), ('_gap_with_callers', 'chat', 'user_state_path', []), ('_gap_with_callers', 'chat', 'load_user_state', []), ('_gap_with_callers', 'chat', 'save_user_state', []), ('_gap_with_callers', 'chat', 'user_session_path', []), ('_gap_with_callers', 'chat', 'load_user_session', []), ('_gap_with_callers', 'chat', 'save_user_session', []), ('_gap_with_callers', 'chat', 'session_path', []), ('_gap_with_callers', 'chat', 'load_session', []), ('_gap_with_callers', 'chat', 'save_session', []), ('_gap_with_callers', 'chat', 'project_instruction_path', []), ('_gap_with_callers', 'chat', 'launch_git_status', []), ('_gap_with_callers', 'chat', 'scan_repos', []), ('_gap_with_callers', 'chat', 'task_keywords', []), ('_gap_with_callers', 'chat', 'repo_keyword_score', []), ('_gap_with_callers', 'chat', 'choose_repo_for_task', []), ('_gap_with_callers', 'chat', 'nonneg', []), ('_gap_with_callers', 'chat', 'add_repo', []), ('_gap_with_callers', 'chat', 'scan_dir', []), ('_gap_with_callers', 'chat', 'approval', []), ('_gap_with_callers', 'chat', 'kept', []), ('_gap_with_callers', 'chat', 'kept_count', []), ('_gap_with_callers', 'chat', 'kept_turns', []), ('_gap_with_callers', 'chat', 'folded_count', []), ('_gap_with_callers', 'chat', 'context_counts', []), ('_gap_with_callers', 'chat', 'undo_steps', []), ('_gap_with_callers', 'chat', 'undo_available', []), ('_gap_with_callers', 'chat', 'redo_steps', []), ('_gap_with_callers', 'chat', 'redo_available', []), ('_gap_with_callers', 'chat', 'diff_files', []), ('_gap_with_callers', 'chat', 'run', []), ('_gap_with_callers', 'chat', 'complete', []), ('_gap_with_callers', 'config', 'config_missing', []), ('_gap_with_callers', 'config', 'suggested_test_argv', []), ('_gap_with_callers', 'config', 'setup_command_for', []), ('_gap_with_callers', 'config', 'implicit_config', []), ('_gap_with_callers', 'config', 'load_config', []), ('_gap_with_callers', 'config', 'load_task_plan', []), ('_gap_with_callers', 'config', 'terminal_reflow_values', []), ('_gap_with_callers', 'core', 'classify_task_paths', []), ('_gap_with_callers', 'core', 'resolve_task_paths', []), ('_gap_with_callers', 'core', 'classify_confirmation_task', []), ('_gap_with_callers', 'core', 'is_secret_task_request', []), ('_gap_with_callers', 'core', 'classify_task_refusal', []), ('_gap_with_callers', 'core', 'task_path_refusal', []), ('_gap_with_callers', 'core', 'resolve_repo', []), ('_gap_with_callers', 'core', 'run_task', []), ('_gap_with_callers', 'core', 'apply_approved_patch', []), ('_gap_with_callers', 'core', 'format_human', []), ('_gap_with_callers', 'core', 'git_with_index', []), ('_gap_with_callers', 'core', 'note', []), ('_gap_with_callers', 'core', 'finish', []), ('_gap_with_callers', 'diff_command', 'changed_count', []), ('_gap_with_callers', 'diff_command', 'handle_diff', []), ('_gap_with_callers', 'full_access', 'resolve_external_path', []), ('_gap_with_callers', 'full_access', 'unified_diff_for', []), ('_gap_with_callers', 'full_access', 'edit_allowed', []), ('_gap_with_callers', 'full_access', 'dispatch', []), ('_gap_with_callers', 'full_access', 'outside_changes', []), ('_gap_with_callers', 'full_access', 'patch', []), ('_gap_with_callers', 'gap_discovery', 'normalize_abstention_task', []), ('_gap_with_callers', 'gap_discovery', 'dynamic_gap_key', []), ('_gap_with_callers', 'gap_discovery', 'safe_repo_files', []), ('_gap_with_callers', 'gap_discovery', 'mine_failing_tests', []), ('_gap_with_callers', 'gap_discovery', 'test_call_sites', []), ('_gap_with_callers', 'gap_discovery', 'called_functions', []), ('_gap_with_callers', 'gap_discovery', 'called_function_names', []), ('_gap_with_callers', 'gap_discovery', 'scan_untested_functions', []), ('_gap_with_callers', 'gap_discovery', 'harvest_abstentions', []), ('_gap_with_callers', 'gap_discovery', 'live_test_source', []), ('_gap_with_callers', 'gap_discovery', 'latest_abstention_path', []), ('_gap_with_callers', 'gap_discovery', 'probe', []), ('_gap_with_callers', 'gap_discovery', 'walk', []), ('_gap_with_callers', 'gap_discovery', 'resolve', []), ('_gap_with_callers', 'gap_discovery', 'bind', []), ('_gap_with_callers', 'gap_discovery', 'scan_test', []), ('_gap_with_callers', 'gap_discovery', 'visit', []), ('_gap_with_callers', 'gap_discovery', 'record_site', []), ('_gap_with_callers', 'gap_discovery', 'text_part', []), ('_gap_with_callers', 'init_generator', 'generate_project_instruction', []), ('_gap_with_callers', 'levels', 'get_level', []), ('_gap_with_callers', 'levels', 'resolve_budgets', []), ('_gap_with_callers', 'native_planner', 'plan_step_cap', []), ('_gap_with_callers', 'native_planner', 'build_multi_step_plan', []), ('_gap_with_callers', 'native_planner', 'format_multi_step_plan', []), ('_gap_with_callers', 'native_planner', 'plan', []), ('_gap_with_callers', 'native_planner', 'call_args', []), ('_gap_with_callers', 'native_planner', 'record', []), ('_gap_with_callers', 'native_planner', 'wrapped_call', []), ('_gap_with_callers', 'native_planner', 'record_wrapped', []), ('_gap_with_callers', 'native_planner', 'record_raises', []), ('_gap_with_callers', 'native_planner', 'process_node', []), ('_gap_with_callers', 'native_planner', 'process_with', []), ('_gap_with_callers', 'native_planner', 'scan_block', []), ('_gap_with_callers', 'native_planner', 'scan_function', []), ('_gap_with_callers', 'native_planner', 'fresh', []), ('_gap_with_callers', 'native_planner', 'comparison_ops', []), ('_gap_with_callers', 'native_planner', 'visit', []), ('_gap_with_callers', 'native_planner', 'condition_pinned', []), ('_gap_with_callers', 'native_planner', 'covers_both_branches', []), ('_gap_with_callers', 'native_planner', 'branch_paths', []), ('_gap_with_callers', 'native_planner', 'mutation_priority', []), ('_gap_with_callers', 'native_planner', 'constant_candidates', []), ('_gap_with_callers', 'native_planner', 'comparison_candidates', []), ('_gap_with_callers', 'native_planner', 'blocked', []), ('_gap_with_callers', 'native_planner', 'visit_Name', []), ('_gap_with_callers', 'presenter', 'write', []), ('_gap_with_callers', 'presenter', 'color_enabled', []), ('_gap_with_callers', 'presenter', 'set_level', []), ('_gap_with_callers', 'presenter', 'set_repo', []), ('_gap_with_callers', 'presenter', 'banner', []), ('_gap_with_callers', 'presenter', 'status', []), ('_gap_with_callers', 'presenter', 'prompt', []), ('_gap_with_callers', 'presenter', 'start', []), ('_gap_with_callers', 'presenter', 'begin_work', []), ('_gap_with_callers', 'presenter', 'update_work', []), ('_gap_with_callers', 'presenter', 'tick', []), ('_gap_with_callers', 'presenter', 'end_work', []), ('_gap_with_callers', 'presenter', 'working', []), ('_gap_with_callers', 'presenter', 'report', []), ('_gap_with_callers', 'presenter', 'finish', []), ('_gap_with_callers', 'presenter', 'tick_loop', []), ('_gap_with_callers', 'repo', 'sha', []), ('_gap_with_callers', 'repo', 'git_env', []), ('_gap_with_callers', 'repo', 'git', []), ('_gap_with_callers', 'repo', 'clip', []), ('_gap_with_callers', 'repo', 'has_protected_path', []), ('_gap_with_callers', 'repo', 'relpath', []), ('_gap_with_callers', 'repo', 'path_matches', []), ('_gap_with_callers', 'repo', 'safe_path', []), ('_gap_with_callers', 'repo', 'read_text', []), ('_gap_with_callers', 'repo', 'write_atomic', []), ('_gap_with_callers', 'repo', 'snapshot', []), ('_gap_with_callers', 'repo', 'files', []), ('_gap_with_callers', 'repo', 'edit_allowed', []), ('_gap_with_callers', 'repo', 'dispatch', []), ('_gap_with_callers', 'repo', 'patch', []), ('_gap_with_callers', 'repo_answers', 'normalize_question_text', []), ('_gap_with_callers', 'repo_answers', 'scan_repo', []), ('_gap_with_callers', 'repo_answers', 'is_repo_question', []), ('_gap_with_callers', 'repo_answers', 'answer_question', []), ('_gap_with_callers', 'repo_answers', 'fix', []), ('_gap_with_callers', 'repo_answers', 'record', []), ('_gap_with_callers', 'repo_answers', 'visit', []), ('_gap_with_callers', 'repo_answers', 'signature', []), ('_gap_with_callers', 'repo_answers', 'doc_first', []), ('_gap_with_callers', 'repo_answers', 'param_names', []), ('_gap_with_callers', 'repo_answers', 'walk', []), ('_gap_with_callers', 'repo_answers', 'set_context_answer', []), ('_gap_with_callers', 'repo_answers', 'clarify', []), ('_gap_with_callers', 'repo_answers', 'rewritten', []), ('_gap_with_callers', 'repo_answers', 'is_independent_repo_question', []), ('_gap_with_callers', 'runner', 'evidence_label', []), ('_gap_with_callers', 'runner', 'is_verified_evidence', []), ('_gap_with_callers', 'runner', 'load_ci_runs_document', []), ('_gap_with_callers', 'runner', 'ci_receipt_verified', []), ('_gap_with_callers', 'runner', 'verify_ci', []), ('_gap_with_callers', 'runner', 'direct_warning', []), ('_gap_with_callers', 'runner', 'full_access_warning', []), ('_gap_with_callers', 'runner', 'docker_warning', []), ('_gap_with_callers', 'runner', 'docker_image_id', []), ('_gap_with_callers', 'runner', 'choose_runner', []), ('_gap_with_callers', 'runner', 'preauthenticate_sudo', []), ('_gap_with_callers', 'runner', 'root_command', []), ('_gap_with_callers', 'runner', 'build_docker_command', []), ('_gap_with_callers', 'runner', 'run_test_command', []), ('_gap_with_callers', 'runner', 'list_workflow_runs', []), ('_gap_with_callers', 'runner', 'sort_key', []), ('_gap_with_callers', 'runner', 'is_testcase', []), ('_gap_with_callers', 'runner', 'methods_for', []), ('_gap_with_callers', 'selfdev', 'memory_path', []), ('_gap_with_callers', 'selfdev', 'verified_evidence_path', []), ('_gap_with_callers', 'selfdev', 'load_memory', []), ('_gap_with_callers', 'selfdev', 'save_memory', []), ('_gap_with_callers', 'selfdev', 'abstention_path', []), ('_gap_with_callers', 'selfdev', 'record_abstention', []), ('_gap_with_callers', 'selfdev', 'classify_task_type', []), ('_gap_with_callers', 'selfdev', 'record_report', []), ('_gap_with_callers', 'selfdev', 'plan_hint', []), ('_gap_with_callers', 'selfdev', 'record_self_check', []), ('_gap_with_callers', 'selfdev', 'ci_receipt_path', []), ('_gap_with_callers', 'selfdev', 'save_ci_receipt', []), ('_gap_with_callers', 'selfdev', 'record_ci_verification', []), ('_gap_with_callers', 'selfdev', 'dynamic_gaps', []), ('_gap_with_callers', 'selfdev', 'skills_library_path', []), ('_gap_with_callers', 'selfdev', 'record_self_develop', []), ('_gap_with_callers', 'selfdev', 'self_develop', []), ('_gap_with_callers', 'selfdev', 'self_check', []), ('_gap_with_callers', 'selfdev', 'format_self_check', []), ('_gap_with_callers', 'selfdev', 'format_self_develop', []), ('_gap_with_callers', 'selfdev', 'run_self_check_cli', []), ('_gap_with_callers', 'selfdev', 'skill_ids', []), ('_gap_with_callers', 'selftest', 'run_self_test', []), ('_gap_with_callers', 'session_resume', 'resume_session_path', []), ('_gap_with_callers', 'session_resume', 'sessions_folder_path', []), ('_gap_with_callers', 'session_resume', 'session_file_path', []), ('_gap_with_callers', 'session_resume', 'sessions_index_path', []), ('_gap_with_callers', 'session_resume', 'load_resume_session', []), ('_gap_with_callers', 'session_resume', 'refusal_line', []), ('_gap_with_callers', 'session_resume', 'scrub_text', []), ('_gap_with_callers', 'session_resume', 'scrub_lines', []), ('_gap_with_callers', 'session_resume', 'scrub_mapping', []), ('_gap_with_callers', 'session_resume', 'save_session', []), ('_gap_with_callers', 'session_resume', 'repo_number_token', []), ('_gap_with_callers', 'session_resume', 'clear_last_run_for_repo', []), ('_gap_with_callers', 'session_resume', 'start_session', []), ('_gap_with_callers', 'session_resume', 'handle_resume', []), ('_gap_with_callers', 'session_resume', 'handle_sessions', []), ('_gap_with_callers', 'session_resume', 'handle_chat_command', []), ('_gap_with_callers', 'session_resume', 'finish_session', []), ('_gap_with_callers', 'skills', 'is_test_file', []), ('_gap_with_callers', 'skills', 'changed_source_files', []), ('_gap_with_callers', 'skills', 'skills_for_report', []), ('_gap_with_callers', 'skills', 'skill_names_for_report', []), ('_gap_with_callers', 'skills', 'record_run', []), ('_gap_with_callers', 'skills', 'skills', []), ('_gap_with_callers', 'skills', 'record', []), ('_gap_with_callers', 'symbol_graph', 'gap_data', []), ('_gap_with_callers', 'symbol_graph', 'build', []), ('_gap_with_callers', 'symbol_graph', 'who_calls', []), ('_gap_with_callers', 'symbol_graph', 'pairs', []), ('_gap_with_callers', 'symbol_graph', 'has_pair', []), ('_gap_with_callers', 'symbol_graph', 'caller_pairs', []), ('_gap_with_callers', 'symbol_graph', 'calls_from', []), ('_gap_with_callers', 'symbol_graph', 'edges', []), ('_gap_with_callers', 'talk', 'is_test_run_request', []), ('_gap_with_callers', 'talk', 'is_general_question', []), ('_gap_with_callers', 'talk', 'classify_intent', []), ('_gap_with_callers', 'talk', 'progress_label', []), ('_gap_with_callers', 'talk', 'make_progress', []), ('_gap_with_callers', 'talk', 'task_hooks', []), ('_gap_with_callers', 'talk', 'record_task', []), ('_gap_with_callers', 'talk', 'task_explanation', []), ('_gap_with_callers', 'talk', 'handle_follow_up', []), ('_gap_with_callers', 'talk', 'route_chat', []), ('_gap_with_callers', 'talk', 'update', []), ('_gap_with_callers', 'theme', 'strip_ansi', []), ('_gap_with_callers', 'theme', 'sanitize_text', []), ('_gap_with_callers', 'theme', 'render_panel', []), ('_gap_with_callers', 'theme', 'render_status_line', []), ('_gap_with_callers', 'theme', 'render_status_bar', []), ('_gap_with_callers', 'theme', 'spinner_frames', []), ('_gap_with_callers', 'theme', 'render_spinner_frame', []), ('_gap_with_callers', 'theme', 'spinner_enabled', []), ('_gap_with_callers', 'theme', 'spinner_frame_fits', []), ('_gap_with_callers', 'theme', 'plain_work_lines', []), ('_gap_with_callers', 'theme', 'clear_active_spinner', []), ('_gap_with_callers', 'theme', 'color_enabled', []), ('_gap_with_callers', 'theme', 'plain_fallback', []), ('_gap_with_callers', 'theme', 'animation_enabled', []), ('_gap_with_callers', 'theme', 'block_wordmark', []), ('_gap_with_callers', 'theme', 'render_banner', []), ('_gap_with_callers', 'theme', 'emit_banner', []), ('_gap_with_callers', 'theme', 'animation_frames', []), ('_gap_with_callers', 'theme', 'step_rows', []), ('_gap_with_callers', 'theme', 'step_marker', []), ('_gap_with_callers', 'theme', 'prompt_marker', []), ('_gap_with_callers', 'theme', 'task_report_layout', []), ('_gap_with_callers', 'theme', 'render_step_line', []), ('_gap_with_callers', 'theme', 'render_step_lines', []), ('_gap_with_callers', 'theme', 'render_prompt', []), ('_gap_with_callers', 'theme', 'read_prompt_line', []), ('_gap_with_callers', 'theme', 'parse_terminal_reflow', []), ('_gap_with_callers', 'theme', 'terminal_reflow_enabled', []), ('_gap_with_callers', 'theme', 'state_terminal_reflow_clean', []), ('_gap_with_callers', 'theme', 'with_state_reflow', []), ('_gap_with_callers', 'theme', 'session_terminal_reflow', []), ('_gap_with_callers', 'theme', 'render_task_report', []), ('_gap_with_callers', 'theme', 'render_human', []), ('_gap_with_callers', 'theme', 'emit_human', []), ('_gap_with_callers', 'theme', 'flush_line', []), ('_gap_with_callers', 'theme', 'prompt_at_width', []), ('_gap_with_callers', 'theme', 'current_prompt', []), ('_gap_with_callers', 'theme', 'on_resize', []), ('_gap_with_callers', 'theme', 'history_count', []), ('_gap_with_callers', 'theme', 'history_item', []), ('_gap_with_callers', 'theme', 'recall_history', []), ('_gap_with_callers', 'theme', 'complete_tab', []), ('_gap_with_callers', 'theme', 'redraw', []), ('_gap_with_callers', 'theme', 'redraw_typed', []), ('_gap_with_callers', 'theme', 'sync_resize', []), ('_gap_with_callers', 'theme', 'row', []), ('_gap_with_callers', 'undo_command', 'handle_undo', []), ('_gap_with_callers', 'undo_command', 'handle_redo', []), ('_gap_with_callers', 'undo_journal', 'use_home', []), ('_gap_with_callers', 'undo_journal', 'undo_journal_path', []), ('_gap_with_callers', 'undo_journal', 'build_entry', []), ('_gap_with_callers', 'undo_journal', 'record_turn', []), ('_gap_with_callers', 'undo_journal', 'extend_turn', []), ('_gap_with_callers', 'undo_journal', 'remove_turn', []), ('_gap_with_callers', 'undo_journal', 'capture_patch_entries', []), ('_gap_with_callers', 'undo_journal', 'capture_old_snapshots', []), ('_gap_with_callers', 'undo_journal', 'entries_after_apply', []), ('_gap_with_callers', 'undo_journal', 'available_steps', []), ('_gap_with_callers', 'undo_journal', 'available_redo', []), ('_gap_with_callers', 'undo_journal', 'undo_latest', []), ('_gap_with_callers', 'undo_journal', 'redo_latest', []), ('_gap_with_callers', 'voice', 'classify_small_talk', []), ('_gap_with_callers', 'voice', 'is_task_request', []), ('_gap_with_callers', 'voice', 'candidate_target_name', []), ('_gap_with_callers', 'voice', 'reply', []), ('_gap_with_callers', 'voice', 'general_question_reply', []), ('_gap_with_callers', 'voice', 'config_required_reply', []), ('_gap_with_callers', 'voice', 'no_config_startup_reply', []), ('_gap_with_callers', 'voice', 'repo_picked_reply', []), ('_gap_with_callers', 'voice', 'no_repo_reply', []), ('_gap_with_callers', 'voice', 'help_panel', []), ('_gap_with_callers', 'voice', 'status_panel', []), ('_gap_with_callers', 'voice', 'repos_panel', []), ('_gap_with_callers', 'voice', 'repo_selected_reply', []), ('_gap_with_callers', 'voice', 'repo_number_error', []), ('_gap_with_callers', 'voice', 'launch_panel', []), ('_gap_with_callers', 'voice', 'usage_stats', []), ('_gap_with_callers', 'voice', 'usage_line', []), ('_gap_with_callers', 'voice', 'diff_header', []), ('_gap_with_callers', 'voice', 'diff_no_task_reply', []), ('_gap_with_callers', 'voice', 'diff_no_change_reply', []), ('_gap_with_callers', 'voice', 'diff_cut_reply', []), ('_gap_with_callers', 'voice', 'approve_state_line', []), ('_gap_with_callers', 'voice', 'approve_question', []), ('_gap_with_callers', 'voice', 'approve_diff_header', []), ('_gap_with_callers', 'voice', 'approve_paths_line', []), ('_gap_with_callers', 'voice', 'approve_path_mismatch_line', []), ('_gap_with_callers', 'voice', 'startup_interrupt_reply', []), ('_gap_with_callers', 'voice', 'task_path_outside_reply', []), ('_gap_with_callers', 'voice', 'task_path_missing_reply', []), ('_gap_with_callers', 'voice', 'task_path_directory_reply', []), ('_gap_with_callers', 'voice', 'task_path_which_reply', []), ('_gap_with_callers', 'voice', 'confirmation_question', []), ('_gap_with_callers', 'voice', 'secret_task_refusal', []), ('_gap_with_callers', 'voice', 'task_path_mismatch_reply', []), ('_gap_with_callers', 'voice', 'approve_set_reply', []), ('_gap_with_callers', 'voice', 'approve_status_reply', []), ('_gap_with_callers', 'voice', 'approve_usage_reply', []), ('_gap_with_callers', 'voice', 'approve_cancel_reply', []), ('_gap_with_callers', 'voice', 'context_line', []), ('_gap_with_callers', 'voice', 'history_status_line', []), ('_gap_with_callers', 'voice', 'compact_summary_line', []), ('_gap_with_callers', 'voice', 'compact_reply', []), ('_gap_with_callers', 'voice', 'compact_nothing_reply', []), ('_gap_with_callers', 'voice', 'new_reply', []), ('_gap_with_callers', 'voice', 'new_nothing_reply', []), ('_gap_with_callers', 'voice', 'project_instruction_line', []), ('_gap_with_callers', 'voice', 'init_written_reply', []), ('_gap_with_callers', 'voice', 'init_updated_reply', []), ('_gap_with_callers', 'voice', 'init_overwrite_question', []), ('_gap_with_callers', 'voice', 'init_cancel_reply', []), ('_gap_with_callers', 'voice', 'init_no_repo_reply', []), ('_gap_with_callers', 'voice', 'init_error_reply', []), ('_gap_with_callers', 'voice', 'undo_status_line', []), ('_gap_with_callers', 'voice', 'undo_no_repo_reply', []), ('_gap_with_callers', 'voice', 'undo_empty_reply', []), ('_gap_with_callers', 'voice', 'undo_too_old_reply', []), ('_gap_with_callers', 'voice', 'undo_outside_repo_reply', []), ('_gap_with_callers', 'voice', 'undo_protected_reply', []), ('_gap_with_callers', 'voice', 'undo_error_reply', []), ('_gap_with_callers', 'voice', 'undo_header_reply', []), ('_gap_with_callers', 'voice', 'undo_restored_line', []), ('_gap_with_callers', 'voice', 'undo_skip_changed_reply', []), ('_gap_with_callers', 'voice', 'undo_skip_missing_reply', []), ('_gap_with_callers', 'voice', 'undo_skip_created_reply', []), ('_gap_with_callers', 'voice', 'undo_skip_not_regular_reply', []), ('_gap_with_callers', 'voice', 'undo_skip_write_error_reply', []), ('_gap_with_callers', 'voice', 'redo_no_repo_reply', []), ('_gap_with_callers', 'voice', 'redo_empty_reply', []), ('_gap_with_callers', 'voice', 'redo_changed_reply', []), ('_gap_with_callers', 'voice', 'redo_outside_repo_reply', []), ('_gap_with_callers', 'voice', 'redo_protected_reply', []), ('_gap_with_callers', 'voice', 'redo_error_reply', []), ('_gap_with_callers', 'voice', 'redo_header_reply', []), ('_gap_with_callers', 'voice', 'redo_restored_line', []), ('_gap_with_callers', 'voice', 'diff_status_line', []), ('_gap_with_callers', 'voice', 'diff_no_repo_reply', []), ('_gap_with_callers', 'voice', 'diff_not_git_reply', []), ('_gap_with_callers', 'voice', 'diff_no_base_reply', []), ('_gap_with_callers', 'voice', 'diff_outside_repo_reply', []), ('_gap_with_callers', 'voice', 'diff_protected_reply', []), ('_gap_with_callers', 'voice', 'diff_path_no_change_reply', []), ('_gap_with_callers', 'voice', 'diff_usage_reply', []), ('_gap_with_callers', 'voice', 'diff_error_reply', []), ('_gap_with_callers', 'voice', 'resume_reply', []), ('_gap_with_callers', 'voice', 'clear_reply', []), ('_gap_with_callers', 'voice', 'clear_usage_reply', []), ('_gap_with_callers', 'voice', 'clear_approval_waiting_reply', []), ('_gap_with_callers', 'voice', 'clear_command_running_reply', []), ('_gap_with_callers', 'voice', 'sessions_line', []), ('_gap_with_callers', 'voice', 'sessions_empty_reply', []), ('_gap_with_callers', 'voice', 'sessions_removed_reply', []), ('_gap_with_callers', 'voice', 'sessions_in_use_reply', []), ('_gap_with_callers', 'voice', 'sessions_missing_reply', []), ('_gap_with_callers', 'voice', 'sessions_limit_reply', []), ('_gap_with_callers', 'voice', 'sessions_usage_reply', []), ('_gap_with_callers', 'voice', 'sessions_pending_reply', []), ('_gap_with_callers', 'voice', 'one_shot_summary_line', []), ('_gap_with_callers', 'voice', 'row', []), ('_gap_with_callers', 'voice', 'clean', []), ('_attempt_known_gap', 'theme', '_fg', ['tests.test_theme_fg.T.test_fg'])]; result status=passed_unverified gap=theme-fg-operator-regression strategy=example-repair real_pass=True gap_closed=True applied=True changed=['naroth/naroth_cli/theme.py'] callers=['tests.test_theme_fg.T.test_fg'] probe_detail='theme._fg uses a valid combination' call_count_detail='_fg is called by tests.test_theme_fg.T.test_fg and the test passes with 2 counted calls'; recorded=[{'id': 'source-change:naroth/naroth_cli/theme.py', 'name': 'source-change:naroth/naroth_cli/theme.py', 'kind': 'source-change', 'file': 'naroth/naroth_cli/theme.py', 'language': 'python', 'evidence': 'source-changed'}]; library_path=09ea3a826d19eba3.json mode=0o600 dir_mode=0o700; report planner step_cap=4 steps=1 attempts=1 step_budget=80; rendered has skill=True has counted=True."
+    },
+    {
+      "id": "E1B-NEXT-RUN-SKILL-READBACK",
+      "name": "The next self_develop run reads the stored source-change skill back from the per-repository library and records nothing new",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "second status=no_gap; skills=[{'id': 'source-change:naroth/naroth_cli/theme.py', 'name': 'source-change:naroth/naroth_cli/theme.py', 'kind': 'source-change', 'file': 'naroth/naroth_cli/theme.py', 'language': 'python', 'evidence': 'source-changed'}]; recorded_skills=[]; library_after=[{'id': 'source-change:naroth/naroth_cli/theme.py', 'name': 'source-change:naroth/naroth_cli/theme.py', 'kind': 'source-change', 'file': 'naroth/naroth_cli/theme.py', 'language': 'python', 'evidence': 'source-changed'}]; second fn_counts={'ast.parse': 26, 'selfdev._inspect_code': 1, 'symbol_graph.gap_data': 1, 'symbol_graph.build': 1}; rendered_has_skill=True; rendered_has_recorded_none=True."
+    },
+    {
+      "id": "E2-SKILL-GATE-CASES",
+      "name": "Skills record only for an applied run with a non-test source change; test-only, non-source and unapplied runs record nothing",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; results={'source_plus_test': {'recorded': ['naroth/naroth_cli/theme.py'], 'library': ['naroth/naroth_cli/theme.py']}, 'test_only': {'recorded': [], 'library': []}, 'non_source': {'recorded': [], 'library': []}, 'not_applied': {'recorded': [], 'library': []}, 'not_requested': {'recorded': [], 'library': []}}; tester_recorded=['tester.py']."
+    },
+    {
+      "id": "F1-CHANGED-FILES-PARENT",
+      "name": "Changed files match the expected Round 94 set and HEAD^ is aa47d547",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "HEAD=f5d8113fcc18ce6e8432b11f835683e3c948976f; HEAD^=aa47d547ab7952e49610046f62f339124cf4871f; diff aa47d54..f5d8113 name-status=['A\\tnaroth/tests/cli_phase2_round94_tests.py', 'M\\tcollaboration/laptop-coding-cli.md', 'M\\tnaroth/naroth_cli/selfdev.py', 'M\\tnaroth/naroth_cli/skills.py', 'M\\tnaroth/naroth_cli/symbol_graph.py', 'M\\tnaroth/tests/cli_phase2_round93_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py']."
+    },
+    {
+      "id": "F2-TEST-FILE-SIZE-BODIES",
+      "name": "test_naroth_cli.py is under 1 MiB; no old test body changed; only EXPECTED_CLI_TEST_COUNT 556 -> 561",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "size=1048556 B; cap=1048576 B (margin=20 B); old/new functions=526/526; missing=[]; added=[]; altered=[]; new EXPECTED_CLI_TEST_COUNT=561; count lines changed=True; added/removed lines=1/1."
+    },
+    {
+      "id": "F3-ROUND93-TEST-BODIES-UNCHANGED",
+      "name": "Round 93 test file changes only the R94Mixin import and R93Mixin base; all old test bodies are byte-identical",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "missing=[]; added=[]; altered=[]; R93Mixin bases=['R94Mixin']; diff added=['+from tests.cli_phase2_round94_tests import R94Mixin', '+class R93Mixin(R94Mixin):']; diff removed=['-class R93Mixin:']."
+    },
+    {
+      "id": "F4-OTHER-TESTS-NEW-ROUND94-FILE",
+      "name": "Only three test files changed; round92 is byte-identical; round94 mixin has exactly 5 real tests and no skips",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "test diff=['A\\tnaroth/tests/cli_phase2_round94_tests.py', 'M\\tnaroth/tests/cli_phase2_round93_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py']; round92 bytes equal=True; round94 methods (5)=['test_round94_self_develop_wires_graph_and_skills_with_counted_call', 'test_round94_skill_gate_needs_applied_non_test_source_change', 'test_round94_symbol_graph_cache_key_tracks_local_modules', 'test_round94_symbol_graph_warm_build_parses_zero_at_300_files', 'test_round94_tester_like_source_names_record_skill']; round94_file_ok=True."
+    },
+    {
+      "id": "F5-LOADER-561-IDS-R94-INHERITED",
+      "name": "Loader really loads 561 IDs (556 old + 5 Round 94), EXPECTED_CLI_TEST_COUNT is 561, R93Mixin inherits R94Mixin",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "old count=556; new count=561; loaded ids=561; EXPECTED_CLI_TEST_COUNT=561; added=['tests.test_naroth_cli.NarothCliTests.test_round94_self_develop_wires_graph_and_skills_with_counted_call', 'tests.test_naroth_cli.NarothCliTests.test_round94_skill_gate_needs_applied_non_test_source_change', 'tests.test_naroth_cli.NarothCliTests.test_round94_symbol_graph_cache_key_tracks_local_modules', 'tests.test_naroth_cli.NarothCliTests.test_round94_symbol_graph_warm_build_parses_zero_at_300_files', 'tests.test_naroth_cli.NarothCliTests.test_round94_tester_like_source_names_record_skill']; removed=[]; r94_ids_match=True; R93Mixin bases=['R94Mixin']; R92Mixin bases=['R93Mixin']; NarothCliTests bases=['CliChatAuditTestsMixin', 'CliRepoAnswerAuditTestsMixin', 'CliTaskPathAuditTestsMixin', 'CliHoldoutHonestyAuditTestsMixin', 'CliForeignRepoRound79TestsMixin', 'CliNonCodeAnswerAuditTestsMixin', 'CliAnswerScopeRound80TestsMixin', 'CliConversationRound81TestsMixin', 'R82Mixin', 'R87Mixin', 'R88Mixin', 'R89Mixin', 'R90Mixin', 'CliMemoryFixturesMixin', 'TestCase']; mro has R94/R93/R92=True/True/True; r94 tests=['test_round94_self_develop_wires_graph_and_skills_with_counted_call', 'test_round94_skill_gate_needs_applied_non_test_source_change', 'test_round94_symbol_graph_cache_key_tracks_local_modules', 'test_round94_symbol_graph_warm_build_parses_zero_at_300_files', 'test_round94_tester_like_source_names_record_skill']; r93 count=8; r92 count=12; errors=''/''."
+    },
+    {
+      "id": "F6-GAP-DISCOVERY-IDENTICAL",
+      "name": "gap_discovery.py is byte-identical to Round 93 and matches the required sha256",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "sha256=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5 expected=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5; bytes equal R93=True; diff from parent empty=True."
+    },
+    {
+      "id": "F7-STDLIB-NO-NETWORK-NO-OLLAMA",
+      "name": "Changed product modules use only Python stdlib and local modules, added lines have no network/Ollama/secret tokens, and a socket block does not break the new code",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "product imports={'selfdev': ['.', '__future__', 'ast', 'hashlib', 'json', 'os', 'pathlib', 're', 'stat', 'subprocess', 'sys', 'tempfile', 'time', 'unicodedata'], 'skills': ['__future__', 'json', 'os', 'pathlib', 'stat', 'tempfile'], 'symbol_graph': ['.', '__future__', 'ast', 'collections', 'pathlib']}; imports_ok=True; product added-line network tokens=[]; all added-line network tokens=[]; secret hits=[]; socket_block_error=None."
+    },
+    {
+      "id": "F8-WORKTREE-CLEAN-COMMIT",
+      "name": "Target worktree is clean at the claimed commit with parent aa47d547",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "status=''; commit=f5d8113fcc18ce6e8432b11f835683e3c948976f|aa47d547ab7952e49610046f62f339124cf4871f|Round 94: fix symbol caches and wire graph and skills into self-development."
+    }
+  ],
+  "detail": {
+    "checked_head": "f5d8113fcc18ce6e8432b11f835683e3c948976f",
+    "expected_head": "f5d8113fcc18ce6e8432b11f835683e3c948976f",
+    "parent_head": "aa47d547ab7952e49610046f62f339124cf4871f",
+    "expected_parent": "aa47d547ab7952e49610046f62f339124cf4871f",
+    "target": "/tmp/naroth-cli-head-r94-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r94-24405f95/naroth/naroth_cli/__init__.py",
+    "A1": {
+      "before_pairs": [
+        [
+          "alpha",
+          "one"
+        ]
+      ],
+      "after_pairs": [
+        [
+          "alpha",
+          "one"
+        ],
+        [
+          "newmod",
+          "f"
+        ]
+      ],
+      "after_calls": [
+        "test_x.py"
+      ],
+      "warm_calls": [],
+      "cache_entries": 1,
+      "module_key": [
+        "alpha",
+        "newmod"
+      ]
+    },
+    "A2": {
+      "calls": [],
+      "pairs": [
+        [
+          "alpha",
+          "one"
+        ],
+        [
+          "newmod",
+          "f"
+        ]
+      ]
+    },
+    "A3": {
+      "cold_pairs": [
+        [
+          "alpha",
+          "one"
+        ],
+        [
+          "beta",
+          "f"
+        ]
+      ],
+      "renamed_pairs": [
+        [
+          "alpha",
+          "one"
+        ]
+      ],
+      "deleted_pairs": [
+        [
+          "alpha",
+          "one"
+        ]
+      ],
+      "cache_entries": 1
+    },
+    "A4": {
+      "cold_calls": [
+        "test_a.py",
+        "test_b.py"
+      ],
+      "edit_calls": [
+        "test_b.py"
+      ],
+      "pairs": [
+        [
+          "alpha",
+          "one"
+        ]
+      ],
+      "cache_entries": 2
+    },
+    "B1": {
+      "cold_calls": 300,
+      "warm_calls": 0,
+      "cold_cache": 300,
+      "warm_cache": 300,
+      "cold_seconds": 0.17,
+      "warm_seconds": 0.016
+    },
+    "B2": {
+      "cold_calls": 2000,
+      "warm_calls": 0,
+      "cold_cache": 2000,
+      "warm_cache": 2000,
+      "cold_seconds": 1.764,
+      "warm_seconds": 0.132
+    },
+    "B3": {
+      "edit_calls": [
+        [
+          "test_m0000.py"
+        ],
+        [
+          "test_m0000.py"
+        ],
+        [
+          "test_m0000.py"
+        ],
+        [
+          "test_m0000.py"
+        ],
+        [
+          "test_m0000.py"
+        ]
+      ],
+      "cache_after_edits": 300,
+      "module_add_calls": 300,
+      "cache_after_module": 300
+    },
+    "B4": {
+      "cold_cache": 1,
+      "renamed_cache": 2,
+      "deleted_cache": 2,
+      "stale_names": [
+        "test_a.py",
+        "test_b.py"
+      ],
+      "cycle_entries": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "live_files": [
+        "test_r020.py"
+      ]
+    },
+    "B5": {
+      "graph_edges": [
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_plain"
+        ]
+      ],
+      "probe_edges": [
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_lambda"
+        ],
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_nested"
+        ],
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_plain"
+        ],
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_ref"
+        ],
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_string"
+        ]
+      ],
+      "graph_callers": [
+        "tests.test_a.T.test_plain"
+      ],
+      "probe_callers": [
+        "tests.test_a.T.test_lambda",
+        "tests.test_a.T.test_nested",
+        "tests.test_a.T.test_plain",
+        "tests.test_a.T.test_ref",
+        "tests.test_a.T.test_string"
+      ],
+      "r93": {
+        "edges": [
+          [
+            "alpha",
+            "one",
+            "tests.test_a.T.test_lambda"
+          ],
+          [
+            "alpha",
+            "one",
+            "tests.test_a.T.test_nested"
+          ],
+          [
+            "alpha",
+            "one",
+            "tests.test_a.T.test_plain"
+          ],
+          [
+            "alpha",
+            "one",
+            "tests.test_a.T.test_ref"
+          ],
+          [
+            "alpha",
+            "one",
+            "tests.test_a.T.test_string"
+          ]
+        ],
+        "callers": [
+          "tests.test_a.T.test_lambda",
+          "tests.test_a.T.test_nested",
+          "tests.test_a.T.test_plain",
+          "tests.test_a.T.test_ref",
+          "tests.test_a.T.test_string"
+        ]
+      }
+    },
+    "D1": {
+      "results": {
+        "tester.py": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "tester.py"
+          ],
+          "skills_for_report": [
+            "source-change:tester.py"
+          ],
+          "language": "python",
+          "library_record": [
+            "source-change:tester.py"
+          ],
+          "library_skills": [
+            "source-change:tester.py"
+          ]
+        },
+        "testimonial.py": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "testimonial.py"
+          ],
+          "skills_for_report": [
+            "source-change:testimonial.py"
+          ],
+          "language": "python",
+          "library_record": [
+            "source-change:testimonial.py"
+          ],
+          "library_skills": [
+            "source-change:testimonial.py"
+          ]
+        },
+        "testing_utils.py": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "testing_utils.py"
+          ],
+          "skills_for_report": [
+            "source-change:testing_utils.py"
+          ],
+          "language": "python",
+          "library_record": [
+            "source-change:testing_utils.py"
+          ],
+          "library_skills": [
+            "source-change:testing_utils.py"
+          ]
+        },
+        "testament.py": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "testament.py"
+          ],
+          "skills_for_report": [
+            "source-change:testament.py"
+          ],
+          "language": "python",
+          "library_record": [
+            "source-change:testament.py"
+          ],
+          "library_skills": [
+            "source-change:testament.py"
+          ]
+        },
+        "pkg/tester.py": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "pkg/tester.py"
+          ],
+          "skills_for_report": [
+            "source-change:pkg/tester.py"
+          ],
+          "language": "python",
+          "library_record": [
+            "source-change:pkg/tester.py"
+          ],
+          "library_skills": [
+            "source-change:pkg/tester.py"
+          ]
+        }
+      },
+      "bad": []
+    },
+    "D2": {
+      "tested": [
+        "test.py",
+        "tests.py",
+        "pkg/tests.py",
+        "foo_tests.py",
+        "TestFoo.py",
+        "pkg/testing.py",
+        "pkg/testdata/x.py",
+        "tests/test_x.py",
+        "test_calc.py",
+        "pkg/tests/helper.py",
+        "src/component.test.js",
+        "spec/thing.spec.ts",
+        "web/app_test.py",
+        "conftest.py",
+        "tests/__init__.py",
+        "foo_test.py",
+        "src/foo_spec.py",
+        "test/x.py",
+        "spec/x.py",
+        "__tests__/x.js",
+        "specs/x.py",
+        "testing/x.py",
+        "testdata/x.py",
+        "test_data/x.py"
+      ],
+      "failures": []
+    },
+    "D3": {
+      "results": {
+        "conftest.py": {
+          "is_test_file": true,
+          "is_source": true,
+          "changed_source_files": [],
+          "skills_for_report": [],
+          "library_record": [],
+          "library_count": 0
+        },
+        "test_helpers.py": {
+          "is_test_file": true,
+          "is_source": true,
+          "changed_source_files": [],
+          "skills_for_report": [],
+          "library_record": [],
+          "library_count": 0
+        },
+        "tests_common.py": {
+          "is_test_file": false,
+          "is_source": true,
+          "changed_source_files": [
+            "tests_common.py"
+          ],
+          "skills_for_report": [
+            "source-change:tests_common.py"
+          ],
+          "library_record": [
+            "source-change:tests_common.py"
+          ],
+          "library_count": 1
+        },
+        "spec/foo_spec.rb": {
+          "is_test_file": true,
+          "is_source": true,
+          "changed_source_files": [],
+          "skills_for_report": [],
+          "library_record": [],
+          "library_count": 0
+        },
+        "foo_spec.rb": {
+          "is_test_file": true,
+          "is_source": true,
+          "changed_source_files": [],
+          "skills_for_report": [],
+          "library_record": [],
+          "library_count": 0
+        },
+        "testdata/x.py": {
+          "is_test_file": true,
+          "is_source": true,
+          "changed_source_files": [],
+          "skills_for_report": [],
+          "library_record": [],
+          "library_count": 0
+        },
+        "pkg/testdata/x.py": {
+          "is_test_file": true,
+          "is_source": true,
+          "changed_source_files": [],
+          "skills_for_report": [],
+          "library_record": [],
+          "library_count": 0
+        },
+        "testdata/helper.js": {
+          "is_test_file": true,
+          "is_source": true,
+          "changed_source_files": [],
+          "skills_for_report": [],
+          "library_record": [],
+          "library_count": 0
+        },
+        "test": {
+          "is_test_file": false,
+          "is_source": false,
+          "changed_source_files": [],
+          "skills_for_report": [],
+          "library_record": [],
+          "library_count": 0
+        },
+        "src/test": {
+          "is_test_file": false,
+          "is_source": false,
+          "changed_source_files": [],
+          "skills_for_report": [],
+          "library_record": [],
+          "library_count": 0
+        }
+      },
+      "required_ok": true
+    },
+    "D4": {
+      "results": {
+        "calc.py": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "calc.py"
+          ],
+          "skills_for_report": [
+            "source-change:calc.py"
+          ],
+          "language": "python",
+          "library_record": [
+            "source-change:calc.py"
+          ],
+          "library_count": 1
+        },
+        "pkg/calc.py": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "pkg/calc.py"
+          ],
+          "skills_for_report": [
+            "source-change:pkg/calc.py"
+          ],
+          "language": "python",
+          "library_record": [
+            "source-change:pkg/calc.py"
+          ],
+          "library_count": 1
+        },
+        "app.js": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "app.js"
+          ],
+          "skills_for_report": [
+            "source-change:app.js"
+          ],
+          "language": "javascript",
+          "library_record": [
+            "source-change:app.js"
+          ],
+          "library_count": 1
+        },
+        "src/util.ts": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "src/util.ts"
+          ],
+          "skills_for_report": [
+            "source-change:src/util.ts"
+          ],
+          "language": "typescript",
+          "library_record": [
+            "source-change:src/util.ts"
+          ],
+          "library_count": 1
+        }
+      },
+      "mixed": [
+        "source-change:app.js",
+        "source-change:calc.py",
+        "source-change:pkg/calc.py",
+        "source-change:src/util.ts",
+        "source-change:tester.py"
+      ]
+    },
+    "D5": {
+      "rename": {
+        "changed": [
+          "pkg/new.py",
+          "pkg/old.py"
+        ],
+        "skills": [
+          "source-change:pkg/new.py",
+          "source-change:pkg/old.py"
+        ]
+      },
+      "move": {
+        "changed": [
+          "pkg/old.py",
+          "src/moved.py"
+        ],
+        "skills": [
+          "source-change:pkg/old.py",
+          "source-change:src/moved.py"
+        ]
+      },
+      "delete": {
+        "changed": [
+          "pkg/old.py"
+        ],
+        "skills": [
+          "source-change:pkg/old.py"
+        ]
+      },
+      "test_only": {
+        "changed": [
+          "tests/test_x.py"
+        ],
+        "skills": []
+      }
+    },
+    "E1": {
+      "fn_counts": {
+        "ast.parse": 111,
+        "symbol_graph._scan_test_file": 2,
+        "symbol_graph.gap_data": 1,
+        "selfdev._inspect_code": 1,
+        "symbol_graph.build": 1,
+        "SymbolGraph.who_calls": 407,
+        "selfdev._gap_with_callers": 406,
+        "gap_discovery._run_unittest_targets": 1,
+        "gap_discovery._run_unittest_count": 1,
+        "selfdev._call_count_gate": 1,
+        "selfdev._record_run_skills": 1,
+        "selfdev._attempt_known_gap": 1
+      },
+      "build_events": [
+        {
+          "fn": "symbol_graph.build",
+          "caller": "self_develop",
+          "called_pairs_none": false,
+          "call_sites_none": false,
+          "called_pairs_len": 1,
+          "call_sites_len": 1,
+          "pairs": [
+            [
+              "theme",
+              "_fg"
+            ]
+          ]
+        }
+      ],
+      "gap_events": [
+        {
+          "fn": "symbol_graph.gap_data",
+          "caller": "_inspect_code",
+          "parsed_test_none": false,
+          "parsed_path": "/tmp/naroth-r94-attacks-6zwv0wbr/e1-selfdev-theme/naroth/tests/test_naroth_cli.py",
+          "pairs_len": 1,
+          "sites_len": 1
+        }
+      ],
+      "who_calls_events": [
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "theme",
+          "function": "_fg",
+          "ret": [
+            "tests.test_theme_fg.T.test_fg"
+          ]
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "__init__",
+          "function": "startup_interrupt_reply",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "__init__",
+          "function": "startup_interrupt_level",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "__init__",
+          "function": "startup_interrupt_line",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "__init__",
+          "function": "install_startup_sigint_guard",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "__init__",
+          "function": "release_startup_sigint_guard",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "__main__",
+          "function": "build_parser",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "__main__",
+          "function": "main",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "__main__",
+          "function": "number",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "__main__",
+          "function": "usage",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "slash_command_matches",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "user_state_path",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "load_user_state",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "save_user_state",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "user_session_path",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "load_user_session",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "save_user_session",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "session_path",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "load_session",
+          "ret": []
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "caller": "_gap_with_callers",
+          "module": "chat",
+          "function": "save_session",
+          "ret": []
+        }
+      ],
+      "scan_events": [
+        {
+          "path": "test_naroth_cli.py",
+          "parsed_tree": true
+        },
+        {
+          "path": "test_theme_fg.py",
+          "parsed_tree": false
+        }
+      ],
+      "scan_parse": [
+        "test_theme_fg.py"
+      ],
+      "inspect_parse_test_file_count": 1,
+      "result": {
+        "status": "passed_unverified",
+        "gap": "theme-fg-operator-regression",
+        "goal": "Fix theme._fg so it combines the prefix and truecolor escape sequence.",
+        "strategy": "example-repair",
+        "real_pass": true,
+        "gap_closed": true,
+        "applied": true,
+        "changed_files": [
+          "naroth/naroth_cli/theme.py"
+        ],
+        "callers": [
+          "tests.test_theme_fg.T.test_fg"
+        ],
+        "probe_detail": "theme._fg uses a valid combination",
+        "call_count_detail": "_fg is called by tests.test_theme_fg.T.test_fg and the test passes with 2 counted calls",
+        "recorded_skills": [
+          {
+            "id": "source-change:naroth/naroth_cli/theme.py",
+            "name": "source-change:naroth/naroth_cli/theme.py",
+            "kind": "source-change",
+            "file": "naroth/naroth_cli/theme.py",
+            "language": "python",
+            "evidence": "source-changed"
+          }
+        ],
+        "skills": [
+          {
+            "id": "source-change:naroth/naroth_cli/theme.py",
+            "name": "source-change:naroth/naroth_cli/theme.py",
+            "kind": "source-change",
+            "file": "naroth/naroth_cli/theme.py",
+            "language": "python",
+            "evidence": "source-changed"
+          }
+        ],
+        "error": "Tests reported success, but this run is not verified."
+      },
+      "report_planner": {
+        "step_cap": 4,
+        "steps": 1,
+        "attempts": 1,
+        "step_budget": 80
+      },
+      "library_path": "/tmp/naroth-r94-attacks-6zwv0wbr/e1-home/Naroth/skills/09ea3a826d19eba3.json",
+      "library_mode": 384,
+      "library_dir_mode": 448
+    },
+    "E1B": {
+      "status": "no_gap",
+      "skills": [
+        {
+          "id": "source-change:naroth/naroth_cli/theme.py",
+          "name": "source-change:naroth/naroth_cli/theme.py",
+          "kind": "source-change",
+          "file": "naroth/naroth_cli/theme.py",
+          "language": "python",
+          "evidence": "source-changed"
+        }
+      ],
+      "recorded_skills": [],
+      "library_after": [
+        {
+          "id": "source-change:naroth/naroth_cli/theme.py",
+          "name": "source-change:naroth/naroth_cli/theme.py",
+          "kind": "source-change",
+          "file": "naroth/naroth_cli/theme.py",
+          "language": "python",
+          "evidence": "source-changed"
+        }
+      ],
+      "fn_counts": {
+        "ast.parse": 26,
+        "selfdev._inspect_code": 1,
+        "symbol_graph.gap_data": 1,
+        "symbol_graph.build": 1
+      }
+    },
+    "E2": {
+      "results": {
+        "source_plus_test": {
+          "recorded": [
+            "naroth/naroth_cli/theme.py"
+          ],
+          "library": [
+            "naroth/naroth_cli/theme.py"
+          ]
+        },
+        "test_only": {
+          "recorded": [],
+          "library": []
+        },
+        "non_source": {
+          "recorded": [],
+          "library": []
+        },
+        "not_applied": {
+          "recorded": [],
+          "library": []
+        },
+        "not_requested": {
+          "recorded": [],
+          "library": []
+        }
+      },
+      "tester": [
+        "tester.py"
+      ]
+    },
+    "F1": {
+      "head": "f5d8113fcc18ce6e8432b11f835683e3c948976f",
+      "parent": "aa47d547ab7952e49610046f62f339124cf4871f",
+      "diff": [
+        "A\tnaroth/tests/cli_phase2_round94_tests.py",
+        "M\tcollaboration/laptop-coding-cli.md",
+        "M\tnaroth/naroth_cli/selfdev.py",
+        "M\tnaroth/naroth_cli/skills.py",
+        "M\tnaroth/naroth_cli/symbol_graph.py",
+        "M\tnaroth/tests/cli_phase2_round93_tests.py",
+        "M\tnaroth/tests/test_naroth_cli.py"
+      ]
+    },
+    "F2": {
+      "size": 1048556,
+      "margin": 20,
+      "missing": [],
+      "added": [],
+      "altered": [],
+      "new_expected": 561,
+      "added_lines": [
+        "+EXPECTED_CLI_TEST_COUNT = 561"
+      ],
+      "removed_lines": [
+        "-EXPECTED_CLI_TEST_COUNT = 556"
+      ]
+    },
+    "F3": {
+      "missing": [],
+      "added": [],
+      "altered": [],
+      "bases": [
+        "R94Mixin"
+      ],
+      "added_lines": [
+        "+from tests.cli_phase2_round94_tests import R94Mixin",
+        "+class R93Mixin(R94Mixin):"
+      ],
+      "removed_lines": [
+        "-class R93Mixin:"
+      ]
+    },
+    "F4": {
+      "test_diff": [
+        "A\tnaroth/tests/cli_phase2_round94_tests.py",
+        "M\tnaroth/tests/cli_phase2_round93_tests.py",
+        "M\tnaroth/tests/test_naroth_cli.py"
+      ],
+      "round92_equal": true,
+      "r94_methods": [
+        "test_round94_self_develop_wires_graph_and_skills_with_counted_call",
+        "test_round94_skill_gate_needs_applied_non_test_source_change",
+        "test_round94_symbol_graph_cache_key_tracks_local_modules",
+        "test_round94_symbol_graph_warm_build_parses_zero_at_300_files",
+        "test_round94_tester_like_source_names_record_skill"
+      ]
+    },
+    "F5": {
+      "old_count": 556,
+      "new_count": 561,
+      "expected_count": 561,
+      "added_ids": [
+        "tests.test_naroth_cli.NarothCliTests.test_round94_self_develop_wires_graph_and_skills_with_counted_call",
+        "tests.test_naroth_cli.NarothCliTests.test_round94_skill_gate_needs_applied_non_test_source_change",
+        "tests.test_naroth_cli.NarothCliTests.test_round94_symbol_graph_cache_key_tracks_local_modules",
+        "tests.test_naroth_cli.NarothCliTests.test_round94_symbol_graph_warm_build_parses_zero_at_300_files",
+        "tests.test_naroth_cli.NarothCliTests.test_round94_tester_like_source_names_record_skill"
+      ],
+      "removed_ids": [],
+      "r93_bases": [
+        "R94Mixin"
+      ],
+      "r92_bases": [
+        "R93Mixin"
+      ],
+      "bases": [
+        "CliChatAuditTestsMixin",
+        "CliRepoAnswerAuditTestsMixin",
+        "CliTaskPathAuditTestsMixin",
+        "CliHoldoutHonestyAuditTestsMixin",
+        "CliForeignRepoRound79TestsMixin",
+        "CliNonCodeAnswerAuditTestsMixin",
+        "CliAnswerScopeRound80TestsMixin",
+        "CliConversationRound81TestsMixin",
+        "R82Mixin",
+        "R87Mixin",
+        "R88Mixin",
+        "R89Mixin",
+        "R90Mixin",
+        "CliMemoryFixturesMixin",
+        "TestCase"
+      ],
+      "mro": [
+        "NarothCliTests",
+        "CliChatAuditTestsMixin",
+        "CliRepoAnswerAuditTestsMixin",
+        "CliTaskPathAuditTestsMixin",
+        "CliHoldoutHonestyAuditTestsMixin",
+        "CliForeignRepoRound79TestsMixin",
+        "CliNonCodeAnswerAuditTestsMixin",
+        "CliAnswerScopeRound80TestsMixin",
+        "CliConversationRound81TestsMixin",
+        "R82Mixin",
+        "R87Mixin",
+        "R88Mixin",
+        "R89Mixin",
+        "R90Mixin",
+        "R91Mixin",
+        "R92Mixin",
+        "R93Mixin",
+        "R94Mixin",
+        "CliMemoryFixturesMixin",
+        "TestCase",
+        "object"
+      ],
+      "r94_tests": [
+        "test_round94_self_develop_wires_graph_and_skills_with_counted_call",
+        "test_round94_skill_gate_needs_applied_non_test_source_change",
+        "test_round94_symbol_graph_cache_key_tracks_local_modules",
+        "test_round94_symbol_graph_warm_build_parses_zero_at_300_files",
+        "test_round94_tester_like_source_names_record_skill"
+      ]
+    },
+    "F6": {
+      "sha256": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+      "bytes_equal_r93": true
+    },
+    "F7": {
+      "product_imports": {
+        "selfdev": [
+          ".",
+          "__future__",
+          "ast",
+          "hashlib",
+          "json",
+          "os",
+          "pathlib",
+          "re",
+          "stat",
+          "subprocess",
+          "sys",
+          "tempfile",
+          "time",
+          "unicodedata"
+        ],
+        "skills": [
+          "__future__",
+          "json",
+          "os",
+          "pathlib",
+          "stat",
+          "tempfile"
+        ],
+        "symbol_graph": [
+          ".",
+          "__future__",
+          "ast",
+          "collections",
+          "pathlib"
+        ]
+      },
+      "imports_ok": true,
+      "product_net_hits": [],
+      "all_net_hits": [],
+      "secret_hits": [],
+      "socket_block_error": null
+    },
+    "F8": {
+      "status": "",
+      "commit": "f5d8113fcc18ce6e8432b11f835683e3c948976f|aa47d547ab7952e49610046f62f339124cf4871f|Round 94: fix symbol caches and wire graph and skills into self-development"
+    }
+  }
+}
