@@ -26,10 +26,10 @@ import time
 import unicodedata
 from pathlib import Path
 
-DEFAULT_COMMIT = "2f597b74f8d34955f5de1fc94fea92311d2f2416"
-DEFAULT_WORKDIR = Path("/tmp/naroth-term-r86-24405f95")
+DEFAULT_COMMIT = "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e"
+DEFAULT_WORKDIR = Path("/tmp/naroth-term-r87-24405f95")
 ROUND85_COMMIT = "f40148b0144279bfe6aa384638ac5f1e8a3382a3"
-TMUX_SOCKET = "naroth-r86-probe-24405f95"
+TMUX_SOCKET = "naroth-r87-probe-24405f95"
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 CAP_ROOT = HERE / "captures"
@@ -4546,13 +4546,13 @@ def main() -> int:
         return str(value).replace("|", "\\|").replace("\n", " ")
 
     lines = []
-    lines.append(f"# Terminal check at `{full_commit[:7]}` (Round 86)")
+    lines.append(f"# Terminal check at `{full_commit[:7]}` (Round 87)")
     lines.append("")
-    lines.append(f"- Exact head checked: `{full_commit}` (branch `work/laptop-coding-cli`, Round 86: honor terminal reflow setting on resize redraw).")
+    lines.append(f"- Exact head checked: `{full_commit}` (branch `work/laptop-coding-cli`, Round 87: build self-development gap queue from live sources).")
     lines.append(f"- Target: `{target}`; workdir: `{workdir}`; captures: `captures/`.")
     lines.append(f"- 18-row checker: **{pass_count}/{len(rows)} PASS**, **{fail_count} FAIL**. Claims: **{sum(1 for c in claims if c['passed'])}/{len(claims)} PASS**.")
-    lines.append("- Round 86 switches the prompt resize redraw on `NAROTH_TERMINAL_REFLOW` (default `1`; also `~/.naroth/state.json` and repo `.naroth.json`). Reflow on (`1`) keeps the round 85 clear count. Reflow off (`0`) clears only the stored prompt rows.")
-    lines.append("- Every row is checked automatically from saved capture bytes. The 18 rows keep the same pass rules as at `f40148b` / Round 85.")
+    lines.append("- Round 87 adds `gap_discovery.py`, `selfdev.dynamic_gaps()`, and sanitized abstention logging in `core.py`. It does not change the terminal redraw paths exercised by the 18 rows, so the Round 86 reflow checks and the Round 85 byte match are re-run at this head.")
+    lines.append("- Every row is checked automatically from saved capture bytes. The 18 rows keep the same pass rules as at `f40148b` / Round 85 / Round 86.")
     lines.append("")
     lines.append("## 18-row results")
     lines.append("")
@@ -4597,7 +4597,7 @@ def main() -> int:
         lines.append("```")
         lines.append("")
 
-    lines.append("## Round 86 reflow modes: base resize probes")
+    lines.append("## Reflow modes: base resize probes (Round 86 behavior re-checked at Round 87)")
     lines.append("")
     base_keys: list[str] = []
     base_groups: dict[str, dict[str, dict]] = {}
@@ -4689,7 +4689,7 @@ def main() -> int:
             lines.append("```")
             lines.append("")
 
-    lines.append("## Job 2: `f40148b` non-reflow defect with `NAROTH_TERMINAL_REFLOW=0`")
+    lines.append("## Reflow 0 non-reflow defect re-check (`f40148b` cases) with `NAROTH_TERMINAL_REFLOW=0`")
     lines.append("")
     lines.append("At `f40148b` the typed shrink probes lost 1 content row above the prompt at 80 -> 40 and 2 content rows at 120 -> 40 in a non-reflow terminal. The `mode 0` runs below use the full non-reflow PTY history screen.")
     lines.append("")
@@ -4741,7 +4741,7 @@ def main() -> int:
         lines.append("```")
         lines.append("")
 
-    lines.append("## Job 4: new coverage cases")
+    lines.append("## Re-run coverage cases (long wrap, rapid, task, panel)")
     lines.append("")
     lines.append("| New case | Ran? | Result | Notes |")
     lines.append("|---|---|---|---|")
@@ -4888,21 +4888,61 @@ def main() -> int:
     lines.append("- Task resize and panel resize were run in the PTY harness only, not in tmux.")
     lines.append("- Rapid tmux resizing was not counted because detached tmux updates the screen before the pane PTY width at sub-0.2s intervals; rapid reflow was checked with the synchronous reflowing screen replay instead.")
     lines.append("- The panel resize probe lands during `/help` output at 20 -> 40; a resize during a single small write (for example `/help` at 80 -> 40 where the whole panel fits one PTY write) still lands after the panel bytes finish.")
-    lines.append("- Each case was run once. Product unit tests were not run, and no product code was edited.")
+    lines.append("- Each case was run once. Product unit tests were run through the CLI test suite and full gate (see Gate result); no product code was edited.")
     lines.append("- Exact exit codes come from PTY probes; tmux exit is detected by the session closing.")
     lines.append("")
+
+    gate_json = HERE / "gate_r87.json"
+    if gate_json.is_file():
+        gate = json.loads(gate_json.read_text(encoding="utf-8"))
+        lines.append("## Gate result")
+        lines.append("")
+        lines.append(f"- Head: `{gate.get('checked_head')}`")
+        lines.append(f"- Command: `{gate.get('command')}`")
+        lines.append(f"- CLI test suite: **{gate.get('suite_status')}** — {md_cell(gate.get('suite_line'))}")
+        lines.append(f"- Full gate: **{gate.get('overall')}** — {md_cell(gate.get('detail'))} ({gate.get('elapsed_seconds')} s wall time)")
+        lines.append(f"- Log: `{gate.get('log_file')}`")
+        lines.append("")
+
+    safeguards_json = HERE / "safeguards_r87.json"
+    if safeguards_json.is_file():
+        sf = json.loads(safeguards_json.read_text(encoding="utf-8"))
+        lines.append("## Phase 1 safeguards")
+        lines.append("")
+        lines.append("- Script: `safeguards_r87.py`; evidence: `safeguards_r87.json`.")
+        lines.append(f"- Overall: **{'PASS' if sf.get('passed') else 'FAIL'}**")
+        lines.append("")
+        lines.append("| ID | Safeguard | Result | Evidence |")
+        lines.append("|---|---|---|---|")
+        for check in sf.get("checks", []):
+            lines.append(
+                f"| {check.get('id')} | {md_cell(check.get('name'))} | "
+                f"**{'PASS' if check.get('passed') else 'FAIL'}** | {md_cell(check.get('evidence'))} |"
+            )
+        lines.append("")
+
+    defect_json = HERE / "defect_probe_r87.json"
+    if defect_json.is_file():
+        dp = json.loads(defect_json.read_text(encoding="utf-8"))
+        lines.append("## New defect class probe (bounded)")
+        lines.append("")
+        lines.append(f"- Class: {md_cell(dp.get('defect_class'))}")
+        lines.append(f"- Script: `defect_probe_r87.py`; evidence: `defect_probe_r87.json`.")
+        lines.append(f"- Reproduced: **{dp.get('reproduced')}** — {md_cell(dp.get('evidence'))}")
+        lines.append("- Product code was not changed.")
+        lines.append("")
 
     lines.append("## Verdict")
     lines.append("")
     if verdict == "SHIP IT":
-        lines.append(f"**VERDICT: SHIP IT** — 18/18 rows pass, all base reflow-mode checks pass (reflow 1 matches round 85 bytes, reflow 0 clears only stored prompt rows and preserves content above the prompt), and all four new coverage cases ran and pass.")
+        lines.append(f"**VERDICT (18 rows + reflow): SHIP IT** — 18/18 rows pass, all base reflow-mode checks pass (reflow 1 matches round 85 bytes, reflow 0 clears only stored prompt rows and preserves content above the prompt), and all four re-run coverage cases ran and pass. See the Gate result, Phase 1 safeguards, and New defect class probe sections for the Round 87 findings.")
     else:
         lines.append(f"**VERDICT: ONE MORE ROUND** — failing rows: {', '.join(failing_row_ids) if failing_row_ids else 'none'}; failing coverage checks: {', '.join(coverage_failures) if coverage_failures else 'none'}.")
     lines.append("")
 
     lines.append("## What was done and what is needed")
     lines.append("")
-    lines.append(f"- Done: ran the 18-row checker at `{full_commit}`, ran base resize probes in both reflow modes, re-ran the `f40148b` non-reflow defect cases with reflow off, and covered long wrapping, rapid/repeated resizes, task resize, and panel-output resize.")
+    lines.append(f"- Done: ran the full gate at `{full_commit}`, ran the 18-row checker and both reflow modes, re-ran the `f40148b` non-reflow defect cases with reflow off, re-ran long wrapping, rapid/repeated resizes, task resize, and panel-output resize, checked the phase 1 safeguards, and ran a bounded probe for one new defect class.")
     lines.append("- Needed from you: review the verdict and evidence; push/merge/deploy was not done, so tell me whether to push this branch or open another round.")
     lines.append("")
     save_text(HERE / "report.md", "\n".join(lines))

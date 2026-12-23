@@ -4,7 +4,7 @@
       "action": "wait_prompt_startup",
       "ok": true,
       "at_bytes": 4935,
-      "t": 0.821
+      "t": 0.725
     },
     {
       "action": "send",
@@ -12,31 +12,31 @@
       "wait": "panel",
       "before_bytes": 4935,
       "after_bytes": 4935,
-      "t": 0.821
+      "t": 0.725
     },
     {
       "action": "resize_during_panel",
       "cols": 40,
       "rows": 24,
-      "before_bytes": 5557,
-      "after_bytes": 17470,
-      "chunk_bytes": 11913,
+      "before_bytes": 7975,
+      "after_bytes": 17453,
+      "chunk_bytes": 9478,
       "first_output_seen": true,
-      "t": 1.285
+      "t": 1.179
     },
     {
       "action": "wait_panel_prompt",
       "ok": true,
-      "after_bytes": 17470,
-      "t": 1.537
+      "after_bytes": 17453,
+      "t": 1.43
     },
     {
       "action": "send",
       "text": "/exit",
       "wait": "exit",
       "ok": true,
-      "before_bytes": 17470,
-      "after_bytes": 17496
+      "before_bytes": 17453,
+      "after_bytes": 17479
     }
   ],
   "exit_code": 0,

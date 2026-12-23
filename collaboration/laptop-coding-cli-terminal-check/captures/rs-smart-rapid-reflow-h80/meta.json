@@ -1,14 +1,14 @@
 {
   "kind": "pty-resize-probe",
   "name": "rs-smart-rapid-reflow-h80",
-  "target_commit": "2f597b74f8d34955f5de1fc94fea92311d2f2416",
+  "target_commit": "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
   "level": "Smart",
   "cols": 80,
   "rows": 80,
-  "repo": "/tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo",
-  "home": "/tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/home",
+  "repo": "/tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo",
+  "home": "/tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/home",
   "command": [
-    "/tmp/naroth-term-r86-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r87-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -143,11 +143,11 @@
       "before_bytes": 4016,
       "after_bytes": 4135,
       "chunk_bytes": 119,
-      "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better'",
-      "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238362d32343430356639352f72756e732f72732d736d6172742d72617069642d7265666c6f772d6838302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572",
+      "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better'",
+      "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238372d32343430356639352f72756e732f72732d736d6172742d72617069642d7265666c6f772d6838302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572",
       "redrawn_rows": [
-        "› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better"
+        "› repo /tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better"
       ],
       "widths": [
         110
@@ -205,11 +205,11 @@
       "before_bytes": 4202,
       "after_bytes": 4321,
       "chunk_bytes": 119,
-      "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better'",
-      "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238362d32343430356639352f72756e732f72732d736d6172742d72617069642d7265666c6f772d6838302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572",
+      "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better'",
+      "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238372d32343430356639352f72756e732f72732d736d6172742d72617069642d7265666c6f772d6838302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572",
       "redrawn_rows": [
-        "› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better"
+        "› repo /tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better"
       ],
       "widths": [
         110
@@ -267,11 +267,11 @@
       "before_bytes": 4388,
       "after_bytes": 4507,
       "chunk_bytes": 119,
-      "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better'",
-      "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238362d32343430356639352f72756e732f72732d736d6172742d72617069642d7265666c6f772d6838302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572",
+      "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better'",
+      "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238372d32343430356639352f72756e732f72732d736d6172742d72617069642d7265666c6f772d6838302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572",
       "redrawn_rows": [
-        "› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better"
+        "› repo /tmp/naroth-term-r87-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better"
       ],
       "widths": [
         110
@@ -296,5 +296,5 @@
   "exit_code": 0,
   "raw_bytes": 5871,
   "esc_count": 185,
-  "elapsed_seconds": 3.13
+  "elapsed_seconds": 3.08
 }

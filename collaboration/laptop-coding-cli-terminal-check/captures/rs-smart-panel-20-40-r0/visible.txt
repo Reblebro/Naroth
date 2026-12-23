@@ -13,7 +13,7 @@
 │ | level: Smart | │
 │ repo:            │
 │ /tmp/naroth-term │
-│ -r86-24405f95/ru │
+│ -r87-24405f95/ru │
 │ ns/rs-smart-pane │
 │ l-20-40-r0/repo  │
 │ naroth coding    │
@@ -25,13 +25,13 @@
 │ level Smart //   │
 │ repo             │
 │ /tmp/naroth-term │
-│ -r86-24405f95/ru │
+│ -r87-24405f95/ru │
 │ ns/rs-smart-pane │
 │ l-20-40-r0/repo  │
 │ repo name: repo  │
 │ | repo path:     │
 │ /tmp/naroth-term │
-│ -r86-24405f95/ru │
+│ -r87-24405f95/ru │
 │ ns/rs-smart-pane │
 │ l-20-40-r0/repo  │
 │ git: on branch   │
@@ -52,7 +52,7 @@
 │ › LEVEL Smart ·  │
 │ REPO             │
 │ /tmp/naroth-term │
-│ -r86-24405f95/ru │
+│ -r87-24405f95/ru │
 │ ns/rs-smart-pane │
 │ l-20-40-r0/repo  │
 │ · STATE ready    │
@@ -217,5 +217,5 @@
 │ off unless set   │
 │ at startup.      │
 ╰──────────────────╯
-› Smart > › repo …/repo │ Smart > /exit
+› repo …/repo │ Smart > /exit
 naroth: goodbye.

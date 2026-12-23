@@ -1,0 +1,144 @@
+{
+  "checked_head": "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
+  "expected_head": "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
+  "head_matches": true,
+  "target": "/tmp/naroth-cli-head-r87-24405f95",
+  "module_path": "/tmp/naroth-cli-head-r87-24405f95/naroth/naroth_cli/__init__.py",
+  "passed": true,
+  "checks": [
+    {
+      "id": "S1",
+      "name": "scan_untested_functions skips _-prefixed helpers and pure print/display wrappers",
+      "passed": true,
+      "evidence": "inspect untested=['_secret_helper', 'add_numbers', 'announce', 'label', 'lines_out', 'write_line']; gaps=['add_numbers']; skipped private/display=['_secret_helper', 'announce', 'label', 'lines_out', 'write_line']; probe before=(True, 'own test file does not name add_numbers'); probe after real test=(False, 'add_numbers is named in the own test file and its test passes')",
+      "detail": {
+        "inspect_untested": [
+          "_secret_helper",
+          "add_numbers",
+          "announce",
+          "label",
+          "lines_out",
+          "write_line"
+        ],
+        "emitted_gaps": [
+          "add_numbers"
+        ],
+        "skipped": [
+          "_secret_helper",
+          "announce",
+          "label",
+          "lines_out",
+          "write_line"
+        ],
+        "expected_skipped": [
+          "announce",
+          "label",
+          "lines_out",
+          "write_line"
+        ],
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers"
+        ],
+        "probe_after": [
+          false,
+          "add_numbers is named in the own test file and its test passes"
+        ]
+      }
+    },
+    {
+      "id": "S2",
+      "name": "every dynamic gap carries a live callable probe",
+      "passed": true,
+      "evidence": "test_failure probes=2 callable=True before={'test_boom': (True, 'unittest target tests.test_calc.CalcTests.test_boom still fails: ====================================================================== ERROR: test_boom (tests.test_calc.CalcTests.test_boom) -------------------------------...'), 'test_add': (True, 'unittest target tests.test_calc.CalcTests.test_add still fails: ====================================================================== FAIL: test_add (tests.test_calc.CalcTests.test_add) ----------------------------------...')} after={'test_boom': (False, 'unittest target tests.test_calc.CalcTests.test_boom now passes'), 'test_add': (False, 'unittest target tests.test_calc.CalcTests.test_add now passes')}; untested probe before=(True, 'own test file does not name add_numbers') after=(False, 'add_numbers is named in the own test file and its test passes'); abstention probes=1 callable=True before=(True, 'the normalized task signature still recurs 2 times') after=(False, 'the recurring task signature no longer reaches the threshold')",
+      "detail": {
+        "test_failure_count": 2,
+        "test_failure_callable": [
+          true,
+          true
+        ],
+        "test_failure_before": {
+          "test_boom": [
+            true,
+            "unittest target tests.test_calc.CalcTests.test_boom still fails: ====================================================================== ERROR: test_boom (tests.test_calc.CalcTests.test_boom) -------------------------------..."
+          ],
+          "test_add": [
+            true,
+            "unittest target tests.test_calc.CalcTests.test_add still fails: ====================================================================== FAIL: test_add (tests.test_calc.CalcTests.test_add) ----------------------------------..."
+          ]
+        },
+        "test_failure_after": {
+          "test_boom": [
+            false,
+            "unittest target tests.test_calc.CalcTests.test_boom now passes"
+          ],
+          "test_add": [
+            false,
+            "unittest target tests.test_calc.CalcTests.test_add now passes"
+          ]
+        },
+        "untested_callable": true,
+        "untested_before": [
+          true,
+          "own test file does not name add_numbers"
+        ],
+        "untested_after": [
+          false,
+          "add_numbers is named in the own test file and its test passes"
+        ],
+        "abstention_count": 1,
+        "abstention_callable": [
+          true
+        ],
+        "abstention_before": [
+          true,
+          "the normalized task signature still recurs 2 times"
+        ],
+        "abstention_after": [
+          false,
+          "the recurring task signature no longer reaches the threshold"
+        ]
+      }
+    },
+    {
+      "id": "S3",
+      "name": "dynamic_gaps() keeps static gaps first and dedupes",
+      "passed": true,
+      "evidence": "queue ids=['static-gap', 'test-failure-abc123', 'untested:mod:fn', 'abstention-abc123']; expected=['static-gap', 'test-failure-abc123', 'untested:mod:fn', 'abstention-abc123']; unique=True; blocked ids=['blocked-static', 'untested:mod:blocked']; all callable probes=True",
+      "detail": {
+        "queue_ids": [
+          "static-gap",
+          "test-failure-abc123",
+          "untested:mod:fn",
+          "abstention-abc123"
+        ],
+        "expected_queue_ids": [
+          "static-gap",
+          "test-failure-abc123",
+          "untested:mod:fn",
+          "abstention-abc123"
+        ],
+        "blocked_ids": [
+          "blocked-static",
+          "untested:mod:blocked"
+        ],
+        "all_probes_callable": true
+      }
+    },
+    {
+      "id": "S4",
+      "name": "a task-file run writes no abstention log line",
+      "passed": true,
+      "evidence": "task-file pass status=passed_unverified; bad task-file status=task_rejected; log exists after good=False, after bad=False; log path=abstained-tasks.jsonl",
+      "detail": {
+        "good_status": "passed_unverified",
+        "bad_status": "task_rejected",
+        "log_exists_after_good": false,
+        "log_exists_after_bad": false,
+        "log_path": "/tmp/naroth-r87-safeguards-yj1yxcwd/home/.naroth/abstained-tasks.jsonl",
+        "good_report_status": "passed_unverified",
+        "bad_report_status": "task_rejected"
+      }
+    }
+  ]
+}

@@ -1,14 +1,14 @@
 {
   "kind": "pty",
   "name": "resize-80-40-120",
-  "target_commit": "2f597b74f8d34955f5de1fc94fea92311d2f2416",
+  "target_commit": "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
   "level": "Smart",
   "cols": 80,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r86-24405f95/runs/resize-80-40-120/repo",
-  "home": "/tmp/naroth-term-r86-24405f95/runs/resize-80-40-120/home",
+  "repo": "/tmp/naroth-term-r87-24405f95/runs/resize-80-40-120/repo",
+  "home": "/tmp/naroth-term-r87-24405f95/runs/resize-80-40-120/home",
   "command": [
-    "/tmp/naroth-term-r86-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r87-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -67,5 +67,5 @@
   "exit_code": 0,
   "raw_bytes": 7343,
   "esc_count": 246,
-  "elapsed_seconds": 2.78
+  "elapsed_seconds": 2.5
 }

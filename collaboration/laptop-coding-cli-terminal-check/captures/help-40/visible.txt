@@ -8,16 +8,16 @@
 ╭─ OMNIVARETH CHAT ────────────────────╮
 │ Omnivareth chat | level: Smart |     │
 │ repo:                                │
-│ /tmp/naroth-term-r86-24405f95/runs/h │
+│ /tmp/naroth-term-r87-24405f95/runs/h │
 │ elp-40/repo                          │
 │ naroth coding CLI v1.0.0 | local     │
 │ only | stdlib only                   │
 │ NAROTH // OMNIVARETH // level Smart  │
 │ // repo                              │
-│ /tmp/naroth-term-r86-24405f95/runs/h │
+│ /tmp/naroth-term-r87-24405f95/runs/h │
 │ elp-40/repo                          │
 │ repo name: repo | repo path:         │
-│ /tmp/naroth-term-r86-24405f95/runs/h │
+│ /tmp/naroth-term-r87-24405f95/runs/h │
 │ elp-40/repo                          │
 │ git: on branch main | working tree   │
 │ clean                                │
@@ -28,7 +28,7 @@
 │ /level, /help for commands.          │
 ╰──────────────────────────────────────╯
 │ › LEVEL Smart · REPO                 │
-│ /tmp/naroth-term-r86-24405f95/runs/h │
+│ /tmp/naroth-term-r87-24405f95/runs/h │
 │ elp-40/repo · STATE ready            │
 › repo …/repo │ Smart > /help
 ╭─ COMMANDS ───────────────────────────╮

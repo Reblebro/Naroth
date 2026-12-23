@@ -1,14 +1,14 @@
 {
   "kind": "pty",
   "name": "claims-input-20",
-  "target_commit": "2f597b74f8d34955f5de1fc94fea92311d2f2416",
+  "target_commit": "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
   "level": "Smart",
   "cols": 20,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r86-24405f95/runs/claims-input-20/repo",
-  "home": "/tmp/naroth-term-r86-24405f95/runs/claims-input-20/home",
+  "repo": "/tmp/naroth-term-r87-24405f95/runs/claims-input-20/repo",
+  "home": "/tmp/naroth-term-r87-24405f95/runs/claims-input-20/home",
   "command": [
-    "/tmp/naroth-term-r86-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r87-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -105,7 +105,7 @@
     "typed_make_it_better": {
       "bytes": 5005,
       "visible_nonempty_tail": [
-        "│ -r86-24405f95/ru │",
+        "│ -r87-24405f95/ru │",
         "│ ns/claims-input- │",
         "│ 20/repo · STATE  │",
         "│ ready            │",
@@ -115,7 +115,7 @@
       "visible_last": "  better",
       "commands_panel": false,
       "all_lines_tail": [
-        "│ -r86-24405f95/ru │",
+        "│ -r87-24405f95/ru │",
         "│ ns/claims-input- │",
         "│ 20/repo · STATE  │",
         "│ ready            │",
@@ -346,5 +346,5 @@
   "exit_code": 0,
   "raw_bytes": 18438,
   "esc_count": 1398,
-  "elapsed_seconds": 8.46
+  "elapsed_seconds": 8.18
 }

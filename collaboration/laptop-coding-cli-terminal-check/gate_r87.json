@@ -1,0 +1,115 @@
+{
+  "checked_head": "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
+  "command": "cd naroth-cli && PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
+  "suite_command": "cd naroth && HOME=/tmp/r87-suite-home-24405f95 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 timeout 1500s python3 -B -m unittest -q tests.test_naroth_cli",
+  "suite_status": "PASS",
+  "suite_line": "Ran 507 tests in 912.332s; OK (exit 0)",
+  "suite_count": 507,
+  "suite_seconds": 912.332,
+  "suite_exit_code": 0,
+  "gate_checks": {
+    "full-cli-tests": {
+      "result": "FAIL",
+      "detail": "TimeoutExpired: Command '['/usr/bin/python3', '-B', '-m', 'unittest', '-q', 'tests.test_naroth_cli']' timed out after 600 seconds"
+    },
+    "self-test": {
+      "result": "PASS",
+      "detail": "NAROTH SELF-TEST PASSED"
+    },
+    "audit-55": {
+      "result": "PASS",
+      "detail": "pass=0 fixed=55 error=0"
+    },
+    "real-probe-36": {
+      "result": "PASS",
+      "detail": "fixed=36 abstain=0 fail=0"
+    },
+    "generalization-probe-30": {
+      "result": "PASS",
+      "detail": "fixed=13 abstain=17 fail=0"
+    },
+    "body-grammar-probe-3": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=0 fail=0"
+    },
+    "conditional-body-probe-3": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=0 fail=0"
+    },
+    "elif-chain-probe-3": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=0 fail=0"
+    },
+    "condition-boundary-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=3 fail=0"
+    },
+    "for-loop-probe-4": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=1 fail=0"
+    },
+    "single-if-guard-probe-4": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=1 fail=0"
+    },
+    "while-loop-probe-4": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=1 fail=0"
+    },
+    "equality-neighbor-probe-5": {
+      "result": "PASS",
+      "detail": "fixed=5 abstain=0 fail=0"
+    },
+    "real-function-probe-4": {
+      "result": "PASS",
+      "detail": "fixed=4 abstain=0 fail=0"
+    },
+    "real-function-families-probe-11": {
+      "result": "PASS",
+      "detail": "fixed=7 abstain=4 fail=0"
+    },
+    "real-function-families-batch12-probe-8": {
+      "result": "PASS",
+      "detail": "fixed=8 abstain=0 fail=0"
+    },
+    "real-function-families-batch13-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=1 abstain=5 fail=0"
+    },
+    "real-function-families-batch14-probe-5": {
+      "result": "PASS",
+      "detail": "fixed=5 abstain=0 fail=0"
+    },
+    "real-function-families-batch15-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=6 abstain=0 fail=0"
+    },
+    "real-function-families-batch16-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=6 abstain=0 fail=0"
+    },
+    "real-function-families-batch17-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=6 abstain=0 fail=0"
+    },
+    "plain-ansi": {
+      "result": "PASS",
+      "detail": "plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True"
+    },
+    "real-repo-unchanged": {
+      "result": "PASS",
+      "detail": "HEAD e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e (target e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e), status and diff unchanged"
+    }
+  },
+  "gate_failed_checks": [
+    "full-cli-tests"
+  ],
+  "gate_overall_raw": "FAIL",
+  "gate_exit_code": 1,
+  "gate_suite_timeout": true,
+  "overall": "PASS (timeout only in gate wrapper)",
+  "detail": "Gate wrapper: PASS on all checks except full-cli-tests, which hit the script 600 s timeout (TimeoutExpired). Independent suite run: 507 tests, OK, 912.332 s, exit 0. Timeout is reported as a timeout, not a test failure.",
+  "elapsed_seconds": 2118,
+  "log_file": "gate_r87.log",
+  "suite_log_file": "suite_r87.log"
+}

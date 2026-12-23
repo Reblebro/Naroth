@@ -4,7 +4,7 @@
       "action": "wait_prompt_startup",
       "ok": true,
       "at_bytes": 3944,
-      "t": 0.76
+      "t": 0.794
     },
     {
       "action": "send",
@@ -12,13 +12,13 @@
       "wait": "task_start",
       "before_bytes": 3944,
       "after_bytes": 3944,
-      "t": 0.76
+      "t": 0.794
     },
     {
       "action": "task_started",
       "marker": "naroth: running task at level",
       "after_bytes": 4048,
-      "t": 0.771
+      "t": 0.808
     },
     {
       "action": "resize_during_task",
@@ -29,13 +29,13 @@
       "chunk_bytes": 520,
       "prompt_present_before_resize": false,
       "prompt_present_in_resize_chunk": false,
-      "t": 1.416
+      "t": 1.455
     },
     {
       "action": "wait_task_prompt",
       "ok": true,
       "after_bytes": 15252,
-      "t": 1.809
+      "t": 1.889
     },
     {
       "action": "send",
