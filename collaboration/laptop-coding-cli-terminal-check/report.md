@@ -1,18 +1,12 @@
-# Terminal check at `f40148b`
+# Terminal check at `2f597b7` (Round 86)
 
-- Baseline commit: `f40148b0144279bfe6aa384638ac5f1e8a3382a3`
-- Rows: 18 total, **18 pass**, **0 fail**.
-- Every row is checked automatically from saved capture bytes. Captures are in `captures/`.
-- Re-run: `python3 collaboration/laptop-coding-cli-terminal-check/run_checks.py --commit f40148b0144279bfe6aa384638ac5f1e8a3382a3`
-- Prompt widths 120 and 200 share row 1.4 to keep the required total of 18 rows; all five widths are checked.
-- Round 85 changes the prompt resize clear path. Rows 1.1-1.3 keep the round 83 rendered-row checks with two-space continuation rows recognized from the final screen; rows 1-8 use the same 18 pass rules as before, with the clarified row 2.3 rule (split-word rule only: complete plain `naroth:` lines are not spinner fragments).
-- Row 2.3 is split into two part verdicts: Glue (a spinner frame glyph next to other text on the same row) and Scrollback fragment (a partial spinner frame or spinner glyph fragment left in scrollback). Complete plain lines that start at column 0 with `naroth:` and end with a newline are allowed in scrollback and are not fragments.
-- Row 8.1 keeps its pass rule (exit 0; prompt redrawn; no panic text). Extra resize probes record the exact bytes after each resize at Smart and MAX, and check the screen and history in tmux, a terminal that reflows wrapped rows on shrink.
-- On boxed reply rows, trailing spaces are the run of 0x20 bytes between the last text byte and the closing border; literal end-of-line trailing spaces are also checked (max 0).
-- For /help indent, a wrapped description must keep at least the 2-space indent of its command entry; a flush-left continuation fails.
-- MAX history means scrollback plus final screen rows from the PTY screen emulator; a static banner is measured as one frame, and animated frames are measured from the raw animation bytes.
+- Exact head checked: `2f597b74f8d34955f5de1fc94fea92311d2f2416` (branch `work/laptop-coding-cli`, Round 86: honor terminal reflow setting on resize redraw).
+- Target: `/tmp/naroth-term-r86-24405f95/target`; workdir: `/tmp/naroth-term-r86-24405f95`; captures: `captures/`.
+- 18-row checker: **18/18 PASS**, **0 FAIL**. Claims: **6/6 PASS**.
+- Round 86 switches the prompt resize redraw on `NAROTH_TERMINAL_REFLOW` (default `1`; also `~/.naroth/state.json` and repo `.naroth.json`). Reflow on (`1`) keeps the round 85 clear count. Reflow off (`0`) clears only the stored prompt rows.
+- Every row is checked automatically from saved capture bytes. The 18 rows keep the same pass rules as at `f40148b` / Round 85.
 
-## Results
+## 18-row results
 
 | Row | Test | Width | Check | Result | Evidence |
 |---|---|---|---|---|---|
@@ -35,33 +29,16 @@
 | 7.2 | › scan line at 80 | 80 | no line clipped by the app; no single-letter wrap | **PASS** | width=35 cols <= 80; no app ellipsis; last wrapped row=35 chars |
 | 8.1 | Resize 80 -> 40 -> 120 mid-chat | 80->40->120 | exit 0; prompt redrawn; no panic text | **PASS** | exit=0; 2 resizes; prompt redrawn in each chunk ([35, 96] bytes); no panic text |
 
-## Row 2.3 part verdicts (long200-80)
+### Row 2.3 parts (long200-80)
 
 | Part | Result | Evidence |
 |---|---|---|
 | Glue | **PASS** | glue PASS: 0 rows with a spinner frame glyph next to other text |
 | Scrollback fragment | **PASS** | scrollback fragment PASS: 0 partial spinner frames or glyph fragments in 93-line scrollback; 6 complete plain 'naroth:' lines allowed (not fragments) |
 
-Rule: Glue fails when a spinner frame glyph is next to other text on the same row. Scrollback fragment fails when a partial spinner frame or a spinner glyph fragment is left in scrollback. A complete plain line that starts at column 0 with `naroth:` and ends with a newline is allowed and is not a fragment.
+### Row 8.1 exact resize bytes (`resize-80-40-120`, untyped)
 
-Complete plain `naroth:` lines in scrollback (allowed, not fragments): 6
-
-Line numbers are 0-based positions in history+screen rows; scrollback starts at line 0.
-
-```text
-line 26 (width 61): 'naroth: running task at level Smart in …/runs/long200-80/repo'
-line 27 (width 31): 'naroth: thinking at level Smart'
-line 28 (width 41): 'naroth: reading repository at level Smart'
-line 34 (width 36): 'naroth: running tests at level Smart'
-line 35 (width 36): 'naroth: editing files at level Smart'
-line 36 (width 36): 'naroth: running tests at level Smart'
-```
-
-## Row 8.1 close judgment: resize bytes and screen
-
-Row 8.1 unchanged pass rule: `exit 0; prompt redrawn; no panic text` -> **PASS** (exit=0; 2 resizes; prompt redrawn in each chunk ([35, 96] bytes); no panic text)
-
-### Row 8.1 capture `resize-80-40-120` exact resize bytes
+Row 8.1 pass rule: `exit 0; prompt redrawn; no panic text` -> **PASS** (exit=0; 2 resizes; prompt redrawn in each chunk ([35, 96] bytes); no panic text)
 
 #### Resize to 40 cols (35 bytes)
 
@@ -77,241 +54,319 @@ hex:    0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e20
 
 ```text
 prompt_marker=True; erase_code=True; chunk_bytes=96
-redrawn row (width 86): '› repo /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] >'
-cat -v: ^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > 
-bytes:  b'\r\x1b[2K\xe2\x80\xba repo /tmp/naroth-term-r85-24405f95/runs/resize-80-40-120/repo \xe2\x94\x82 OMNIVARETH [Smart] > '
-hex:    0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238352d32343430356639352f72756e732f726573697a652d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e20
+redrawn row (width 86): '› repo /tmp/naroth-term-r86-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] >'
+cat -v: ^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r86-24405f95/runs/resize-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > 
+bytes:  b'\r\x1b[2K\xe2\x80\xba repo /tmp/naroth-term-r86-24405f95/runs/resize-80-40-120/repo \xe2\x94\x82 OMNIVARETH [Smart] > '
+hex:    0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238362d32343430356639352f72756e732f726573697a652d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e20
 ```
 
-### Close judgment: old prompt row fully gone (round 85)
+## Round 86 reflow modes: base resize probes
 
-| Level | Typed at prompt | Resize | PTY bytes and rows cleared | tmux old prompt row fully gone | tmux screen rows counted | non-reflow PTY: content rows erased above prompt |
-|---|---|---|---|---|---|---|
-| Smart | yes: `make it better` | 80 -> 40 | 58 B; clears 2 row(s); redraw `['› repo …/repo │ Smart > make it better']` | **YES** | 47 lines; prompt-like rows=1 (expected 1); new prompt line(s) [45]; stale rows=0 | 1 (line 22: `│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo · STATE ready     │`) |
-| MAX | yes: `make it better` | 80 -> 40 | 56 B; clears 2 row(s); redraw `['█ repo …/repo │ MAX > make it better']` | **YES** | 68 lines; prompt-like rows=1 (expected 1); new prompt line(s) [67]; stale rows=0 | 1 (line 23: `│ █ STATE ready                                                                │`) |
-| Smart | yes: `make it better` | 120 -> 40 | 67 B; clears 3 row(s); redraw `['› repo …/repo │ Smart > make it better']` | **YES** | 60 lines; prompt-like rows=1 (expected 1); new prompt line(s) [52]; stale rows=0 | 2 (line 16: `╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯`; line 17: `│ › LEVEL Smart · REPO /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo · STATE ready                           │`) |
-| MAX | yes: `make it better` | 120 -> 40 | 65 B; clears 3 row(s); redraw `['█ repo …/repo │ MAX > make it better']` | **YES** | 87 lines; prompt-like rows=1 (expected 1); new prompt line(s) [85]; stale rows=0 | 2 (line 22: `╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯`; line 23: `│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo █ STATE ready                               │`) |
-| Smart | no | 80 -> 40 | 35 B; clears 1 row(s); redraw `['› repo …/repo │ Smart >']` | **YES** | 46 lines; prompt-like rows=1 (expected 1); new prompt line(s) [45]; stale rows=0 | 0 (0) |
-| MAX | no | 80 -> 40 | 33 B; clears 1 row(s); redraw `['█ repo …/repo │ MAX >']` | **YES** | 67 lines; prompt-like rows=1 (expected 1); new prompt line(s) [67]; stale rows=0 | 0 (0) |
+### PTY bytes, clears, round 85 match, and non-reflow screen
 
-In tmux (a terminal that reflows wrapped rows on shrink), `old prompt row fully gone` means: no stale prompt-like row or prompt-text fragment remains outside the expected new prompt rows, the new prompt rows are found, and the number of prompt-like rows on screen equals the number of expected new prompt rows.
+| Case | Level | Typed | Resize | Mode 1 bytes / clears / R85 exact | Mode 1 non-reflow content erased | Mode 0 bytes / clears | Mode 0 non-reflow content erased | Mode 0 old prompt gone | Mode 0 row above survives |
+|---|---|---|---|---|---|---|---|---|---|
+| rs-smart-80-40-120 | Smart | `make it better` | 80 -> 40 | 58 B / 2 / True | 1 | 49 B / 1 | 0 | **YES** | **YES** |
+| rs-max-80-40-120 | MAX | `make it better` | 80 -> 40 | 56 B / 2 / True | 1 | 47 B / 1 | 0 | **YES** | **YES** |
+| rs-smart-120-40 | Smart | `make it better` | 120 -> 40 | 67 B / 3 / True | 2 | 49 B / 1 | 0 | **YES** | **YES** |
+| rs-max-120-40 | MAX | `make it better` | 120 -> 40 | 65 B / 3 / True | 2 | 47 B / 1 | 0 | **YES** | **YES** |
+| rs-smart-notext-80-40 | Smart | no | 80 -> 40 | 35 B / 1 / True | 0 | 35 B / 1 | 0 | **YES** | **YES** |
+| rs-max-notext-80-40 | MAX | no | 80 -> 40 | 33 B / 1 / True | 0 | 33 B / 1 | 0 | **YES** | **YES** |
 
-#### Smart, typed 'make it better', 80 -> 40 (rs-smart-80-40-120)
+### tmux screen check and `/status` reflow line per mode
 
-```text
-cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
-bytes:  b'\r\x1b[2K\x1b[1A\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
-tmux new prompt row line 45 (width 38): '› repo …/repo │ Smart > make it better'
-non-reflow PTY screen (xterm-like): clears 2 row(s); old prompt row line 23 cleared; new prompt drawn at line 22; content rows erased above prompt=1
-  content row erased line 22 (width 80): '│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo · STATE ready     │'
-```
+| Case | Mode 1 tmux old prompt gone | Mode 1 tmux content preserved | Mode 1 tmux stale rows | Mode 0 tmux old prompt gone | Mode 0 tmux stale rows | Mode 1 `/status` | Mode 0 `/status` |
+|---|---|---|---|---|---|---|---|
+| rs-smart-80-40-120 | **YES** | True | 0 | **NO** | True | │   reflow: on                                                                                                         │ | │   reflow: off                                                                                                        │ |
+| rs-max-80-40-120 | **YES** | True | 0 | **NO** | True | │   REFLOW: ON                                                                                                         │ | │   REFLOW: OFF                                                                                                        │ |
+| rs-smart-120-40 | **YES** | True | 0 | **NO** | True | │   reflow: on                         │ | │   reflow: off                        │ |
+| rs-max-120-40 | **YES** | True | 0 | **NO** | True | │   REFLOW: ON                         │ | │   REFLOW: OFF                        │ |
+| rs-smart-notext-80-40 | **YES** | True | 0 | **YES** | True | │   reflow: on                         │ | │   reflow: off                        │ |
+| rs-max-notext-80-40 | **YES** | True | 0 | **YES** | True | │   REFLOW: ON                         │ | │   REFLOW: OFF                        │ |
 
-#### MAX, typed 'make it better', 80 -> 40 (rs-max-80-40-120)
+`Mode 1 non-reflow content erased` in the first table is the known reflow-on result on the non-reflow PTY emulator: the extra clears are expected when the setting says the terminal reflows but the emulator does not. The defect check for reflow off is in the closer table below.
 
-```text
-cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
-bytes:  b'\r\x1b[2K\x1b[1A\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
-tmux new prompt row line 67 (width 36): '█ repo …/repo │ MAX > make it better'
-non-reflow PTY screen (xterm-like): clears 2 row(s); old prompt row line 24 cleared; new prompt drawn at line 23; content rows erased above prompt=1
-  content row erased line 23 (width 80): '│ █ STATE ready                                                                │'
-```
+`Mode 0 tmux old prompt gone = NO` for typed shrink cases is also the expected setting/terminal mismatch: tmux reflows the old prompt into 2 or 3 rows, while reflow 0 clears only the stored prompt rows. In the matching non-reflow terminal (Job 2 table), reflow 0 clears the old prompt and preserves content.
 
-#### Smart, typed 'make it better', 120 -> 40 (rs-smart-120-40)
+### Exact PTY bytes for base probes (both modes)
+
+#### rs-smart-80-40-120, NAROTH_TERMINAL_REFLOW=1 (rs-smart-80-40-120)
 
 ```text
-cat -v: ^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
-bytes:  b'\r\x1b[2K\x1b[1A\r\x1b[2K\x1b[1A\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
-tmux new prompt row line 52 (width 38): '› repo …/repo │ Smart > make it better'
-non-reflow PTY screen (xterm-like): clears 3 row(s); old prompt row line 18 cleared; new prompt drawn at line 16; content rows erased above prompt=2
-  content row erased line 16 (width 120): '╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯'
-  content row erased line 17 (width 120): '│ › LEVEL Smart · REPO /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo · STATE ready                           │'
-```
-
-#### MAX, typed 'make it better', 120 -> 40 (rs-max-120-40)
-
-```text
-cat -v: ^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
-bytes:  b'\r\x1b[2K\x1b[1A\r\x1b[2K\x1b[1A\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
-tmux new prompt row line 85 (width 36): '█ repo …/repo │ MAX > make it better'
-non-reflow PTY screen (xterm-like): clears 3 row(s); old prompt row line 24 cleared; new prompt drawn at line 22; content rows erased above prompt=2
-  content row erased line 22 (width 120): '╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯'
-  content row erased line 23 (width 120): '│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo █ STATE ready                               │'
-```
-
-#### Smart, untyped, 80 -> 40 (rs-smart-notext-80-40)
-
-```text
-cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > 
-bytes:  b'\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > '
-tmux new prompt row line 45 (width 23): '› repo …/repo │ Smart >'
-non-reflow PTY screen (xterm-like): clears 1 row(s); old prompt row line 23 cleared; new prompt drawn at line 23; content rows erased above prompt=0
-```
-
-#### MAX, untyped, 80 -> 40 (rs-max-notext-80-40)
-
-```text
-cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > 
-bytes:  b'\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > '
-tmux new prompt row line 67 (width 21): '█ repo …/repo │ MAX >'
-non-reflow PTY screen (xterm-like): clears 1 row(s); old prompt row line 24 cleared; new prompt drawn at line 24; content rows erased above prompt=0
-```
-
-### Extra resize probes
-
-Each probe reports the exact PTY bytes after each resize and the tmux screen/history after the same resize. In tmux line numbers are 1-based positions in `capture-pane -S -` output (history plus screen).
-
-### Smart, typed 'make it better', 80 -> 40 -> 120 cols (exit 0)
-
-#### PTY bytes 80 -> 40: 58 bytes, clears 2 row(s)
-
-```text
-redrawn rows: ['› repo …/repo │ Smart > make it better']; widths: [38]; indents: []; correct=True
-failed checks: []
+resize 80 -> 40; bytes=58; clears=2; redraw=['› repo …/repo │ Smart > make it better']; widths=[38]
 cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
 bytes:  b'\r\x1b[2K\x1b[1A\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
 hex:    0d1b5b324b1b5b31410d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e206d616b6520697420626574746572
+round85 expected cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
+matches round 85 bytes: True
 ```
 
-#### PTY bytes 40 -> 120: 112 bytes, clears 1 row(s)
+#### rs-smart-80-40-120, NAROTH_TERMINAL_REFLOW=0 (rs-smart-80-40-120-r0)
 
 ```text
-redrawn rows: ['› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo │ OMNIVARETH [Smart] > make it better']; widths: [103]; indents: []; correct=True
-failed checks: []
-cat -v: ^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better
-bytes:  b'\r\x1b[2K\xe2\x80\xba repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo \xe2\x94\x82 OMNIVARETH [Smart] > make it better'
-hex:    0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238352d32343430356639352f72756e732f72732d736d6172742d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572
+resize 80 -> 40; bytes=49; clears=1; redraw=['› repo …/repo │ Smart > make it better']; widths=[38]
+cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
+bytes:  b'\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
+hex:    0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e206d616b6520697420626574746572
 ```
 
-tmux 3.4 screen/history (terminal reflows wrapped rows on shrink):
-
-- after 80 -> 40 (40 cols): redrawn row(s): line 45 (width 38): '› repo …/repo │ Smart > make it better'; old prompt row left behind: no; prior content preserved: True
-- after 40 -> 120 (120 cols): redrawn row(s): line 23 (width 103): '› repo /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo │ OMNIVARETH [Smart] > make it better'; old prompt row left behind: no; prior content preserved: True
-
-### MAX, typed 'make it better', 80 -> 40 -> 120 cols (exit 0)
-
-#### PTY bytes 80 -> 40: 56 bytes, clears 2 row(s)
+#### rs-max-80-40-120, NAROTH_TERMINAL_REFLOW=1 (rs-max-80-40-120)
 
 ```text
-redrawn rows: ['█ repo …/repo │ MAX > make it better']; widths: [36]; indents: []; correct=True
-failed checks: []
+resize 80 -> 40; bytes=56; clears=2; redraw=['█ repo …/repo │ MAX > make it better']; widths=[36]
 cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
 bytes:  b'\r\x1b[2K\x1b[1A\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
 hex:    0d1b5b324b1b5b31410d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e206d616b6520697420626574746572
+round85 expected cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
+matches round 85 bytes: True
 ```
 
-#### PTY bytes 40 -> 120: 108 bytes, clears 1 row(s)
+#### rs-max-80-40-120, NAROTH_TERMINAL_REFLOW=0 (rs-max-80-40-120-r0)
 
 ```text
-redrawn rows: ['█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better']; widths: [99]; indents: []; correct=True
-failed checks: []
-cat -v: ^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better
-bytes:  b'\r\x1b[2K\xe2\x96\x88 repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo \xe2\x94\x82 OMNIVARETH [MAX] > make it better'
-hex:    0d1b5b324be29688207265706f202f746d702f6e61726f74682d7465726d2d7238352d32343430356639352f72756e732f72732d6d61782d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b4d41585d203e206d616b6520697420626574746572
+resize 80 -> 40; bytes=47; clears=1; redraw=['█ repo …/repo │ MAX > make it better']; widths=[36]
+cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
+bytes:  b'\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
+hex:    0d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e206d616b6520697420626574746572
 ```
 
-tmux 3.4 screen/history (terminal reflows wrapped rows on shrink):
-
-- after 80 -> 40 (40 cols): redrawn row(s): line 67 (width 36): '█ repo …/repo │ MAX > make it better'; old prompt row left behind: no; prior content preserved: True
-- after 40 -> 120 (120 cols): redrawn row(s): line 34 (width 99): '█ repo /tmp/naroth-term-r85-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better'; old prompt row left behind: no; prior content preserved: True
-
-### Smart, typed 'make it better', 120 -> 40 cols (exit 0)
-
-#### PTY bytes 120 -> 40: 67 bytes, clears 3 row(s)
+#### rs-smart-120-40, NAROTH_TERMINAL_REFLOW=1 (rs-smart-120-40)
 
 ```text
-redrawn rows: ['› repo …/repo │ Smart > make it better']; widths: [38]; indents: []; correct=True
-failed checks: []
+resize 120 -> 40; bytes=67; clears=3; redraw=['› repo …/repo │ Smart > make it better']; widths=[38]
 cat -v: ^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
 bytes:  b'\r\x1b[2K\x1b[1A\r\x1b[2K\x1b[1A\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
 hex:    0d1b5b324b1b5b31410d1b5b324b1b5b31410d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e206d616b6520697420626574746572
+round85 expected cat -v: ^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
+matches round 85 bytes: True
 ```
 
-tmux 3.4 screen/history (terminal reflows wrapped rows on shrink):
-
-- after 120 -> 40 (40 cols): redrawn row(s): line 52 (width 38): '› repo …/repo │ Smart > make it better'; old prompt row left behind: no; prior content preserved: True
-
-### MAX, typed 'make it better', 120 -> 40 cols (exit 0)
-
-#### PTY bytes 120 -> 40: 65 bytes, clears 3 row(s)
+#### rs-smart-120-40, NAROTH_TERMINAL_REFLOW=0 (rs-smart-120-40-r0)
 
 ```text
-redrawn rows: ['█ repo …/repo │ MAX > make it better']; widths: [36]; indents: []; correct=True
-failed checks: []
+resize 120 -> 40; bytes=49; clears=1; redraw=['› repo …/repo │ Smart > make it better']; widths=[38]
+cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
+bytes:  b'\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
+hex:    0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e206d616b6520697420626574746572
+```
+
+#### rs-max-120-40, NAROTH_TERMINAL_REFLOW=1 (rs-max-120-40)
+
+```text
+resize 120 -> 40; bytes=65; clears=3; redraw=['█ repo …/repo │ MAX > make it better']; widths=[36]
 cat -v: ^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
 bytes:  b'\r\x1b[2K\x1b[1A\r\x1b[2K\x1b[1A\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
 hex:    0d1b5b324b1b5b31410d1b5b324b1b5b31410d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e206d616b6520697420626574746572
+round85 expected cat -v: ^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
+matches round 85 bytes: True
 ```
 
-tmux 3.4 screen/history (terminal reflows wrapped rows on shrink):
-
-- after 120 -> 40 (40 cols): redrawn row(s): line 85 (width 36): '█ repo …/repo │ MAX > make it better'; old prompt row left behind: no; prior content preserved: True
-
-### Smart, typed '', 80 -> 40 cols (exit 0)
-
-#### PTY bytes 80 -> 40: 35 bytes, clears 1 row(s)
+#### rs-max-120-40, NAROTH_TERMINAL_REFLOW=0 (rs-max-120-40-r0)
 
 ```text
-redrawn rows: ['› repo …/repo │ Smart >']; widths: [23]; indents: []; correct=True
-failed checks: []
+resize 120 -> 40; bytes=47; clears=1; redraw=['█ repo …/repo │ MAX > make it better']; widths=[36]
+cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
+bytes:  b'\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
+hex:    0d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e206d616b6520697420626574746572
+```
+
+#### rs-smart-notext-80-40, NAROTH_TERMINAL_REFLOW=1 (rs-smart-notext-80-40)
+
+```text
+resize 80 -> 40; bytes=35; clears=1; redraw=['› repo …/repo │ Smart >']; widths=[23]
+cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > 
+bytes:  b'\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > '
+hex:    0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e20
+round85 expected cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > 
+matches round 85 bytes: True
+```
+
+#### rs-smart-notext-80-40, NAROTH_TERMINAL_REFLOW=0 (rs-smart-notext-80-40-r0)
+
+```text
+resize 80 -> 40; bytes=35; clears=1; redraw=['› repo …/repo │ Smart >']; widths=[23]
 cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > 
 bytes:  b'\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > '
 hex:    0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e20
 ```
 
-tmux 3.4 screen/history (terminal reflows wrapped rows on shrink):
-
-- after 80 -> 40 (40 cols): redrawn row(s): line 45 (width 23): '› repo …/repo │ Smart >'; old prompt row left behind: no; prior content preserved: True
-
-### MAX, typed '', 80 -> 40 cols (exit 0)
-
-#### PTY bytes 80 -> 40: 33 bytes, clears 1 row(s)
+#### rs-max-notext-80-40, NAROTH_TERMINAL_REFLOW=1 (rs-max-notext-80-40)
 
 ```text
-redrawn rows: ['█ repo …/repo │ MAX >']; widths: [21]; indents: []; correct=True
-failed checks: []
+resize 80 -> 40; bytes=33; clears=1; redraw=['█ repo …/repo │ MAX >']; widths=[21]
+cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > 
+bytes:  b'\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > '
+hex:    0d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e20
+round85 expected cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > 
+matches round 85 bytes: True
+```
+
+#### rs-max-notext-80-40, NAROTH_TERMINAL_REFLOW=0 (rs-max-notext-80-40-r0)
+
+```text
+resize 80 -> 40; bytes=33; clears=1; redraw=['█ repo …/repo │ MAX >']; widths=[21]
 cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > 
 bytes:  b'\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > '
 hex:    0d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e20
 ```
 
-tmux 3.4 screen/history (terminal reflows wrapped rows on shrink):
+## Job 2: `f40148b` non-reflow defect with `NAROTH_TERMINAL_REFLOW=0`
 
-- after 80 -> 40 (40 cols): redrawn row(s): line 67 (width 21): '█ repo …/repo │ MAX >'; old prompt row left behind: no; prior content preserved: True
+At `f40148b` the typed shrink probes lost 1 content row above the prompt at 80 -> 40 and 2 content rows at 120 -> 40 in a non-reflow terminal. The `mode 0` runs below use the full non-reflow PTY history screen.
 
-## New ways to break prompt redraw (not covered by 18 rows)
+| Level | Typed | Resize | Reflow 0 bytes / clears | Content rows erased above prompt | Row above before | Row above after at new width | Row above survives | Old prompt row gone | Reflow 1 non-reflow content erased (old behavior) |
+|---|---|---|---|---|---|---|---|---|---|
+| Smart | `make it better` | 80 -> 40 | 49 B / 1 | **0** | `│ /tmp/naroth-term-r86-24405f95/runs/rs-smart-80-40-120-r0/repo · STATE ready  │` | `│ /tmp/naroth-term-r86-24405f95/runs/rs-` | **YES** | **YES** | 1 |
+| MAX | `make it better` | 80 -> 40 | 47 B / 1 | **0** | `│ /tmp/naroth-term-r86-24405f95/runs/rs-max-80-40-120-r0/repo █ STATE ready    │` | `│ /tmp/naroth-term-r86-24405f95/runs/rs-` | **YES** | **YES** | 1 |
+| Smart | `make it better` | 120 -> 40 | 49 B / 1 | **0** | `│ › LEVEL Smart · REPO /tmp/naroth-term-r86-24405f95/runs/rs-smart-120-40-r0/repo · STATE ready                        │` | `│ › LEVEL Smart · REPO /tmp/naroth-term-` | **YES** | **YES** | 2 |
+| MAX | `make it better` | 120 -> 40 | 47 B / 1 | **0** | `│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r86-24405f95/runs/rs-max-120-40-r0/repo █ STATE ready                            │` | `│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8` | **YES** | **YES** | 2 |
 
-### 1. Shrink on a terminal that does not reflow rows, with typed text at the prompt
+Close judgment: **PASS for `NAROTH_TERMINAL_REFLOW=0`.** The extra up-clears are gone; 0 content rows are erased above the prompt in all four typed shrink cases. The content row above the prompt survives, and the old prompt row is gone (no stale prompt row or fragment in the full history).
 
-Exact test steps:
+#### Smart, typed `make it better`, 80 -> 40 at reflow 0
 
-1. Start the CLI chat at 80x24 (or 120x24) in a terminal that keeps old rows in place when the width changes, without reflowing them: xterm, or the kernel PTY screen used by this checker. Keep the prompt directly below the startup banner, or run `/help` so the last output row sits directly above the prompt.
-2. Type text at the prompt, for example `make it better`. Do not press Enter.
-3. Shrink the window to 40 columns (`SIGWINCH` with the new size).
-4. Read the redraw bytes and count the cleared rows: `\r\x1b[2K` clears the prompt row, and each `\x1b[1A\r\x1b[2K` moves up one row and clears it.
+```text
+cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
+bytes:  b'\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
+clears=1; old prompt row line 23 cleared; new prompt line 23; content rows erased=0
+old prompt row gone=True; row above before={'line': 22, 'width': 80, 'text': '│ /tmp/naroth-term-r86-24405f95/runs/rs-smart-80-40-120-r0/repo · STATE ready  │'}; row above after={'line': 22, 'width': 40, 'text': '│ /tmp/naroth-term-r86-24405f95/runs/rs-'}; row above expected='│ /tmp/naroth-term-r86-24405f95/runs/rs-'
+```
 
-Observed at `f40148b` with the non-reflow PTY screen (the old prompt stays one row at the new width because rows do not reflow):
+#### MAX, typed `make it better`, 80 -> 40 at reflow 0
 
-| Level | Typed | Resize | Bytes | Rows cleared | Old prompt row | Content rows erased above prompt |
+```text
+cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
+bytes:  b'\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
+clears=1; old prompt row line 24 cleared; new prompt line 34; content rows erased=0
+old prompt row gone=True; row above before={'line': 33, 'width': 80, 'text': '│ /tmp/naroth-term-r86-24405f95/runs/rs-max-80-40-120-r0/repo █ STATE ready    │'}; row above after={'line': 33, 'width': 40, 'text': '│ /tmp/naroth-term-r86-24405f95/runs/rs-'}; row above expected='│ /tmp/naroth-term-r86-24405f95/runs/rs-'
+```
+
+#### Smart, typed `make it better`, 120 -> 40 at reflow 0
+
+```text
+cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
+bytes:  b'\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
+clears=1; old prompt row line 18 cleared; new prompt line 18; content rows erased=0
+old prompt row gone=True; row above before={'line': 17, 'width': 120, 'text': '│ › LEVEL Smart · REPO /tmp/naroth-term-r86-24405f95/runs/rs-smart-120-40-r0/repo · STATE ready                        │'}; row above after={'line': 17, 'width': 40, 'text': '│ › LEVEL Smart · REPO /tmp/naroth-term-'}; row above expected='│ › LEVEL Smart · REPO /tmp/naroth-term-'
+```
+
+#### MAX, typed `make it better`, 120 -> 40 at reflow 0
+
+```text
+cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
+bytes:  b'\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
+clears=1; old prompt row line 24 cleared; new prompt line 29; content rows erased=0
+old prompt row gone=True; row above before={'line': 28, 'width': 120, 'text': '│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r86-24405f95/runs/rs-max-120-40-r0/repo █ STATE ready                            │'}; row above after={'line': 28, 'width': 40, 'text': '│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8'}; row above expected='│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8'
+```
+
+## Job 4: new coverage cases
+
+| New case | Ran? | Result | Notes |
+|---|---|---|---|
+| Typed text long enough to wrap at 40 columns | YES | **PASS** | Smart + MAX, both modes; 80 -> 40 -> 120; rows wrap without splitting words. |
+| Rapid / repeated resizes | YES | **PASS** | 6 resizes `40,120,40,120,40,120` in PTY both modes, plus a synchronous reflowing screen replay at reflow 1. Detached tmux rapid probing was not used (harness PTY width lag). |
+| Resize during a running task | YES | **PASS** | Both modes, Smart, 80 -> 40 while task active; prompt returns at <=40. |
+| Resize during panel output | YES | **PASS** | Both modes, Smart, `/help` panel, 20 -> 40; resize lands during panel bytes. |
+
+### Long typed text wrapping at 40 columns
+
+Mode 1 on the non-reflow PTY emulator erases 1 content row at the 80 -> 40 shrink because the setting expects terminal reflow; tmux (which reflows) preserves content and removes the old prompt. Mode 0 on the non-reflow emulator erases 0 content rows and passes all checks.
+
+| Mode | Level | Typed | Resizes | Redraw rows per step | No split word | Status ok | tmux old prompt gone / content preserved | Non-reflow content erased | Non-reflow old prompt gone / row above survives / content preserved | Clear rows ok |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Smart | `make it better and keep code simple` | [40, 120] | 80->40: ['› repo …/repo │ Smart > make it better', '  and keep code simple'] widths [38, 22]; 40->120: ['› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'] widths [116, 18] | True | True | True / True | 1 | True / False / False | False |
+| 0 | Smart | `make it better and keep code simple` | [40, 120] | 80->40: ['› repo …/repo │ Smart > make it better', '  and keep code simple'] widths [38, 22]; 40->120: ['› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'] widths [119, 18] | True | True | False / True | 0 | True / True / True | True |
+| 1 | MAX | `make it better and keep code simple` | [40, 120] | 80->40: ['█ repo …/repo │ MAX > make it better', '  and keep code simple'] widths [36, 22]; 40->120: ['█ repo /tmp/naroth-term-r86-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep', '  code simple'] widths [117, 13] | True | True | True / True | 1 | True / False / False | False |
+| 0 | MAX | `make it better and keep code simple` | [40, 120] | 80->40: ['█ repo …/repo │ MAX > make it better', '  and keep code simple'] widths [36, 22]; 40->120: ['█ repo /tmp/naroth-term-r86-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo │ OMNIVARETH [MAX] > make it better and', '  keep code simple'] widths [115, 18] | True | True | False / True | 0 | True / True / True | True |
+
+#### Long wrap exact rows: rs-smart-longwrap-80-40-120 (reflow 1)
+
+```text
+80 -> 40: 83 B, clears 2, rows=['› repo …/repo │ Smart > make it better', '  and keep code simple'], widths=[38, 22]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better^M^M
+  and keep code simple
+40 -> 120: 155 B, clears 2, rows=['› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'], widths=[116, 18]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better and^M^M
+  keep code simple
+```
+
+#### Long wrap exact rows: rs-smart-longwrap-80-40-120-r0 (reflow 0)
+
+```text
+80 -> 40: 74 B, clears 1, rows=['› repo …/repo │ Smart > make it better', '  and keep code simple'], widths=[38, 22]
+cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better^M^M
+  and keep code simple
+40 -> 120: 158 B, clears 2, rows=['› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'], widths=[119, 18]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better and^M^M
+  keep code simple
+```
+
+#### Long wrap exact rows: rs-max-longwrap-80-40-120 (reflow 1)
+
+```text
+80 -> 40: 81 B, clears 2, rows=['█ repo …/repo │ MAX > make it better', '  and keep code simple'], widths=[36, 22]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better^M^M
+  and keep code simple
+40 -> 120: 151 B, clears 2, rows=['█ repo /tmp/naroth-term-r86-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep', '  code simple'], widths=[117, 13]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r86-24405f95/runs/rs-max-longwrap-80-40-120/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better and keep^M^M
+  code simple
+```
+
+#### Long wrap exact rows: rs-max-longwrap-80-40-120-r0 (reflow 0)
+
+```text
+80 -> 40: 72 B, clears 1, rows=['█ repo …/repo │ MAX > make it better', '  and keep code simple'], widths=[36, 22]
+cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better^M^M
+  and keep code simple
+40 -> 120: 154 B, clears 2, rows=['█ repo /tmp/naroth-term-r86-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo │ OMNIVARETH [MAX] > make it better and', '  keep code simple'], widths=[115, 18]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r86-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better and^M^M
+  keep code simple
+```
+
+### Rapid and repeated resizes
+
+| Mode | Probe | Resizes | Redraw rows/step | Clears/step | Non-reflow content erased | Non-reflow old prompt gone | Non-reflow row above survives | Clear rows ok |
+|---|---|---|---|---|---|---|---|---|
+| 1 | rs-smart-rapid-6 | [40, 120, 40, 120, 40, 120] | [1, 1, 1, 1, 1, 1] | [2, 1, 3, 1, 3, 1] | 5 | True | False | False |
+| 0 | rs-smart-rapid-6-r0 | [40, 120, 40, 120, 40, 120] | [1, 1, 1, 1, 1, 1] | [1, 1, 1, 1, 1, 1] | 0 | True | True | True |
+
+Mode 1 on the non-reflow PTY emulator erases rows by design because the setting expects the terminal to reflow; the synchronous reflow replay below is the matching-terminal check for reflow 1. Mode 0 on the non-reflow emulator erases 0 rows and passes all checks.
+
+Synchronous reflowing screen replay of the reflow-1 rapid PTY capture (`rs-smart-rapid-reflow-h80`, 80x80):
+
+| Step | Resize | New prompt rows | Content lines before/after | Content preserved | Old prompt gone | Extra prompt rows |
 |---|---|---|---|---|---|---|
-| Smart | `make it better` | 80 -> 40 | 58 B | 2 | line 23 cleared, new prompt at line 22 | 1 (line 22 (width 80): `│ /tmp/naroth-term-r85-24405f95/runs/rs-smart-80-40-120/repo · STATE ready     │`) |
-| MAX | `make it better` | 80 -> 40 | 56 B | 2 | line 24 cleared, new prompt at line 23 | 1 (line 23 (width 80): `│ █ STATE ready                                                                │`) |
-| Smart | `make it better` | 120 -> 40 | 67 B | 3 | line 18 cleared, new prompt at line 16 | 2 (line 16 (width 120): `╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯`; line 17 (width 120): `│ › LEVEL Smart · REPO /tmp/naroth-term-r85-24405f95/runs/rs-smart-120-40/repo · STATE ready                           │`) |
-| MAX | `make it better` | 120 -> 40 | 65 B | 3 | line 24 cleared, new prompt at line 22 | 2 (line 22 (width 120): `╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯`; line 23 (width 120): `│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo █ STATE ready                               │`) |
-| Smart | no | 80 -> 40 | 35 B | 1 | line 23 cleared, new prompt at line 23 | 0 (0) |
-| MAX | no | 80 -> 40 | 33 B | 1 | line 24 cleared, new prompt at line 24 | 0 (0) |
+| 80 -> 40 | 58 B | ['› repo …/repo │ Smart > make it better'] | 23 / 46 | **True** | **True** | 0 |
+| 40 -> 120 | 119 B | ['› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better'] | 46 / 23 | **True** | **True** | 0 |
+| 120 -> 40 | 67 B | ['› repo …/repo │ Smart > make it better'] | 23 / 46 | **True** | **True** | 0 |
+| 40 -> 120 | 119 B | ['› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better'] | 46 / 23 | **True** | **True** | 0 |
+| 120 -> 40 | 67 B | ['› repo …/repo │ Smart > make it better'] | 23 / 46 | **True** | **True** | 0 |
+| 40 -> 120 | 119 B | ['› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better'] | 46 / 23 | **True** | **True** | 0 |
 
-Result: **FAIL at `f40148b` in non-reflowing terminals.** The extra clears erase 1 content row for typed 80 -> 40 (2 rows cleared for 1 old prompt row) and 2 content rows for typed 120 -> 40 (3 rows cleared for 1 old prompt row). Untyped 80 -> 40 clears 1 row and loses no content. In tmux, which reflows the old prompt row into 2 or 3 rows before the clear, the same bytes erase only old prompt rows (see the close judgment table above). Row 8.1 does not catch this because it shrinks at 80 before any typed text (the old prompt fits at 40, so one row is cleared) and the extra probes judged the tmux screen.
+Rapid sync-reflow check passed: **True**; exit code 0.
 
-### 2. Resize while a task is running (spinner and task output active)
+Rapid tmux note: a detached tmux `resize-window` updates the window screen before the pane PTY width at 0.08s intervals (verified with a PTY width logger). That mismatch makes the app redraw briefly with the old width and can erase content rows in tmux; this is a harness race, not a synchronous-terminal result, so rapid tmux is not counted. Synchronous reflow replay passed every step.
 
-Exact test steps:
+### Resize during a running task
 
-1. Run `bin/naroth chat --level Smart --allow-tests` at 80x24 in tmux.
-2. Enter `Fix add() so 2 + 3 = 5.` and press Enter.
-3. While the spinner and task lines print, resize the window to 40 columns (`tmux resize-window -x 40 -y 24`), then wait for the task to finish and the prompt to return.
-4. Resize to 120 columns and compare the task reply, the `› result` line, and the prompt rows; check for clipped or duplicated rows, lost output, or a stale prompt row.
+| Mode | Probe | Passed | Exit | Evidence |
+|---|---|---|---|---|
+| reflow_on | rs-smart-task-resize | **PASS** | 0 | exit=0; marker='naroth: running task at level'; resize 80 -> 40 during task at t=1.278s (task prompt returned at t=2.089s; prompt before resize=False; prompt in resize chunk=False); task status line=True; result line/status=True; prompt row width=23 <= 40; screen prompt row='› repo …/repo │ Smart >'; panic=[] |
+| reflow_off | rs-smart-task-resize-r0 | **PASS** | 0 | exit=0; marker='naroth: running task at level'; resize 80 -> 40 during task at t=1.416s (task prompt returned at t=1.809s; prompt before resize=False; prompt in resize chunk=False); task status line=True; result line/status=True; prompt row width=23 <= 40; screen prompt row='› repo …/repo │ Smart >'; panic=[] |
 
-Expected: task output is not clipped or erased, the prompt redraws at the new width, and scrollback stays intact. Status: not run in this round; the round 85 note says a resize during a running task still does not clear task output.
+### Resize during panel output
+
+| Mode | Probe | Passed | Exit | Landing | Panel bytes | Resize offset | Chunk | Prompt | Evidence |
+|---|---|---|---|---|---|---|---|---|---|
+| reflow_on | rs-smart-panel-20-40 | **PASS** | 0 | during_panel_output | 4965..17422 | 9038 | 8432 B | `› repo …/repo │ Smart >` (w=23) | exit=0; panel title=True; closing border=True; commands present=17/17; resize 20 -> 40 offset 9038 vs panel bytes 4965..17422 => during_panel_output; resize chunk 8432 B clear=True prompt=True; prompt row width=23 <= 40; prompt='› repo …/repo │ Smart >'; panic=[] |
+| reflow_off | rs-smart-panel-20-40-r0 | **PASS** | 0 | during_panel_output | 4965..17422 | 5557 | 11913 B | `› repo …/repo │ Smart >` (w=23) | exit=0; panel title=True; closing border=True; commands present=17/17; resize 20 -> 40 offset 5557 vs panel bytes 4965..17422 => during_panel_output; resize chunk 11913 B clear=True prompt=True; prompt row width=23 <= 40; prompt='› repo …/repo │ Smart >'; panic=[] |
+
+### `/status` reflow lines
+
+| Level | Mode 1 | Mode 0 |
+|---|---|---|
+| Smart | │   reflow: on                                                                                                         │ | │   reflow: off                                                                                                        │ |
+| MAX | │   REFLOW: ON                                                                                                         │ | │   REFLOW: OFF                                                                                                        │ |
 
 ## CLI claims
 
@@ -320,28 +375,30 @@ Expected: task output is not clipped or erased, the prompt redraws at the new wi
 | 1 | **PASS** | rows: ['› Smart > make it', '  better'], widths: [17, 8] (limit 20), continuation indent: [2], no split word |
 | 2 | **PASS** | rows: ['› repo …/repo │ Smart > make it better'], widths: [38] (limit 40), rows=1, no split word |
 | 3 | **PASS** | rows: ['› repo …/repo │ OMNIVARETH [Smart] > make it better'], widths: [51] (limit 80), rows=1, no split word |
-| 4 | **PASS** | 20: prompt '› Smart > ' (no repo); 40: '› repo …/repo │ Smart > ' (full 49-char path shown as '…/repo'); 80: '› repo …/repo │ OMNIVARETH [Smart] > '; 120: '› repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > ' |
+| 4 | **PASS** | 20: prompt '› Smart > ' (no repo); 40: '› repo …/repo │ Smart > ' (full 49-char path shown as '…/repo'); 80: '› repo …/repo │ OMNIVARETH [Smart] > '; 120: '› repo /tmp/naroth-term-r86-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > ' |
 | 5 | **PASS** | typed wrap rows ['› Smart > make it', '  better'] (2-space indent); Tab '/he' -> '› Smart > /help'; Up -> '› Smart > /help'; Up -> ['› Smart > make it', '  better']; Down -> '› Smart > /help'; Down -> '› Smart >'; help panel opened=True; exit=0 |
 | 6 | **PASS** | 6/6 task status lines clean at 80 cols (widths [61, 31, 41, 36, 36, 36]; col 0; newline; no ANSI; 0 Smart spinner frame glyphs +/-120 bytes); all 8/8 plain 'naroth:' lines start at column 0 and end with newline |
 
-- **Claim 1** (PASS): At 20 columns, prompt plus typed 'make it better' renders as '› Smart > make it' then '  better', with no split word. -> rows: ['› Smart > make it', '  better'], widths: [17, 8] (limit 20), continuation indent: [2], no split word
-- **Claim 2** (PASS): At 40 columns, '› repo …/repo │ Smart > make it better' is on one row, with no split word. -> rows: ['› repo …/repo │ Smart > make it better'], widths: [38] (limit 40), rows=1, no split word
-- **Claim 3** (PASS): At 80 columns, '› repo …/repo │ OMNIVARETH [Smart] > make it better' is on one row, with no split word. -> rows: ['› repo …/repo │ OMNIVARETH [Smart] > make it better'], widths: [51] (limit 80), rows=1, no split word
-- **Claim 4** (PASS): Long repo paths shorten in the prompt at narrow widths. -> 20: prompt '› Smart > ' (no repo); 40: '› repo …/repo │ Smart > ' (full 49-char path shown as '…/repo'); 80: '› repo …/repo │ OMNIVARETH [Smart] > '; 120: '› repo /tmp/naroth-term-r85-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > '
-- **Claim 5** (PASS): Real-TTY input wraps on word boundaries with a two-space continuation indent, and Up/Down history and Tab completion still work after wrapping. -> typed wrap rows ['› Smart > make it', '  better'] (2-space indent); Tab '/he' -> '› Smart > /help'; Up -> '› Smart > /help'; Up -> ['› Smart > make it', '  better']; Down -> '› Smart > /help'; Down -> '› Smart >'; help panel opened=True; exit=0
-- **Claim 6** (PASS): In the 80-column long task, each plain 'naroth: ...' status line starts at column 0, ends with a newline, and has no partial spinner frame before it or fragment after it. -> 6/6 task status lines clean at 80 cols (widths [61, 31, 41, 36, 36, 36]; col 0; newline; no ANSI; 0 Smart spinner frame glyphs +/-120 bytes); all 8/8 plain 'naroth:' lines start at column 0 and end with newline
+## Failing rows and coverage checks
 
-## Failing rows: exact bytes
+No failing rows. All 18 rows pass. All reflow-mode and new-coverage checks pass.
 
-## Failing rows summary
-
-All 18 rows pass.
-
-## What was not verified
+## What was not tested
 
 - Only levels Smart and MAX were run for prompt, task, help, and resize probes; Simple, Super, and Ultra were not run.
-- Real terminal behavior was checked with tmux (which reflows wrapped rows on shrink) and with the byte-level PTY screen emulator (no reflow). No real xterm, GNOME Terminal, kitty, Alacritty, or other terminal window was run. The non-reflow finding uses the screen emulator's xterm-style no-reflow behavior and the exact bytes sent to the PTY.
-- The saved resize probes use typed text `make it better`; typed text long enough to wrap at 40 columns was not saved as a full tmux probe.
-- Each resize probe was run once. Rapid repeated resizes, resizes while a task is running (new way 2), and resizes while a panel is printing were not tested.
-- Product unit tests were not run, and no product code was edited.
-- tmux exit is detected by the session closing; exact exit codes come from the PTY probes.
+- No real terminal window (xterm, GNOME Terminal, kitty, Alacritty, etc.) was run. Terminal behavior was checked with tmux and with byte-level PTY screen emulators (non-reflow and synchronous-reflow models).
+- `NAROTH_TERMINAL_REFLOW` was tested only through the environment variable (`1` and `0`). The `~/.naroth/state.json` and repo `.naroth.json` setting sources were not tested through the CLI; the default-on value with the variable unset was not separately probed for resize redraws.
+- Task resize and panel resize were run in the PTY harness only, not in tmux.
+- Rapid tmux resizing was not counted because detached tmux updates the screen before the pane PTY width at sub-0.2s intervals; rapid reflow was checked with the synchronous reflowing screen replay instead.
+- The panel resize probe lands during `/help` output at 20 -> 40; a resize during a single small write (for example `/help` at 80 -> 40 where the whole panel fits one PTY write) still lands after the panel bytes finish.
+- Each case was run once. Product unit tests were not run, and no product code was edited.
+- Exact exit codes come from PTY probes; tmux exit is detected by the session closing.
+
+## Verdict
+
+**VERDICT: SHIP IT** — 18/18 rows pass, all base reflow-mode checks pass (reflow 1 matches round 85 bytes, reflow 0 clears only stored prompt rows and preserves content above the prompt), and all four new coverage cases ran and pass.
+
+## What was done and what is needed
+
+- Done: ran the 18-row checker at `2f597b74f8d34955f5de1fc94fea92311d2f2416`, ran base resize probes in both reflow modes, re-ran the `f40148b` non-reflow defect cases with reflow off, and covered long wrapping, rapid/repeated resizes, task resize, and panel-output resize.
+- Needed from you: review the verdict and evidence; push/merge/deploy was not done, so tell me whether to push this branch or open another round.

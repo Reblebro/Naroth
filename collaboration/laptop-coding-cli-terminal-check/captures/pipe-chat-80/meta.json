@@ -1,14 +1,14 @@
 {
   "kind": "pipe",
   "name": "pipe-chat-80",
-  "target_commit": "f40148b0144279bfe6aa384638ac5f1e8a3382a3",
+  "target_commit": "2f597b74f8d34955f5de1fc94fea92311d2f2416",
   "level": "Smart",
   "cols": null,
   "rows": null,
-  "repo": "/tmp/naroth-term-r85-24405f95/runs/pipe-chat-80/repo",
-  "home": "/tmp/naroth-term-r85-24405f95/runs/pipe-chat-80/home",
+  "repo": "/tmp/naroth-term-r86-24405f95/runs/pipe-chat-80/repo",
+  "home": "/tmp/naroth-term-r86-24405f95/runs/pipe-chat-80/home",
   "command": [
-    "/tmp/naroth-term-r85-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r86-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -25,5 +25,5 @@
   "stderr_bytes": 0,
   "stdout_esc": 0,
   "stderr_esc": 0,
-  "elapsed_seconds": 0.93
+  "elapsed_seconds": 0.65
 }

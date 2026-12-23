@@ -1,0 +1,156 @@
+{
+  "kind": "pty-resize-probe",
+  "name": "rs-smart-longwrap-80-40-120-r0",
+  "target_commit": "2f597b74f8d34955f5de1fc94fea92311d2f2416",
+  "level": "Smart",
+  "cols": 80,
+  "rows": 24,
+  "repo": "/tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo",
+  "home": "/tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120-r0/home",
+  "command": [
+    "/tmp/naroth-term-r86-24405f95/target/bin/naroth",
+    "chat",
+    "--level",
+    "Smart"
+  ],
+  "args": [],
+  "typed": "make it better and keep code simple",
+  "resizes": [
+    40,
+    120
+  ],
+  "reflow_env": "0",
+  "env": {
+    "NAROTH_TERMINAL_REFLOW": "0"
+  },
+  "status_requested": true,
+  "status_reflow_lines": "│   reflow: off                                                                                                        │",
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 3918
+    },
+    {
+      "action": "type",
+      "text": "make it better and keep code simple",
+      "before_bytes": 3918,
+      "after_bytes": 3953,
+      "out_bytes": 35
+    },
+    {
+      "action": "resize",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 3953,
+      "after_bytes": 4027,
+      "chunk_bytes": 74
+    },
+    {
+      "action": "resize",
+      "cols": 120,
+      "rows": 24,
+      "before_bytes": 4027,
+      "after_bytes": 4185,
+      "chunk_bytes": 158
+    },
+    {
+      "action": "backspace",
+      "count": 35,
+      "before_bytes": 4185,
+      "after_bytes": 8048
+    },
+    {
+      "action": "send",
+      "text": "/status",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 8048,
+      "after_bytes": 10865
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 10865,
+      "after_bytes": 10891
+    }
+  ],
+  "probes": [
+    {
+      "from_cols": 80,
+      "to_cols": 40,
+      "before_bytes": 3953,
+      "after_bytes": 4027,
+      "chunk_bytes": 74,
+      "catv": "^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better^M^M\n  and keep code simple",
+      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 Smart > make it better\\r\\r\\n  and keep code simple'",
+      "hex": "0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e206d616b65206974206265747465720d0d0a2020616e64206b65657020636f64652073696d706c65",
+      "redrawn_rows": [
+        "› repo …/repo │ Smart > make it better",
+        "  and keep code simple"
+      ],
+      "widths": [
+        38,
+        22
+      ],
+      "indents": [
+        2
+      ],
+      "split_tokens": [],
+      "checks": {
+        "has_rows": true,
+        "fits_width": true,
+        "starts_with_marker": true,
+        "repo_fit": true,
+        "level_label": true,
+        "typed_preserved": true,
+        "no_split_word": true,
+        "uppercase_not_applied": true,
+        "continuation_indent": true
+      },
+      "correct": true,
+      "rows_cleared": 1
+    },
+    {
+      "from_cols": 40,
+      "to_cols": 120,
+      "before_bytes": 4027,
+      "after_bytes": 4185,
+      "chunk_bytes": 158,
+      "catv": "^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better and^M^M\n  keep code simple",
+      "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better and\\r\\r\\n  keep code simple'",
+      "hex": "0d1b5b324b1b5b31410d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238362d32343430356639352f72756e732f72732d736d6172742d6c6f6e67777261702d38302d34302d3132302d72302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b652069742062657474657220616e640d0d0a20206b65657020636f64652073696d706c65",
+      "redrawn_rows": [
+        "› repo /tmp/naroth-term-r86-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo │ OMNIVARETH [Smart] > make it better and",
+        "  keep code simple"
+      ],
+      "widths": [
+        119,
+        18
+      ],
+      "indents": [
+        2
+      ],
+      "split_tokens": [],
+      "checks": {
+        "has_rows": true,
+        "fits_width": true,
+        "starts_with_marker": true,
+        "repo_fit": true,
+        "level_label": true,
+        "typed_preserved": true,
+        "no_split_word": true,
+        "uppercase_not_applied": true,
+        "continuation_indent": true
+      },
+      "correct": true,
+      "rows_cleared": 2
+    }
+  ],
+  "exit_code": 0,
+  "raw_bytes": 10891,
+  "esc_count": 287,
+  "elapsed_seconds": 3.32
+}

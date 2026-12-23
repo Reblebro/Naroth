@@ -1,0 +1,221 @@
+╭─ OMNIVARETH // ──╮
+│ LEVEL Smart      │
+│    .-~~~-.       │
+│   (  (o)  )      │
+│    `-...-'       │
+│ OMNIVARETH       │
+│ local coding CLI │
+│ v1.0.0           │
+╰──────────────────╯
+╭─ OMNIVARETH ─────╮
+│ CHAT             │
+│ Omnivareth chat  │
+│ | level: Smart | │
+│ repo:            │
+│ /tmp/naroth-term │
+│ -r86-24405f95/ru │
+│ ns/rs-smart-pane │
+│ l-20-40/repo     │
+│ naroth coding    │
+│ CLI v1.0.0 |     │
+│ local only |     │
+│ stdlib only      │
+│ NAROTH //        │
+│ OMNIVARETH //    │
+│ level Smart //   │
+│ repo             │
+│ /tmp/naroth-term │
+│ -r86-24405f95/ru │
+│ ns/rs-smart-pane │
+│ l-20-40/repo     │
+│ repo name: repo  │
+│ | repo path:     │
+│ /tmp/naroth-term │
+│ -r86-24405f95/ru │
+│ ns/rs-smart-pane │
+│ l-20-40/repo     │
+│ git: on branch   │
+│ main | working   │
+│ tree clean       │
+│ state: ready |   │
+│ Type /help for   │
+│ commands, or     │
+│ enter a task.    │
+│ Ctrl+D or /exit  │
+│ leaves.          │
+│ hint: type a     │
+│ task, or use     │
+│ /repos, /level,  │
+│ /help for        │
+│ commands.        │
+╰──────────────────╯
+│ › LEVEL Smart ·  │
+│ REPO             │
+│ /tmp/naroth-term │
+│ -r86-24405f95/ru │
+│ ns/rs-smart-pane │
+│ l-20-40/repo ·   │
+│ STATE ready      │
+› Smart > /help
+╭─ COMMANDS ───────╮
+│ Commands:        │
+│ Hi there! Here   │
+│ is the command   │
+│ menu. Type a     │
+│ task line        │
+│ whenever you are │
+│ ready.           │
+│ approval: off    │
+│ (edit approval   │
+│ gate; change it  │
+│ with /approve on │
+│ or /approve off) │
+│   /help, /       │
+│         show     │
+│         this     │
+│         help and │
+│         command  │
+│         menu     │
+│   /status        │
+│         check    │
+│         the      │
+│         level,   │
+│         repo     │
+│         choice,  │
+│         and last │
+│         task     │
+│         result   │
+│   /compact       │
+│         fold     │
+│         older    │
+│         turns    │
+│         into a   │
+│         short    │
+│         summary  │
+│         line     │
+│   /new           │
+│         start a  │
+│         fresh    │
+│         conversa │
+│         tion and │
+│         clear    │
+│         old      │
+│         turns    │
+│   /clear         │
+│         wipe the │
+│         chat     │
+│         context  │
+│         and      │
+│         visible  │
+│         history; │
+│         level,   │
+│         repo,    │
+│         undo     │
+│         stay     │
+│   /resume        │
+│         reload   │
+│         the      │
+│         saved    │
+│         session; │
+│         launch   │
+│         with     │
+│         naroth   │
+│         --contin │
+│         ue for   │
+│         the same │
+│         start    │
+│   /sessions      │
+│         view     │
+│         saved    │
+│         sessions │
+│         ;        │
+│         /session │
+│         s <n>    │
+│         restores │
+│         one;     │
+│         /session │
+│         s remove │
+│         <n>      │
+│         frees it │
+│   /init          │
+│         scan     │
+│         this     │
+│         repo and │
+│         write    │
+│         NAROTH.m │
+│         d        │
+│         instruct │
+│         ions     │
+│   /undo          │
+│         take     │
+│         back the │
+│         last     │
+│         edit     │
+│         Naroth   │
+│         made,    │
+│         safely   │
+│   /redo          │
+│         bring    │
+│         back the │
+│         last     │
+│         edit     │
+│         Naroth   │
+│         undid    │
+│   /diff [PATH]   │
+│         review   │
+│         the      │
+│         applied  │
+│         change,  │
+│         one      │
+│         file, or │
+│         --stat   │
+│         counts   │
+│   /approve on or │
+│         /approve │
+│         off      │
+│         switch   │
+│         the edit │
+│         approval │
+│         gate on  │
+│         or off   │
+│   /repo [PATH]   │
+│         view or  │
+│         switch   │
+│         the      │
+│         target   │
+│         Git      │
+│         reposito │
+│         ry       │
+│   /repos         │
+│         list the │
+│         reposito │
+│         ries the │
+│         auto-sca │
+│         n found  │
+│   /level [NAME]  │
+│         change   │
+│         the      │
+│         voice:   │
+│         Simple,  │
+│         Smart,   │
+│         Super,   │
+│         Ultra,   │
+│         MAX      │
+│   /exit, /quit   │
+│         leave    │
+│         the chat │
+│         (Ctrl+D  │
+│         also     │
+│         leaves)  │
+│ Tasks run        │
+│ locally in an    │
+│ isolated copy.   │
+│ Full access,     │
+│ root,            │
+│ apply-patch, and │
+│ allow-tests stay │
+│ off unless set   │
+│ at startup.      │
+╰──────────────────╯
+› Smart > › repo …/repo │ Smart > /exit
+naroth: goodbye.

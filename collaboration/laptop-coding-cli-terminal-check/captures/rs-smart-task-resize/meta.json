@@ -1,0 +1,76 @@
+{
+  "kind": "pty-task-resize-probe",
+  "name": "rs-smart-task-resize",
+  "target_commit": "2f597b74f8d34955f5de1fc94fea92311d2f2416",
+  "level": "Smart",
+  "cols": 80,
+  "rows": 24,
+  "repo": "/tmp/naroth-term-r86-24405f95/runs/rs-smart-task-resize/repo",
+  "home": "/tmp/naroth-term-r86-24405f95/runs/rs-smart-task-resize/home",
+  "command": [
+    "/tmp/naroth-term-r86-24405f95/target/bin/naroth",
+    "chat",
+    "--level",
+    "Smart",
+    "--allow-tests"
+  ],
+  "args": [
+    "--allow-tests"
+  ],
+  "reflow_env": "1",
+  "resize_to": 40,
+  "task": "Fix add() so 2 + 3 = 5.",
+  "marker_seen": "naroth: running task at level",
+  "task_prompt_ok": true,
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 3780,
+      "t": 0.809
+    },
+    {
+      "action": "send",
+      "text": "Fix add() so 2 + 3 = 5.",
+      "wait": "task_start",
+      "before_bytes": 3780,
+      "after_bytes": 3780,
+      "t": 0.809
+    },
+    {
+      "action": "task_started",
+      "marker": "naroth: running task at level",
+      "after_bytes": 3881,
+      "t": 0.825
+    },
+    {
+      "action": "resize_during_task",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 3881,
+      "after_bytes": 4325,
+      "chunk_bytes": 444,
+      "prompt_present_before_resize": false,
+      "prompt_present_in_resize_chunk": false,
+      "t": 1.278
+    },
+    {
+      "action": "wait_task_prompt",
+      "ok": true,
+      "after_bytes": 14962,
+      "t": 2.089
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 14962,
+      "after_bytes": 14988
+    }
+  ],
+  "exit_code": 0,
+  "raw_bytes": 14988,
+  "esc_count": 782,
+  "elapsed_seconds": 2.11
+}

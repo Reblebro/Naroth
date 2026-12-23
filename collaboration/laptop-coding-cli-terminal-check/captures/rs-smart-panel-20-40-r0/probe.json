@@ -1,0 +1,46 @@
+{
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 4935,
+      "t": 0.821
+    },
+    {
+      "action": "send",
+      "text": "/help",
+      "wait": "panel",
+      "before_bytes": 4935,
+      "after_bytes": 4935,
+      "t": 0.821
+    },
+    {
+      "action": "resize_during_panel",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 5557,
+      "after_bytes": 17470,
+      "chunk_bytes": 11913,
+      "first_output_seen": true,
+      "t": 1.285
+    },
+    {
+      "action": "wait_panel_prompt",
+      "ok": true,
+      "after_bytes": 17470,
+      "t": 1.537
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 17470,
+      "after_bytes": 17496
+    }
+  ],
+  "exit_code": 0,
+  "prompt_ok": true,
+  "reflow_env": "0",
+  "trigger": "during_panel"
+}

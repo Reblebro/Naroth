@@ -1,14 +1,14 @@
 {
   "kind": "pty",
   "name": "widths-200",
-  "target_commit": "f40148b0144279bfe6aa384638ac5f1e8a3382a3",
+  "target_commit": "2f597b74f8d34955f5de1fc94fea92311d2f2416",
   "level": "Smart",
   "cols": 200,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r85-24405f95/runs/widths-200/repo",
-  "home": "/tmp/naroth-term-r85-24405f95/runs/widths-200/home",
+  "repo": "/tmp/naroth-term-r86-24405f95/runs/widths-200/repo",
+  "home": "/tmp/naroth-term-r86-24405f95/runs/widths-200/home",
   "command": [
-    "/tmp/naroth-term-r85-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r86-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"

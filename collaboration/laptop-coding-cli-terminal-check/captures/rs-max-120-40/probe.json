@@ -61,12 +61,22 @@
     },
     {
       "action": "send",
+      "text": "/status",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 7232,
+      "after_bytes": 9060
+    },
+    {
+      "action": "send",
       "text": "/exit",
       "wait": "exit",
       "ok": true,
-      "before_bytes": 7232,
-      "after_bytes": 7258
+      "before_bytes": 9060,
+      "after_bytes": 9086
     }
   ],
-  "exit_code": 0
+  "exit_code": 0,
+  "reflow_env": "1",
+  "status_reflow_lines": "│   REFLOW: ON                         │"
 }

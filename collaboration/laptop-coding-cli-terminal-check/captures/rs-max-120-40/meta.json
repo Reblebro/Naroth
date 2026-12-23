@@ -1,14 +1,14 @@
 {
   "kind": "pty-resize-probe",
   "name": "rs-max-120-40",
-  "target_commit": "f40148b0144279bfe6aa384638ac5f1e8a3382a3",
+  "target_commit": "2f597b74f8d34955f5de1fc94fea92311d2f2416",
   "level": "MAX",
   "cols": 120,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/repo",
-  "home": "/tmp/naroth-term-r85-24405f95/runs/rs-max-120-40/home",
+  "repo": "/tmp/naroth-term-r86-24405f95/runs/rs-max-120-40/repo",
+  "home": "/tmp/naroth-term-r86-24405f95/runs/rs-max-120-40/home",
   "command": [
-    "/tmp/naroth-term-r85-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r86-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "MAX"
@@ -18,6 +18,12 @@
   "resizes": [
     40
   ],
+  "reflow_env": "1",
+  "env": {
+    "NAROTH_TERMINAL_REFLOW": "1"
+  },
+  "status_requested": true,
+  "status_reflow_lines": "│   REFLOW: ON                         │",
   "steps": [
     {
       "action": "wait_prompt_startup",
@@ -47,11 +53,19 @@
     },
     {
       "action": "send",
+      "text": "/status",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 7232,
+      "after_bytes": 9060
+    },
+    {
+      "action": "send",
       "text": "/exit",
       "wait": "exit",
       "ok": true,
-      "before_bytes": 7232,
-      "after_bytes": 7258
+      "before_bytes": 9060,
+      "after_bytes": 9086
     }
   ],
   "probes": [
@@ -88,7 +102,7 @@
     }
   ],
   "exit_code": 0,
-  "raw_bytes": 7258,
-  "esc_count": 248,
-  "elapsed_seconds": 2.55
+  "raw_bytes": 9086,
+  "esc_count": 345,
+  "elapsed_seconds": 2.89
 }

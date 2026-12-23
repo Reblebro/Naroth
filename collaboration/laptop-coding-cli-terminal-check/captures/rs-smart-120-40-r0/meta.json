@@ -1,0 +1,108 @@
+{
+  "kind": "pty-resize-probe",
+  "name": "rs-smart-120-40-r0",
+  "target_commit": "2f597b74f8d34955f5de1fc94fea92311d2f2416",
+  "level": "Smart",
+  "cols": 120,
+  "rows": 24,
+  "repo": "/tmp/naroth-term-r86-24405f95/runs/rs-smart-120-40-r0/repo",
+  "home": "/tmp/naroth-term-r86-24405f95/runs/rs-smart-120-40-r0/home",
+  "command": [
+    "/tmp/naroth-term-r86-24405f95/target/bin/naroth",
+    "chat",
+    "--level",
+    "Smart"
+  ],
+  "args": [],
+  "typed": "make it better",
+  "resizes": [
+    40
+  ],
+  "reflow_env": "0",
+  "env": {
+    "NAROTH_TERMINAL_REFLOW": "0"
+  },
+  "status_requested": true,
+  "status_reflow_lines": "│   reflow: off                        │",
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 4117
+    },
+    {
+      "action": "type",
+      "text": "make it better",
+      "before_bytes": 4117,
+      "after_bytes": 4131,
+      "out_bytes": 14
+    },
+    {
+      "action": "resize",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 4131,
+      "after_bytes": 4180,
+      "chunk_bytes": 49
+    },
+    {
+      "action": "backspace",
+      "count": 14,
+      "before_bytes": 4180,
+      "after_bytes": 4678
+    },
+    {
+      "action": "send",
+      "text": "/status",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 4678,
+      "after_bytes": 6550
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 6550,
+      "after_bytes": 6576
+    }
+  ],
+  "probes": [
+    {
+      "from_cols": 120,
+      "to_cols": 40,
+      "before_bytes": 4131,
+      "after_bytes": 4180,
+      "chunk_bytes": 49,
+      "catv": "^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better",
+      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 Smart > make it better'",
+      "hex": "0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e206d616b6520697420626574746572",
+      "redrawn_rows": [
+        "› repo …/repo │ Smart > make it better"
+      ],
+      "widths": [
+        38
+      ],
+      "indents": [],
+      "split_tokens": [],
+      "checks": {
+        "has_rows": true,
+        "fits_width": true,
+        "starts_with_marker": true,
+        "repo_fit": true,
+        "level_label": true,
+        "typed_preserved": true,
+        "no_split_word": true,
+        "uppercase_not_applied": true,
+        "continuation_indent": true
+      },
+      "correct": true,
+      "rows_cleared": 1
+    }
+  ],
+  "exit_code": 0,
+  "raw_bytes": 6576,
+  "esc_count": 231,
+  "elapsed_seconds": 2.65
+}
