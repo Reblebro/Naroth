@@ -10,20 +10,27 @@ The default ``build`` uses an in-memory per-run cache of that probe data.  Each
 cache entry is keyed by the test file path, ``mtime_ns``, ``size`` and the
 sorted tuple of local ``naroth_cli`` module names.  A cache hit does not read or
 parse the test file.  The cache has no entry cap, so a warm build parses nothing
-for a tree of any size.  On each scan, entries under that tree for test files
-that were deleted or renamed away are dropped, so the cache size tracks the
-live test files in the tree.  On a cold cache miss, default ``build`` reads and
-parses each ``tests/test_*.py`` file once and runs the gap probe's own tree
-extractor twice on that one tree (strict calls, then full call sites with nested
-scopes, references and embedded Python strings); embedded strings are parsed
-only on that cold miss.  Callers that already hold the probe data can pass
-``called_pairs`` and ``call_sites`` and skip the cache and all parsing.
+for a tree of any size.  On each scan, entries under that tree's resolved
+``tests`` scan root for test files that were deleted or renamed away are
+dropped, so the cache size tracks the live test files in the tree.  The prune
+uses ``(base / "tests").resolve()``, so a nested tree keeps its own live key
+after an outer scan, and a symlinked external ``tests`` directory drops a stale
+key when its file is deleted through the symlink.  On a cold cache miss,
+default ``build`` reads and parses each ``tests/test_*.py`` file once and runs
+the gap probe's own tree extractor twice on that one tree (strict calls, then
+full call sites with nested scopes, references and embedded Python strings);
+embedded strings are parsed only on that cold miss.  Callers that already hold
+the probe data can pass ``called_pairs`` and ``call_sites`` and skip the cache
+and all parsing.
 
-Known limit: executed calls inside a nested ``def`` or ``lambda`` are missed by
-``called_functions`` because its scan stays at test-method top level, so
-``who_calls`` returns ``[]`` for such a pair.  That is a false negative, pinned
-by tests.  This module is a reader, not a second parser: the round 91 call-count
-probe remains the only gate for closing an untested-function gap.
+Known limit: nested ``def``, ``lambda``, reference-only, and
+embedded-string-only callers are missed by ``called_functions`` because its
+scan stays at test-method top-level executed calls, so a pair reached only by
+those four caller kinds has no pair and ``who_calls`` returns ``[]`` for it
+even though the full call sites return all four probe caller kinds.  That is a
+false negative, pinned by tests.  This module is a reader, not a second parser:
+the round 91 call-count probe remains the only gate for closing an
+untested-function gap.
 """
 from __future__ import annotations
 
@@ -234,13 +241,13 @@ def _cached_gap_data(naroth_dir, *, parsed_test=None):
                 pairs.add(pair)
         sites.extend(full)
     try:
-        base_resolved = base.resolve()
+        scan_root = (base / "tests").resolve()
     except (OSError, RuntimeError, ValueError):
-        base_resolved = None
-    if base_resolved is not None:
+        scan_root = None
+    if scan_root is not None:
         for old_key in list(_SCAN_CACHE):
             try:
-                stale = Path(old_key[0]).is_relative_to(base_resolved)
+                stale = Path(old_key[0]).is_relative_to(scan_root)
             except (OSError, ValueError):
                 stale = False
             if stale and old_key[0] not in live_paths:

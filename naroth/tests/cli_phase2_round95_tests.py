@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from naroth_cli import core, native_planner, runner, selfdev, symbol_graph, theme
+from tests.cli_phase2_round96_tests import R96Mixin
 
 
 def _r95_tree(root, name):
@@ -64,7 +65,7 @@ def _r95_counting_parse():
     return calls, counting_parse
 
 
-class R95Mixin:
+class R95Mixin(R96Mixin):
     def test_round95_symbol_graph_cache_prunes_deleted_and_renamed_files(self):
         base = _r95_tree(self.root, "r95-prune")
         other = _r95_tree(self.root, "r95-other")

@@ -1599,44 +1599,71 @@ def _gap_with_callers(gap, graph):
 
 
 def _call_count_gate(base, callers, target) -> tuple[bool, str]:
-    """Run the caller tests with the target wrapped and return (still_open, detail)."""
+    """Run caller tests one by one and return (still_open, detail).
+
+    A gap closes when any caller test passes with a counted call to the target.
+    A caller that fails, or that passes without a counted call, is ignored and
+    reported with its reason; it does not keep the gap open by itself and it
+    never closes the gap.  The gap stays open when no caller passes with a
+    counted call.
+    """
     module, function = target
     targets = [caller for caller in callers if isinstance(caller, str) and caller]
     if not targets:
         return True, "no unittest caller was found"
-    passed, output = gap_discovery._run_unittest_targets(base, targets)
-    if not passed:
-        clean = gap_discovery._ANSI_RE.sub("", str(output or ""))
-        headers = [line.strip() for line in clean.splitlines() if gap_discovery._HEADER_RE.match(line)]
-        detail = gap_discovery._clean_text(headers[0] if headers else clean, 160)
-        return True, (
-            f"{function} call-count test {targets[0]} did not pass"
-            + (": " + detail if detail else "")
+    ignored: list[str] = []
+    for caller in targets:
+        passed, output = gap_discovery._run_unittest_targets(base, [caller])
+        if not passed:
+            clean = gap_discovery._ANSI_RE.sub("", str(output or ""))
+            headers = [
+                line.strip() for line in clean.splitlines()
+                if gap_discovery._HEADER_RE.match(line)
+            ]
+            detail = gap_discovery._clean_text(
+                headers[0] if headers else clean, 160,
+            )
+            ignored.append(
+                f"{caller} ignored: did not pass"
+                + (": " + detail if detail else "")
+            )
+            continue
+        counted, count_error = gap_discovery._run_unittest_count(
+            base, [caller], module, function,
         )
-    counted, count_error = gap_discovery._run_unittest_count(
-        base, targets, module, function,
-    )
-    if counted is None:
-        return True, (
-            "the call-count check did not confirm the call"
-            + (": " + count_error if count_error else "")
+        if counted is None:
+            ignored.append(
+                f"{caller} ignored: the call-count check did not confirm the call"
+                + (": " + count_error if count_error else "")
+            )
+            continue
+        if counted["error"]:
+            ignored.append(
+                f"{caller} ignored: the call-count wrapper could not replace "
+                "the target: " + counted["error"]
+            )
+            continue
+        if not counted["ok"] or counted["ran"] < 1:
+            ignored.append(
+                f"{caller} ignored: did not pass with the call-count wrapper"
+            )
+            continue
+        count = counted["count"]
+        if count < 1:
+            ignored.append(
+                f"{caller} ignored: the call-count wrapper saw no call to {function}"
+            )
+            continue
+        detail = (
+            f"{function} is called by {caller} and the test passes with {count} "
+            f"counted call{'s' if count != 1 else ''}"
         )
-    if counted["error"]:
-        return True, (
-            "the call-count wrapper could not replace the target: " + counted["error"]
-        )
-    if not counted["ok"] or counted["ran"] < 1:
-        return True, (
-            f"{function} call-count test {targets[0]} did not pass with the call-count wrapper"
-        )
-    count = counted["count"]
-    if count < 1:
-        return True, f"the call-count wrapper saw no call to {function}"
-    more = "" if len(targets) == 1 else f" (+{len(targets) - 1} more call sites)"
-    return False, (
-        f"{function} is called by {targets[0]} and the test passes with {count} "
-        f"counted call{'s' if count != 1 else ''}{more}"
-    )
+        if ignored:
+            detail += "; " + "; ".join(ignored)
+        return False, detail
+    if ignored:
+        return True, "; ".join(ignored)
+    return True, f"{function} call-count check found no counted call"
 
 
 def skills_library_path(home, naroth_dir) -> Path:
@@ -1872,7 +1899,7 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
         "known_gaps": list(known_ids or []),
         "callers": list(callers),
         "probe_detail": _clean_text(detail, 240) if detail else None,
-        "call_count_detail": _clean_text(call_count_detail, 240) if call_count_detail else None,
+        "call_count_detail": _clean_text(call_count_detail, 600) if call_count_detail else None,
         "skills": library.skills,
         "recorded_skills": list(recorded),
     }
@@ -2237,7 +2264,7 @@ def format_self_develop(result: dict, level: str = "Smart") -> str:
         f"  {'result:':<14} {_develop_voice(chosen, status, gap, strategy, error or 'no detail')}",
     ]
     if data.get("call_count_detail"):
-        lines.append(f"  {'call count:':<14} {_clean_text(data.get('call_count_detail'), 240)}")
+        lines.append(f"  {'call count:':<14} {_clean_text(data.get('call_count_detail'), 600)}")
     if data.get("probe_detail"):
         lines.append(f"  {'probe:':<14} {_clean_text(data.get('probe_detail'), 240)}")
     if error:
