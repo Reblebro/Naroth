@@ -13,7 +13,7 @@
 │ | level: Smart | │
 │ repo:            │
 │ /tmp/naroth-term │
-│ -r87-24405f95/ru │
+│ -r88-24405f95/ru │
 │ ns/widths-20/rep │
 │ o                │
 │ naroth coding    │
@@ -25,13 +25,13 @@
 │ level Smart //   │
 │ repo             │
 │ /tmp/naroth-term │
-│ -r87-24405f95/ru │
+│ -r88-24405f95/ru │
 │ ns/widths-20/rep │
 │ o                │
 │ repo name: repo  │
 │ | repo path:     │
 │ /tmp/naroth-term │
-│ -r87-24405f95/ru │
+│ -r88-24405f95/ru │
 │ ns/widths-20/rep │
 │ o                │
 │ git: on branch   │
@@ -52,7 +52,7 @@
 │ › LEVEL Smart ·  │
 │ REPO             │
 │ /tmp/naroth-term │
-│ -r87-24405f95/ru │
+│ -r88-24405f95/ru │
 │ ns/widths-20/rep │
 │ o · STATE ready  │
 › Smart > make it b› Smart > make it

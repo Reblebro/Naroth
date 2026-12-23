@@ -1,14 +1,14 @@
 {
   "kind": "pty-task-resize-probe",
   "name": "rs-smart-task-resize",
-  "target_commit": "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
+  "target_commit": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
   "level": "Smart",
   "cols": 80,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r87-24405f95/runs/rs-smart-task-resize/repo",
-  "home": "/tmp/naroth-term-r87-24405f95/runs/rs-smart-task-resize/home",
+  "repo": "/tmp/naroth-term-r88-24405f95/runs/rs-smart-task-resize/repo",
+  "home": "/tmp/naroth-term-r88-24405f95/runs/rs-smart-task-resize/home",
   "command": [
-    "/tmp/naroth-term-r87-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r88-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart",
@@ -27,7 +27,7 @@
       "action": "wait_prompt_startup",
       "ok": true,
       "at_bytes": 3780,
-      "t": 0.813
+      "t": 0.737
     },
     {
       "action": "send",
@@ -35,13 +35,13 @@
       "wait": "task_start",
       "before_bytes": 3780,
       "after_bytes": 3780,
-      "t": 0.813
+      "t": 0.737
     },
     {
       "action": "task_started",
       "marker": "naroth: running task at level",
       "after_bytes": 3881,
-      "t": 0.827
+      "t": 0.753
     },
     {
       "action": "resize_during_task",
@@ -52,13 +52,13 @@
       "chunk_bytes": 520,
       "prompt_present_before_resize": false,
       "prompt_present_in_resize_chunk": false,
-      "t": 1.466
+      "t": 1.335
     },
     {
       "action": "wait_task_prompt",
       "ok": true,
       "after_bytes": 14962,
-      "t": 1.909
+      "t": 1.72
     },
     {
       "action": "send",
@@ -72,5 +72,5 @@
   "exit_code": 0,
   "raw_bytes": 14988,
   "esc_count": 782,
-  "elapsed_seconds": 1.93
+  "elapsed_seconds": 1.74
 }
