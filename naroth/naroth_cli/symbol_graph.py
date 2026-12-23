@@ -10,12 +10,18 @@ The default ``build`` uses an in-memory per-run cache of that probe data.  Each
 cache entry is keyed by the test file path, ``mtime_ns``, ``size`` and the
 sorted tuple of local ``naroth_cli`` module names.  A cache hit does not read or
 parse the test file.  The cache has no entry cap, so a warm build parses nothing
-for a tree of any size.  On each scan, entries under that tree's resolved
-``tests`` scan root for test files that were deleted or renamed away are
-dropped, so the cache size tracks the live test files in the tree.  The prune
-uses ``(base / "tests").resolve()``, so a nested tree keeps its own live key
-after an outer scan, and a symlinked external ``tests`` directory drops a stale
-key when its file is deleted through the symlink.  On a cold cache miss,
+for a tree of any size.  On each scan, the tree's resolved ``tests`` scan root
+is ``(base / "tests").resolve()``.  The prune rule is direct-child ownership:
+it drops a cache key only when the key's parent directory is that scan root (a
+scan reads only top-level ``test_*.py`` files there), so entries for test files
+that were deleted or renamed away are dropped, while a key that lies inside the
+scan root but belongs to a deeper nested tree with its own root is kept.  Each
+tree base also remembers its last resolved ``tests`` root; on a rebuild that
+resolves a different root, such as a retargeted ``tests`` symlink, keys whose
+parent directory is the old resolved root and that are not live under the new
+root are dropped.  A symlinked external ``tests`` directory therefore drops a
+stale key both when its test file is deleted through the symlink and when the
+link is retargeted to another external directory.  On a cold cache miss,
 default ``build`` reads and parses each ``tests/test_*.py`` file once and runs
 the gap probe's own tree extractor twice on that one tree (strict calls, then
 full call sites with nested scopes, references and embedded Python strings);
@@ -46,6 +52,7 @@ _SCAN_CACHE: dict[
     tuple[str, int, int, tuple[str, ...]],
     tuple[tuple[dict, ...], tuple[dict, ...]],
 ] = {}
+_SCAN_ROOT_BY_TREE: dict[str, str] = {}
 
 
 def _clean_pair(module, function) -> tuple[str, str] | None:
@@ -240,17 +247,34 @@ def _cached_gap_data(naroth_dir, *, parsed_test=None):
             if pair is not None:
                 pairs.add(pair)
         sites.extend(full)
+    scan_root = None
+    tree_root = None
     try:
         scan_root = (base / "tests").resolve()
+        tree_root = str(base.resolve())
     except (OSError, RuntimeError, ValueError):
         scan_root = None
+        tree_root = None
     if scan_root is not None:
+        old_scan_root = None
+        if tree_root is not None:
+            old_raw = _SCAN_ROOT_BY_TREE.get(tree_root)
+            if old_raw:
+                old_scan_root = Path(old_raw)
+            _SCAN_ROOT_BY_TREE[tree_root] = str(scan_root)
         for old_key in list(_SCAN_CACHE):
             try:
-                stale = Path(old_key[0]).is_relative_to(scan_root)
+                key_parent = Path(old_key[0]).parent
+                owned = key_parent == scan_root
+                old_owned = (
+                    old_scan_root is not None
+                    and old_scan_root != scan_root
+                    and key_parent == old_scan_root
+                )
             except (OSError, ValueError):
-                stale = False
-            if stale and old_key[0] not in live_paths:
+                owned = False
+                old_owned = False
+            if (owned or old_owned) and old_key[0] not in live_paths:
                 _SCAN_CACHE.pop(old_key, None)
     return pairs, sites
 

@@ -1599,70 +1599,85 @@ def _gap_with_callers(gap, graph):
 
 
 def _call_count_gate(base, callers, target) -> tuple[bool, str]:
-    """Run caller tests one by one and return (still_open, detail).
+    """Run every caller test, then return (still_open, detail).
 
-    A gap closes when any caller test passes with a counted call to the target.
-    A caller that fails, or that passes without a counted call, is ignored and
-    reported with its reason; it does not keep the gap open by itself and it
-    never closes the gap.  The gap stays open when no caller passes with a
-    counted call.
+    Every caller test runs in its own unittest process; only a hard error can
+    stop the run early.  A gap closes when any caller test passes with a
+    counted call to the target.  A caller that fails, or that passes without a
+    counted call, is ignored and reported with its reason; it does not keep
+    the gap open by itself and it never closes the gap.  The detail names every
+    caller: a counted pass, an ignored caller with its reason, or a caller not
+    reached because a hard error stopped the run.  The gap stays open when no
+    caller passes with a counted call.
     """
     module, function = target
     targets = [caller for caller in callers if isinstance(caller, str) and caller]
     if not targets:
         return True, "no unittest caller was found"
+    counted_passes: list[str] = []
     ignored: list[str] = []
-    for caller in targets:
-        passed, output = gap_discovery._run_unittest_targets(base, [caller])
-        if not passed:
-            clean = gap_discovery._ANSI_RE.sub("", str(output or ""))
-            headers = [
-                line.strip() for line in clean.splitlines()
-                if gap_discovery._HEADER_RE.match(line)
-            ]
-            detail = gap_discovery._clean_text(
-                headers[0] if headers else clean, 160,
+    for index, caller in enumerate(targets):
+        try:
+            passed, output = gap_discovery._run_unittest_targets(base, [caller])
+            if not passed:
+                clean = gap_discovery._ANSI_RE.sub("", str(output or ""))
+                headers = [
+                    line.strip() for line in clean.splitlines()
+                    if gap_discovery._HEADER_RE.match(line)
+                ]
+                detail = gap_discovery._clean_text(
+                    headers[0] if headers else clean, 160,
+                )
+                ignored.append(
+                    f"{caller} ignored: did not pass"
+                    + (": " + detail if detail else "")
+                )
+                continue
+            counted, count_error = gap_discovery._run_unittest_count(
+                base, [caller], module, function,
             )
+            if counted is None:
+                ignored.append(
+                    f"{caller} ignored: the call-count check did not confirm the call"
+                    + (": " + count_error if count_error else "")
+                )
+                continue
+            if counted["error"]:
+                ignored.append(
+                    f"{caller} ignored: the call-count wrapper could not replace "
+                    "the target: " + counted["error"]
+                )
+                continue
+            if not counted["ok"] or counted["ran"] < 1:
+                ignored.append(
+                    f"{caller} ignored: did not pass with the call-count wrapper"
+                )
+                continue
+            count = counted["count"]
+            if count < 1:
+                ignored.append(
+                    f"{caller} ignored: the call-count wrapper saw no call to {function}"
+                )
+                continue
+            counted_passes.append(
+                f"{function} is called by {caller} and the test passes with {count} "
+                f"counted call{'s' if count != 1 else ''}"
+            )
+        except Exception as exc:
+            hard = gap_discovery._clean_text(exc, 120)
             ignored.append(
-                f"{caller} ignored: did not pass"
-                + (": " + detail if detail else "")
+                f"{caller} ignored: hard error: " + (hard or type(exc).__name__)
             )
-            continue
-        counted, count_error = gap_discovery._run_unittest_count(
-            base, [caller], module, function,
-        )
-        if counted is None:
-            ignored.append(
-                f"{caller} ignored: the call-count check did not confirm the call"
-                + (": " + count_error if count_error else "")
-            )
-            continue
-        if counted["error"]:
-            ignored.append(
-                f"{caller} ignored: the call-count wrapper could not replace "
-                "the target: " + counted["error"]
-            )
-            continue
-        if not counted["ok"] or counted["ran"] < 1:
-            ignored.append(
-                f"{caller} ignored: did not pass with the call-count wrapper"
-            )
-            continue
-        count = counted["count"]
-        if count < 1:
-            ignored.append(
-                f"{caller} ignored: the call-count wrapper saw no call to {function}"
-            )
-            continue
-        detail = (
-            f"{function} is called by {caller} and the test passes with {count} "
-            f"counted call{'s' if count != 1 else ''}"
-        )
-        if ignored:
-            detail += "; " + "; ".join(ignored)
+            for rest in targets[index + 1:]:
+                ignored.append(
+                    f"{rest} not reached: hard error stopped the call-count run"
+                )
+            break
+    detail = "; ".join(counted_passes + ignored)
+    if counted_passes:
         return False, detail
     if ignored:
-        return True, "; ".join(ignored)
+        return True, detail
     return True, f"{function} call-count check found no counted call"
 
 
