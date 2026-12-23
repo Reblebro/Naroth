@@ -13,7 +13,7 @@
 │ | level: Smart | │
 │ repo:            │
 │ /tmp/naroth-term │
-│ -r90-24405f95/ru │
+│ -r91-24405f95/ru │
 │ ns/claims-input- │
 │ 20/repo          │
 │ naroth coding    │
@@ -25,13 +25,13 @@
 │ level Smart //   │
 │ repo             │
 │ /tmp/naroth-term │
-│ -r90-24405f95/ru │
+│ -r91-24405f95/ru │
 │ ns/claims-input- │
 │ 20/repo          │
 │ repo name: repo  │
 │ | repo path:     │
 │ /tmp/naroth-term │
-│ -r90-24405f95/ru │
+│ -r91-24405f95/ru │
 │ ns/claims-input- │
 │ 20/repo          │
 │ git: on branch   │
@@ -52,7 +52,7 @@
 │ › LEVEL Smart ·  │
 │ REPO             │
 │ /tmp/naroth-term │
-│ -r90-24405f95/ru │
+│ -r91-24405f95/ru │
 │ ns/claims-input- │
 │ 20/repo · STATE  │
 │ ready            │

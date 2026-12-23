@@ -1,0 +1,112 @@
+{
+  "checked_head": "b1ff9011f317d91e71be107f2953cca82fcbea9d",
+  "command": "cd /tmp/naroth-cli-head-r91-24405f95/naroth-cli && PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit b1ff9011f317d91e71be107f2953cca82fcbea9d",
+  "suite_command": "python3 -B -m unittest -q tests.test_naroth_cli (inside gate, timeout 1800s)",
+  "suite_status": "PASS",
+  "suite_line": "PASS full-cli-tests: 536 tests in 721.058s; limit 1800s",
+  "full_cli_line": "PASS full-cli-tests: 536 tests in 721.058s; limit 1800s",
+  "suite_detail": "536 tests in 721.058s; limit 1800s",
+  "suite_count": 536,
+  "suite_seconds": 721.058,
+  "suite_limit": 1800,
+  "gate_checks": {
+    "full-cli-tests": {
+      "result": "PASS",
+      "detail": "536 tests in 721.058s; limit 1800s"
+    },
+    "self-test": {
+      "result": "PASS",
+      "detail": "NAROTH SELF-TEST PASSED"
+    },
+    "audit-55": {
+      "result": "PASS",
+      "detail": "pass=0 fixed=55 error=0"
+    },
+    "real-probe-36": {
+      "result": "PASS",
+      "detail": "fixed=36 abstain=0 fail=0"
+    },
+    "generalization-probe-30": {
+      "result": "PASS",
+      "detail": "fixed=13 abstain=17 fail=0"
+    },
+    "body-grammar-probe-3": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=0 fail=0"
+    },
+    "conditional-body-probe-3": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=0 fail=0"
+    },
+    "elif-chain-probe-3": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=0 fail=0"
+    },
+    "condition-boundary-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=3 fail=0"
+    },
+    "for-loop-probe-4": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=1 fail=0"
+    },
+    "single-if-guard-probe-4": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=1 fail=0"
+    },
+    "while-loop-probe-4": {
+      "result": "PASS",
+      "detail": "fixed=3 abstain=1 fail=0"
+    },
+    "equality-neighbor-probe-5": {
+      "result": "PASS",
+      "detail": "fixed=5 abstain=0 fail=0"
+    },
+    "real-function-probe-4": {
+      "result": "PASS",
+      "detail": "fixed=4 abstain=0 fail=0"
+    },
+    "real-function-families-probe-11": {
+      "result": "PASS",
+      "detail": "fixed=7 abstain=4 fail=0"
+    },
+    "real-function-families-batch12-probe-8": {
+      "result": "PASS",
+      "detail": "fixed=8 abstain=0 fail=0"
+    },
+    "real-function-families-batch13-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=1 abstain=5 fail=0"
+    },
+    "real-function-families-batch14-probe-5": {
+      "result": "PASS",
+      "detail": "fixed=5 abstain=0 fail=0"
+    },
+    "real-function-families-batch15-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=6 abstain=0 fail=0"
+    },
+    "real-function-families-batch16-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=6 abstain=0 fail=0"
+    },
+    "real-function-families-batch17-probe-6": {
+      "result": "PASS",
+      "detail": "fixed=6 abstain=0 fail=0"
+    },
+    "plain-ansi": {
+      "result": "PASS",
+      "detail": "plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True"
+    },
+    "real-repo-unchanged": {
+      "result": "PASS",
+      "detail": "HEAD b1ff9011f317d91e71be107f2953cca82fcbea9d (target b1ff9011f317d91e71be107f2953cca82fcbea9d), status and diff unchanged"
+    }
+  },
+  "gate_failed_checks": [],
+  "overall": "PASS",
+  "exit_code": 0,
+  "detail": "23/23 checks PASS; full-cli-tests 536 tests in 721.058s (limit 1800s).",
+  "elapsed_seconds": 1992,
+  "log_file": "gate_r91.log"
+}

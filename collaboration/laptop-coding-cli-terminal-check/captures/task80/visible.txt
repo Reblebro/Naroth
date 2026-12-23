@@ -7,32 +7,32 @@
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮
 │ Omnivareth chat | level: Smart | repo:                                       │
-│ /tmp/naroth-term-r90-24405f95/runs/task80/repo                               │
+│ /tmp/naroth-term-r91-24405f95/runs/task80/repo                               │
 │ naroth coding CLI v1.0.0 | local only | stdlib only                          │
 │ NAROTH // OMNIVARETH // level Smart // repo                                  │
-│ /tmp/naroth-term-r90-24405f95/runs/task80/repo                               │
-│ repo name: repo | repo path: /tmp/naroth-term-r90-24405f95/runs/task80/repo  │
+│ /tmp/naroth-term-r91-24405f95/runs/task80/repo                               │
+│ repo name: repo | repo path: /tmp/naroth-term-r91-24405f95/runs/task80/repo  │
 │ git: on branch main | working tree clean                                     │
 │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
 │ leaves.                                                                      │
 │ hint: type a task, or use /repos, /level, /help for commands.                │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-│ › LEVEL Smart · REPO /tmp/naroth-term-r90-24405f95/runs/task80/repo · STATE  │
+│ › LEVEL Smart · REPO /tmp/naroth-term-r91-24405f95/runs/task80/repo · STATE  │
 │ ready                                                                        │
-› repo /tmp/naroth-term-r90-24405f95/runs/task80/repo │ Smart > Fix add() so 2› repo /tmp/naroth-term-r90-24405f95/runs/task80/repo │ Smart > Fix add() so 2
+› repo /tmp/naroth-term-r91-24405f95/runs/task80/repo │ Smart > Fix add() so 2› repo /tmp/naroth-term-r91-24405f95/runs/task80/repo │ Smart > Fix add() so 2
   + 3 = 5.
-· running task at level Smart in /tmp/naroth-term-r90-24405f95/runs/task80/repo· thinking at level Smart· reading repository at level Smartnaroth planner round 1 planned tool=native_planner path=calc.py
+· running task at level Smart in /tmp/naroth-term-r91-24405f95/runs/task80/repo· thinking at level Smart· reading repository at level Smartnaroth planner round 1 planned tool=native_planner path=calc.py
 reason=example-repair
 WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -m unittest -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
 › scan    scanned 5 source files in
-          /tmp/naroth-term-r90-24405f95/runs/task80/repo
+          /tmp/naroth-term-r91-24405f95/runs/task80/repo
 › plan    native-naroth-planner, strategy=example-repair, 1 edit
 › edit    1 file: calc.py (+1/-1)
 › test    baseline failed -> after passed, not verified (direct-unsandboxed)
 › result  PASSED_UNVERIFIED - Tests reported success, but this run is not
           verified.
 
-│ › LEVEL Smart · REPO /tmp/naroth-term-r90-24405f95/runs/task80/repo · STATE  │
+│ › LEVEL Smart · REPO /tmp/naroth-term-r91-24405f95/runs/task80/repo · STATE  │
 │ passed, not verified                                                         │
 
 style: smart focused report
@@ -42,14 +42,14 @@ style: smart focused report
 │ effects: quiet                                                               │
 │ status: passed, not verified                                                 │
 │ goal: Fix add() so 2 + 3 = 5.                                                │
-│ repo: /tmp/naroth-term-r90-24405f95/runs/task80/repo                         │
+│ repo: /tmp/naroth-term-r91-24405f95/runs/task80/repo                         │
 │ run dir:                                                                     │
-│ /tmp/naroth-term-r90-24405f95/runs/task80/repo/.git/naroth-runs/20261223T085 │
-│ 536Z-8dbcb704                                                                │
+│ /tmp/naroth-term-r91-24405f95/runs/task80/repo/.git/naroth-runs/20261223T103 │
+│ 026Z-fc8a90dc                                                                │
 │ work copy:                                                                   │
-│ /tmp/naroth-term-r90-24405f95/runs/task80/repo/.git/naroth-runs/20261223T085 │
-│ 536Z-8dbcb704/repo                                                           │
-│ work branch: naroth/20261223T085536Z-8dbcb704                                │
+│ /tmp/naroth-term-r91-24405f95/runs/task80/repo/.git/naroth-runs/20261223T103 │
+│ 026Z-fc8a90dc/repo                                                           │
+│ work branch: naroth/20261223T103026Z-fc8a90dc                                │
 │ planner: native-naroth-planner (deterministic, no external service)          │
 │ attempts: 1                                                                  │
 │ steps: 1                                                                     │
@@ -57,14 +57,14 @@ style: smart focused report
 │ error: Tests reported success, but this run is not verified.                 │
 │ changed files: calc.py                                                       │
 │ patch:                                                                       │
-│ /tmp/naroth-term-r90-24405f95/runs/task80/repo/.git/naroth-runs/20261223T085 │
-│ 536Z-8dbcb704/changes.patch                                                  │
+│ /tmp/naroth-term-r91-24405f95/runs/task80/repo/.git/naroth-runs/20261223T103 │
+│ 026Z-fc8a90dc/changes.patch                                                  │
 │ outside patch:                                                               │
-│ /tmp/naroth-term-r90-24405f95/runs/task80/repo/.git/naroth-runs/20261223T085 │
-│ 536Z-8dbcb704/outside.patch                                                  │
+│ /tmp/naroth-term-r91-24405f95/runs/task80/repo/.git/naroth-runs/20261223T103 │
+│ 026Z-fc8a90dc/outside.patch                                                  │
 │ report:                                                                      │
-│ /tmp/naroth-term-r90-24405f95/runs/task80/repo/.git/naroth-runs/20261223T085 │
-│ 536Z-8dbcb704/report.json                                                    │
+│ /tmp/naroth-term-r91-24405f95/runs/task80/repo/.git/naroth-runs/20261223T103 │
+│ 026Z-fc8a90dc/report.json                                                    │
 │ result: PASSED_UNVERIFIED                                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
@@ -97,5 +97,5 @@ style: smart focused report
 
 Usage -> files changed 1|lines added 1|lines removed 1|steps 1|commands run 2
 naroth: I edited calc.py in a work copy; your checkout is unchanged. Tests reported success, but this run is not verified. Use /help to see how to apply the change.
-› repo /tmp/naroth-term-r90-24405f95/runs/task80/repo │ Smart > /exit
+› repo /tmp/naroth-term-r91-24405f95/runs/task80/repo │ Smart > /exit
 naroth: goodbye.

@@ -6,20 +6,20 @@
 │ local coding CLI v1.0.0 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Omnivareth chat | level: Smart | repo: /tmp/naroth-term-r90-24405f95/runs/widths-200/repo │
+│ Omnivareth chat | level: Smart | repo: /tmp/naroth-term-r91-24405f95/runs/widths-200/repo │
 │ naroth coding CLI v1.0.0 | local only | stdlib only │
-│ NAROTH // OMNIVARETH // level Smart // repo /tmp/naroth-term-r90-24405f95/runs/widths-200/repo │
-│ repo name: repo | repo path: /tmp/naroth-term-r90-24405f95/runs/widths-200/repo │
+│ NAROTH // OMNIVARETH // level Smart // repo /tmp/naroth-term-r91-24405f95/runs/widths-200/repo │
+│ repo name: repo | repo path: /tmp/naroth-term-r91-24405f95/runs/widths-200/repo │
 │ git: on branch main | working tree clean │
 │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. │
 │ hint: type a task, or use /repos, /level, /help for commands. │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-│ › LEVEL Smart · REPO /tmp/naroth-term-r90-24405f95/runs/widths-200/repo · STATE ready │
-› repo /tmp/naroth-term-r90-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > make it better
+│ › LEVEL Smart · REPO /tmp/naroth-term-r91-24405f95/runs/widths-200/repo · STATE ready │
+› repo /tmp/naroth-term-r91-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > make it better
 ╭─ NAROTH // Smart ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ I'm not sure what you want yet. Tell me what to fix, or type /help and I'll show the commands. │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-› repo /tmp/naroth-term-r90-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > /help
+› repo /tmp/naroth-term-r91-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > /help
 ╭─ COMMANDS ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Commands: │
 │ Hi there! Here is the command menu. Type a task line whenever you are ready. │
@@ -42,5 +42,5 @@
 │   /exit, /quit   leave the chat (Ctrl+D also leaves) │
 │ Tasks run locally in an isolated copy. Full access, root, apply-patch, and allow-tests stay off unless set at startup. │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-› repo /tmp/naroth-term-r90-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > /exit
+› repo /tmp/naroth-term-r91-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > /exit
 naroth: goodbye.

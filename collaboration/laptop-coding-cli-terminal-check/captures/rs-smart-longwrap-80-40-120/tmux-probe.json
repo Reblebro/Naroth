@@ -50,7 +50,7 @@
         {
           "line": 43,
           "width": 40,
-          "text": "│ /tmp/naroth-term-r90-24405f95/runs/rs-"
+          "text": "│ /tmp/naroth-term-r91-24405f95/runs/rs-"
         },
         {
           "line": 44,
@@ -88,7 +88,7 @@
         {
           "line": 24,
           "width": 116,
-          "text": "› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and"
+          "text": "› repo /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and"
         },
         {
           "line": 25,
@@ -101,7 +101,7 @@
         {
           "line": 24,
           "width": 116,
-          "text": "› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and"
+          "text": "› repo /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and"
         }
       ],
       "old_prompt_row_fully_gone": true,
@@ -134,7 +134,7 @@
         {
           "line": 22,
           "width": 80,
-          "text": "│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo · STATE  │"
+          "text": "│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo · STATE  │"
         },
         {
           "line": 23,
@@ -144,7 +144,7 @@
         {
           "line": 24,
           "width": 116,
-          "text": "› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and"
+          "text": "› repo /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and"
         },
         {
           "line": 25,
@@ -166,19 +166,19 @@
       "╰──────────────────────────────────────────────────────────────────────────────╯",
       "╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮",
       "│ Omnivareth chat | level: Smart | repo:                                       │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
       "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
       "│ NAROTH // OMNIVARETH // level Smart // repo                                  │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
       "│ repo name: repo | repo path:                                                 │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
       "│ git: on branch main | working tree clean                                     │",
       "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
       "│ leaves.                                                                      │",
       "│ hint: type a task, or use /repos, /level, /help for commands.                │",
       "╰──────────────────────────────────────────────────────────────────────────────╯",
       "│ › LEVEL Smart · REPO                                                         │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo · STATE  │",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo · STATE  │",
       "│ ready                                                                        │",
       "› repo …/repo │ OMNIVARETH [Smart] > make it better and keep code simple"
     ],
@@ -201,17 +201,17 @@
       "───────────────────────────────────────╮",
       "│ Omnivareth chat | level: Smart | repo:",
       "                                       │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-",
       "smart-longwrap-80-40-120/repo          │",
       "│ naroth coding CLI v1.0.0 | local only",
       "| stdlib only                          │",
       "│ NAROTH // OMNIVARETH // level Smart //",
       " repo                                  │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-",
       "smart-longwrap-80-40-120/repo          │",
       "│ repo name: repo | repo path:",
       "                                       │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-",
       "smart-longwrap-80-40-120/repo          │",
       "│ git: on branch main | working tree cle",
       "an                                     │",
@@ -225,7 +225,7 @@
       "───────────────────────────────────────╯",
       "│ › LEVEL Smart · REPO",
       "                                       │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-",
       "smart-longwrap-80-40-120/repo · STATE  │",
       "│ ready",
       "                                       │",
@@ -242,21 +242,21 @@
       "╰──────────────────────────────────────────────────────────────────────────────╯",
       "╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮",
       "│ Omnivareth chat | level: Smart | repo:                                       │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
       "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
       "│ NAROTH // OMNIVARETH // level Smart // repo                                  │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
       "│ repo name: repo | repo path:                                                 │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo          │",
       "│ git: on branch main | working tree clean                                     │",
       "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
       "│ leaves.                                                                      │",
       "│ hint: type a task, or use /repos, /level, /help for commands.                │",
       "╰──────────────────────────────────────────────────────────────────────────────╯",
       "│ › LEVEL Smart · REPO                                                         │",
-      "│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo · STATE  │",
+      "│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo · STATE  │",
       "│ ready                                                                        │",
-      "› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and",
+      "› repo /tmp/naroth-term-r91-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and",
       "  keep code simple"
     ]
   }

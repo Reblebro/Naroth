@@ -7,19 +7,19 @@
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮
 │ Omnivareth chat | level: Smart | repo:                                       │
-│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-task-resize/repo                 │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize/repo                 │
 │ naroth coding CLI v1.0.0 | local only | stdlib only                          │
 │ NAROTH // OMNIVARETH // level Smart // repo                                  │
-│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-task-resize/repo                 │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize/repo                 │
 │ repo name: repo | repo path:                                                 │
-│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-task-resize/repo                 │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize/repo                 │
 │ git: on branch main | working tree clean                                     │
 │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
 │ leaves.                                                                      │
 │ hint: type a task, or use /repos, /level, /help for commands.                │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 │ › LEVEL Smart · REPO                                                         │
-│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-task-resize/repo · STATE ready   │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize/repo · STATE ready   │
 › repo …/repo │ OMNIVARETH [Smart] > Fix add() so 2 + 3 = 5.
 naroth: running task at level Smart in …/runs/rs-smart-task-resize/repo
 naroth: thinking at level Smart
@@ -46,7 +46,7 @@ naroth: running tests at level Smart
           is not verified.
 
 │ › LEVEL Smart · REPO                 │
-│ /tmp/naroth-term-r90-24405f95/runs/r │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
 │ s-smart-task-resize/repo · STATE     │
 │ passed, not verified                 │
 
@@ -58,18 +58,18 @@ style: smart focused report
 │ status: passed, not verified         │
 │ goal: Fix add() so 2 + 3 = 5.        │
 │ repo:                                │
-│ /tmp/naroth-term-r90-24405f95/runs/r │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
 │ s-smart-task-resize/repo             │
 │ run dir:                             │
-│ /tmp/naroth-term-r90-24405f95/runs/r │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
 │ s-smart-task-resize/repo/.git/naroth │
-│ -runs/20261223T085744Z-f28a1d90      │
+│ -runs/20261223T103239Z-bc80dad7      │
 │ work copy:                           │
-│ /tmp/naroth-term-r90-24405f95/runs/r │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
 │ s-smart-task-resize/repo/.git/naroth │
-│ -runs/20261223T085744Z-f28a1d90/repo │
+│ -runs/20261223T103239Z-bc80dad7/repo │
 │ work branch:                         │
-│ naroth/20261223T085744Z-f28a1d90     │
+│ naroth/20261223T103239Z-bc80dad7     │
 │ planner: native-naroth-planner       │
 │ (deterministic, no external service) │
 │ attempts: 1                          │
@@ -79,19 +79,19 @@ style: smart focused report
 │ this run is not verified.            │
 │ changed files: calc.py               │
 │ patch:                               │
-│ /tmp/naroth-term-r90-24405f95/runs/r │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
 │ s-smart-task-resize/repo/.git/naroth │
-│ -runs/20261223T085744Z-f28a1d90/chan │
+│ -runs/20261223T103239Z-bc80dad7/chan │
 │ ges.patch                            │
 │ outside patch:                       │
-│ /tmp/naroth-term-r90-24405f95/runs/r │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
 │ s-smart-task-resize/repo/.git/naroth │
-│ -runs/20261223T085744Z-f28a1d90/outs │
+│ -runs/20261223T103239Z-bc80dad7/outs │
 │ ide.patch                            │
 │ report:                              │
-│ /tmp/naroth-term-r90-24405f95/runs/r │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
 │ s-smart-task-resize/repo/.git/naroth │
-│ -runs/20261223T085744Z-f28a1d90/repo │
+│ -runs/20261223T103239Z-bc80dad7/repo │
 │ rt.json                              │
 │ result: PASSED_UNVERIFIED            │
 ╰──────────────────────────────────────╯

@@ -1,14 +1,14 @@
 {
   "kind": "pipe",
   "name": "pipe-oneshot-80",
-  "target_commit": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
+  "target_commit": "b1ff9011f317d91e71be107f2953cca82fcbea9d",
   "level": "Smart",
   "cols": null,
   "rows": null,
-  "repo": "/tmp/naroth-term-r90-24405f95/runs/pipe-oneshot-80/repo",
-  "home": "/tmp/naroth-term-r90-24405f95/runs/pipe-oneshot-80/home",
+  "repo": "/tmp/naroth-term-r91-24405f95/runs/pipe-oneshot-80/repo",
+  "home": "/tmp/naroth-term-r91-24405f95/runs/pipe-oneshot-80/home",
   "command": [
-    "/tmp/naroth-term-r90-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r91-24405f95/target/bin/naroth",
     "--level",
     "Smart",
     "--allow-tests",
@@ -29,5 +29,5 @@
   "stderr_bytes": 317,
   "stdout_esc": 0,
   "stderr_esc": 0,
-  "elapsed_seconds": 1.53
+  "elapsed_seconds": 1.66
 }

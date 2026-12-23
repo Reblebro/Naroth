@@ -7,30 +7,30 @@
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮
 │ Omnivareth chat | level: Smart | repo:                                       │
-│ /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo                     │
+│ /tmp/naroth-term-r91-24405f95/runs/resize-80-40-120/repo                     │
 │ naroth coding CLI v1.0.0 | local only | stdlib only                          │
 │ NAROTH // OMNIVARETH // level Smart // repo                                  │
-│ /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo                     │
+│ /tmp/naroth-term-r91-24405f95/runs/resize-80-40-120/repo                     │
 │ repo name: repo | repo path:                                                 │
-│ /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo                     │
+│ /tmp/naroth-term-r91-24405f95/runs/resize-80-40-120/repo                     │
 │ git: on branch main | working tree clean                                     │
 │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
 │ leaves.                                                                      │
 │ hint: type a task, or use /repos, /level, /help for commands.                │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 │ › LEVEL Smart · REPO                                                         │
-│ /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo · STATE ready       │
+│ /tmp/naroth-term-r91-24405f95/runs/resize-80-40-120/repo · STATE ready       │
 › repo …/repo │ OMNIVARETH [Smart] > › repo …/repo │ Smart > make it better
 ╭─ NAROTH // Smart ────────────────────╮
 │ I'm not sure what you want yet. Tell │
 │ me what to fix, or type /help and    │
 │ I'll show the commands.              │
 ╰──────────────────────────────────────╯
-› repo …/repo │ Smart > › repo /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] > /status
+› repo …/repo │ Smart > › repo /tmp/naroth-term-r91-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] > /status
 ╭─ SESSION STATUS ─────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Here is your current session.                                                                                        │
 │   level: Smart                                                                                                       │
-│   repo: /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo                                                     │
+│   repo: /tmp/naroth-term-r91-24405f95/runs/resize-80-40-120/repo                                                     │
 │   chosen: scan                                                                                                       │
 │   state: ready                                                                                                       │
 │   approval: off (edit approval gate; change it with /approve on or /approve off)                                     │
@@ -40,5 +40,5 @@
 │   undo: 0  redo: 0                                                                                                   │
 │   diff: 0 file(s)                                                                                                    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-› repo /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] > /exit
+› repo /tmp/naroth-term-r91-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] > /exit
 naroth: goodbye.

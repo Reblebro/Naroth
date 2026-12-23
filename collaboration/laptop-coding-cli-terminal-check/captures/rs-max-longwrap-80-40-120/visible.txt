@@ -18,35 +18,35 @@
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
 │ Omnivareth chat | level: MAX | repo:                                         │
-│ /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo            │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo            │
 │ naroth coding CLI v1.0.0 | local only | stdlib only                          │
 │ NAROTH // OMNIVARETH // level MAX // repo                                    │
-│ /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo            │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo            │
 │ repo name: repo | repo path:                                                 │
-│ /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo            │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo            │
 │ git: branch main | tree clean | MAX IS READY                                 │
 │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
 │ leaves.                                                                      │
 │ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 │ ▣ LEVEL MAX █ REPO                                                           │
-│ /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo █ STATE    │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo █ STATE    │
 │ ready                                                                        │
 █ repo …/repo │ OMNIVARETH [MAX] > make it better and keep code simple█ repo …/repo │ MAX > make it better
-  and keep code simple█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
-  code simple█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
-  code simpl█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
-  code simp█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
-  code sim█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
-  code si█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
-  code s█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
-  code█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
-  cod█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
-  co█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep c█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and kee█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and ke█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and k█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better an█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better a█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it bette█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it bett█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it bet█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it be█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it b█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make i█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > mak█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > ma█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > m█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > /status
+  and keep code simple█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
+  code simple█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
+  code simpl█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
+  code simp█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
+  code sim█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
+  code si█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
+  code s█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
+  code█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
+  cod█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep
+  co█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep c█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and kee█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and ke█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and k█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better an█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better a█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it bette█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it bett█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it bet█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it be█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it b█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make i█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > mak█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > ma█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > m█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > /status
 ╭─ MAX STATUS ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ MAX STATUS REPORT. FULL SEND.                                                                                        │
 │   level: MAX                                                                                                         │
-│   repo: /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo                                            │
+│   repo: /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo                                            │
 │   chosen: scan                                                                                                       │
 │   state: ready                                                                                                       │
 │   MAX APPROVAL: OFF (MAX EDIT GATE; USE /APPROVE ON OR /APPROVE OFF)                                                 │
@@ -56,5 +56,5 @@
 │   undo: 0  redo: 0                                                                                                   │
 │   diff: 0 file(s)                                                                                                    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > /exit
+█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > /exit
 naroth: goodbye.
