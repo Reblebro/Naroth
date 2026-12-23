@@ -17,6 +17,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 
 from . import session_resume
@@ -28,6 +29,7 @@ MAX_ABSTENTION_LINES = 200
 MAX_ABSTAIN_FILES = 8
 MAX_SIGNATURE_CHARS = 240
 PROBE_TIMEOUT = 60
+TRACE_TIMEOUT = 30
 SMALL_OWN_TEST_LINES = 500
 _ANSI_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
 _HEADER_RE = re.compile(r"^\s*(FAIL|ERROR):\s+(.+?)\s*$")
@@ -245,6 +247,101 @@ def _run_unittest_targets(base, targets: list[str]) -> tuple[bool, str]:
     output = (proc.stdout or "") + (proc.stderr or "")
     passed, _ran = _real_unittest_passed(output, proc.returncode)
     return passed, output
+
+
+_TRACE_RUNNER = """
+import io
+import json
+import os
+import sys
+import unittest
+
+out_path = sys.argv[1]
+targets = sys.argv[2:]
+root = os.path.realpath(os.getcwd())
+executed = {}
+names = {}
+
+
+def _real_name(filename):
+    name = names.get(filename)
+    if name is None:
+        name = os.path.realpath(filename)
+        names[filename] = name
+    return name
+
+
+def _local(frame, event, arg):
+    if event == "line":
+        executed.setdefault(_real_name(frame.f_code.co_filename), set()).add(frame.f_lineno)
+    return _local
+
+
+def _global(frame, event, arg):
+    if event == "call":
+        name = _real_name(frame.f_code.co_filename)
+        if name == root or name.startswith(root + os.sep):
+            return _local
+    return None
+
+
+ok = False
+ran = 0
+try:
+    suite = unittest.defaultTestLoader.loadTestsFromNames(targets)
+    sys.settrace(_global)
+    try:
+        runner = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0)
+        result = runner.run(suite)
+    finally:
+        sys.settrace(None)
+    ok = bool(result.wasSuccessful())
+    ran = int(result.testsRun)
+except BaseException:
+    sys.settrace(None)
+    ok = False
+with open(out_path, "w", encoding="utf-8") as handle:
+    json.dump({
+        "ok": ok,
+        "ran": ran,
+        "lines": {key: sorted(value) for key, value in executed.items()},
+    }, handle)
+"""
+
+
+def _run_unittest_trace(base, targets: list[str]) -> tuple[dict | None, str]:
+    """Run passing targets under sys.settrace and return executed lines."""
+    if not targets:
+        return None, "no runnable unittest target"
+    cwd, env = _test_run_target(base, targets[0])
+    try:
+        with tempfile.TemporaryDirectory(prefix="naroth-trace-") as tmp:
+            out_path = Path(tmp) / "trace.json"
+            argv = [sys.executable, "-B", "-c", _TRACE_RUNNER, str(out_path), *targets]
+            proc = subprocess.run(
+                argv, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                timeout=TRACE_TIMEOUT, check=False,
+            )
+            if proc.returncode != 0:
+                return None, "trace subprocess exited with " + str(proc.returncode)
+            data = json.loads(out_path.read_text(encoding="utf-8"))
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError) as exc:
+        return None, "could not trace test: " + _clean_text(exc, 120)
+    if type(data) is not dict or data.get("ok") is not True or int(data.get("ran") or 0) < 1:
+        return None, "runtime trace did not see the test pass"
+    lines = data.get("lines")
+    if not isinstance(lines, dict):
+        return None, "runtime trace returned no line data"
+    executed: dict[str, set[int]] = {}
+    for name, rows in lines.items():
+        if not isinstance(name, str) or not isinstance(rows, list):
+            continue
+        executed[name] = {
+            row for row in rows
+            if isinstance(row, int) and not isinstance(row, bool) and row > 0
+        }
+    return executed, ""
 
 
 def _probe_failing_test(base, test_id: str) -> tuple[bool, str]:
@@ -599,10 +696,80 @@ def _module_stem(module_path: str | None, local_modules: set[str] | None) -> str
     return module_path if "." not in module_path else ""
 
 
+_LITERAL_MISSING = object()
+
+
+def _literal_value(node):
+    """Return a literal value for comparisons, or _LITERAL_MISSING."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        inner = _literal_value(node.operand)
+        if isinstance(inner, (int, float, complex)) and not isinstance(inner, bool):
+            return -inner if isinstance(node.op, ast.USub) else +inner
+        return _LITERAL_MISSING
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        items = [_literal_value(item) for item in node.elts]
+        if any(item is _LITERAL_MISSING for item in items):
+            return _LITERAL_MISSING
+        try:
+            if isinstance(node, ast.Tuple):
+                return tuple(items)
+            if isinstance(node, ast.List):
+                return list(items)
+            return set(items)
+        except TypeError:
+            return _LITERAL_MISSING
+    return _LITERAL_MISSING
+
+
+def _compare_literals(left, op, right) -> bool | None:
+    """Return the truth value of one literal comparison, or None."""
+    try:
+        if isinstance(op, ast.Eq):
+            return left == right
+        if isinstance(op, ast.NotEq):
+            return left != right
+        if isinstance(op, ast.Lt):
+            return left < right
+        if isinstance(op, ast.LtE):
+            return left <= right
+        if isinstance(op, ast.Gt):
+            return left > right
+        if isinstance(op, ast.GtE):
+            return left >= right
+        if isinstance(op, ast.Is):
+            return left is right
+        if isinstance(op, ast.IsNot):
+            return left is not right
+        if isinstance(op, ast.In):
+            return left in right
+        if isinstance(op, ast.NotIn):
+            return left not in right
+    except TypeError:
+        return None
+    return None
+
+
 def _constant_bool(node) -> bool | None:
     """Return a literal condition value, or None when it is not static."""
     if isinstance(node, ast.Constant):
         return bool(node.value)
+    if isinstance(node, ast.Compare):
+        left = _literal_value(node.left)
+        if left is _LITERAL_MISSING:
+            return None
+        for op, comparator in zip(node.ops, node.comparators):
+            right = _literal_value(comparator)
+            if right is _LITERAL_MISSING:
+                return None
+            ok = _compare_literals(left, op, right)
+            if ok is None:
+                return None
+            if not ok:
+                return False
+            left = right
+        return True
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
         inner = _constant_bool(node.operand)
         return None if inner is None else not inner
@@ -629,12 +796,22 @@ def _empty_iterable(node) -> bool:
         and not node.value
 
 
+def _iter_block(statements):
+    """Yield runtime nodes for one block; later statements after an exit skip."""
+    for stmt in statements:
+        yield from _iter_runtime_nodes(stmt)
+        if isinstance(stmt, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+            break
+
+
 def _iter_runtime_nodes(node):
     """Yield nodes that can run in a test body.
 
-    Literal-dead branches are skipped.  Nested ``def`` and ``lambda`` bodies
-    are not entered: defining them does not run their bodies, so their calls
-    must not close a gap.  All branches of an unknown condition can run.
+    Literal-dead branches are skipped.  Statements after a direct return,
+    raise, break, or continue in the same block cannot run.  Nested ``def``
+    and ``lambda`` bodies are not entered: defining them does not run their
+    bodies, so their calls must not close a gap.  All branches of an unknown
+    condition can run.  The probe confirms each remaining site with a trace.
     """
     if node is None:
         return
@@ -658,11 +835,9 @@ def _iter_runtime_nodes(node):
         yield from _iter_runtime_nodes(node.test)
         condition = _constant_bool(node.test)
         if condition is not False:
-            for item in node.body:
-                yield from _iter_runtime_nodes(item)
+            yield from _iter_block(node.body)
         if condition is not True:
-            for item in node.orelse:
-                yield from _iter_runtime_nodes(item)
+            yield from _iter_block(node.orelse)
         return
     if isinstance(node, ast.IfExp):
         yield node
@@ -677,41 +852,32 @@ def _iter_runtime_nodes(node):
         yield node
         yield from _iter_runtime_nodes(node.test)
         if _constant_bool(node.test) is not False:
-            for item in node.body:
-                yield from _iter_runtime_nodes(item)
-        for item in node.orelse:
-            yield from _iter_runtime_nodes(item)
+            yield from _iter_block(node.body)
+        yield from _iter_block(node.orelse)
         return
     if isinstance(node, (ast.For, ast.AsyncFor)):
         yield node
         yield from _iter_runtime_nodes(node.iter)
         yield from _iter_runtime_nodes(node.target)
         if not _empty_iterable(node.iter):
-            for item in node.body:
-                yield from _iter_runtime_nodes(item)
-        for item in node.orelse:
-            yield from _iter_runtime_nodes(item)
+            yield from _iter_block(node.body)
+        yield from _iter_block(node.orelse)
         return
     if isinstance(node, ast.Try) or isinstance(node, getattr(ast, "TryStar", ())):
         yield node
-        for item in node.body:
-            yield from _iter_runtime_nodes(item)
+        yield from _iter_block(node.body)
         for handler in node.handlers:
             yield from _iter_runtime_nodes(handler.type)
-            for item in handler.body:
-                yield from _iter_runtime_nodes(item)
-        for item in node.orelse:
-            yield from _iter_runtime_nodes(item)
-        for item in node.finalbody:
-            yield from _iter_runtime_nodes(item)
+            yield from _iter_block(handler.body)
+        yield from _iter_block(node.orelse)
+        yield from _iter_block(node.finalbody)
         return
     if isinstance(node, (ast.With, ast.AsyncWith)):
         yield node
         for item in node.items:
             yield from _iter_runtime_nodes(item.context_expr)
             yield from _iter_runtime_nodes(item.optional_vars)
-        for item in node.body:
-            yield from _iter_runtime_nodes(item)
+        yield from _iter_block(node.body)
         return
     if isinstance(node, ast.ClassDef):
         yield node
@@ -721,8 +887,7 @@ def _iter_runtime_nodes(node):
             yield from _iter_runtime_nodes(base)
         for keyword in node.keywords:
             yield from _iter_runtime_nodes(keyword.value)
-        for item in node.body:
-            yield from _iter_runtime_nodes(item)
+        yield from _iter_block(node.body)
         return
     yield node
     for child in ast.iter_child_nodes(node):
@@ -739,6 +904,22 @@ def _dotted_name(node) -> tuple[str, ...] | None:
     parts.append(node.id)
     parts.reverse()
     return tuple(parts)
+
+
+def _top_level_writes(node):
+    """Yield names bound at module or class level by a statement."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        yield node.name
+        return
+    if isinstance(node, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+        return
+    if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+        yield node.id
+        return
+    if isinstance(node, ast.ExceptHandler) and node.name:
+        yield node.name
+    for child in ast.iter_child_nodes(node):
+        yield from _top_level_writes(child)
 
 
 def _record_import(node, module_imports, function_imports, local_modules):
@@ -795,53 +976,120 @@ def _resolve_call(call, module_imports, function_imports, shadowed, self_modules
     return func.attr, module_path
 
 
+def _function_shadowed(func_node) -> set[str]:
+    """Return names bound in a function scope, excluding imports."""
+    names: set[str] = set()
+    arguments = list(func_node.args.posonlyargs) + list(func_node.args.args) \
+        + list(func_node.args.kwonlyargs)
+    if func_node.args.vararg:
+        arguments.append(func_node.args.vararg)
+    if func_node.args.kwarg:
+        arguments.append(func_node.args.kwarg)
+    for arg in arguments:
+        if arg.arg not in ("self", "cls"):
+            names.add(arg.arg)
+
+    def walk(node):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+            return
+        if isinstance(node, (ast.Lambda, ast.ListComp, ast.SetComp,
+                             ast.DictComp, ast.GeneratorExp)):
+            return
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            names.add(node.id)
+            return
+        if isinstance(node, ast.ExceptHandler) and node.name:
+            names.add(node.name)
+        for child in ast.iter_child_nodes(node):
+            walk(child)
+
+    for stmt in func_node.body:
+        walk(stmt)
+    return names
+
+
 def _self_module_attrs(class_node, module_imports, local_modules):
     """Map ``self.<name>`` attributes assigned to imported modules."""
     values: dict[str, set[str | None]] = {}
     methods: set[str] = set()
 
-    def record(attr, value, mods):
-        path = None
+    def resolve(value, mods, shadowed):
         chain = _dotted_name(value)
-        if chain and chain[0] in mods:
-            path = mods[chain[0]]
-            if len(chain) > 1:
-                path = path + "." + ".".join(chain[1:])
-        values.setdefault(attr, set()).add(path)
+        if not chain or chain[0] in shadowed:
+            return None
+        base = mods.get(chain[0])
+        if not base:
+            return None
+        return base if len(chain) == 1 else base + "." + ".".join(chain[1:])
+
+    def bind(target, path, mods, shadowed):
+        values.setdefault(target, set()).add(path)
+        if path:
+            mods[target] = path
+            shadowed.discard(target)
+        else:
+            mods.pop(target, None)
+            shadowed.add(target)
 
     class_mods = dict(module_imports)
     class_funcs: dict = {}
+    class_shadowed: set[str] = set()
     for stmt in class_node.body:
         if isinstance(stmt, (ast.Import, ast.ImportFrom)):
             _record_import(stmt, class_mods, class_funcs, local_modules)
+            for alias in stmt.names:
+                if alias.name != "*":
+                    bound = alias.asname or (alias.name.split(".", 1)[0]
+                                             if isinstance(stmt, ast.Import) else alias.name)
+                    class_shadowed.discard(bound)
+            continue
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
             methods.add(stmt.name)
-            local_mods = dict(class_mods)
+            class_mods.pop(stmt.name, None)
+            class_shadowed.add(stmt.name)
+            local_mods = dict(module_imports)
             local_funcs: dict = {}
-            for item in stmt.body:
-                for node in _iter_runtime_nodes(item):
-                    if isinstance(node, (ast.Import, ast.ImportFrom)):
-                        _record_import(node, local_mods, local_funcs, local_modules)
-                    elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-                        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                        for target in targets:
-                            if (isinstance(target, ast.Attribute)
-                                    and isinstance(target.value, ast.Name)
-                                    and target.value.id == "self" and node.value is not None):
-                                record(target.attr, node.value, local_mods)
+            local_shadowed = _function_shadowed(stmt)
+            nodes = list(_iter_block(stmt.body))
+            for node in nodes:
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    _record_import(node, local_mods, local_funcs, local_modules)
+            for node in nodes:
+                if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    for target in targets:
+                        if (isinstance(target, ast.Attribute)
+                                and isinstance(target.value, ast.Name)
+                                and target.value.id == "self"
+                                and "self" not in local_shadowed
+                                and node.value is not None):
+                            values.setdefault(target.attr, set()).add(
+                                resolve(node.value, local_mods, local_shadowed))
             continue
         if isinstance(stmt, ast.Assign):
+            path = resolve(stmt.value, class_mods, class_shadowed)
             for target in stmt.targets:
                 if isinstance(target, ast.Name):
-                    record(target.id, stmt.value, class_mods)
-        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) \
+                    bind(target.id, path, class_mods, class_shadowed)
+            continue
+        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) \
                 and stmt.value is not None:
-            record(stmt.target.id, stmt.value, class_mods)
+            bind(stmt.target.id, resolve(stmt.value, class_mods, class_shadowed),
+                 class_mods, class_shadowed)
+            continue
+        if isinstance(stmt, ast.ClassDef):
+            class_mods.pop(stmt.name, None)
+            class_shadowed.add(stmt.name)
+            continue
+        for name in _top_level_writes(stmt):
+            class_mods.pop(name, None)
+            class_shadowed.add(name)
     attrs: dict[str, str | None] = {}
     for attr, found in values.items():
         attrs[attr] = next(iter(found)) if len(found) == 1 else None
     for method in methods:
-        attrs.setdefault(method, None)
+        attrs[method] = None
     return attrs
 
 
@@ -886,6 +1134,29 @@ def _calls_in_tree(tree, text: str, label: str, module_name: str,
     for stmt in tree.body:
         if isinstance(stmt, (ast.Import, ast.ImportFrom)):
             _record_import(stmt, module_imports, function_imports, local_modules)
+            continue
+        value = None
+        targets: list[ast.Name] = []
+        if isinstance(stmt, ast.Assign):
+            value = stmt.value
+            targets = [target for target in stmt.targets if isinstance(target, ast.Name)]
+        elif (isinstance(stmt, ast.AnnAssign) and stmt.value is not None
+                and isinstance(stmt.target, ast.Name)):
+            value = stmt.value
+            targets = [stmt.target]
+        kept = None
+        if value is not None:
+            chain = _dotted_name(value)
+            if chain and chain[0] in module_imports:
+                kept = module_imports[chain[0]]
+                if len(chain) > 1:
+                    kept = kept + "." + ".".join(chain[1:])
+        for name in _top_level_writes(stmt):
+            module_imports.pop(name, None)
+            function_imports.pop(name, None)
+        if kept and targets:
+            for target in targets:
+                module_imports[target.id] = kept
 
     def scan_test(node, classes, self_modules):
         qual = ".".join(classes + [node.name])
@@ -902,7 +1173,7 @@ def _calls_in_tree(tree, text: str, label: str, module_name: str,
         for arg in arguments:
             if arg.arg not in ("self", "cls"):
                 shadowed.add(arg.arg)
-        nodes = [sub for stmt in node.body for sub in _iter_runtime_nodes(stmt)]
+        nodes = list(_iter_block(node.body))
         for sub in nodes:
             if isinstance(sub, (ast.Import, ast.ImportFrom)):
                 _record_import(sub, mods, funcs, local_modules)
@@ -1060,18 +1331,37 @@ def _probe_untested_function(base, module_name: str, function_name: str) -> tupl
     passed, output = _run_unittest_targets(naroth_dir, targets)
     first = sites[0]
     call_site = f"{first['file']}:{first['line']}"
-    if passed:
-        more = "" if len(sites) == 1 else f" (+{len(sites) - 1} more call sites)"
-        return False, (
+    if not passed:
+        clean_output = _ANSI_RE.sub("", str(output or ""))
+        headers = [line.strip() for line in clean_output.splitlines() if _HEADER_RE.match(line)]
+        detail = _clean_text(headers[0] if headers else clean_output, 160)
+        return True, (
             f"{function_name} is called at {call_site} in {first['test_id']} "
-            f"and the test passes{more}"
+            "but the test did not pass" + (": " + detail if detail else "")
         )
-    clean_output = _ANSI_RE.sub("", str(output or ""))
-    headers = [line.strip() for line in clean_output.splitlines() if _HEADER_RE.match(line)]
-    detail = _clean_text(headers[0] if headers else clean_output, 160)
-    return True, (
+    executed, trace_error = _run_unittest_trace(naroth_dir, targets)
+    if executed is None:
+        return True, (
+            f"{function_name} is called at {call_site} in {first['test_id']} "
+            "and the test passes but the runtime trace did not confirm the call"
+            + (": " + trace_error if trace_error else "")
+        )
+    confirmed = []
+    for site in sites:
+        path = str((naroth_dir / site["file"]).resolve())
+        if int(site["line"]) in executed.get(path, set()):
+            confirmed.append(site)
+    if not confirmed:
+        return True, (
+            f"{function_name} is called at {call_site} in {first['test_id']} "
+            "but the runtime trace did not execute that call line"
+        )
+    first = confirmed[0]
+    call_site = f"{first['file']}:{first['line']}"
+    more = "" if len(confirmed) == 1 else f" (+{len(confirmed) - 1} more call sites)"
+    return False, (
         f"{function_name} is called at {call_site} in {first['test_id']} "
-        "but the test did not pass" + (": " + detail if detail else "")
+        f"and the test passes{more}"
     )
 
 

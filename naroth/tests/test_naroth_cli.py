@@ -35,11 +35,12 @@ from tests.cli_terminal_fit_round82_tests import R82Mixin
 from tests.cli_gap_discovery_round87_tests import R87Mixin
 from tests.cli_gap_discovery_round88_tests import R88Mixin
 from tests.cli_gap_discovery_round89_tests import R89Mixin
+from tests.cli_gap_discovery_round90_tests import R90Mixin
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 516
+EXPECTED_CLI_TEST_COUNT = 524
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -88,7 +89,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, R88Mixin, R89Mixin, CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, R88Mixin, R89Mixin, R90Mixin, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -123,7 +124,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(Path(artifacts["changes_patch"]).read_text(encoding="utf-8"), report["diff"])
         self.assertEqual(Path(artifacts["after_patch"]).read_text(encoding="utf-8"), report["diff"])
         self.assertEqual(json.loads(Path(artifacts["report"]).read_text(encoding="utf-8")), report)
-        # Recorded patch is real: Git accepts it against the target.
+        # Recorded patch is real: Git accepts it for the target.
         repo_mod.git(repo, "apply", "--check", str(artifacts["changes_patch"]))
 
         work = Path(report["work_copy"])
@@ -354,7 +355,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual((work / "notes.txt").read_text(encoding="utf-8"), "new\n")
         self.assertEqual((work / "scratch.txt").read_text(encoding="utf-8"), "scratch\n")
         self.assertIn("return a + b", (work / "calc.py").read_text(encoding="utf-8"))
-        # Owner checkout keeps dirty files and original calc.py; no new commit.
+        # Owner checkout keeps dirty files and calc.py; no commit.
         self.assertEqual((repo / "notes.txt").read_text(encoding="utf-8"), "new\n")
         self.assertEqual((repo / "scratch.txt").read_text(encoding="utf-8"), "scratch\n")
         self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
@@ -18845,7 +18846,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         out = proc.stdout
         self.assertNotIn("Traceback", proc.stderr)
         self.assertNotIn("planner_failed", out)
-        # Flatten borders/wrapping for terminal-width independence.
+        # Flatten borders/wrapping for width independence.
         flat = self._flat_panel_text(out)
         self.assertGreaterEqual(flat.count(runner.IN_BAND_NO_SKILL_LINE), 3)
         self.assertEqual(out.count("naroth: " + runner.IN_BAND_NO_SKILL_LINE), 3)
@@ -20731,7 +20732,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertFalse(run["passed"])
         self.assertEqual(run["status"], "passed_unverified")
         self.assertEqual(run["evidence"], "passed_unverified")
-        # The repaired downgrade is written back and stays the same.
+        # The repaired downgrade is rewritten unchanged.
         first_disk = memory_file.read_bytes()
         repaired = json.loads(first_disk.decode("utf-8"))
         self.assertEqual(repaired["skills"]["verify-ci"]["successes"], 0)
@@ -20749,7 +20750,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("known skills:  none", proc.stdout)
 
-        # A forged skill alone (no run) also downgrades.
+        # A forged skill alone (no run) downgrades.
         skill_home = self.root / "forged-skill-home"
         skill_home.mkdir()
         skill_file = selfdev.memory_path(skill_home)
@@ -20826,7 +20827,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             path.write_text(json.dumps(data) + "\n", encoding="utf-8")
             return path
 
-        # Right-commit receipt is ci_unverified and backs nothing.
+        # Right-commit receipt is ci_unverified.
         forge(self.home, right)
         state = selfdev.load_memory(self.home)
         self.assertEqual(state["skills"]["verify-ci"]["successes"], 0)
@@ -20835,7 +20836,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertFalse(state["runs"][0]["passed"])
         self.assertEqual(state["runs"][0]["evidence"], "passed_unverified")
 
-        # A valid receipt for another commit also downgrades.
+        # A valid receipt for another commit downgrades.
         other_home = self.root / "round64-other-receipt-home"
         other_home.mkdir()
         other_receipt_dir = other_home / "Naroth"
@@ -20912,7 +20913,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         ledger = json.loads(ledger_file.read_text(encoding="utf-8"))
         self.assertEqual(len(ledger["receipts"]), 2)
 
-        # Tampering with memory count alone drops the unbacked skill.
+        # Tampering with memory count alone drops unbacked skill.
         memory_file = home / "Naroth" / "self-development.json"
         memory = json.loads(memory_file.read_text(encoding="utf-8"))
         memory["skills"]["tests"]["successes"] = 5
@@ -21071,7 +21072,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                     home, memory_file, "task", type_name, f"{index + 9:x}" * 32)
 
     def test_verify_ci_type_whitespace_and_control_never_backs_run_under_other_kind(self):
-        # Tabs, newlines, spaces, NUL in a type cannot hide verify-ci.
+        # Tabs, newlines, spaces, NUL cannot hide verify-ci.
         cases = (
             ("\tverify-ci", "task"),
             ("\t VERIFY-ci \t", "test-run"),
