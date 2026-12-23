@@ -1,14 +1,14 @@
 {
   "kind": "pty-resize-probe",
   "name": "rs-max-120-40",
-  "target_commit": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+  "target_commit": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
   "level": "MAX",
   "cols": 120,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r89-24405f95/runs/rs-max-120-40/repo",
-  "home": "/tmp/naroth-term-r89-24405f95/runs/rs-max-120-40/home",
+  "repo": "/tmp/naroth-term-r90-24405f95/runs/rs-max-120-40/repo",
+  "home": "/tmp/naroth-term-r90-24405f95/runs/rs-max-120-40/home",
   "command": [
-    "/tmp/naroth-term-r89-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r90-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "MAX"
@@ -104,5 +104,5 @@
   "exit_code": 0,
   "raw_bytes": 9086,
   "esc_count": 345,
-  "elapsed_seconds": 2.76
+  "elapsed_seconds": 2.63
 }

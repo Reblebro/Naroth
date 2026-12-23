@@ -45,12 +45,12 @@
         {
           "line": 82,
           "width": 40,
-          "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8"
+          "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r9"
         },
         {
           "line": 83,
           "width": 40,
-          "text": "9-24405f95/runs/rs-max-120-40/repo █ STA"
+          "text": "0-24405f95/runs/rs-max-120-40/repo █ STA"
         },
         {
           "line": 84,
@@ -87,16 +87,16 @@
       "│ ################################################################                                                     │",
       "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
       "╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────╮",
-      "│ Omnivareth chat | level: MAX | repo: /tmp/naroth-term-r89-24405f95/runs/rs-max-120-40/repo                           │",
+      "│ Omnivareth chat | level: MAX | repo: /tmp/naroth-term-r90-24405f95/runs/rs-max-120-40/repo                           │",
       "│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │",
-      "│ NAROTH // OMNIVARETH // level MAX // repo /tmp/naroth-term-r89-24405f95/runs/rs-max-120-40/repo                      │",
-      "│ repo name: repo | repo path: /tmp/naroth-term-r89-24405f95/runs/rs-max-120-40/repo                                   │",
+      "│ NAROTH // OMNIVARETH // level MAX // repo /tmp/naroth-term-r90-24405f95/runs/rs-max-120-40/repo                      │",
+      "│ repo name: repo | repo path: /tmp/naroth-term-r90-24405f95/runs/rs-max-120-40/repo                                   │",
       "│ git: branch main | tree clean | MAX IS READY                                                                         │",
       "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │",
       "│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                                                                 │",
       "╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
-      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r89-24405f95/runs/rs-max-120-40/repo █ STATE ready                               │",
-      "█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-120-40/repo │ OMNIVARETH [MAX] > make it better"
+      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r90-24405f95/runs/rs-max-120-40/repo █ STATE ready                               │",
+      "█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-120-40/repo │ OMNIVARETH [MAX] > make it better"
     ],
     "after_40": [
       "╭─ OMNIVARETH // LEVEL MAX ─────────────",
@@ -157,16 +157,16 @@
       "────────────────────────────────────────",
       "───────────────────────────────────────╮",
       "│ Omnivareth chat | level: MAX | repo: /",
-      "tmp/naroth-term-r89-24405f95/runs/rs-max",
+      "tmp/naroth-term-r90-24405f95/runs/rs-max",
       "-120-40/repo                           │",
       "│ naroth coding CLI v1.0.0 | local only",
       "| stdlib only",
       "                                       │",
       "│ NAROTH // OMNIVARETH // level MAX // r",
-      "epo /tmp/naroth-term-r89-24405f95/runs/r",
+      "epo /tmp/naroth-term-r90-24405f95/runs/r",
       "s-max-120-40/repo                      │",
       "│ repo name: repo | repo path: /tmp/naro",
-      "th-term-r89-24405f95/runs/rs-max-120-40/",
+      "th-term-r90-24405f95/runs/rs-max-120-40/",
       "repo                                   │",
       "│ git: branch main | tree clean | MAX IS",
       " READY",
@@ -180,8 +180,8 @@
       "╰───────────────────────────────────────",
       "────────────────────────────────────────",
       "───────────────────────────────────────╯",
-      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8",
-      "9-24405f95/runs/rs-max-120-40/repo █ STA",
+      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r9",
+      "0-24405f95/runs/rs-max-120-40/repo █ STA",
       "TE ready                               │",
       "█ repo …/repo │ MAX > make it better",
       "",

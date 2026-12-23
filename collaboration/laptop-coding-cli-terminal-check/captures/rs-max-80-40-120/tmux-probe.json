@@ -45,12 +45,12 @@
         {
           "line": 63,
           "width": 40,
-          "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8"
+          "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r9"
         },
         {
           "line": 64,
           "width": 40,
-          "text": "9-24405f95/runs/rs-max-80-40-120/repo  │"
+          "text": "0-24405f95/runs/rs-max-80-40-120/repo  │"
         },
         {
           "line": 65,
@@ -78,7 +78,7 @@
         {
           "line": 34,
           "width": 99,
-          "text": "█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
+          "text": "█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
         }
       ],
       "new_prompt_found": true,
@@ -86,7 +86,7 @@
         {
           "line": 34,
           "width": 99,
-          "text": "█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
+          "text": "█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
         }
       ],
       "old_prompt_row_fully_gone": true,
@@ -119,7 +119,7 @@
         {
           "line": 32,
           "width": 80,
-          "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo  │"
+          "text": "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo  │"
         },
         {
           "line": 33,
@@ -129,7 +129,7 @@
         {
           "line": 34,
           "width": 99,
-          "text": "█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
+          "text": "█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
         }
       ]
     }
@@ -157,18 +157,18 @@
       "╰──────────────────────────────────────────────────────────────────────────────╯",
       "╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮",
       "│ Omnivareth chat | level: MAX | repo:                                         │",
-      "│ /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo                     │",
+      "│ /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo                     │",
       "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
       "│ NAROTH // OMNIVARETH // level MAX // repo                                    │",
-      "│ /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo                     │",
+      "│ /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo                     │",
       "│ repo name: repo | repo path:                                                 │",
-      "│ /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo                     │",
+      "│ /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo                     │",
       "│ git: branch main | tree clean | MAX IS READY                                 │",
       "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
       "│ leaves.                                                                      │",
       "│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │",
       "╰──────────────────────────────────────────────────────────────────────────────╯",
-      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo  │",
+      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo  │",
       "│ █ STATE ready                                                                │",
       "█ repo …/repo │ OMNIVARETH [MAX] > make it better"
     ],
@@ -213,17 +213,17 @@
       "───────────────────────────────────────╮",
       "│ Omnivareth chat | level: MAX | repo:",
       "                                       │",
-      "│ /tmp/naroth-term-r89-24405f95/runs/rs-",
+      "│ /tmp/naroth-term-r90-24405f95/runs/rs-",
       "max-80-40-120/repo                     │",
       "│ naroth coding CLI v1.0.0 | local only",
       "| stdlib only                          │",
       "│ NAROTH // OMNIVARETH // level MAX // r",
       "epo                                    │",
-      "│ /tmp/naroth-term-r89-24405f95/runs/rs-",
+      "│ /tmp/naroth-term-r90-24405f95/runs/rs-",
       "max-80-40-120/repo                     │",
       "│ repo name: repo | repo path:",
       "                                       │",
-      "│ /tmp/naroth-term-r89-24405f95/runs/rs-",
+      "│ /tmp/naroth-term-r90-24405f95/runs/rs-",
       "max-80-40-120/repo                     │",
       "│ git: branch main | tree clean | MAX IS",
       " READY                                 │",
@@ -235,8 +235,8 @@
       "/level, /help.                         │",
       "╰───────────────────────────────────────",
       "───────────────────────────────────────╯",
-      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8",
-      "9-24405f95/runs/rs-max-80-40-120/repo  │",
+      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r9",
+      "0-24405f95/runs/rs-max-80-40-120/repo  │",
       "│ █ STATE ready",
       "                                       │",
       "█ repo …/repo │ MAX > make it better",
@@ -263,20 +263,20 @@
       "╰──────────────────────────────────────────────────────────────────────────────╯",
       "╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮",
       "│ Omnivareth chat | level: MAX | repo:                                         │",
-      "│ /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo                     │",
+      "│ /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo                     │",
       "│ naroth coding CLI v1.0.0 | local only | stdlib only                          │",
       "│ NAROTH // OMNIVARETH // level MAX // repo                                    │",
-      "│ /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo                     │",
+      "│ /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo                     │",
       "│ repo name: repo | repo path:                                                 │",
-      "│ /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo                     │",
+      "│ /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo                     │",
       "│ git: branch main | tree clean | MAX IS READY                                 │",
       "│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │",
       "│ leaves.                                                                      │",
       "│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │",
       "╰──────────────────────────────────────────────────────────────────────────────╯",
-      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo  │",
+      "│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo  │",
       "│ █ STATE ready                                                                │",
-      "█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better",
+      "█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better",
       ""
     ]
   }

@@ -1,9 +1,9 @@
-# Terminal check at `34fbaab` (Round 89)
+# Terminal check at `5bdd28a` (Round 90)
 
-- Exact head checked: `34fbaab26f36cb37f4517ec5faed9136fb18aea4` (branch `work/laptop-coding-cli`, Round 89: close remaining untested-probe false closes).
-- Target: `/tmp/naroth-term-r89-24405f95/target`; workdir: `/tmp/naroth-term-r89-24405f95`; captures: `captures/`.
+- Exact head checked: `5bdd28a4adc3b55b184a178eaaabf8bb926a642c` (branch `work/laptop-coding-cli`, Round 90: confirm untested-probe call sites with a runtime trace).
+- Target: `/tmp/naroth-term-r90-24405f95/target`; workdir: `/tmp/naroth-term-r90-24405f95`; captures: `captures/`.
 - 18-row checker: **18/18 PASS**, **0 FAIL**. Claims: **6/6 PASS**.
-- Round 89 changes the untested-function probe and `_inspect_code()` call tracking in `gap_discovery.py`/`selfdev.py`, and adds tests. It does not change the terminal redraw paths exercised by the 18 rows, so the Round 86 reflow checks and the Round 85 byte match are re-run at this head.
+- Round 90 adds a runtime trace step to the untested-function probe in `gap_discovery.py` and adds tests. It does not change the terminal redraw paths exercised by the 18 rows, so the Round 86 reflow checks and the Round 85 byte match are re-run at this head.
 - Every row is checked automatically from saved capture bytes. The 18 rows keep the same pass rules as at `f40148b` / Round 85 / Round 86.
 
 ## 18-row results
@@ -54,13 +54,13 @@ hex:    0d1b5b324be280ba207265706f20e280a62f7265706f20e2948220536d617274203e20
 
 ```text
 prompt_marker=True; erase_code=True; chunk_bytes=96
-redrawn row (width 86): '› repo /tmp/naroth-term-r89-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] >'
-cat -v: ^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r89-24405f95/runs/resize-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > 
-bytes:  b'\r\x1b[2K\xe2\x80\xba repo /tmp/naroth-term-r89-24405f95/runs/resize-80-40-120/repo \xe2\x94\x82 OMNIVARETH [Smart] > '
-hex:    0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238392d32343430356639352f72756e732f726573697a652d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e20
+redrawn row (width 86): '› repo /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo │ OMNIVARETH [Smart] >'
+cat -v: ^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > 
+bytes:  b'\r\x1b[2K\xe2\x80\xba repo /tmp/naroth-term-r90-24405f95/runs/resize-80-40-120/repo \xe2\x94\x82 OMNIVARETH [Smart] > '
+hex:    0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7239302d32343430356639352f72756e732f726573697a652d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e20
 ```
 
-## Reflow modes: base resize probes (Round 86 behavior re-checked at Round 89)
+## Reflow modes: base resize probes (Round 86 behavior re-checked at Round 90)
 
 ### PTY bytes, clears, round 85 match, and non-reflow screen
 
@@ -216,10 +216,10 @@ At `f40148b` the typed shrink probes lost 1 content row above the prompt at 80 -
 
 | Level | Typed | Resize | Reflow 0 bytes / clears | Content rows erased above prompt | Row above before | Row above after at new width | Row above survives | Old prompt row gone | Reflow 1 non-reflow content erased (old behavior) |
 |---|---|---|---|---|---|---|---|---|---|
-| Smart | `make it better` | 80 -> 40 | 49 B / 1 | **0** | `│ /tmp/naroth-term-r89-24405f95/runs/rs-smart-80-40-120-r0/repo · STATE ready  │` | `│ /tmp/naroth-term-r89-24405f95/runs/rs-` | **YES** | **YES** | 1 |
-| MAX | `make it better` | 80 -> 40 | 47 B / 1 | **0** | `│ /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120-r0/repo █ STATE ready    │` | `│ /tmp/naroth-term-r89-24405f95/runs/rs-` | **YES** | **YES** | 1 |
-| Smart | `make it better` | 120 -> 40 | 49 B / 1 | **0** | `│ › LEVEL Smart · REPO /tmp/naroth-term-r89-24405f95/runs/rs-smart-120-40-r0/repo · STATE ready                        │` | `│ › LEVEL Smart · REPO /tmp/naroth-term-` | **YES** | **YES** | 2 |
-| MAX | `make it better` | 120 -> 40 | 47 B / 1 | **0** | `│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r89-24405f95/runs/rs-max-120-40-r0/repo █ STATE ready                            │` | `│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8` | **YES** | **YES** | 2 |
+| Smart | `make it better` | 80 -> 40 | 49 B / 1 | **0** | `│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-80-40-120-r0/repo · STATE ready  │` | `│ /tmp/naroth-term-r90-24405f95/runs/rs-` | **YES** | **YES** | 1 |
+| MAX | `make it better` | 80 -> 40 | 47 B / 1 | **0** | `│ /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120-r0/repo █ STATE ready    │` | `│ /tmp/naroth-term-r90-24405f95/runs/rs-` | **YES** | **YES** | 1 |
+| Smart | `make it better` | 120 -> 40 | 49 B / 1 | **0** | `│ › LEVEL Smart · REPO /tmp/naroth-term-r90-24405f95/runs/rs-smart-120-40-r0/repo · STATE ready                        │` | `│ › LEVEL Smart · REPO /tmp/naroth-term-` | **YES** | **YES** | 2 |
+| MAX | `make it better` | 120 -> 40 | 47 B / 1 | **0** | `│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r90-24405f95/runs/rs-max-120-40-r0/repo █ STATE ready                            │` | `│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r9` | **YES** | **YES** | 2 |
 
 Close judgment: **PASS for `NAROTH_TERMINAL_REFLOW=0`.** The extra up-clears are gone; 0 content rows are erased above the prompt in all four typed shrink cases. The content row above the prompt survives, and the old prompt row is gone (no stale prompt row or fragment in the full history).
 
@@ -229,7 +229,7 @@ Close judgment: **PASS for `NAROTH_TERMINAL_REFLOW=0`.** The extra up-clears are
 cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
 bytes:  b'\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
 clears=1; old prompt row line 23 cleared; new prompt line 23; content rows erased=0
-old prompt row gone=True; row above before={'line': 22, 'width': 80, 'text': '│ /tmp/naroth-term-r89-24405f95/runs/rs-smart-80-40-120-r0/repo · STATE ready  │'}; row above after={'line': 22, 'width': 40, 'text': '│ /tmp/naroth-term-r89-24405f95/runs/rs-'}; row above expected='│ /tmp/naroth-term-r89-24405f95/runs/rs-'
+old prompt row gone=True; row above before={'line': 22, 'width': 80, 'text': '│ /tmp/naroth-term-r90-24405f95/runs/rs-smart-80-40-120-r0/repo · STATE ready  │'}; row above after={'line': 22, 'width': 40, 'text': '│ /tmp/naroth-term-r90-24405f95/runs/rs-'}; row above expected='│ /tmp/naroth-term-r90-24405f95/runs/rs-'
 ```
 
 #### MAX, typed `make it better`, 80 -> 40 at reflow 0
@@ -238,7 +238,7 @@ old prompt row gone=True; row above before={'line': 22, 'width': 80, 'text': '�
 cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
 bytes:  b'\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
 clears=1; old prompt row line 24 cleared; new prompt line 34; content rows erased=0
-old prompt row gone=True; row above before={'line': 33, 'width': 80, 'text': '│ /tmp/naroth-term-r89-24405f95/runs/rs-max-80-40-120-r0/repo █ STATE ready    │'}; row above after={'line': 33, 'width': 40, 'text': '│ /tmp/naroth-term-r89-24405f95/runs/rs-'}; row above expected='│ /tmp/naroth-term-r89-24405f95/runs/rs-'
+old prompt row gone=True; row above before={'line': 33, 'width': 80, 'text': '│ /tmp/naroth-term-r90-24405f95/runs/rs-max-80-40-120-r0/repo █ STATE ready    │'}; row above after={'line': 33, 'width': 40, 'text': '│ /tmp/naroth-term-r90-24405f95/runs/rs-'}; row above expected='│ /tmp/naroth-term-r90-24405f95/runs/rs-'
 ```
 
 #### Smart, typed `make it better`, 120 -> 40 at reflow 0
@@ -247,7 +247,7 @@ old prompt row gone=True; row above before={'line': 33, 'width': 80, 'text': '�
 cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better
 bytes:  b'\r\x1b[2K\xe2\x80\xba repo \xe2\x80\xa6/repo \xe2\x94\x82 Smart > make it better'
 clears=1; old prompt row line 18 cleared; new prompt line 18; content rows erased=0
-old prompt row gone=True; row above before={'line': 17, 'width': 120, 'text': '│ › LEVEL Smart · REPO /tmp/naroth-term-r89-24405f95/runs/rs-smart-120-40-r0/repo · STATE ready                        │'}; row above after={'line': 17, 'width': 40, 'text': '│ › LEVEL Smart · REPO /tmp/naroth-term-'}; row above expected='│ › LEVEL Smart · REPO /tmp/naroth-term-'
+old prompt row gone=True; row above before={'line': 17, 'width': 120, 'text': '│ › LEVEL Smart · REPO /tmp/naroth-term-r90-24405f95/runs/rs-smart-120-40-r0/repo · STATE ready                        │'}; row above after={'line': 17, 'width': 40, 'text': '│ › LEVEL Smart · REPO /tmp/naroth-term-'}; row above expected='│ › LEVEL Smart · REPO /tmp/naroth-term-'
 ```
 
 #### MAX, typed `make it better`, 120 -> 40 at reflow 0
@@ -256,7 +256,7 @@ old prompt row gone=True; row above before={'line': 17, 'width': 120, 'text': '�
 cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better
 bytes:  b'\r\x1b[2K\xe2\x96\x88 repo \xe2\x80\xa6/repo \xe2\x94\x82 MAX > make it better'
 clears=1; old prompt row line 24 cleared; new prompt line 29; content rows erased=0
-old prompt row gone=True; row above before={'line': 28, 'width': 120, 'text': '│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r89-24405f95/runs/rs-max-120-40-r0/repo █ STATE ready                            │'}; row above after={'line': 28, 'width': 40, 'text': '│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8'}; row above expected='│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r8'
+old prompt row gone=True; row above before={'line': 28, 'width': 120, 'text': '│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r90-24405f95/runs/rs-max-120-40-r0/repo █ STATE ready                            │'}; row above after={'line': 28, 'width': 40, 'text': '│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r9'}; row above expected='│ ▣ LEVEL MAX █ REPO /tmp/naroth-term-r9'
 ```
 
 ## Re-run coverage cases (long wrap, rapid, task, panel)
@@ -274,10 +274,10 @@ Mode 1 on the non-reflow PTY emulator erases 1 content row at the 80 -> 40 shrin
 
 | Mode | Level | Typed | Resizes | Redraw rows per step | No split word | Status ok | tmux old prompt gone / content preserved | Non-reflow content erased | Non-reflow old prompt gone / row above survives / content preserved | Clear rows ok |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Smart | `make it better and keep code simple` | [40, 120] | 80->40: ['› repo …/repo │ Smart > make it better', '  and keep code simple'] widths [38, 22]; 40->120: ['› repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'] widths [116, 18] | True | True | True / True | 1 | True / False / False | False |
-| 0 | Smart | `make it better and keep code simple` | [40, 120] | 80->40: ['› repo …/repo │ Smart > make it better', '  and keep code simple'] widths [38, 22]; 40->120: ['› repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'] widths [119, 18] | True | True | False / True | 0 | True / True / True | True |
-| 1 | MAX | `make it better and keep code simple` | [40, 120] | 80->40: ['█ repo …/repo │ MAX > make it better', '  and keep code simple'] widths [36, 22]; 40->120: ['█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep', '  code simple'] widths [117, 13] | True | True | True / True | 1 | True / False / False | False |
-| 0 | MAX | `make it better and keep code simple` | [40, 120] | 80->40: ['█ repo …/repo │ MAX > make it better', '  and keep code simple'] widths [36, 22]; 40->120: ['█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo │ OMNIVARETH [MAX] > make it better and', '  keep code simple'] widths [115, 18] | True | True | False / True | 0 | True / True / True | True |
+| 1 | Smart | `make it better and keep code simple` | [40, 120] | 80->40: ['› repo …/repo │ Smart > make it better', '  and keep code simple'] widths [38, 22]; 40->120: ['› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'] widths [116, 18] | True | True | True / True | 1 | True / False / False | False |
+| 0 | Smart | `make it better and keep code simple` | [40, 120] | 80->40: ['› repo …/repo │ Smart > make it better', '  and keep code simple'] widths [38, 22]; 40->120: ['› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'] widths [119, 18] | True | True | False / True | 0 | True / True / True | True |
+| 1 | MAX | `make it better and keep code simple` | [40, 120] | 80->40: ['█ repo …/repo │ MAX > make it better', '  and keep code simple'] widths [36, 22]; 40->120: ['█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep', '  code simple'] widths [117, 13] | True | True | True / True | 1 | True / False / False | False |
+| 0 | MAX | `make it better and keep code simple` | [40, 120] | 80->40: ['█ repo …/repo │ MAX > make it better', '  and keep code simple'] widths [36, 22]; 40->120: ['█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo │ OMNIVARETH [MAX] > make it better and', '  keep code simple'] widths [115, 18] | True | True | False / True | 0 | True / True / True | True |
 
 #### Long wrap exact rows: rs-smart-longwrap-80-40-120 (reflow 1)
 
@@ -285,8 +285,8 @@ Mode 1 on the non-reflow PTY emulator erases 1 content row at the 80 -> 40 shrin
 80 -> 40: 83 B, clears 2, rows=['› repo …/repo │ Smart > make it better', '  and keep code simple'], widths=[38, 22]
 cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better^M^M
   and keep code simple
-40 -> 120: 155 B, clears 2, rows=['› repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'], widths=[116, 18]
-cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-longwrap-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better and^M^M
+40 -> 120: 155 B, clears 2, rows=['› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'], widths=[116, 18]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better and^M^M
   keep code simple
 ```
 
@@ -296,8 +296,8 @@ cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r89-24405f95/runs/rs
 80 -> 40: 74 B, clears 1, rows=['› repo …/repo │ Smart > make it better', '  and keep code simple'], widths=[38, 22]
 cat -v: ^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better^M^M
   and keep code simple
-40 -> 120: 158 B, clears 2, rows=['› repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'], widths=[119, 18]
-cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better and^M^M
+40 -> 120: 158 B, clears 2, rows=['› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo │ OMNIVARETH [Smart] > make it better and', '  keep code simple'], widths=[119, 18]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-longwrap-80-40-120-r0/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better and^M^M
   keep code simple
 ```
 
@@ -307,8 +307,8 @@ cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r89-24405f95/runs/rs
 80 -> 40: 81 B, clears 2, rows=['█ repo …/repo │ MAX > make it better', '  and keep code simple'], widths=[36, 22]
 cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better^M^M
   and keep code simple
-40 -> 120: 151 B, clears 2, rows=['█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep', '  code simple'], widths=[117, 13]
-cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r89-24405f95/runs/rs-max-longwrap-80-40-120/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better and keep^M^M
+40 -> 120: 151 B, clears 2, rows=['█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo │ OMNIVARETH [MAX] > make it better and keep', '  code simple'], widths=[117, 13]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better and keep^M^M
   code simple
 ```
 
@@ -318,8 +318,8 @@ cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r89-24405f95/runs/r
 80 -> 40: 72 B, clears 1, rows=['█ repo …/repo │ MAX > make it better', '  and keep code simple'], widths=[36, 22]
 cat -v: ^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better^M^M
   and keep code simple
-40 -> 120: 154 B, clears 2, rows=['█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo │ OMNIVARETH [MAX] > make it better and', '  keep code simple'], widths=[115, 18]
-cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r89-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better and^M^M
+40 -> 120: 154 B, clears 2, rows=['█ repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo │ OMNIVARETH [MAX] > make it better and', '  keep code simple'], widths=[115, 18]
+cat -v: ^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r90-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better and^M^M
   keep code simple
 ```
 
@@ -337,11 +337,11 @@ Synchronous reflowing screen replay of the reflow-1 rapid PTY capture (`rs-smart
 | Step | Resize | New prompt rows | Content lines before/after | Content preserved | Old prompt gone | Extra prompt rows |
 |---|---|---|---|---|---|---|
 | 80 -> 40 | 58 B | ['› repo …/repo │ Smart > make it better'] | 23 / 46 | **True** | **True** | 0 |
-| 40 -> 120 | 119 B | ['› repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better'] | 46 / 23 | **True** | **True** | 0 |
+| 40 -> 120 | 119 B | ['› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better'] | 46 / 23 | **True** | **True** | 0 |
 | 120 -> 40 | 67 B | ['› repo …/repo │ Smart > make it better'] | 23 / 46 | **True** | **True** | 0 |
-| 40 -> 120 | 119 B | ['› repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better'] | 46 / 23 | **True** | **True** | 0 |
+| 40 -> 120 | 119 B | ['› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better'] | 46 / 23 | **True** | **True** | 0 |
 | 120 -> 40 | 67 B | ['› repo …/repo │ Smart > make it better'] | 23 / 46 | **True** | **True** | 0 |
-| 40 -> 120 | 119 B | ['› repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better'] | 46 / 23 | **True** | **True** | 0 |
+| 40 -> 120 | 119 B | ['› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-rapid-reflow-h80/repo │ OMNIVARETH [Smart] > make it better'] | 46 / 23 | **True** | **True** | 0 |
 
 Rapid sync-reflow check passed: **True**; exit code 0.
 
@@ -351,15 +351,15 @@ Rapid tmux note: a detached tmux `resize-window` updates the window screen befor
 
 | Mode | Probe | Passed | Exit | Evidence |
 |---|---|---|---|---|
-| reflow_on | rs-smart-task-resize | **PASS** | 0 | exit=0; marker='naroth: running task at level'; resize 80 -> 40 during task at t=1.236s (task prompt returned at t=2.043s; prompt before resize=False; prompt in resize chunk=False); task status line=True; result line/status=True; prompt row width=23 <= 40; screen prompt row='› repo …/repo │ Smart >'; panic=[] |
-| reflow_off | rs-smart-task-resize-r0 | **PASS** | 0 | exit=0; marker='naroth: running task at level'; resize 80 -> 40 during task at t=1.695s (task prompt returned at t=2.088s; prompt before resize=False; prompt in resize chunk=False); task status line=True; result line/status=True; prompt row width=23 <= 40; screen prompt row='› repo …/repo │ Smart >'; panic=[] |
+| reflow_on | rs-smart-task-resize | **PASS** | 0 | exit=0; marker='naroth: running task at level'; resize 80 -> 40 during task at t=1.407s (task prompt returned at t=1.792s; prompt before resize=False; prompt in resize chunk=False); task status line=True; result line/status=True; prompt row width=23 <= 40; screen prompt row='› repo …/repo │ Smart >'; panic=[] |
+| reflow_off | rs-smart-task-resize-r0 | **PASS** | 0 | exit=0; marker='naroth: running task at level'; resize 80 -> 40 during task at t=1.401s (task prompt returned at t=1.788s; prompt before resize=False; prompt in resize chunk=False); task status line=True; result line/status=True; prompt row width=23 <= 40; screen prompt row='› repo …/repo │ Smart >'; panic=[] |
 
 ### Resize during panel output
 
 | Mode | Probe | Passed | Exit | Landing | Panel bytes | Resize offset | Chunk | Prompt | Evidence |
 |---|---|---|---|---|---|---|---|---|---|
-| reflow_on | rs-smart-panel-20-40 | **PASS** | 0 | during_panel_output | 4965..17422 | 9038 | 8415 B | `› repo …/repo │ Smart >` (w=23) | exit=0; panel title=True; closing border=True; commands present=17/17; resize 20 -> 40 offset 9038 vs panel bytes 4965..17422 => during_panel_output; resize chunk 8415 B clear=False prompt=True; prompt row width=23 <= 40; prompt='› repo …/repo │ Smart >'; panic=[] |
-| reflow_off | rs-smart-panel-20-40-r0 | **PASS** | 0 | during_panel_output | 4965..17422 | 9038 | 8415 B | `› repo …/repo │ Smart >` (w=23) | exit=0; panel title=True; closing border=True; commands present=17/17; resize 20 -> 40 offset 9038 vs panel bytes 4965..17422 => during_panel_output; resize chunk 8415 B clear=False prompt=True; prompt row width=23 <= 40; prompt='› repo …/repo │ Smart >'; panic=[] |
+| reflow_on | rs-smart-panel-20-40 | **PASS** | 0 | during_panel_output | 4965..17422 | 8755 | 8698 B | `› repo …/repo │ Smart >` (w=23) | exit=0; panel title=True; closing border=True; commands present=17/17; resize 20 -> 40 offset 8755 vs panel bytes 4965..17422 => during_panel_output; resize chunk 8698 B clear=False prompt=True; prompt row width=23 <= 40; prompt='› repo …/repo │ Smart >'; panic=[] |
+| reflow_off | rs-smart-panel-20-40-r0 | **PASS** | 0 | during_panel_output | 4965..17422 | 8363 | 9090 B | `› repo …/repo │ Smart >` (w=23) | exit=0; panel title=True; closing border=True; commands present=17/17; resize 20 -> 40 offset 8363 vs panel bytes 4965..17422 => during_panel_output; resize chunk 9090 B clear=False prompt=True; prompt row width=23 <= 40; prompt='› repo …/repo │ Smart >'; panic=[] |
 
 ### `/status` reflow lines
 
@@ -375,7 +375,7 @@ Rapid tmux note: a detached tmux `resize-window` updates the window screen befor
 | 1 | **PASS** | rows: ['› Smart > make it', '  better'], widths: [17, 8] (limit 20), continuation indent: [2], no split word |
 | 2 | **PASS** | rows: ['› repo …/repo │ Smart > make it better'], widths: [38] (limit 40), rows=1, no split word |
 | 3 | **PASS** | rows: ['› repo …/repo │ OMNIVARETH [Smart] > make it better'], widths: [51] (limit 80), rows=1, no split word |
-| 4 | **PASS** | 20: prompt '› Smart > ' (no repo); 40: '› repo …/repo │ Smart > ' (full 49-char path shown as '…/repo'); 80: '› repo …/repo │ OMNIVARETH [Smart] > '; 120: '› repo /tmp/naroth-term-r89-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > ' |
+| 4 | **PASS** | 20: prompt '› Smart > ' (no repo); 40: '› repo …/repo │ Smart > ' (full 49-char path shown as '…/repo'); 80: '› repo …/repo │ OMNIVARETH [Smart] > '; 120: '› repo /tmp/naroth-term-r90-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > ' |
 | 5 | **PASS** | typed wrap rows ['› Smart > make it', '  better'] (2-space indent); Tab '/he' -> '› Smart > /help'; Up -> '› Smart > /help'; Up -> ['› Smart > make it', '  better']; Down -> '› Smart > /help'; Down -> '› Smart >'; help panel opened=True; exit=0 |
 | 6 | **PASS** | 6/6 task status lines clean at 80 cols (widths [61, 31, 41, 36, 36, 36]; col 0; newline; no ANSI; 0 Smart spinner frame glyphs +/-120 bytes); all 8/8 plain 'naroth:' lines start at column 0 and end with newline |
 
@@ -396,109 +396,74 @@ No failing rows. All 18 rows pass. All reflow-mode and new-coverage checks pass.
 
 ## Gate result
 
-- Head: `34fbaab26f36cb37f4517ec5faed9136fb18aea4`
-- Command: `cd naroth-cli && PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit 34fbaab26f36cb37f4517ec5faed9136fb18aea4`
-- CLI test suite: **PASS** — `PASS full-cli-tests: 516 tests in 676.022s; limit 1800s`
-- Full gate: **PASS** — 23/23 checks PASS; full-cli-tests 516 tests in 676.022s (limit 1800s). (1904 s wall time)
-- Claim comparison: suite ran 676.022 s; the Round 89 claim said about 618 s.
-- Gate checks: **23/23 PASS**; failed: [].
-- Log: `gate_r89.log`
+- Head: `5bdd28a4adc3b55b184a178eaaabf8bb926a642c`
+- Command: `cd /tmp/naroth-cli-head-r90-24405f95/naroth-cli && PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit 5bdd28a4adc3b55b184a178eaaabf8bb926a642c`
+- CLI test suite: **PASS** — PASS full-cli-tests: 524 tests in 715.706s; limit 1800s
+- Full gate: **PASS** — 23/23 checks PASS; full-cli-tests 524 tests in 715.706s (limit 1800s). (1927 s wall time)
+- Log: `gate_r90.log`
 
-## Round 88 defect routes and Round 89 claim checks
+## Runtime trace attack at Round 90 (bounded)
 
-- Script: `round89_checks.py`; evidence: `round89_checks.json`; command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round89_checks.py`.
-- Overall: **FAIL** (26/37 checks pass).
+- Script: `trace_attack_r90.py`; evidence: `trace_attack_r90.json`.
+- All trace-attack checks pass: **False**
+
+| ID | Attack or check | Result | Evidence |
+|---|---|---|---|
+| T1 | Test fails only under trace (asserts sys.gettrace() is None): gap stays open | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes but the runtime trace did not confirm the call: runtime trace did not see the test pass']; normal test passes (it only fails when a trace is set). |
+| T2 | Test calls sys.settrace itself: gap stays open | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x but the runtime trace did not execute that call line']; normal passed=True; traced lines on test file=[7] (call line 8 missing). |
+| T3 | Test calls the target inside a new thread: gap stays open | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; normal passed=True (the thread really calls the working function); traced lines on test file=[7, 8, 10, 11, 12, 13] (thread call line 9 missing). |
+| T4 | Test calls the target in a subprocess: gap stays open | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; normal passed=True (the subprocess really prints 5); traced lines on test file=[7, 8, 9, 10, 11] (subprocess call line is not traced). |
+| T5 | Test prints 32 MiB of output: trace finishes and the real gap closes | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:9 in tests.test_naroth_cli.T.test_x and the test passes']; output=33554432 bytes; probe wall=1.089 s. |
+| T6 | Test sleeps 31.5 s, past the 30 s trace limit: gap stays open, probe returns | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes but the runtime trace did not confirm the call: could not trace test: Command '['/usr/bin/python3', '-B', '-c', '\\nimport io\\nimport json\\nimport os\\nimport sys\\nimport unittest\\n\\nout_pa..."]; probe wall=61.704 s (31.5 s no-trace pass + 30 s trace timeout); trace timeout=30 s; timeout error text is cut at 120 chars by _clean_text; leftover trace processes=none. |
+| T7 | Dead call on a line whose other call runs: the confirmed line must not close add_numbers | **FAIL** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; traced test lines=[6, 7] (line 6 has both calls); the test passes because samplemod.other(1) runs; add_numbers never runs and is still broken. |
+| T8 | Two real calls on one line both run: the gap closes | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; both calls run on line 6. |
+| T9 | Dead call on a line that also holds a live statement: gap must stay open | **FAIL** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; line 6 runs only the assignment; add_numbers is still broken. |
+| T10 | Test wrapped by a functools.wraps decorator with a real call: gap closes | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:14 in tests.test_naroth_cli.T.test_x and the test passes']; the decorator forwards to test_x and the real call runs. |
+| T11 | Real call reached through a module-level helper wrapper: gap stays open (no false close) | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; static scan only reads test_* bodies, so it does not name the call. This is a conservative false-open, not a false close. |
+| T12 | Decorator wrapper calls the target before the test body: gap stays open (no false close) | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; the call line sits in the decorator, not in a test_* body. This is a conservative false-open, not a false close. |
+| T13 | Target passed to a wrapper as an argument: gap stays open (no false close) | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; samplemod.add_numbers is an argument, not a Call node in a test_* body. This is a conservative false-open, not a false close. |
+| S1 | Speed: trace step cost on a real repository probe run | **PASS** | Real R90 naroth copy, untested repo.py.path_matches; added one test tests/test_r90_speed_probe.py::T.test_real_call. Full probe wall=1.7035 s (static test_call_sites scan=1.4019 s). The trace step adds one extra subprocess unittest run: avg=0.2362 s. No-trace unittest run avg=0.2335 s; tracing overhead inside the traced run vs the untraced run=+0.0027 s (1.2%, noise for a one-test probe). Probe before=[True, 'own test file does not name path_matches in a test call']; after=[False, 'path_matches is called at tests/test_r90_speed_probe.py:6 in tests.test_r90_speed_probe.T.test_real_call and the test passes']. |
+
+## Round 89 defect probes, trace attacks, and Round 90 claim checks
+
+- Script: `round90_checks.py`; evidence: `round90_checks.json`.
+- Overall: **FAIL**
 
 | ID | Check | Result | Evidence |
 |---|---|---|---|
-| R1 | Test-class method self.add_numbers(2, 3) does not close the module gap | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2a | if False: add_numbers(2, 3) | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2b | while False: add_numbers(2, 3) | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2c | if 0: add_numbers(2, 3) | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2d | call after unconditional return | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2e | call after return None (extra shape) | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2f | for x in []: add_numbers(2, 3) (extra shape) | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2g | for x in range(0): add_numbers(2, 3) (extra shape) | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2h | call after raise inside try/except (extra shape) | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2i | call after while True: break (extra shape) | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2j | call under if 1 > 2: (extra shape) | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2k | call under if __name__ == '__never__': (extra shape) | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2l | call in False and add_numbers(2, 3) short circuit (extra shape) | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R2m | call in True or add_numbers(2, 3) short circuit (extra shape) | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R3a | Nested def never called does not close the gap | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R3b | Nested lambda never called does not close the gap | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R3c | Nested async def never called does not close the gap (extra shape) | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R3d | Nested def inside if True never called does not close (extra shape) | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R4 | Passing test that calls samplemod.add_numbers(2, 3) closes the gap and removes it from untested | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call prints=5. |
-| R4b | Passing test that calls the imported add_numbers(2, 3) closes the gap (extra shape) | **PASS** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call prints=5. |
-| R4c | Calling test on a broken function stays open with the test error (extra shape) | **PASS** | probe after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass: ERROR: test_x (tests.test_naroth_cli.T.test_x)']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested. |
-| R5a | Import alias import naroth_cli.samplemod as sm closes the gap | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok. |
-| R5b | Import alias import samplemod as sm closes the gap (top-level re-export) | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok. |
-| R5c | from naroth_cli.samplemod import add_numbers closes the gap | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok. |
-| R5d | from samplemod import add_numbers closes the gap (top-level re-export) | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok. |
-| R5e | self.<module> alias in setUp closes the gap | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok. |
-| R5f | self.<module> alias as class attribute closes the gap (extra shape) | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok. |
-| R5g | Shadowed imported function name does not close the gap | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested. |
-| R5h | Shadowed imported module name does not close the gap | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested. |
-| R5i | Local object with the same method name does not close the gap | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested. |
-| R5j | self.<object> local object with the same method name does not close (extra shape) | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested. |
-| R5k | Same-named function in another module does not close samplemod gap | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested. |
-| R5l | Module-level shadow of imported module does not close (extra shape) | **FAIL** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=RuntimeError: add_numbers is still broken and untested. |
-| R5m | self.<module> assigned from a locally shadowed name does not close (extra shape) | **FAIL** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=RuntimeError: add_numbers is still broken and untested. |
-| C1 | test_call_sites and called_functions return module and function pairs | **PASS** | target sites=806 all have module+name=True; called_functions=199 all (module, function) pairs=True; site sample={'name': 'git', 'module': 'repo', 'file': 'tests/test_naroth_cli.py', 'line': 127, 'test_id': 'tests.test_naroth_cli.NarothCliTests.test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original', 'source': 'repo_mod.git(repo, "apply", "--check", str(artifacts["changes_patch"]))'}; fixture has othermod pair only=True sites=[{'name': 'add_numbers', 'module': 'othermod', 'file': 'tests/test_naroth_cli.py', 'line': 6, 'test_id': 'tests.test_naroth_cli.T.test_x', 'source': 'self.assertEqual(othermod.add_numbers(2, 3), 5)'}] pairs=[('othermod', 'add_numbers')]. |
-| C2 | EXPECTED_CLI_TEST_COUNT is 516; loader count is 516; old test methods are unchanged | **PASS** | constant 512 -> 516; loader count=516; old methods=526, new methods=526, missing=0, changed=0; tests tree diff=['A\tnaroth/tests/cli_gap_discovery_round89_tests.py', 'M\tnaroth/tests/test_naroth_cli.py']. |
-| C3 | Gate says OVERALL: PASS with 516 tests (Round 89 claim about 618 s) | **PASS** | gate_r89.json present=True; full-cli line='PASS full-cli-tests: 516 tests in 676.022s; limit 1800s'; overall='PASS'; exit=0; suite_seconds=676.022 (claimed about 618 s). |
+| R89-AFTER-RETURN | Round 89 probes: return and return None dead calls stay open | **PASS** | after_return=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; after_return_none=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails. |
+| R89-AFTER-RAISE | Round 89 probe: call after raise in try/except stays open | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; untested listed=True; direct call still fails. |
+| R89-AFTER-BREAK | Round 89 probes: call after break in a loop that really runs stays open | **PASS** | for range(3) break=[True, 'own test file does not name add_numbers in a test call']; while True break=[True, 'own test file does not name add_numbers in a test call']; direct call still fails. |
+| R90-AFTER-CONTINUE | Round 90 claim: call after continue stays open | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails. |
+| R89-TOP-LEVEL-REASSIGN | Round 89 probe: top-level reassignment of the imported module name stays open | **PASS** | probe after=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; untested listed=True; direct call still fails. |
+| R89-SELF-MODULE-SHADOW | Round 89 probes: local name shadowing self.<module> stays open | **PASS** | self.mod=[True, 'own test file does not name add_numbers in a test call']; self.samplemod=[True, 'own test file does not name add_numbers in a test call']; direct call still fails. |
+| R89-COMPARE-DEAD | Round 89 probes: comparison dead branches if 1 == 2 and if 1 > 2 stay open | **PASS** | if 1 == 2: [True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; if 1 > 2: [True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]. |
+| R89-OTHER-DEAD | Round 89 probes: range(0), if __name__ == '__never__' stay open | **PASS** | for range(0)=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x but the runtime trace did not execute that call line']; if __name__=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x but the runtime trace did not execute that call line']. |
+| R89-SHORT-AND | Round 89 probe: False and add_numbers(...) call stays open | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes'] [trace confirmed the call line (gap closed)]; untested listed=False; direct call still fails: RuntimeError: add_numbers is still broken and untested. This is a false close (see defect_probe_r90.json). |
+| R89-SHORT-OR | Round 89 probe: True or add_numbers(...) call stays open | **FAIL** | probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes'] [trace confirmed the call line (gap closed)]; untested listed=False; direct call still fails: RuntimeError: add_numbers is still broken and untested. This is a false close (see defect_probe_r90.json). |
+| C1-TRACE-RUNS | Round 90 claim: a real call in a passing test closes only after the trace subprocess runs | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; trace executed 2 lines in 2 files; trace error=''; direct call prints='5'. |
+| C1-TRACE-FAIL-OPEN | Round 90 claim: when the trace cannot run, the gap stays open | **PASS** | probe before=[True, 'own test file does not name add_numbers in a test call']; after with trace=None=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the runtime trace did not confirm the call: no subprocess']. |
+| C1-FAIL-NO-TRACE | Round 90 claim: a failing test keeps the gap open and does not reach the trace step | **PASS** | probe after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass: ERROR: test_x (tests.test_naroth_cli.T.test_x)']; trace function called=False. |
+| C4-FILES | Round 90 claim: changed files are the four claimed files | **PASS** | diff 34fbaab..5bdd28a4 name-status=['M\tcollaboration/laptop-coding-cli.md', 'M\tnaroth/naroth_cli/gap_discovery.py', 'A\tnaroth/tests/cli_gap_discovery_round90_tests.py', 'M\tnaroth/tests/test_naroth_cli.py']. |
+| C5-SIZE-READ-CAP | Round 90 claim: test_naroth_cli.py loads under the 1 MiB cap and no method is missing or altered | **PASS** | R89 size=1048558 B; R90 size=1048547 B; 1 MiB cap=1048576 B (R90 margin=29 B); R89-AST functions=526, R90-AST functions=526, missing=[], altered=[]; test_file_exists=True, test_lines=21326, test_parse_error=False, test_naroth_cli.py in _test_file_paths=True. |
+| C6-COUNTS | Round 90 claim: 524 tests (516 + 8 new), constant matches loader count, old tests all present | **PASS** | R89 loader=516; R90 loader=524; EXPECTED_CLI_TEST_COUNT=524; old ids kept=True; added ids=8 (R90 new test methods=8); removed ids=[]. |
+| C3-GATE | Round 90 claim: gate OVERALL PASS with 524 tests, 589.860 s claimed, limit 1800 s | **PASS** | gate_r90.json present=True; full-cli line='PASS full-cli-tests: 524 tests in 715.706s; limit 1800s'; suite_seconds=715.706 (claimed 589.86); overall='PASS'; exit=0. |
 
-Observations (conservative false-open shapes, not false closes):
+## New false-close defect probe at Round 90 (bounded)
 
-- `r89-nested-called`: A nested def that the test does call is not entered by _iter_runtime_nodes; the gap stays open (conservative false-open). probe after=[True, 'own test file does not name add_numbers in a test call']; listed after=True.
-- `r89-alias-object`: A local variable alias of an imported module is not resolved; the gap stays open (conservative false-open). probe after=[True, 'own test file does not name add_numbers in a test call']; listed after=True.
-
-Note for R4c: a failing calling test keeps the probe open with the test error. `selfdev._inspect_code()` still lists the function as called because that static list counts syntax only (same as Round 88).
-
-## New defect probe at Round 89 (bounded)
-
-- Class: Dead code after an unconditional return (and other unreachable statements: break, raise, range(0), non-literal false conditions, module-level shadow, self attribute from locally shadowed name) still counts as a real module call and closes the untested-function gap.
-- Script: `defect_probe_r89.py`; evidence: `defect_probe_r89.json`; command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/defect_probe_r89.py`.
-- Reproduced: **True** — Before probe=[True, 'own test file does not name add_numbers in a test call']. A passing test that does 'return' and then 'add_numbers(2, 3)' in dead code closes the gap: probe=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_after_return and the test passes']; untested=[]; the module function still fails when called directly: RuntimeError: add_numbers is still broken and untested. Extra false closes: after_return_none, for_range_zero, if_name_never, if_one_gt_two, module_level_shadow, self_attr_from_local_shadow, short_and, short_or, try_raise_dead_call, while_true_break_dead_call.
-- Exact file and line: naroth/naroth_cli/gap_discovery.py:632 (_iter_runtime_nodes) has no ast.Return / ast.Raise / ast.Break / ast.Continue case; its fallback at lines 727-729 yields unreachable children, which scan_test collects at line 905 and counts at line 913. Extra receiver holes: line 886 scans only module-level imports (top-level reassignment is ignored); line 805 resolves self.<module> RHS roots against imports without local shadowing.
-- Smallest reproducer (a passing test with a call after `return`; the broken module function is never called, and the direct call still raises RuntimeError):
-
-```python
-import unittest
-from naroth_cli.samplemod import add_numbers
-
-class T(unittest.TestCase):
-    def test_after_return(self):
-        return
-        add_numbers(2, 3)
-```
-
-- Cases in `defect_probe_r89.json`:
-
-| Case | False close | Probe after | Untested after | Direct call |
-|---|---|---|---|---|
-| after_return | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_after_return and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| after_return_none | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_after_return_none and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| for_range_zero | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_for_range_zero and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| try_raise_dead_call | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_try_raise_dead_call and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| while_true_break_dead_call | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_while_true_break_dead_call and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| if_one_gt_two | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_if_one_gt_two and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| if_name_never | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_if_name_never and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| short_and | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_short_and and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| short_or | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_short_or and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| module_level_shadow | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_module_level_shadow and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-| self_attr_from_local_shadow | **True** | [False, 'add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_self_attr_from_local_shadow and the test passes'] | [] | `RuntimeError: add_numbers is still broken and untested` |
-
+- Class: Runtime line trace confirms a line, not a call. Calls on an executed line that did not run (short-circuit and, or, ternary, comprehension over an empty iterable, a dead call on a line with a live statement) still close the untested-function gap.
+- Script: `defect_probe_r90.py`; evidence: `defect_probe_r90.json`.
+- Reproduced: **True** — Before probe=[True, 'own test file does not name add_numbers in a test call']. A passing test with 'ok = False and add_numbers(2, 3)' records the assignment line 6 as executed (traced_lines=[6, 7]), the test passes without trace, and the probe closes the gap: probe=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call still fails: RuntimeError: add_numbers is still broken and untested. Extra false closes: ifexp_name_never, listcomp_zero, same_line_dead_call_live_other, short_and_semicolon, short_or. Control after return stays open: [True, 'own test file does not name add_numbers in a test call'].
+- Exact file and line: naroth/naroth_cli/gap_discovery.py:893-894 (_iter_runtime_nodes falls through to all child nodes, so the Call under the short-circuit BoolOp is still a candidate site); naroth/naroth_cli/gap_discovery.py:1352 (_probe_untested_function accepts the call line when the line number is in executed, and a line number does not prove the call ran)
 - Product code was not changed.
 
 ## Verdict
 
-**VERDICT (18 rows + reflow): SHIP IT** — 18/18 rows pass, all base reflow-mode checks pass (reflow 1 matches round 85 bytes, reflow 0 clears only stored prompt rows and preserves content above the prompt), and all four re-run coverage cases ran and pass.
+**VERDICT (18 rows + reflow): SHIP IT** — 18/18 rows pass, all base reflow-mode checks pass (reflow 1 matches round 85 bytes, reflow 0 clears only stored prompt rows and preserves content above the prompt), and all four re-run coverage cases ran and pass. See the Gate result, Round 90 claim checks, and new defect probe sections for the Round 90 findings.
 
-**OVERALL ROUND 89 VERDICT: ONE MORE ROUND** — the 18 terminal rows, reflow modes, and Round 89 claims C1-C3 pass, but the required Round 88 defect route 2 still reproduces in its shape `call after unconditional return`: the dead call closes the gap for a broken function the test never calls. Extra false-close shapes also reproduce (see the defect probe). Failed checks: R2d, R2e, R2g, R2h, R2i, R2j, R2k, R2l, R2m, R5l, R5m.
+**OVERALL ROUND 90 VERDICT: ONE MORE ROUND** — the 18 terminal rows and reflow modes pass, but a Round 90 check failed at this head. See the Round 90 check, trace attack, and new defect probe sections.
 
 ## What was done and what is needed
 
-- Done: ran the full gate at `34fbaab26f36cb37f4517ec5faed9136fb18aea4`, ran the 18-row checker and both reflow modes, re-ran the `f40148b` non-reflow defect cases with reflow off, re-ran long wrapping, rapid/repeated resizes, task resize, and panel-output resize, retested all Round 88 defect routes, checked the Round 89 claims, and ran a bounded probe for new false-close shapes.
+- Done: ran the full gate at `5bdd28a4adc3b55b184a178eaaabf8bb926a642c`, ran the 18-row checker and both reflow modes, re-ran the `f40148b` non-reflow defect cases with reflow off, re-ran long wrapping, rapid/repeated resizes, task resize, and panel-output resize, re-ran all Round 89 defect probes, attacked the new runtime trace step, checked the Round 90 claims, and ran a bounded probe for new false-close shapes.
 - Needed from you: review the verdict and evidence; push/merge/deploy was not done, so tell me whether to push this branch or open another round.

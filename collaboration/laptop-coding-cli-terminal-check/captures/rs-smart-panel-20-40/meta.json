@@ -1,14 +1,14 @@
 {
   "kind": "pty-panel-resize-probe",
   "name": "rs-smart-panel-20-40",
-  "target_commit": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+  "target_commit": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
   "level": "Smart",
   "cols": 20,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r89-24405f95/runs/rs-smart-panel-20-40/repo",
-  "home": "/tmp/naroth-term-r89-24405f95/runs/rs-smart-panel-20-40/home",
+  "repo": "/tmp/naroth-term-r90-24405f95/runs/rs-smart-panel-20-40/repo",
+  "home": "/tmp/naroth-term-r90-24405f95/runs/rs-smart-panel-20-40/home",
   "command": [
-    "/tmp/naroth-term-r89-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r90-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -23,7 +23,7 @@
       "action": "wait_prompt_startup",
       "ok": true,
       "at_bytes": 4935,
-      "t": 0.845
+      "t": 0.808
     },
     {
       "action": "send",
@@ -31,23 +31,23 @@
       "wait": "panel",
       "before_bytes": 4935,
       "after_bytes": 4935,
-      "t": 0.845
+      "t": 0.808
     },
     {
       "action": "resize_during_panel",
       "cols": 40,
       "rows": 24,
-      "before_bytes": 9038,
+      "before_bytes": 8755,
       "after_bytes": 17453,
-      "chunk_bytes": 8415,
+      "chunk_bytes": 8698,
       "first_output_seen": true,
-      "t": 1.304
+      "t": 1.265
     },
     {
       "action": "wait_panel_prompt",
       "ok": true,
       "after_bytes": 17453,
-      "t": 1.555
+      "t": 1.515
     },
     {
       "action": "send",
@@ -61,5 +61,5 @@
   "exit_code": 0,
   "raw_bytes": 17479,
   "esc_count": 1332,
-  "elapsed_seconds": 1.58
+  "elapsed_seconds": 1.53
 }

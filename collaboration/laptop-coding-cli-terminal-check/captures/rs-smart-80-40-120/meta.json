@@ -1,14 +1,14 @@
 {
   "kind": "pty-resize-probe",
   "name": "rs-smart-80-40-120",
-  "target_commit": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+  "target_commit": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
   "level": "Smart",
   "cols": 80,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r89-24405f95/runs/rs-smart-80-40-120/repo",
-  "home": "/tmp/naroth-term-r89-24405f95/runs/rs-smart-80-40-120/home",
+  "repo": "/tmp/naroth-term-r90-24405f95/runs/rs-smart-80-40-120/repo",
+  "home": "/tmp/naroth-term-r90-24405f95/runs/rs-smart-80-40-120/home",
   "command": [
-    "/tmp/naroth-term-r89-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r90-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -115,11 +115,11 @@
       "before_bytes": 3852,
       "after_bytes": 3964,
       "chunk_bytes": 112,
-      "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-80-40-120/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better'",
-      "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7238392d32343430356639352f72756e732f72732d736d6172742d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572",
+      "catv": "^M^[[2KM-bM-^@M-: repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x80\\xba repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-80-40-120/repo \\xe2\\x94\\x82 OMNIVARETH [Smart] > make it better'",
+      "hex": "0d1b5b324be280ba207265706f202f746d702f6e61726f74682d7465726d2d7239302d32343430356639352f72756e732f72732d736d6172742d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b536d6172745d203e206d616b6520697420626574746572",
       "redrawn_rows": [
-        "› repo /tmp/naroth-term-r89-24405f95/runs/rs-smart-80-40-120/repo │ OMNIVARETH [Smart] > make it better"
+        "› repo /tmp/naroth-term-r90-24405f95/runs/rs-smart-80-40-120/repo │ OMNIVARETH [Smart] > make it better"
       ],
       "widths": [
         103
@@ -144,5 +144,5 @@
   "exit_code": 0,
   "raw_bytes": 8049,
   "esc_count": 236,
-  "elapsed_seconds": 3.51
+  "elapsed_seconds": 3.23
 }

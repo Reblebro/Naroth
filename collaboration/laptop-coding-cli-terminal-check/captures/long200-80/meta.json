@@ -1,14 +1,14 @@
 {
   "kind": "pty",
   "name": "long200-80",
-  "target_commit": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+  "target_commit": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
   "level": "Smart",
   "cols": 80,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r89-24405f95/runs/long200-80/repo",
-  "home": "/tmp/naroth-term-r89-24405f95/runs/long200-80/home",
+  "repo": "/tmp/naroth-term-r90-24405f95/runs/long200-80/repo",
+  "home": "/tmp/naroth-term-r90-24405f95/runs/long200-80/home",
   "command": [
-    "/tmp/naroth-term-r89-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r90-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart",
@@ -45,5 +45,5 @@
   "exit_code": 0,
   "raw_bytes": 16040,
   "esc_count": 622,
-  "elapsed_seconds": 2.23
+  "elapsed_seconds": 2.52
 }
