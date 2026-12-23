@@ -41,11 +41,11 @@
       "before_bytes": 6291,
       "after_bytes": 6445,
       "chunk_bytes": 154,
-      "catv": "^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r88-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better and^M^M\n  keep code simple",
-      "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x96\\x88 repo /tmp/naroth-term-r88-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo \\xe2\\x94\\x82 OMNIVARETH [MAX] > make it better and\\r\\r\\n  keep code simple'",
-      "hex": "0d1b5b324b1b5b31410d1b5b324be29688207265706f202f746d702f6e61726f74682d7465726d2d7238382d32343430356639352f72756e732f72732d6d61782d6c6f6e67777261702d38302d34302d3132302d72302f7265706f20e29482204f4d4e49564152455448205b4d41585d203e206d616b652069742062657474657220616e640d0d0a20206b65657020636f64652073696d706c65",
+      "catv": "^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r89-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better and^M^M\n  keep code simple",
+      "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x96\\x88 repo /tmp/naroth-term-r89-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo \\xe2\\x94\\x82 OMNIVARETH [MAX] > make it better and\\r\\r\\n  keep code simple'",
+      "hex": "0d1b5b324b1b5b31410d1b5b324be29688207265706f202f746d702f6e61726f74682d7465726d2d7238392d32343430356639352f72756e732f72732d6d61782d6c6f6e67777261702d38302d34302d3132302d72302f7265706f20e29482204f4d4e49564152455448205b4d41585d203e206d616b652069742062657474657220616e640d0d0a20206b65657020636f64652073696d706c65",
       "redrawn_rows": [
-        "█ repo /tmp/naroth-term-r88-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo │ OMNIVARETH [MAX] > make it better and",
+        "█ repo /tmp/naroth-term-r89-24405f95/runs/rs-max-longwrap-80-40-120-r0/repo │ OMNIVARETH [MAX] > make it better and",
         "  keep code simple"
       ],
       "widths": [

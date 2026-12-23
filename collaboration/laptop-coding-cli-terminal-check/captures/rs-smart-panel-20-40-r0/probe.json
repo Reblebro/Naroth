@@ -4,7 +4,7 @@
       "action": "wait_prompt_startup",
       "ok": true,
       "at_bytes": 4935,
-      "t": 0.745
+      "t": 0.8
     },
     {
       "action": "send",
@@ -12,23 +12,23 @@
       "wait": "panel",
       "before_bytes": 4935,
       "after_bytes": 4935,
-      "t": 0.745
+      "t": 0.801
     },
     {
       "action": "resize_during_panel",
       "cols": 40,
       "rows": 24,
-      "before_bytes": 7273,
+      "before_bytes": 9038,
       "after_bytes": 17453,
-      "chunk_bytes": 10180,
+      "chunk_bytes": 8415,
       "first_output_seen": true,
-      "t": 1.2
+      "t": 1.258
     },
     {
       "action": "wait_panel_prompt",
       "ok": true,
       "after_bytes": 17453,
-      "t": 1.45
+      "t": 1.509
     },
     {
       "action": "send",

@@ -1,0 +1,180 @@
+{
+  "checked_head": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+  "expected_head": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+  "head_matches": true,
+  "target": "/tmp/naroth-cli-head-r89-24405f95",
+  "module_path": "/tmp/naroth-cli-head-r89-24405f95/naroth/naroth_cli/__init__.py",
+  "defect_class": "Dead code after an unconditional return (and other unreachable statements: break, raise, range(0), non-literal false conditions, module-level shadow, self attribute from locally shadowed name) still counts as a real module call and closes the untested-function gap.",
+  "location": "naroth/naroth_cli/gap_discovery.py:632 (_iter_runtime_nodes) has no ast.Return / ast.Raise / ast.Break / ast.Continue case; its fallback at lines 727-729 yields unreachable children, which scan_test collects at line 905 and counts at line 913. Extra receiver holes: line 886 scans only module-level imports (top-level reassignment is ignored); line 805 resolves self.<module> RHS roots against imports without local shadowing.",
+  "smallest_reproducer": "import unittest\nfrom naroth_cli.samplemod import add_numbers\n\nclass T(unittest.TestCase):\n    def test_after_return(self):\n        return\n        add_numbers(2, 3)\n",
+  "reproduced": true,
+  "main_false_close": true,
+  "evidence": "Before probe=[True, 'own test file does not name add_numbers in a test call']. A passing test that does 'return' and then 'add_numbers(2, 3)' in dead code closes the gap: probe=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_after_return and the test passes']; untested=[]; the module function still fails when called directly: RuntimeError: add_numbers is still broken and untested. Extra false closes: after_return_none, for_range_zero, if_name_never, if_one_gt_two, module_level_shadow, self_attr_from_local_shadow, short_and, short_or, try_raise_dead_call, while_true_break_dead_call.",
+  "cases": {
+    "after_return": {
+      "name": "after_return",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_after_return and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "after_return_none": {
+      "name": "after_return_none",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_after_return_none and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "for_range_zero": {
+      "name": "for_range_zero",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_for_range_zero and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "try_raise_dead_call": {
+      "name": "try_raise_dead_call",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_try_raise_dead_call and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "while_true_break_dead_call": {
+      "name": "while_true_break_dead_call",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_while_true_break_dead_call and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "if_one_gt_two": {
+      "name": "if_one_gt_two",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_if_one_gt_two and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "if_name_never": {
+      "name": "if_name_never",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_if_name_never and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "short_and": {
+      "name": "short_and",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_short_and and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "short_or": {
+      "name": "short_or",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_short_or and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "module_level_shadow": {
+      "name": "module_level_shadow",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_module_level_shadow and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    },
+    "self_attr_from_local_shadow": {
+      "name": "self_attr_from_local_shadow",
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_self_attr_from_local_shadow and the test passes"
+      ],
+      "untested_after": [],
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "false_close": true
+    }
+  }
+}

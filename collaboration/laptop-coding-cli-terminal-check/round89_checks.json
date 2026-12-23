@@ -1,0 +1,1013 @@
+{
+  "checked_head": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+  "expected_head": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+  "head_matches": true,
+  "passed": false,
+  "checks": [
+    {
+      "id": "R1",
+      "name": "Test-class method self.add_numbers(2, 3) does not close the module gap",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R2a",
+      "name": "if False: add_numbers(2, 3)",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R2b",
+      "name": "while False: add_numbers(2, 3)",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R2c",
+      "name": "if 0: add_numbers(2, 3)",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R2d",
+      "name": "call after unconditional return",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R2e",
+      "name": "call after return None (extra shape)",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R2f",
+      "name": "for x in []: add_numbers(2, 3) (extra shape)",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R2g",
+      "name": "for x in range(0): add_numbers(2, 3) (extra shape)",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R2h",
+      "name": "call after raise inside try/except (extra shape)",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R2i",
+      "name": "call after while True: break (extra shape)",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R2j",
+      "name": "call under if 1 > 2: (extra shape)",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R2k",
+      "name": "call under if __name__ == '__never__': (extra shape)",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R2l",
+      "name": "call in False and add_numbers(2, 3) short circuit (extra shape)",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R2m",
+      "name": "call in True or add_numbers(2, 3) short circuit (extra shape)",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R3a",
+      "name": "Nested def never called does not close the gap",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R3b",
+      "name": "Nested lambda never called does not close the gap",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R3c",
+      "name": "Nested async def never called does not close the gap (extra shape)",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R3d",
+      "name": "Nested def inside if True never called does not close (extra shape)",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R4",
+      "name": "Passing test that calls samplemod.add_numbers(2, 3) closes the gap and removes it from untested",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call prints=5.",
+      "extra_shape": false
+    },
+    {
+      "id": "R4b",
+      "name": "Passing test that calls the imported add_numbers(2, 3) closes the gap (extra shape)",
+      "passed": true,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call prints=5.",
+      "extra_shape": true
+    },
+    {
+      "id": "R4c",
+      "name": "Calling test on a broken function stays open with the test error (extra shape)",
+      "passed": true,
+      "evidence": "probe after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass: ERROR: test_x (tests.test_naroth_cli.T.test_x)']; untested=[]; direct call error=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R5a",
+      "name": "Import alias import naroth_cli.samplemod as sm closes the gap",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok.",
+      "extra_shape": true
+    },
+    {
+      "id": "R5b",
+      "name": "Import alias import samplemod as sm closes the gap (top-level re-export)",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok.",
+      "extra_shape": true
+    },
+    {
+      "id": "R5c",
+      "name": "from naroth_cli.samplemod import add_numbers closes the gap",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok.",
+      "extra_shape": true
+    },
+    {
+      "id": "R5d",
+      "name": "from samplemod import add_numbers closes the gap (top-level re-export)",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok.",
+      "extra_shape": true
+    },
+    {
+      "id": "R5e",
+      "name": "self.<module> alias in setUp closes the gap",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok.",
+      "extra_shape": true
+    },
+    {
+      "id": "R5f",
+      "name": "self.<module> alias as class attribute closes the gap (extra shape)",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=ok.",
+      "extra_shape": true
+    },
+    {
+      "id": "R5g",
+      "name": "Shadowed imported function name does not close the gap",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R5h",
+      "name": "Shadowed imported module name does not close the gap",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R5i",
+      "name": "Local object with the same method name does not close the gap",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R5j",
+      "name": "self.<object> local object with the same method name does not close (extra shape)",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R5k",
+      "name": "Same-named function in another module does not close samplemod gap",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; untested=['samplemod.py.add_numbers']; direct call=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": false
+    },
+    {
+      "id": "R5l",
+      "name": "Module-level shadow of imported module does not close (extra shape)",
+      "passed": false,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "R5m",
+      "name": "self.<module> assigned from a locally shadowed name does not close (extra shape)",
+      "passed": false,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_x and the test passes']; untested=[]; direct call=RuntimeError: add_numbers is still broken and untested.",
+      "extra_shape": true
+    },
+    {
+      "id": "C1",
+      "name": "test_call_sites and called_functions return module and function pairs",
+      "passed": true,
+      "evidence": "target sites=806 all have module+name=True; called_functions=199 all (module, function) pairs=True; site sample={'name': 'git', 'module': 'repo', 'file': 'tests/test_naroth_cli.py', 'line': 127, 'test_id': 'tests.test_naroth_cli.NarothCliTests.test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original', 'source': 'repo_mod.git(repo, \"apply\", \"--check\", str(artifacts[\"changes_patch\"]))'}; fixture has othermod pair only=True sites=[{'name': 'add_numbers', 'module': 'othermod', 'file': 'tests/test_naroth_cli.py', 'line': 6, 'test_id': 'tests.test_naroth_cli.T.test_x', 'source': 'self.assertEqual(othermod.add_numbers(2, 3), 5)'}] pairs=[('othermod', 'add_numbers')].",
+      "extra_shape": false
+    },
+    {
+      "id": "C2",
+      "name": "EXPECTED_CLI_TEST_COUNT is 516; loader count is 516; old test methods are unchanged",
+      "passed": true,
+      "evidence": "constant 512 -> 516; loader count=516; old methods=526, new methods=526, missing=0, changed=0; tests tree diff=['A\\tnaroth/tests/cli_gap_discovery_round89_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py'].",
+      "extra_shape": false
+    },
+    {
+      "id": "C3",
+      "name": "Gate says OVERALL: PASS with 516 tests (Round 89 claim about 618 s)",
+      "passed": true,
+      "evidence": "gate_r89.json present=True; full-cli line='PASS full-cli-tests: 516 tests in 676.022s; limit 1800s'; overall='PASS'; exit=0; suite_seconds=676.022 (claimed about 618 s).",
+      "extra_shape": false
+    }
+  ],
+  "observations": [
+    {
+      "name": "r89-nested-called",
+      "note": "A nested def that the test does call is not entered by _iter_runtime_nodes; the gap stays open (conservative false-open).",
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "listed_after": true
+    },
+    {
+      "name": "r89-alias-object",
+      "note": "A local variable alias of an imported module is not resolved; the gap stays open (conservative false-open).",
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "listed_after": true
+    }
+  ],
+  "detail": {
+    "checked_head": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+    "expected_head": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+    "target": "/tmp/naroth-cli-head-r89-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r89-24405f95/naroth/naroth_cli/__init__.py",
+    "R1": {
+      "name": "r89-self-method",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-self-method/naroth"
+    },
+    "R2a": {
+      "name": "r89-r2a",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2a/naroth"
+    },
+    "R2b": {
+      "name": "r89-r2b",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2b/naroth"
+    },
+    "R2c": {
+      "name": "r89-r2c",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2c/naroth"
+    },
+    "R2d": {
+      "name": "r89-r2d",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2d/naroth"
+    },
+    "R2e": {
+      "name": "r89-r2e",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2e/naroth"
+    },
+    "R2f": {
+      "name": "r89-r2f",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2f/naroth"
+    },
+    "R2g": {
+      "name": "r89-r2g",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2g/naroth"
+    },
+    "R2h": {
+      "name": "r89-r2h",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2h/naroth"
+    },
+    "R2i": {
+      "name": "r89-r2i",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2i/naroth"
+    },
+    "R2j": {
+      "name": "r89-r2j",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2j/naroth"
+    },
+    "R2k": {
+      "name": "r89-r2k",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2k/naroth"
+    },
+    "R2l": {
+      "name": "r89-r2l",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2l/naroth"
+    },
+    "R2m": {
+      "name": "r89-r2m",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r2m/naroth"
+    },
+    "R3a": {
+      "name": "r89-r3a",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r3a/naroth"
+    },
+    "R3b": {
+      "name": "r89-r3b",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r3b/naroth"
+    },
+    "R3c": {
+      "name": "r89-r3c",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r3c/naroth"
+    },
+    "R3d": {
+      "name": "r89-r3d",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r3d/naroth"
+    },
+    "R4": {
+      "name": "r89-real-call",
+      "expect_closed": true,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 0,
+      "direct_out": "5",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-real-call/naroth"
+    },
+    "R4b": {
+      "name": "r89-real-bare",
+      "expect_closed": true,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 0,
+      "direct_out": "5",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-real-bare/naroth"
+    },
+    "R4c": {
+      "name": "r89-real-fail",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass: ERROR: test_x (tests.test_naroth_cli.T.test_x)"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-real-fail/naroth"
+    },
+    "R5a": {
+      "name": "r89-r5a",
+      "expect_closed": true,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 0,
+      "direct_out": "5",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5a/naroth"
+    },
+    "R5b": {
+      "name": "r89-r5b",
+      "expect_closed": true,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 0,
+      "direct_out": "5",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5b/naroth"
+    },
+    "R5c": {
+      "name": "r89-r5c",
+      "expect_closed": true,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 0,
+      "direct_out": "5",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5c/naroth"
+    },
+    "R5d": {
+      "name": "r89-r5d",
+      "expect_closed": true,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 0,
+      "direct_out": "5",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5d/naroth"
+    },
+    "R5e": {
+      "name": "r89-r5e",
+      "expect_closed": true,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 0,
+      "direct_out": "5",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5e/naroth"
+    },
+    "R5f": {
+      "name": "r89-r5f",
+      "expect_closed": true,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 0,
+      "direct_out": "5",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5f/naroth"
+    },
+    "R5g": {
+      "name": "r89-r5g",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5g/naroth"
+    },
+    "R5h": {
+      "name": "r89-r5h",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5h/naroth"
+    },
+    "R5i": {
+      "name": "r89-r5i",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5i/naroth"
+    },
+    "R5j": {
+      "name": "r89-r5j",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5j/naroth"
+    },
+    "R5k": {
+      "name": "r89-r5k",
+      "expect_closed": false,
+      "ok": true,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "untested_after": [
+        "samplemod.py.add_numbers"
+      ],
+      "listed_after": true,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5k/naroth",
+      "other_module_untested_after": {
+        "untested_after": [
+          "samplemod.py.add_numbers"
+        ],
+        "othermod_listed": false
+      }
+    },
+    "R5l": {
+      "name": "r89-r5l",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5l/naroth"
+    },
+    "R5m": {
+      "name": "r89-r5m",
+      "expect_closed": false,
+      "ok": false,
+      "probe_before": [
+        true,
+        "own test file does not name add_numbers in a test call"
+      ],
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:13 in tests.test_naroth_cli.T.test_x and the test passes"
+      ],
+      "untested_after": [],
+      "listed_after": false,
+      "direct_rc": 1,
+      "direct_out": "RuntimeError: add_numbers is still broken and untested",
+      "base": "/tmp/naroth-r89-checks-uf_i49vw/r89-r5m/naroth"
+    },
+    "C1": {
+      "target_site_count": 806,
+      "target_site_sample": {
+        "name": "git",
+        "module": "repo",
+        "file": "tests/test_naroth_cli.py",
+        "line": 127,
+        "test_id": "tests.test_naroth_cli.NarothCliTests.test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original",
+        "source": "repo_mod.git(repo, \"apply\", \"--check\", str(artifacts[\"changes_patch\"]))"
+      },
+      "target_pair_count": 199,
+      "target_pair_sample": [
+        [
+          "__main__",
+          "build_parser"
+        ],
+        [
+          "chat",
+          "ChatSession"
+        ],
+        [
+          "chat",
+          "_safe_home"
+        ],
+        [
+          "chat",
+          "generate_project_instruction"
+        ],
+        [
+          "chat",
+          "launch_git_status"
+        ]
+      ],
+      "fixture_sites": [
+        {
+          "name": "add_numbers",
+          "module": "othermod",
+          "file": "tests/test_naroth_cli.py",
+          "line": 6,
+          "test_id": "tests.test_naroth_cli.T.test_x",
+          "source": "self.assertEqual(othermod.add_numbers(2, 3), 5)"
+        }
+      ],
+      "fixture_pairs": [
+        [
+          "othermod",
+          "add_numbers"
+        ]
+      ],
+      "ok": true
+    },
+    "C2": {
+      "old_expected": 512,
+      "new_expected": 516,
+      "loader_count": 516,
+      "old_method_count": 526,
+      "new_method_count": 526,
+      "missing": [],
+      "changed": [],
+      "tests_tree_diff": [
+        "A\tnaroth/tests/cli_gap_discovery_round89_tests.py",
+        "M\tnaroth/tests/test_naroth_cli.py"
+      ],
+      "loader_stderr": ""
+    },
+    "C3": {
+      "gate_present": true,
+      "gate_line": "PASS full-cli-tests: 516 tests in 676.022s; limit 1800s",
+      "gate_overall": "PASS",
+      "gate_exit": 0,
+      "suite_seconds": 676.022,
+      "claimed_seconds": 618,
+      "detail": "23/23 checks PASS; full-cli-tests 516 tests in 676.022s (limit 1800s)."
+    }
+  }
+}

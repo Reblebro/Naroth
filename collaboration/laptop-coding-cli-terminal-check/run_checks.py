@@ -26,10 +26,10 @@ import time
 import unicodedata
 from pathlib import Path
 
-DEFAULT_COMMIT = "2ec9b0f77ba60154abe090f358fba8ee108f4320"
-DEFAULT_WORKDIR = Path("/tmp/naroth-term-r88-24405f95")
+DEFAULT_COMMIT = "34fbaab26f36cb37f4517ec5faed9136fb18aea4"
+DEFAULT_WORKDIR = Path("/tmp/naroth-term-r89-24405f95")
 ROUND85_COMMIT = "f40148b0144279bfe6aa384638ac5f1e8a3382a3"
-TMUX_SOCKET = "naroth-r88-probe-24405f95"
+TMUX_SOCKET = "naroth-r89-probe-24405f95"
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 CAP_ROOT = HERE / "captures"
@@ -4546,12 +4546,12 @@ def main() -> int:
         return str(value).replace("|", "\\|").replace("\n", " ")
 
     lines = []
-    lines.append(f"# Terminal check at `{full_commit[:7]}` (Round 88)")
+    lines.append(f"# Terminal check at `{full_commit[:7]}` (Round 89)")
     lines.append("")
-    lines.append(f"- Exact head checked: `{full_commit}` (branch `work/laptop-coding-cli`, Round 88: honest untested-function probe and gate timeout).")
+    lines.append(f"- Exact head checked: `{full_commit}` (branch `work/laptop-coding-cli`, Round 89: close remaining untested-probe false closes).")
     lines.append(f"- Target: `{target}`; workdir: `{workdir}`; captures: `captures/`.")
     lines.append(f"- 18-row checker: **{pass_count}/{len(rows)} PASS**, **{fail_count} FAIL**. Claims: **{sum(1 for c in claims if c['passed'])}/{len(claims)} PASS**.")
-    lines.append("- Round 88 changes the untested-function probe and `selfdev._inspect_code()` in `gap_discovery.py`/`selfdev.py`, the gate timeout handling in `regression_gate.py`, and tests. It does not change the terminal redraw paths exercised by the 18 rows, so the Round 86 reflow checks and the Round 85 byte match are re-run at this head.")
+    lines.append("- Round 89 changes the untested-function probe and `_inspect_code()` call tracking in `gap_discovery.py`/`selfdev.py`, and adds tests. It does not change the terminal redraw paths exercised by the 18 rows, so the Round 86 reflow checks and the Round 85 byte match are re-run at this head.")
     lines.append("- Every row is checked automatically from saved capture bytes. The 18 rows keep the same pass rules as at `f40148b` / Round 85 / Round 86.")
     lines.append("")
     lines.append("## 18-row results")
@@ -4597,7 +4597,7 @@ def main() -> int:
         lines.append("```")
         lines.append("")
 
-    lines.append("## Reflow modes: base resize probes (Round 86 behavior re-checked at Round 88)")
+    lines.append("## Reflow modes: base resize probes (Round 86 behavior re-checked at Round 89)")
     lines.append("")
     base_keys: list[str] = []
     base_groups: dict[str, dict[str, dict]] = {}
@@ -4892,7 +4892,7 @@ def main() -> int:
     lines.append("- Exact exit codes come from PTY probes; tmux exit is detected by the session closing.")
     lines.append("")
 
-    gate_json = HERE / "gate_r88.json"
+    gate_json = HERE / "gate_r89.json"
     if gate_json.is_file():
         gate = json.loads(gate_json.read_text(encoding="utf-8"))
         lines.append("## Gate result")
@@ -4904,15 +4904,15 @@ def main() -> int:
         lines.append(f"- Log: `{gate.get('log_file')}`")
         lines.append("")
 
-    claims_json = HERE / "round88_claims.json"
-    if claims_json.is_file():
-        cl = json.loads(claims_json.read_text(encoding="utf-8"))
-        lines.append("## Round 88 claim checks")
+    checks_json = HERE / "round89_checks.json"
+    if checks_json.is_file():
+        cl = json.loads(checks_json.read_text(encoding="utf-8"))
+        lines.append("## Round 88 defect routes and Round 89 claim checks")
         lines.append("")
-        lines.append("- Script: `round88_claims.py`; evidence: `round88_claims.json`.")
+        lines.append("- Script: `round89_checks.py`; evidence: `round89_checks.json`.")
         lines.append(f"- Overall: **{'PASS' if cl.get('passed') else 'FAIL'}**")
         lines.append("")
-        lines.append("| ID | Claim | Result | Evidence |")
+        lines.append("| ID | Check | Result | Evidence |")
         lines.append("|---|---|---|---|")
         for check in cl.get("checks", []):
             lines.append(
@@ -4921,25 +4921,13 @@ def main() -> int:
             )
         lines.append("")
 
-    retest_json = HERE / "defect_retest_r88.json"
-    if retest_json.is_file():
-        rt = json.loads(retest_json.read_text(encoding="utf-8"))
-        lines.append("## Exact Round 87 false-close defect retest")
-        lines.append("")
-        lines.append("- Script: `defect_retest_r88.py`; evidence: `defect_retest_r88.json`.")
-        lines.append(f"- Fixed: **{rt.get('fixed')}** — {md_cell(rt.get('evidence'))}")
-        lines.append(f"- Old head `{rt.get('before', {}).get('head')}` probe after mention test: {md_cell(rt.get('before', {}).get('probe_after'))}.")
-        lines.append(f"- New head `{rt.get('after', {}).get('head')}` probe after mention test: {md_cell(rt.get('after', {}).get('probe_after'))}.")
-        lines.append("- Product code was not changed.")
-        lines.append("")
-
-    defect_json = HERE / "defect_probe_r88.json"
+    defect_json = HERE / "defect_probe_r89.json"
     if defect_json.is_file():
         dp = json.loads(defect_json.read_text(encoding="utf-8"))
-        lines.append("## New defect probe at Round 88 (bounded)")
+        lines.append("## New defect probe at Round 89 (bounded)")
         lines.append("")
         lines.append(f"- Class: {md_cell(dp.get('defect_class'))}")
-        lines.append(f"- Script: `defect_probe_r88.py`; evidence: `defect_probe_r88.json`.")
+        lines.append(f"- Script: `defect_probe_r89.py`; evidence: `defect_probe_r89.json`.")
         lines.append(f"- Reproduced: **{dp.get('reproduced')}** — {md_cell(dp.get('evidence'))}")
         lines.append(f"- Exact file and line: {md_cell(dp.get('location'))}")
         lines.append("- Product code was not changed.")
@@ -4948,28 +4936,28 @@ def main() -> int:
     lines.append("## Verdict")
     lines.append("")
     if verdict == "SHIP IT":
-        lines.append(f"**VERDICT (18 rows + reflow): SHIP IT** — 18/18 rows pass, all base reflow-mode checks pass (reflow 1 matches round 85 bytes, reflow 0 clears only stored prompt rows and preserves content above the prompt), and all four re-run coverage cases ran and pass. See the Gate result, Round 88 claim checks, false-close retest, and new defect probe sections for the Round 88 findings.")
+        lines.append(f"**VERDICT (18 rows + reflow): SHIP IT** — 18/18 rows pass, all base reflow-mode checks pass (reflow 1 matches round 85 bytes, reflow 0 clears only stored prompt rows and preserves content above the prompt), and all four re-run coverage cases ran and pass. See the Gate result, Round 89 claim checks, and new defect probe sections for the Round 89 findings.")
     else:
         lines.append(f"**VERDICT: ONE MORE ROUND** — failing rows: {', '.join(failing_row_ids) if failing_row_ids else 'none'}; failing coverage checks: {', '.join(coverage_failures) if coverage_failures else 'none'}.")
     lines.append("")
 
-    round88_claims_failed = bool(
-        claims_json.is_file()
-        and not json.loads(claims_json.read_text(encoding="utf-8")).get("passed", False)
+    round89_checks_failed = bool(
+        checks_json.is_file()
+        and not json.loads(checks_json.read_text(encoding="utf-8")).get("passed", False)
     )
-    round88_new_defect = bool(
+    round89_new_defect = bool(
         defect_json.is_file()
         and json.loads(defect_json.read_text(encoding="utf-8")).get("reproduced", False)
     )
-    if round88_claims_failed or round88_new_defect:
-        lines.append("**OVERALL ROUND 88 VERDICT: ONE MORE ROUND** — the 18 terminal rows and reflow modes pass, but "
-                     + ("a Round 88 claim check failed" if round88_claims_failed else "a new false-close defect reproduced")
-                     + " at this head. See the Round 88 claim checks and new defect probe sections.")
+    if round89_checks_failed or round89_new_defect:
+        lines.append("**OVERALL ROUND 89 VERDICT: ONE MORE ROUND** — the 18 terminal rows and reflow modes pass, but "
+                     + ("a Round 89 check failed" if round89_checks_failed else "a new false-close defect reproduced")
+                     + " at this head. See the Round 89 check and new defect probe sections.")
         lines.append("")
 
     lines.append("## What was done and what is needed")
     lines.append("")
-    lines.append(f"- Done: ran the full gate at `{full_commit}`, ran the 18-row checker and both reflow modes, re-ran the `f40148b` non-reflow defect cases with reflow off, re-ran long wrapping, rapid/repeated resizes, task resize, and panel-output resize, checked the Round 88 claims, retested the Round 87 false-close defect, and ran a bounded probe for one new defect class.")
+    lines.append(f"- Done: ran the full gate at `{full_commit}`, ran the 18-row checker and both reflow modes, re-ran the `f40148b` non-reflow defect cases with reflow off, re-ran long wrapping, rapid/repeated resizes, task resize, and panel-output resize, retested all Round 88 defect routes, checked the Round 89 claims, and ran a bounded probe for new false-close shapes.")
     lines.append("- Needed from you: review the verdict and evidence; push/merge/deploy was not done, so tell me whether to push this branch or open another round.")
     lines.append("")
     save_text(HERE / "report.md", "\n".join(lines))

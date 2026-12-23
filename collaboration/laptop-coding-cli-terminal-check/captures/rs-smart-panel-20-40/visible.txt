@@ -13,7 +13,7 @@
 │ | level: Smart | │
 │ repo:            │
 │ /tmp/naroth-term │
-│ -r88-24405f95/ru │
+│ -r89-24405f95/ru │
 │ ns/rs-smart-pane │
 │ l-20-40/repo     │
 │ naroth coding    │
@@ -25,13 +25,13 @@
 │ level Smart //   │
 │ repo             │
 │ /tmp/naroth-term │
-│ -r88-24405f95/ru │
+│ -r89-24405f95/ru │
 │ ns/rs-smart-pane │
 │ l-20-40/repo     │
 │ repo name: repo  │
 │ | repo path:     │
 │ /tmp/naroth-term │
-│ -r88-24405f95/ru │
+│ -r89-24405f95/ru │
 │ ns/rs-smart-pane │
 │ l-20-40/repo     │
 │ git: on branch   │
@@ -52,7 +52,7 @@
 │ › LEVEL Smart ·  │
 │ REPO             │
 │ /tmp/naroth-term │
-│ -r88-24405f95/ru │
+│ -r89-24405f95/ru │
 │ ns/rs-smart-pane │
 │ l-20-40/repo ·   │
 │ STATE ready      │

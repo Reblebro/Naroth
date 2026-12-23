@@ -1,14 +1,14 @@
 {
   "kind": "pty-resize-probe",
   "name": "rs-smart-notext-80-40",
-  "target_commit": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+  "target_commit": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
   "level": "Smart",
   "cols": 80,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r88-24405f95/runs/rs-smart-notext-80-40/repo",
-  "home": "/tmp/naroth-term-r88-24405f95/runs/rs-smart-notext-80-40/home",
+  "repo": "/tmp/naroth-term-r89-24405f95/runs/rs-smart-notext-80-40/repo",
+  "home": "/tmp/naroth-term-r89-24405f95/runs/rs-smart-notext-80-40/home",
   "command": [
-    "/tmp/naroth-term-r88-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r89-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -91,5 +91,5 @@
   "exit_code": 0,
   "raw_bytes": 5713,
   "esc_count": 251,
-  "elapsed_seconds": 1.71
+  "elapsed_seconds": 1.86
 }
