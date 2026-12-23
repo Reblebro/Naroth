@@ -1,0 +1,3431 @@
+{
+  "checked_head": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "expected_head": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "parent_head": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+  "expected_parent": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+  "passed": true,
+  "failed": [],
+  "limits": [
+    "PRUNE-NESTED-TREE-UNDER-OUTER-TESTS",
+    "PRUNE-SYMLINK-RETARGET-OLD-KEY"
+  ],
+  "counts": {
+    "total": 30,
+    "pass": 28,
+    "fail": 0,
+    "limit": 2
+  },
+  "checks": [
+    {
+      "id": "H1-COMMIT-AND-DIFF",
+      "requirement": "Target worktree is clean at 5a0784cd with parent 7038ea86; changed files match the 6 files; gap_discovery.py SHA-256 matches",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "status=''; commit=5a0784cd844321ac2d0064843155ae84214dd4dc|7038ea86b7dbe0a2b9b079972e92f4e86dcacd96|Round 96: close the caller gate and fix scan-root prune; changed=['A\\tnaroth/tests/cli_phase2_round96_tests.py', 'M\\tcollaboration/laptop-coding-cli.md', 'M\\tnaroth/naroth_cli/selfdev.py', 'M\\tnaroth/naroth_cli/symbol_graph.py', 'M\\tnaroth/tests/cli_phase2_round95_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py']; gap_sha256=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5."
+    },
+    {
+      "id": "B4-DELETE-EMPTIES-CACHE",
+      "requirement": "After deleting both test files, 2 stale entries go to 0; the sibling tree entry stays; warm build parses 0",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "cold cache names=['test_a.py', 'test_b.py', 'test_other.py']; cold calls=['test_a.py', 'test_b.py']/['test_other.py']; after delete cache names=['test_other.py'] (expected only test_other.py); pairs after delete=[]; edges=[]; delete build parse calls=[]; warm parse calls=[]."
+    },
+    {
+      "id": "B4-TWENTY-RENAMES-KEEP-ONE",
+      "requirement": "20 renames with one live test file keep one cache entry at every step and a warm build parses 0",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "entries after each of 20 renames=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; final cache names=['test_r020.py']; warm parse calls=[]; caller/parse correctness each cycle=True."
+    },
+    {
+      "id": "B4-WARM-300-FILES-LIVE-COUNT",
+      "requirement": "300 test files: cold parses 300, warm parses 0, cache equals 300 live files; deleting one leaves 299 and parses 0",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "300 cold calls=300 cache=300 time=0.150s; warm calls=[] cache=300 time=0.017s edges=300; after delete one build calls=[] cache=299 time=0.016s; next warm calls=[] edges=299."
+    },
+    {
+      "id": "B4-WARM-2000-FILES-LIVE-COUNT",
+      "requirement": "2000 test files: cold parses 2000, warm parses 0, cache equals 2000 live files; deleting one leaves 1999 and parses 0",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "2000 cold calls=2000 cache=2000 time=1.127s; warm calls=[] cache=2000 time=0.159s edges=2000; after delete one build calls=[] cache=1999 time=0.145s; next warm calls=[] edges=1999."
+    },
+    {
+      "id": "PRUNE-SIBLING-TREES-SAME-NAME",
+      "requirement": "Two sibling trees with the same test_shared.py both keep their live entries; deleting one tree's file keeps the other live entry and warm build",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "keys after both cold=['/tmp/naroth-r96-attacks-l7ff88jt/b4-sibling-1/naroth/tests/test_shared.py', '/tmp/naroth-r96-attacks-l7ff88jt/b4-sibling-2/naroth/tests/test_shared.py']; warm calls tree1/tree2=[]/[]; after delete tree2 key names=['test_shared.py'] (resolved parent=['tests']); tree1 warm after tree2 delete calls=[] callers=['tests.test_shared.T.test_one']."
+    },
+    {
+      "id": "PRUNE-NESTED-TREE-LIVE-ENTRY",
+      "requirement": "Prune keeps a live cache entry of a nested tree; rebuilding the outer tree must not drop the inner tree's live entry",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "inner cold cache names=['test_inner.py']; after outer build cache names=['test_inner.py', 'test_outer.py']; inner live key present after outer build=True; inner warm build parse calls=[] (expected [] if kept, re-parse count=0). symbol_graph.py:244-254 prunes against the resolved (base / 'tests') scan root."
+    },
+    {
+      "id": "PRUNE-SYMLINKED-TESTS-DIR",
+      "requirement": "A symlinked tests directory is pruned when its test file is deleted through the symlink (resolved external key must not stay stale)",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "tests dir is symlink to external dir; cold cache keys=['/tmp/naroth-r96-attacks-l7ff88jt/b4-external-tests/test_linked.py'] calls=['test_linked.py']; after deleting test_linked.py through the symlink live files=[] build calls=[] cache keys=[] (expected 0); pairs=[]; edges=[]. symbol_graph.py:244-254 now prunes keys under (base / 'tests').resolve()."
+    },
+    {
+      "id": "PRUNE-SYMLINK-TEST-FILE-IGNORED",
+      "requirement": "A symlinked test_*.py file is not scanned by _test_file_paths, so it adds no cache entry and no live entry is dropped",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "_test_file_paths=[]; build parse calls=[]; cache entries=0; pairs=[]."
+    },
+    {
+      "id": "B5-COLD-BUILD-FIVE-CALLERS",
+      "requirement": "Cold default build returns all five caller kinds (plain, ref, string, nested, lambda) and matches fresh probe call sites",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "cold file parse count=1 all parse names=['test_a.py', '<embedded>']; pairs=[('alpha', 'one')]; who_calls=['tests.test_a.T.test_lambda', 'tests.test_a.T.test_nested', 'tests.test_a.T.test_plain', 'tests.test_a.T.test_ref', 'tests.test_a.T.test_string']; fresh probe callers=['tests.test_a.T.test_lambda', 'tests.test_a.T.test_nested', 'tests.test_a.T.test_plain', 'tests.test_a.T.test_ref', 'tests.test_a.T.test_string']; graph edges=[('alpha', 'one', 'tests.test_a.T.test_lambda'), ('alpha', 'one', 'tests.test_a.T.test_nested'), ('alpha', 'one', 'tests.test_a.T.test_plain'), ('alpha', 'one', 'tests.test_a.T.test_ref'), ('alpha', 'one', 'tests.test_a.T.test_string')]; fresh edges=[('alpha', 'one', 'tests.test_a.T.test_lambda'), ('alpha', 'one', 'tests.test_a.T.test_nested'), ('alpha', 'one', 'tests.test_a.T.test_plain'), ('alpha', 'one', 'tests.test_a.T.test_ref'), ('alpha', 'one', 'tests.test_a.T.test_string')]; time=0.002s."
+    },
+    {
+      "id": "B5-WARM-BUILD-FIVE-CALLERS",
+      "requirement": "Cached default build parses 0 files and returns all five caller kinds; gap_data and who_calls return them; docstrings describe full call sites",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "warm parse calls=[] time=0.000s; warm who_calls=['tests.test_a.T.test_lambda', 'tests.test_a.T.test_nested', 'tests.test_a.T.test_plain', 'tests.test_a.T.test_ref', 'tests.test_a.T.test_string']; warm edges == cold edges=True; gap_data sites for alpha.one=['tests.test_a.T.test_lambda', 'tests.test_a.T.test_nested', 'tests.test_a.T.test_plain', 'tests.test_a.T.test_ref', 'tests.test_a.T.test_string']; symbol_graph.who_calls convenience=['tests.test_a.T.test_lambda', 'tests.test_a.T.test_nested', 'tests.test_a.T.test_plain', 'tests.test_a.T.test_ref', 'tests.test_a.T.test_string']; docstring checks=True/True/True."
+    },
+    {
+      "id": "B5-NONSTRICT-ONLY-PAIR",
+      "requirement": "A pair called only by nested/lambda/reference/string calls has full probe sites but no called_functions pair, so who_calls returns []; the docstring's known limit must name nested def, lambda, reference-only, and embedded-string-only callers",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "fresh probe callers for alpha.two=['tests.test_a.T.test_lambda', 'tests.test_a.T.test_nested', 'tests.test_a.T.test_ref', 'tests.test_a.T.test_string']; fresh probe call sites for alpha.two=[('alpha', 'two', 'tests.test_a.T.test_lambda'), ('alpha', 'two', 'tests.test_a.T.test_nested'), ('alpha', 'two', 'tests.test_a.T.test_ref'), ('alpha', 'two', 'tests.test_a.T.test_string')]; called_functions pairs=set(); build pairs=[]; build who_calls=[]; parse calls=['test_a.py', '<embedded>']; known-limit mentions nested def/lambda=True; known limit names all four kinds plus who_calls [] and false negative=True; symbol_graph.py:26-33."
+    },
+    {
+      "id": "CALLERS-REAL-SELFDEV-AND-REPORT",
+      "requirement": "Real self_develop on a fresh theme copy passes callers through who_calls -> _attempt_known_gap -> core.run_task -> native_planner.plan, report.planner.callers, plan row, rendered report",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "minutes=9.29s status=passed_unverified gap=theme-fg-operator-regression strategy=example-repair callers=['tests.test_theme_fg.T.test_fg'] real_pass/gap_closed/applied=True/True/True changed=['naroth/naroth_cli/theme.py'] call_count_detail='_fg is called by tests.test_theme_fg.T.test_fg and the test passes with 2 counted calls'; report.planner callers=['tests.test_theme_fg.T.test_fg'] step_cap=4 steps=1 attempts=1; plan row='native-naroth-planner, strategy=example-repair, callers: tests.test_theme_fg.T.test_fg, 1 edit, step cap=4'; rendered has callers row=True; formatted contains caller=True; events native=[{'fn': 'native_planner.plan', 'callers': ['tests.test_theme_fg.T.test_fg']}] core=[{'fn': 'core.run_task', 'callers': ['tests.test_theme_fg.T.test_fg']}] who_calls=[{'fn': 'SymbolGraph.who_calls', 'module': 'theme', 'function': '_fg'}, {'fn': 'SymbolGraph.who_calls', 'module': '__init__', 'function': 'startup_interrupt_reply'}]."
+    },
+    {
+      "id": "CALLERS-PLAN-ACCEPTS-AND-CAPS",
+      "requirement": "native_planner.plan accepts cleaned callers in result and plan, keeps step cap 4, and caller ids do not change the chosen strategy/steps/edits (metadata only)",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "plan with callers status=planned strategy=example-repair steps=1 step_cap=4 callers=['tests.test_calc.CalcTests.test_add', 'tests.test_calc.CalcTests.test_other'] plan.callers=['tests.test_calc.CalcTests.test_add', 'tests.test_calc.CalcTests.test_other']; without callers strategy/steps=example-repair/1; edits equal=True; _clean_callers test=['tests.test_calc.CalcTests.test_add', 'tests.test_calc.CalcTests.test_other']; max-60 clean length=50."
+    },
+    {
+      "id": "CLEAN-REPO-FIXTURE-PAIR-GATING",
+      "requirement": "In the clean repo without added tests, repo.clip and theme._fg have fixture-string probe sites but no strict called_functions pair, so who_calls hides them; the fixture caller appears only when a strict caller adds the pair",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "clean build parse files=17 who_calls repo.clip=[] (probe sites=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop']); who_calls theme._fg=[] (probe sites=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop']); pairs present repo.clip=False theme._fg=False."
+    },
+    {
+      "id": "FULL-TREE-CALLERS-FIXTURE-MENTIONS",
+      "requirement": "In a full repo copy, default build returns all theme._fg call sites from real tests and fixture strings, including test_naroth_cli.py mentions; warm build parses 0",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "cold parse calls=1101 (unique files=['test_activity_monitor.py', 'test_calculation_audit37.py', 'test_calculation_exercise33.py', 'test_calculation_practice34.py', 'test_calculation_regroup35.py', 'test_code_reading38.py', 'test_collaboration46.py', 'test_conditional_flow40.py', 'test_crash_frames45.py', 'test_first_session42.py', 'test_flow_brief41.py', 'test_function_flow39.py', 'test_naroth_cli.py', 'test_pengu47.py', 'test_reading_trace38.py', 'test_round95_theme_fg.py', 'test_second_session43.py', 'test_source_validity36.py']) time=3.405s; warm calls=[] time=0.004s; who_calls theme._fg=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop', 'tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix']; fresh probe callers=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop', 'tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix']; fixture string mention callers=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop']; real added test callers=['tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix']; graph matches fresh probe=True."
+    },
+    {
+      "id": "FULL-TREE-SELFDEV-CALL-COUNT-GATE",
+      "requirement": "Full clean-repo copy self_develop with real test_naroth_cli.py closes the call-count gate with the real caller counted and names the unrelated failing fixture caller as ignored",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "full tree callers=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop', 'tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix']; direct _call_count_gate with all callers: open=False seconds=2.45s detail='_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)'; with only real caller: open=False seconds=0.59s detail='_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls'; fixture test alone passes=False; full self_develop status=passed_unverified gap=theme-fg-operator-regression callers=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop', 'tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix'] result_callers_match=True real_pass/gap_closed/applied=True/True/True error='Tests reported success, but this run is not verified.' call_count_detail='_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)' call_count_detail_len=407 seconds=15.10s report.planner.callers=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop', 'tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix'] step_cap=4 steps=1 plan_row='native-naroth-planner, strategy=example-repair, callers: tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop, tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix, 1 edit, step cap=4' rendered_has_fixture=True rendered_has_real=True."
+    },
+    {
+      "id": "GATE-HONESTY-FAILING-PLUS-ZERO-CALL-OPEN",
+      "requirement": "A failing caller plus a passing caller with 0 counted calls keeps the gap open and names both as ignored with reasons, in either order",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "[failure, no_call] open=True detail='tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_no_call.T.test_no_call ignored: the call-count wrapper saw no call to one'; [no_call, failure] open=True detail='tests.test_no_call.T.test_no_call ignored: the call-count wrapper saw no call to one; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail)'; seconds=1.28s."
+    },
+    {
+      "id": "GATE-HONESTY-FAILING-PLUS-ONE-CALL-CLOSES",
+      "requirement": "A failing caller plus a passing caller with 1 counted call closes the gap, names the counted caller, and names ignored callers with reasons",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "[failure, real] open=False detail='one is called by tests.test_real.T.test_real and the test passes with 1 counted call; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail)'; [no_call, real] open=False detail='one is called by tests.test_real.T.test_real and the test passes with 1 counted call; tests.test_no_call.T.test_no_call ignored: the call-count wrapper saw no call to one'; [failure, no_call, real] open=False detail='one is called by tests.test_real.T.test_real and the test passes with 1 counted call; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_no_call.T.test_no_call ignored: the call-count wrapper saw no call to one'; seconds=2.51s."
+    },
+    {
+      "id": "GATE-HONESTY-ERROR-WRAPPER-EMPTY-OPEN",
+      "requirement": "An erroring caller, a caller that fails only under the wrapper, an empty caller list, and a single failing caller all keep the gap open with a named reason",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "error open=True detail='tests.test_error.T.test_error ignored: did not pass: ERROR: test_error (tests.test_error.T.test_error)'; wrapper-fail open=True detail='tests.test_wrapped_fail.T.test_wrapped_fail ignored: did not pass with the call-count wrapper'; empty open=True detail='no unittest caller was found'; single-failure open=True detail='tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail)'; seconds=0.86s."
+    },
+    {
+      "id": "GATE-HONESTY-INVALID-CALLER-OPEN",
+      "requirement": "An unloadable caller id keeps the gap open when alone and is named ignored when a real counted caller also exists",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "[invalid] open=True detail='tests.nope.T.test_x ignored: did not pass: ERROR: nope (unittest.loader._FailedTest.nope)'; [invalid, real] open=False detail='one is called by tests.test_real.T.test_real and the test passes with 1 counted call; tests.nope.T.test_x ignored: did not pass: ERROR: nope (unittest.loader._FailedTest.nope)'; seconds=0.90s."
+    },
+    {
+      "id": "GATE-HONESTY-CLOSING-CALLER-SHORT-CIRCUIT",
+      "requirement": "When a counted passing caller comes before a failing caller, the gate closes; record whether the later failing caller is run and named",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "[real, failure] open=False detail='one is called by tests.test_real.T.test_real and the test passes with 1 counted call'; later failing caller named=False; seconds=0.43s. The loop returns after the first counted pass, so callers after it are not run."
+    },
+    {
+      "id": "CALL-COUNT-DETAIL-CLIP-600",
+      "requirement": "call_count_detail is clipped to 600 characters in the self_develop result and in format_self_develop; an 800-char input clips to 600",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "source clip hits=1 format clip hits=1; _clean_text(800 chars, 600) length=600 ends_with_ellipsis=True; full-tree result detail length=407; direct multi-ignored detail length=268."
+    },
+    {
+      "id": "PRUNE-NESTED-TREE-UNDER-OUTER-TESTS",
+      "requirement": "A nested tree whose tests directory is physically under the outer tests directory keeps its live key after the outer scan",
+      "passed": false,
+      "outcome": "LIMIT",
+      "detail": "inner cold callers=['tests.test_inner.T.test_one']; outer cold callers=['tests.test_outer.T.test_one']; inner live key present after outer build=False; inner warm parse calls=['test_inner.py']; cache names after outer=['test_outer.py']. The outer prune root is (base / 'tests').resolve(), which contains a nested tree placed under tests/."
+    },
+    {
+      "id": "PRUNE-SYMLINK-RETARGET-OLD-KEY",
+      "requirement": "After retargeting a symlinked tests directory to a new external directory, cache keys match the new live test files",
+      "passed": false,
+      "outcome": "LIMIT",
+      "detail": "keys after first build=['test_a.py']; keys after retarget build=['test_a.py', 'test_b.py']; new live files=['test_b.py']. The prune root follows the current (base / 'tests').resolve(), so the old external key is no longer under it."
+    },
+    {
+      "id": "F2-TEST-FILE-SIZE-BODIES",
+      "requirement": "test_naroth_cli.py is under 1 MiB; no old test body changed; only EXPECTED_CLI_TEST_COUNT 566 -> 571",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "size=1048556 B cap=1048576 B margin=20 B; old/new funcs=526/526; missing=[]; added=[]; altered=[]; EXPECTED=571; added/removed lines=1/1."
+    },
+    {
+      "id": "F3-ROUND95-BODIES-UNCHANGED",
+      "requirement": "Round 95 test bodies are unchanged; only R96Mixin import and R95Mixin base changed; Round 94 file is byte-identical",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "missing=[]; added=[]; altered=[]; diff added=['+from tests.cli_phase2_round96_tests import R96Mixin', '+class R95Mixin(R96Mixin):']; diff removed=['-class R95Mixin:']; round94 same=True."
+    },
+    {
+      "id": "F4-NEW-ROUND96-TESTS",
+      "requirement": "Round 96 test file has exactly 5 test_round96_* methods, no skips; Round 93 and 92 test files are byte-identical",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "R96Mixin tests=['test_round96_call_count_gate_needs_a_passing_caller_with_counted_call', 'test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller', 'test_round96_symbol_graph_known_limit_names_four_caller_kinds', 'test_round96_symbol_graph_prunes_against_resolved_tests_scan_root', 'test_round96_symbol_graph_symlinked_tests_prune_drops_external_key']; helpers=['_r96_full_theme_copy']; skips=[]; round93 byte-identical=True; round92 byte-identical=True."
+    },
+    {
+      "id": "F5-LOADER-AND-MRO",
+      "requirement": "Loader count is 571 on 5a0784cd (566 on 7038ea86) with exactly 5 added test_round96 IDs, none removed, R96Mixin in MRO",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "new count=571 expected=571; old count=566 expected=566; added=['tests.test_naroth_cli.NarothCliTests.test_round96_call_count_gate_needs_a_passing_caller_with_counted_call', 'tests.test_naroth_cli.NarothCliTests.test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller', 'tests.test_naroth_cli.NarothCliTests.test_round96_symbol_graph_known_limit_names_four_caller_kinds', 'tests.test_naroth_cli.NarothCliTests.test_round96_symbol_graph_prunes_against_resolved_tests_scan_root', 'tests.test_naroth_cli.NarothCliTests.test_round96_symbol_graph_symlinked_tests_prune_drops_external_key']; removed=[]; R95/R94/R93/R92 bases=['R96Mixin']/['R95Mixin']/['R94Mixin']/['R93Mixin']; R96 in MRO=True; loader errors=''/''."
+    },
+    {
+      "id": "H2-IMPORTS-NETWORK-CLEAN",
+      "requirement": "Changed product modules use only stdlib/local imports, added lines have no network/Ollama/secret tokens, and the worktree is still clean",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "imports_ok=True; product_imports={'naroth/naroth_cli/selfdev.py': ['ast', 'hashlib', 'json', 'os', 'pathlib', 're', 'stat', 'subprocess', 'sys', 'tempfile', 'time', 'unicodedata'], 'naroth/naroth_cli/symbol_graph.py': ['ast', 'collections', 'pathlib']}; product added-line network tokens=[]; secret hits=[]; worktree status=''."
+    }
+  ],
+  "detail": {
+    "H1": {
+      "status": "",
+      "commit": "5a0784cd844321ac2d0064843155ae84214dd4dc|7038ea86b7dbe0a2b9b079972e92f4e86dcacd96|Round 96: close the caller gate and fix scan-root prune",
+      "changed": [
+        "A\tnaroth/tests/cli_phase2_round96_tests.py",
+        "M\tcollaboration/laptop-coding-cli.md",
+        "M\tnaroth/naroth_cli/selfdev.py",
+        "M\tnaroth/naroth_cli/symbol_graph.py",
+        "M\tnaroth/tests/cli_phase2_round95_tests.py",
+        "M\tnaroth/tests/test_naroth_cli.py"
+      ],
+      "gap_sha256": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+    },
+    "B4_DELETE": {
+      "cold_names": [
+        "test_a.py",
+        "test_b.py",
+        "test_other.py"
+      ],
+      "after_delete_names": [
+        "test_other.py"
+      ],
+      "after_delete_pairs": [],
+      "after_delete_calls": [],
+      "warm_calls": []
+    },
+    "B4_RENAMES": {
+      "entries": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "final_names": [
+        "test_r020.py"
+      ],
+      "warm_calls": []
+    },
+    "B4_OLD_HEAD_20_RENAMES": 1,
+    "B4_300": {
+      "cold_calls": 300,
+      "cold_seconds": 0.1496427020010742,
+      "warm_calls": 0,
+      "warm_seconds": 0.016866930998730822,
+      "cache": 300,
+      "after_delete_cache": 299,
+      "after_delete_calls": []
+    },
+    "B4_2000": {
+      "cold_calls": 2000,
+      "cold_seconds": 1.1269987390005554,
+      "warm_calls": 0,
+      "warm_seconds": 0.15872240600037912,
+      "cache": 2000,
+      "after_delete_cache": 1999,
+      "after_delete_calls": []
+    },
+    "PRUNE_SIBLING": {
+      "keys_both": [
+        "/tmp/naroth-r96-attacks-l7ff88jt/b4-sibling-1/naroth/tests/test_shared.py",
+        "/tmp/naroth-r96-attacks-l7ff88jt/b4-sibling-2/naroth/tests/test_shared.py"
+      ],
+      "after_delete": [
+        "/tmp/naroth-r96-attacks-l7ff88jt/b4-sibling-1/naroth/tests/test_shared.py"
+      ],
+      "tree1_warm_calls": []
+    },
+    "PRUNE_NESTED": {
+      "inner_cold_names": [
+        "test_inner.py"
+      ],
+      "after_outer_names": [
+        "test_inner.py",
+        "test_outer.py"
+      ],
+      "inner_warm_calls": []
+    },
+    "PRUNE_SYMLINK_TESTS_DIR": {
+      "cold_keys": [
+        "/tmp/naroth-r96-attacks-l7ff88jt/b4-external-tests/test_linked.py"
+      ],
+      "after_delete_keys": [],
+      "live_files": []
+    },
+    "PRUNE_SYMLINK_TEST_FILE": {
+      "paths": [],
+      "calls": [],
+      "cache": 0
+    },
+    "B5_COLD": {
+      "parse_calls": [
+        "test_a.py",
+        "<embedded>"
+      ],
+      "who_calls": [
+        "tests.test_a.T.test_lambda",
+        "tests.test_a.T.test_nested",
+        "tests.test_a.T.test_plain",
+        "tests.test_a.T.test_ref",
+        "tests.test_a.T.test_string"
+      ],
+      "fresh_callers": [
+        "tests.test_a.T.test_lambda",
+        "tests.test_a.T.test_nested",
+        "tests.test_a.T.test_plain",
+        "tests.test_a.T.test_ref",
+        "tests.test_a.T.test_string"
+      ],
+      "edges": [
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_lambda"
+        ],
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_nested"
+        ],
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_plain"
+        ],
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_ref"
+        ],
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_string"
+        ]
+      ],
+      "seconds": 0.002336219000426354
+    },
+    "B5_WARM": {
+      "parse_calls": [],
+      "who_calls": [
+        "tests.test_a.T.test_lambda",
+        "tests.test_a.T.test_nested",
+        "tests.test_a.T.test_plain",
+        "tests.test_a.T.test_ref",
+        "tests.test_a.T.test_string"
+      ],
+      "gap_sites": [
+        "tests.test_a.T.test_lambda",
+        "tests.test_a.T.test_nested",
+        "tests.test_a.T.test_plain",
+        "tests.test_a.T.test_ref",
+        "tests.test_a.T.test_string"
+      ],
+      "seconds": 0.0004182899992883904
+    },
+    "B5_NONSTRICT": {
+      "fresh_callers": [
+        "tests.test_a.T.test_lambda",
+        "tests.test_a.T.test_nested",
+        "tests.test_a.T.test_ref",
+        "tests.test_a.T.test_string"
+      ],
+      "fresh_sites": [
+        [
+          "alpha",
+          "two",
+          "tests.test_a.T.test_lambda"
+        ],
+        [
+          "alpha",
+          "two",
+          "tests.test_a.T.test_nested"
+        ],
+        [
+          "alpha",
+          "two",
+          "tests.test_a.T.test_ref"
+        ],
+        [
+          "alpha",
+          "two",
+          "tests.test_a.T.test_string"
+        ]
+      ],
+      "called_pairs": [],
+      "who_calls": []
+    },
+    "CALLERS_MINIMAL": {
+      "seconds": 9.289622127998882,
+      "status": "passed_unverified",
+      "gap": "theme-fg-operator-regression",
+      "strategy": "example-repair",
+      "callers": [
+        "tests.test_theme_fg.T.test_fg"
+      ],
+      "real_pass": true,
+      "gap_closed": true,
+      "applied": true,
+      "changed_files": [
+        "naroth/naroth_cli/theme.py"
+      ],
+      "call_count_detail": "_fg is called by tests.test_theme_fg.T.test_fg and the test passes with 2 counted calls",
+      "probe_detail": "theme._fg uses a valid combination",
+      "planner_callers": [
+        "tests.test_theme_fg.T.test_fg"
+      ],
+      "step_cap": 4,
+      "steps": 1,
+      "attempts": 1,
+      "plan_row": "native-naroth-planner, strategy=example-repair, callers: tests.test_theme_fg.T.test_fg, 1 edit, step cap=4",
+      "rendered": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮\n│                  .          *          .                                     │\n│            .-''''''''''''''''''-.                                            │\n│         .-'    .-'''''''''-.    '-.          *                               │\n│        /      /   .-~~~~~~~-.   \\      \\                                     │\n│       |      |   (   ( o )   )   |      |    .                               │\n│        \\      \\   `-~~~~~~~-'   /      /                                     │\n│         '-.    '-...........-'    .-'        *                               │\n│            '-'''''''''''''''''-'                                             │\n│ OMNIVARETH // local coding eclipse                                           │\n│ local coding CLI v1.0.0                                                      │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │\n│ ################################################################             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n│ ▣ LEVEL MAX █ REPO /tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev █    │\n│ STATE passed, not verified                                                   │\n\nSTYLE: MAX FULL-EFFECTS REPORT\n\n╭─ MAX PROFILE ────────────────────────────────────────────────────────────────╮\n│ LEVEL=MAX                                                                    │\n│ EFFECTS=FULL                                                                 │\n│ EDIT BUDGET=32                                                               │\n│ ROUND BUDGET=80                                                              │\n│ RETRY BUDGET=5                                                               │\n│ TEST TIMEOUT=480/900                                                         │\n│ ANIMATION=ON                                                                 │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ RUN STEPS ──────────────────────────────────────────────────────────────────╮\n│ ▣ scan    scanned 24 source files in                                         │\n│           /tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev (skipped 4    │\n│           invalid/unsafe: naroth/naroth_cli/native_planner.py (oversized (>  │\n│           262144 bytes)), naroth/naroth_cli/repo_answers.py (unsupported     │\n│           syntax: AST node limit exceeded), naroth/naroth_cli/selfdev.py     │\n│           (unsupported syntax: AST node limit exceeded),                     │\n│           naroth/tests/__init__.py (empty))                                  │\n│ ▣ plan    native-naroth-planner, strategy=example-repair, callers:           │\n│           tests.test_theme_fg.T.test_fg, 1 edit, step cap=4                  │\n│ ▣ edit    1 file: naroth/naroth_cli/theme.py (+1/-1)                         │\n│ ▣ test    baseline failed -> after passed, not verified (direct-unsandboxed) │\n│ ▣ result  PASSED_UNVERIFIED - Tests reported success, but this run is not    │\n│           verified.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮\n│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                 │\n│ level: MAX                                                                   │\n│ effects: full                                                                │\n│ status: passed, not verified                                                 │\n│ goal: Fix theme._fg so it combines the prefix and truecolor escape sequence. │\n│ repo: /tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev                   │\n│ run dir:                                                                     │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/202612 │\n│ 23T214044Z-bfa77d6d                                                          │\n│ work copy:                                                                   │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/202612 │\n│ 23T214044Z-bfa77d6d/repo                                                     │\n│ work branch: naroth/20261223T214044Z-bfa77d6d                                │\n│ planner: native-naroth-planner (deterministic, no external service)          │\n│ callers: tests.test_theme_fg.T.test_fg                                       │\n│ attempts: 1                                                                  │\n│ steps: 1                                                                     │\n│ step cap: 4                                                                  │\n│ full access: off (default limited)                                           │\n│ error: Tests reported success, but this run is not verified.                 │\n│ changed files: naroth/naroth_cli/theme.py                                    │\n│ patch:                                                                       │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/202612 │\n│ 23T214044Z-bfa77d6d/changes.patch                                            │\n│ outside patch:                                                               │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/202612 │\n│ 23T214044Z-bfa77d6d/outside.patch                                            │\n│ report:                                                                      │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/202612 │\n│ 23T214044Z-bfa77d6d/report.json                                              │\n│ apply: applied: changes.patch applied to the original checkout; no commit or │\n│ push was made. An applied patch is a code change, not proof that tests       │\n│ passed                                                                       │\n│ result: PASSED_UNVERIFIED                                                    │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮\n│ diff --git a/naroth/naroth_cli/theme.py b/naroth/naroth_cli/theme.py         │\n│ index 0a8e601..b298752 100644                                                │\n│ --- a/naroth/naroth_cli/theme.py                                             │\n│ +++ b/naroth/naroth_cli/theme.py                                             │\n│ @@ -134,7 +134,7 @@ _ECLIPSE_FRAMES = [                                      │\n│                                                                              │\n│  def _fg(rgb, bright=False):                                                 │\n│      prefix = \"\\x1b[1m\" if bright else \"\"                                    │\n│ -    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"                │\n│ +    return prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'                │\n│                                                                              │\n│                                                                              │\n│  def _bg(rgb):                                                               │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮\n│ tests: runner=direct-unsandboxed sandbox=none baseline=failed after=passed,  │\n│ not verified                                                                 │\n│ tests note: Docker unavailable (docker command not found); --allow-tests     │\n│ given.                                                                       │\n│ warning: WARNING: running project tests directly on the host WITHOUT a       │\n│ sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s            │\n│ naroth/tests -p test_theme_fg.py -q. This executes repository code with your │\n│ user permissions and can read or write files outside the working copy. The   │\n│ code is not trusted.                                                         │\n│ command: env PYTHONPATH=naroth python3 -B -m unittest discover -s            │\n│ naroth/tests -p test_theme_fg.py -q                                          │\n│ exit code: 0                                                                 │\n│ last lines:                                                                  │\n│ ---------------------------------------------------------------------- | Ran │\n│ 1 test in 0.000s | OK                                                        │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────╮\n│ STATUS PASSED_UNVERIFIED                                                     │\n│ STRATEGY EXAMPLE-REPAIR                                                      │\n│ CHANGED 1                                                                    │\n│ TESTS FAILED -> PASSED_UNVERIFIED                                            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\nMAX USAGE:FILES CHANGED 1|LINES ADDED 1|LINES REMOVED 1|STEPS 1|COMMANDS RUN 2\n",
+      "formatted": "SELF-DEVELOP // Smart\n  known gaps:    406 open from the fixed list\n  gap:           theme-fg-operator-regression\n  strategy:      example-repair\n  real tests:    passed_unverified (real pass: yes)\n  evidence:      passed_unverified\n  applied:       yes\n  skills:        source-change:naroth/naroth_cli/theme.py\n  recorded:      source-change:naroth/naroth_cli/theme.py\n  result:        Tests reported success, but this run is not verified.\n  call count:    _fg is called by tests.test_theme_fg.T.test_fg and the test passes with 2 counted calls\n  probe:         theme._fg uses a valid combination\n  detail:        Tests reported success, but this run is not verified.\n",
+      "events": [
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "_fg"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "__init__",
+          "function": "startup_interrupt_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "__init__",
+          "function": "startup_interrupt_level"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "__init__",
+          "function": "startup_interrupt_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "__init__",
+          "function": "install_startup_sigint_guard"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "__init__",
+          "function": "release_startup_sigint_guard"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "__main__",
+          "function": "build_parser"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "__main__",
+          "function": "main"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "__main__",
+          "function": "number"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "__main__",
+          "function": "usage"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "slash_command_matches"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "user_state_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "load_user_state"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "save_user_state"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "user_session_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "load_user_session"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "save_user_session"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "session_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "load_session"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "save_session"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "project_instruction_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "launch_git_status"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "scan_repos"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "task_keywords"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "repo_keyword_score"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "choose_repo_for_task"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "nonneg"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "add_repo"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "scan_dir"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "approval"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "kept"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "kept_count"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "kept_turns"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "folded_count"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "context_counts"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "undo_steps"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "undo_available"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "redo_steps"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "redo_available"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "diff_files"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "run"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "chat",
+          "function": "complete"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "config",
+          "function": "config_missing"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "config",
+          "function": "suggested_test_argv"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "config",
+          "function": "setup_command_for"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "config",
+          "function": "implicit_config"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "config",
+          "function": "load_config"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "config",
+          "function": "load_task_plan"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "config",
+          "function": "terminal_reflow_values"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "classify_task_paths"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "resolve_task_paths"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "classify_confirmation_task"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "is_secret_task_request"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "classify_task_refusal"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "task_path_refusal"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "resolve_repo"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "run_task"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "apply_approved_patch"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "format_human"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "git_with_index"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "note"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "core",
+          "function": "finish"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "diff_command",
+          "function": "changed_count"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "diff_command",
+          "function": "handle_diff"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "full_access",
+          "function": "resolve_external_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "full_access",
+          "function": "unified_diff_for"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "full_access",
+          "function": "edit_allowed"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "full_access",
+          "function": "dispatch"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "full_access",
+          "function": "outside_changes"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "full_access",
+          "function": "patch"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "normalize_abstention_task"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "dynamic_gap_key"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "safe_repo_files"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "mine_failing_tests"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "test_call_sites"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "called_functions"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "called_function_names"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "scan_untested_functions"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "harvest_abstentions"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "live_test_source"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "latest_abstention_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "probe"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "walk"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "resolve"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "bind"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "scan_test"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "visit"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "record_site"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "gap_discovery",
+          "function": "text_part"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "init_generator",
+          "function": "generate_project_instruction"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "levels",
+          "function": "get_level"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "levels",
+          "function": "resolve_budgets"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "plan_step_cap"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "build_multi_step_plan"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "format_multi_step_plan"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "plan"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "call_args"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "record"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "wrapped_call"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "record_wrapped"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "record_raises"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "process_node"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "process_with"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "scan_block"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "scan_function"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "fresh"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "comparison_ops"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "visit"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "condition_pinned"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "covers_both_branches"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "branch_paths"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "mutation_priority"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "constant_candidates"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "comparison_candidates"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "blocked"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "native_planner",
+          "function": "visit_Name"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "write"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "color_enabled"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "set_level"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "set_repo"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "banner"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "status"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "prompt"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "start"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "begin_work"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "update_work"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "tick"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "end_work"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "working"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "report"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "finish"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "presenter",
+          "function": "tick_loop"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "sha"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "git_env"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "git"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "clip"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "has_protected_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "relpath"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "path_matches"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "safe_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "read_text"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "write_atomic"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "snapshot"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "files"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "edit_allowed"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "dispatch"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo",
+          "function": "patch"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "normalize_question_text"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "scan_repo"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "is_repo_question"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "answer_question"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "fix"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "record"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "visit"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "signature"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "doc_first"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "param_names"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "walk"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "set_context_answer"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "clarify"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "rewritten"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "repo_answers",
+          "function": "is_independent_repo_question"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "evidence_label"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "is_verified_evidence"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "load_ci_runs_document"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "ci_receipt_verified"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "verify_ci"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "direct_warning"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "full_access_warning"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "docker_warning"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "docker_image_id"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "choose_runner"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "preauthenticate_sudo"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "root_command"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "build_docker_command"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "run_test_command"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "list_workflow_runs"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "sort_key"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "is_testcase"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "runner",
+          "function": "methods_for"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "memory_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "verified_evidence_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "load_memory"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "save_memory"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "abstention_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "record_abstention"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "classify_task_type"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "record_report"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "plan_hint"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "record_self_check"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "ci_receipt_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "save_ci_receipt"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "record_ci_verification"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "dynamic_gaps"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "skills_library_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "record_self_develop"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "self_develop"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "self_check"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "format_self_check"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "format_self_develop"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "run_self_check_cli"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selfdev",
+          "function": "skill_ids"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "selftest",
+          "function": "run_self_test"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "resume_session_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "sessions_folder_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "session_file_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "sessions_index_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "load_resume_session"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "refusal_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "scrub_text"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "scrub_lines"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "scrub_mapping"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "save_session"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "repo_number_token"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "clear_last_run_for_repo"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "start_session"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "handle_resume"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "handle_sessions"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "handle_chat_command"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "session_resume",
+          "function": "finish_session"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "skills",
+          "function": "is_test_file"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "skills",
+          "function": "changed_source_files"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "skills",
+          "function": "skills_for_report"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "skills",
+          "function": "skill_names_for_report"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "skills",
+          "function": "record_run"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "skills",
+          "function": "skills"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "skills",
+          "function": "record"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "symbol_graph",
+          "function": "gap_data"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "symbol_graph",
+          "function": "build"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "symbol_graph",
+          "function": "who_calls"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "symbol_graph",
+          "function": "pairs"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "symbol_graph",
+          "function": "has_pair"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "symbol_graph",
+          "function": "caller_pairs"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "symbol_graph",
+          "function": "calls_from"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "symbol_graph",
+          "function": "edges"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "is_test_run_request"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "is_general_question"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "classify_intent"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "progress_label"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "make_progress"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "task_hooks"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "record_task"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "task_explanation"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "handle_follow_up"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "route_chat"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "talk",
+          "function": "update"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "strip_ansi"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "sanitize_text"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_panel"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_status_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_status_bar"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "spinner_frames"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_spinner_frame"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "spinner_enabled"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "spinner_frame_fits"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "plain_work_lines"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "clear_active_spinner"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "color_enabled"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "plain_fallback"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "animation_enabled"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "block_wordmark"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_banner"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "emit_banner"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "animation_frames"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "step_rows"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "step_marker"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "prompt_marker"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "task_report_layout"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_step_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_step_lines"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_prompt"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "read_prompt_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "parse_terminal_reflow"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "terminal_reflow_enabled"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "state_terminal_reflow_clean"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "with_state_reflow"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "session_terminal_reflow"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_task_report"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "render_human"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "emit_human"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "flush_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "prompt_at_width"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "current_prompt"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "on_resize"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "history_count"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "history_item"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "recall_history"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "complete_tab"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "redraw"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "redraw_typed"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "sync_resize"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "row"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_command",
+          "function": "handle_undo"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_command",
+          "function": "handle_redo"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "use_home"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "undo_journal_path"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "build_entry"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "record_turn"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "extend_turn"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "remove_turn"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "capture_patch_entries"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "capture_old_snapshots"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "entries_after_apply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "available_steps"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "available_redo"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "undo_latest"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "undo_journal",
+          "function": "redo_latest"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "classify_small_talk"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "is_task_request"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "candidate_target_name"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "general_question_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "config_required_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "no_config_startup_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "repo_picked_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "no_repo_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "help_panel"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "status_panel"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "repos_panel"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "repo_selected_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "repo_number_error"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "launch_panel"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "usage_stats"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "usage_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_header"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_no_task_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_no_change_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_cut_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "approve_state_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "approve_question"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "approve_diff_header"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "approve_paths_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "approve_path_mismatch_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "startup_interrupt_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "task_path_outside_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "task_path_missing_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "task_path_directory_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "task_path_which_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "confirmation_question"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "secret_task_refusal"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "task_path_mismatch_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "approve_set_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "approve_status_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "approve_usage_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "approve_cancel_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "context_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "history_status_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "compact_summary_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "compact_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "compact_nothing_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "new_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "new_nothing_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "project_instruction_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "init_written_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "init_updated_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "init_overwrite_question"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "init_cancel_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "init_no_repo_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "init_error_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_status_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_no_repo_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_empty_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_too_old_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_outside_repo_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_protected_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_error_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_header_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_restored_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_skip_changed_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_skip_missing_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_skip_created_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_skip_not_regular_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "undo_skip_write_error_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "redo_no_repo_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "redo_empty_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "redo_changed_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "redo_outside_repo_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "redo_protected_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "redo_error_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "redo_header_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "redo_restored_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_status_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_no_repo_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_not_git_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_no_base_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_outside_repo_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_protected_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_path_no_change_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_usage_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "diff_error_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "resume_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "clear_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "clear_usage_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "clear_approval_waiting_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "clear_command_running_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "sessions_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "sessions_empty_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "sessions_removed_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "sessions_in_use_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "sessions_missing_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "sessions_limit_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "sessions_usage_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "sessions_pending_reply"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "one_shot_summary_line"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "row"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "voice",
+          "function": "clean"
+        },
+        {
+          "fn": "selfdev._attempt_known_gap"
+        },
+        {
+          "fn": "SymbolGraph.who_calls",
+          "module": "theme",
+          "function": "_fg"
+        },
+        {
+          "fn": "core.run_task",
+          "callers": [
+            "tests.test_theme_fg.T.test_fg"
+          ]
+        },
+        {
+          "fn": "native_planner._clean_callers",
+          "callers": [
+            "tests.test_theme_fg.T.test_fg"
+          ]
+        },
+        {
+          "fn": "native_planner.plan",
+          "callers": [
+            "tests.test_theme_fg.T.test_fg"
+          ]
+        },
+        {
+          "fn": "native_planner._clean_callers",
+          "callers": [
+            "tests.test_theme_fg.T.test_fg"
+          ]
+        }
+      ],
+      "report": {
+        "format": "naroth-coding-cli-v1",
+        "status": "passed_unverified",
+        "exit_code": 0,
+        "error": "Tests reported success, but this run is not verified.",
+        "goal": "Fix theme._fg so it combines the prefix and truecolor escape sequence.",
+        "repo": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev",
+        "run_id": "20261223T214044Z-bfa77d6d",
+        "run_dir": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d",
+        "work_copy": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/repo",
+        "work_branch": "naroth/20261223T214044Z-bfa77d6d",
+        "base_commit": "e1ea249a9bf8d1e5585c4f7327d948e5d458b202",
+        "original_dirty": false,
+        "dirty_overlay": {
+          "tracked_changed": 0,
+          "untracked_copied": 0,
+          "skipped": []
+        },
+        "level": "MAX",
+        "level_budgets": {
+          "level": "MAX",
+          "edit_budget": 32,
+          "step_budget": 80,
+          "step_cap": 80,
+          "round_budget": 80,
+          "round_cap": 80,
+          "retry_budget": 5,
+          "test_timeout": 480,
+          "default_test_timeout": 480,
+          "timeout_cap": 900,
+          "effects": "full",
+          "animation": true,
+          "applies": {
+            "every_run": [
+              "edit_budget",
+              "test_timeout",
+              "effects"
+            ],
+            "free_text_native_planner": [
+              "step_budget",
+              "retry_budget"
+            ],
+            "not_retried": [
+              "project test command"
+            ]
+          },
+          "note": "Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only."
+        },
+        "full_access": {
+          "enabled": false,
+          "root_requested": false,
+          "run_as_root": false,
+          "outside_edits": [],
+          "outside_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/outside.patch"
+        },
+        "apply": {
+          "requested": true,
+          "status": "applied",
+          "evidence": "passed_unverified",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": "changes.patch applied to the original checkout; no commit or push was made. An applied patch is a code change, not proof that tests passed"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "native_naroth": true,
+          "model": null,
+          "native_naroth_model": false,
+          "status": "applied",
+          "summary": "Naroth native planner matched function _fg in naroth/naroth_cli/theme.py with example-repair. Scan: skipped 4 invalid or unsafe file(s): naroth/naroth_cli/native_planner.py (oversized (> 262144 bytes)), naroth/naroth_cli/repo_answers.py (unsupported syntax: AST node limit exceeded), naroth/naroth_cli/selfdev.py (unsupported syntax: AST node limit exceeded), naroth/tests/__init__.py (empty).",
+          "edit_count": 1,
+          "round_budget": 80,
+          "step_budget": 80,
+          "step_cap": 4,
+          "chain_cap": 4,
+          "retry_budget": 5,
+          "attempts": 1,
+          "strategy": "example-repair",
+          "callers": [
+            "tests.test_theme_fg.T.test_fg"
+          ],
+          "memory": null,
+          "steps": 1,
+          "modules": [
+            "project_structure",
+            "code_gate69",
+            "synthesis65"
+          ],
+          "evidence": {
+            "task_examples": 0,
+            "repository_examples": 2,
+            "steps_scanned": 24,
+            "scan_limit": 400,
+            "tracked_python_files": 28,
+            "scan_limit_hit": false,
+            "cap_skipped_count": 0,
+            "cap_skipped_files": [],
+            "skipped_count": 4,
+            "skipped_files": [
+              {
+                "path": "naroth/naroth_cli/native_planner.py",
+                "reason": "oversized (> 262144 bytes)"
+              },
+              {
+                "path": "naroth/naroth_cli/repo_answers.py",
+                "reason": "unsupported syntax: AST node limit exceeded"
+              },
+              {
+                "path": "naroth/naroth_cli/selfdev.py",
+                "reason": "unsupported syntax: AST node limit exceeded"
+              },
+              {
+                "path": "naroth/tests/__init__.py",
+                "reason": "empty"
+              }
+            ],
+            "expression": "prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'",
+            "examples": [
+              {
+                "args": [
+                  [
+                    1,
+                    2,
+                    3
+                  ],
+                  false
+                ],
+                "expected": "\u001b[38;2;1;2;3m",
+                "source": "repository:naroth/tests/test_theme_fg.py"
+              },
+              {
+                "args": [
+                  [
+                    1,
+                    2,
+                    3
+                  ],
+                  true
+                ],
+                "expected": "\u001b[1m\u001b[38;2;1;2;3m",
+                "source": "repository:naroth/tests/test_theme_fg.py"
+              }
+            ]
+          },
+          "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
+          "target": {
+            "function": "_fg",
+            "path": "naroth/naroth_cli/theme.py",
+            "line": 135
+          }
+        },
+        "changed_files": [
+          "naroth/naroth_cli/theme.py"
+        ],
+        "diff": "diff --git a/naroth/naroth_cli/theme.py b/naroth/naroth_cli/theme.py\nindex 0a8e601..b298752 100644\n--- a/naroth/naroth_cli/theme.py\n+++ b/naroth/naroth_cli/theme.py\n@@ -134,7 +134,7 @@ _ECLIPSE_FRAMES = [\n \n def _fg(rgb, bright=False):\n     prefix = \"\\x1b[1m\" if bright else \"\"\n-    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"\n+    return prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'\n \n \n def _bg(rgb):\n",
+        "diff_sha256": "2e606aad81e85936d461904db57b86cea5202e181ad278eecb0606202c915fbc",
+        "before_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_patch_sha256": "2e606aad81e85936d461904db57b86cea5202e181ad278eecb0606202c915fbc",
+        "all_after_tests_passed": true,
+        "artifacts": {
+          "task": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/task.txt",
+          "before_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/before.patch",
+          "changes_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/changes.patch",
+          "after_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/after.patch",
+          "outside_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/outside.patch",
+          "report": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/report.json"
+        },
+        "tests": {
+          "configured_command": [
+            "env",
+            "PYTHONPATH=naroth",
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "naroth/tests",
+            "-p",
+            "test_theme_fg.py",
+            "-q"
+          ],
+          "allow_tests_flag": true,
+          "full_access": false,
+          "root_requested": false,
+          "run_as_root": false,
+          "test_timeout": 480,
+          "runner": "direct-unsandboxed",
+          "sandbox": "none",
+          "docker": {
+            "available": false,
+            "image": "naroth-test-image-not-present:0",
+            "image_id": null,
+            "reason": "docker command not found"
+          },
+          "reason": "Docker unavailable (docker command not found); --allow-tests given.",
+          "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+          "baseline": {
+            "phase": "baseline",
+            "runner": "direct-unsandboxed",
+            "sandbox": "none",
+            "command": [
+              "env",
+              "PYTHONPATH=naroth",
+              "python3",
+              "-B",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "naroth/tests",
+              "-p",
+              "test_theme_fg.py",
+              "-q"
+            ],
+            "status": "failed",
+            "evidence": "failed",
+            "exit_code": 1,
+            "seconds": 0.425,
+            "output": "======================================================================\nERROR: test_fg (test_theme_fg.T.test_fg)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-wphm0c0v/repo/naroth/tests/test_theme_fg.py\", line 6, in test_fg\n    self.assertEqual(theme._fg((1, 2, 3)), \"\\x1b[38;2;1;2;3m\")\n                     ^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-wphm0c0v/repo/naroth/naroth_cli/theme.py\", line 137, in _fg\n    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"\n           ~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for -: 'str' and 'str'\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n",
+            "log_path": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/baseline-tests.txt",
+            "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+            "full_access": false,
+            "run_as_root": false,
+            "reason": "unittest reported failures=0 errors=1",
+            "unittest": {
+              "ran": 1,
+              "failures": 0,
+              "errors": 1,
+              "skipped": 0
+            }
+          },
+          "after": {
+            "phase": "after",
+            "runner": "direct-unsandboxed",
+            "sandbox": "none",
+            "command": [
+              "env",
+              "PYTHONPATH=naroth",
+              "python3",
+              "-B",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "naroth/tests",
+              "-p",
+              "test_theme_fg.py",
+              "-q"
+            ],
+            "status": "passed_unverified",
+            "evidence": "passed_unverified",
+            "exit_code": 0,
+            "seconds": 0.423,
+            "output": "----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n",
+            "log_path": "/tmp/naroth-r96-attacks-l7ff88jt/r95-minimal-selfdev/.git/naroth-runs/20261223T214044Z-bfa77d6d/after-tests.txt",
+            "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+            "full_access": false,
+            "run_as_root": false,
+            "unittest": {
+              "ran": 1,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            }
+          }
+        },
+        "native_naroth_coding_model": true,
+        "scope": "No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.",
+        "outside_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence": "passed_unverified"
+      }
+    },
+    "CALLERS_PLAN": {
+      "with": {
+        "status": "planned",
+        "strategy": "example-repair",
+        "steps": 1,
+        "step_cap": 4,
+        "callers": [
+          "tests.test_calc.CalcTests.test_add",
+          "tests.test_calc.CalcTests.test_other"
+        ]
+      },
+      "without": {
+        "status": "planned",
+        "strategy": "example-repair",
+        "steps": 1,
+        "step_cap": 4
+      },
+      "cleaned": [
+        "tests.test_calc.CalcTests.test_add",
+        "tests.test_calc.CalcTests.test_other"
+      ],
+      "capped_len": 50
+    },
+    "CLEAN_REPO_GRAPH": {
+      "parse_files": 17,
+      "repo_clip_who_calls": [],
+      "repo_clip_probe_sites": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop"
+      ],
+      "theme_fg_who_calls": [],
+      "theme_fg_probe_sites": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop"
+      ],
+      "pairs_total": 199
+    },
+    "FULL_TREE_GRAPH": {
+      "parse_calls_total": 1101,
+      "parse_test_files": [
+        "test_activity_monitor.py",
+        "test_calculation_audit37.py",
+        "test_calculation_exercise33.py",
+        "test_calculation_practice34.py",
+        "test_calculation_regroup35.py",
+        "test_code_reading38.py",
+        "test_collaboration46.py",
+        "test_conditional_flow40.py",
+        "test_crash_frames45.py",
+        "test_first_session42.py",
+        "test_flow_brief41.py",
+        "test_function_flow39.py",
+        "test_naroth_cli.py",
+        "test_pengu47.py",
+        "test_reading_trace38.py",
+        "test_round95_theme_fg.py",
+        "test_second_session43.py",
+        "test_source_validity36.py"
+      ],
+      "embedded_parse_count": 1083,
+      "cold_seconds": 3.405248663999373,
+      "warm_calls": [],
+      "warm_seconds": 0.0038263379992713453,
+      "who_calls": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+        "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+      ],
+      "fresh_callers": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+        "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+      ],
+      "fixture_callers": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop"
+      ],
+      "real_callers": [
+        "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+      ]
+    },
+    "FULL_TREE_CALL_COUNT": {
+      "full_callers": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+        "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+      ],
+      "callers_result": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+        "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+      ],
+      "call_count_detail_len": 407,
+      "fixture_test_passed": false,
+      "fixture_failure_tail": "======================================================================\nFAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-graph/naroth/tests/test_naroth_cli.py\", line 19130, in test_self_check_known_gap_and_self_develop_real_copy_loop\n    self.assertIn(\"repo-clip-nonpositive-limit\", check[\"known_gaps\"])\nAssertionError: 'repo-clip-nonpositive-limit' not found in []\n\n----------------------------------------------------------------------\nRan 1 test in 0.798s\n\nFAILED (failures=1)",
+      "gate_full_open": false,
+      "gate_full_detail": "_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)",
+      "gate_full_seconds": 2.447616225999809,
+      "gate_real_open": false,
+      "gate_real_detail": "_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls",
+      "gate_real_seconds": 0.590063839999857,
+      "full_run_seconds": 15.10347960800027,
+      "result": {
+        "status": "passed_unverified",
+        "gap": "theme-fg-operator-regression",
+        "strategy": "example-repair",
+        "callers": [
+          "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+          "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+        ],
+        "real_pass": true,
+        "gap_closed": true,
+        "applied": true,
+        "changed_files": [
+          "naroth/naroth_cli/theme.py"
+        ],
+        "error": "Tests reported success, but this run is not verified.",
+        "probe_detail": "theme._fg uses a valid combination",
+        "call_count_detail": "_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)",
+        "recorded_skills": [
+          {
+            "id": "source-change:naroth/naroth_cli/theme.py",
+            "name": "source-change:naroth/naroth_cli/theme.py",
+            "kind": "source-change",
+            "file": "naroth/naroth_cli/theme.py",
+            "language": "python",
+            "evidence": "source-changed"
+          }
+        ]
+      },
+      "planner": {
+        "callers": [
+          "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+          "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+        ],
+        "step_cap": 4,
+        "steps": 1,
+        "attempts": 1,
+        "strategy": "example-repair",
+        "status": "applied"
+      },
+      "plan_row": "native-naroth-planner, strategy=example-repair, callers: tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop, tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix, 1 edit, step cap=4",
+      "rendered": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮\n│                  .          *          .                                     │\n│            .-''''''''''''''''''-.                                            │\n│         .-'    .-'''''''''-.    '-.          *                               │\n│        /      /   .-~~~~~~~-.   \\      \\                                     │\n│       |      |   (   ( o )   )   |      |    .                               │\n│        \\      \\   `-~~~~~~~-'   /      /                                     │\n│         '-.    '-...........-'    .-'        *                               │\n│            '-'''''''''''''''''-'                                             │\n│ OMNIVARETH // local coding eclipse                                           │\n│ local coding CLI v1.0.0                                                      │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │\n│ ################################################################             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n│ ▣ LEVEL MAX █ REPO /tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run █      │\n│ STATE passed, not verified                                                   │\n\nSTYLE: MAX FULL-EFFECTS REPORT\n\n╭─ MAX PROFILE ────────────────────────────────────────────────────────────────╮\n│ LEVEL=MAX                                                                    │\n│ EFFECTS=FULL                                                                 │\n│ EDIT BUDGET=32                                                               │\n│ ROUND BUDGET=80                                                              │\n│ RETRY BUDGET=5                                                               │\n│ TEST TIMEOUT=480/900                                                         │\n│ ANIMATION=ON                                                                 │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ RUN STEPS ──────────────────────────────────────────────────────────────────╮\n│ ▣ scan    scanned 308 source files in                                        │\n│           /tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run (skipped 4      │\n│           invalid/unsafe: naroth/naroth_cli/native_planner.py (oversized (>  │\n│           262144 bytes)), naroth/naroth_cli/repo_answers.py (unsupported     │\n│           syntax: AST node limit exceeded), naroth/naroth_cli/selfdev.py     │\n│           (unsupported syntax: AST node limit exceeded),                     │\n│           naroth/tests/test_naroth_cli.py (oversized (> 262144 bytes)))      │\n│ ▣ plan    native-naroth-planner, strategy=example-repair, callers:           │\n│           tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and │\n│           _self_develop_real_copy_loop,                                      │\n│           tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_pre │\n│           fix, 1 edit, step cap=4                                            │\n│ ▣ edit    1 file: naroth/naroth_cli/theme.py (+1/-1)                         │\n│ ▣ test    baseline failed -> after passed, not verified (direct-unsandboxed) │\n│ ▣ result  PASSED_UNVERIFIED - Tests reported success, but this run is not    │\n│           verified.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮\n│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                 │\n│ level: MAX                                                                   │\n│ effects: full                                                                │\n│ status: passed, not verified                                                 │\n│ goal: Fix theme._fg so it combines the prefix and truecolor escape sequence. │\n│ repo: /tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run                     │\n│ run dir:                                                                     │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223 │\n│ T214111Z-19c82b38                                                            │\n│ work copy:                                                                   │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223 │\n│ T214111Z-19c82b38/repo                                                       │\n│ work branch: naroth/20261223T214111Z-19c82b38                                │\n│ planner: native-naroth-planner (deterministic, no external service)          │\n│ callers:                                                                     │\n│ tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_deve │\n│ lop_real_copy_loop,                                                          │\n│ tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix        │\n│ attempts: 1                                                                  │\n│ steps: 1                                                                     │\n│ step cap: 4                                                                  │\n│ full access: off (default limited)                                           │\n│ error: Tests reported success, but this run is not verified.                 │\n│ changed files: naroth/naroth_cli/theme.py                                    │\n│ patch:                                                                       │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223 │\n│ T214111Z-19c82b38/changes.patch                                              │\n│ outside patch:                                                               │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223 │\n│ T214111Z-19c82b38/outside.patch                                              │\n│ report:                                                                      │\n│ /tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223 │\n│ T214111Z-19c82b38/report.json                                                │\n│ apply: applied: changes.patch applied to the original checkout; no commit or │\n│ push was made. An applied patch is a code change, not proof that tests       │\n│ passed                                                                       │\n│ result: PASSED_UNVERIFIED                                                    │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮\n│ diff --git a/naroth/naroth_cli/theme.py b/naroth/naroth_cli/theme.py         │\n│ index 0a8e601..b298752 100644                                                │\n│ --- a/naroth/naroth_cli/theme.py                                             │\n│ +++ b/naroth/naroth_cli/theme.py                                             │\n│ @@ -134,7 +134,7 @@ _ECLIPSE_FRAMES = [                                      │\n│                                                                              │\n│  def _fg(rgb, bright=False):                                                 │\n│      prefix = \"\\x1b[1m\" if bright else \"\"                                    │\n│ -    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"                │\n│ +    return prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'                │\n│                                                                              │\n│                                                                              │\n│  def _bg(rgb):                                                               │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮\n│ tests: runner=direct-unsandboxed sandbox=none baseline=failed after=passed,  │\n│ not verified                                                                 │\n│ tests note: Docker unavailable (docker command not found); --allow-tests     │\n│ given.                                                                       │\n│ warning: WARNING: running project tests directly on the host WITHOUT a       │\n│ sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s            │\n│ naroth/tests -p test_round95_theme_fg.py -q. This executes repository code   │\n│ with your user permissions and can read or write files outside the working   │\n│ copy. The code is not trusted.                                               │\n│ command: env PYTHONPATH=naroth python3 -B -m unittest discover -s            │\n│ naroth/tests -p test_round95_theme_fg.py -q                                  │\n│ exit code: 0                                                                 │\n│ last lines:                                                                  │\n│ ---------------------------------------------------------------------- | Ran │\n│ 1 test in 0.000s | OK                                                        │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────╮\n│ STATUS PASSED_UNVERIFIED                                                     │\n│ STRATEGY EXAMPLE-REPAIR                                                      │\n│ CHANGED 1                                                                    │\n│ TESTS FAILED -> PASSED_UNVERIFIED                                            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\nMAX USAGE:FILES CHANGED 1|LINES ADDED 1|LINES REMOVED 1|STEPS 1|COMMANDS RUN 2\n",
+      "report": {
+        "format": "naroth-coding-cli-v1",
+        "status": "passed_unverified",
+        "exit_code": 0,
+        "error": "Tests reported success, but this run is not verified.",
+        "goal": "Fix theme._fg so it combines the prefix and truecolor escape sequence.",
+        "repo": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run",
+        "run_id": "20261223T214111Z-19c82b38",
+        "run_dir": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38",
+        "work_copy": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/repo",
+        "work_branch": "naroth/20261223T214111Z-19c82b38",
+        "base_commit": "de8c630ef69f65d67369c65185cb169ade43212e",
+        "original_dirty": false,
+        "dirty_overlay": {
+          "tracked_changed": 0,
+          "untracked_copied": 0,
+          "skipped": []
+        },
+        "level": "MAX",
+        "level_budgets": {
+          "level": "MAX",
+          "edit_budget": 32,
+          "step_budget": 80,
+          "step_cap": 80,
+          "round_budget": 80,
+          "round_cap": 80,
+          "retry_budget": 5,
+          "test_timeout": 480,
+          "default_test_timeout": 480,
+          "timeout_cap": 900,
+          "effects": "full",
+          "animation": true,
+          "applies": {
+            "every_run": [
+              "edit_budget",
+              "test_timeout",
+              "effects"
+            ],
+            "free_text_native_planner": [
+              "step_budget",
+              "retry_budget"
+            ],
+            "not_retried": [
+              "project test command"
+            ]
+          },
+          "note": "Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only."
+        },
+        "full_access": {
+          "enabled": false,
+          "root_requested": false,
+          "run_as_root": false,
+          "outside_edits": [],
+          "outside_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/outside.patch"
+        },
+        "apply": {
+          "requested": true,
+          "status": "applied",
+          "evidence": "passed_unverified",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": "changes.patch applied to the original checkout; no commit or push was made. An applied patch is a code change, not proof that tests passed"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "native_naroth": true,
+          "model": null,
+          "native_naroth_model": false,
+          "status": "applied",
+          "summary": "Naroth native planner matched function _fg in naroth/naroth_cli/theme.py with example-repair. Scan: skipped 4 invalid or unsafe file(s): naroth/naroth_cli/native_planner.py (oversized (> 262144 bytes)), naroth/naroth_cli/repo_answers.py (unsupported syntax: AST node limit exceeded), naroth/naroth_cli/selfdev.py (unsupported syntax: AST node limit exceeded), naroth/tests/test_naroth_cli.py (oversized (> 262144 bytes)).",
+          "edit_count": 1,
+          "round_budget": 80,
+          "step_budget": 80,
+          "step_cap": 4,
+          "chain_cap": 4,
+          "retry_budget": 5,
+          "attempts": 1,
+          "strategy": "example-repair",
+          "callers": [
+            "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+            "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+          ],
+          "memory": null,
+          "steps": 1,
+          "modules": [
+            "project_structure",
+            "code_gate69",
+            "synthesis65"
+          ],
+          "evidence": {
+            "task_examples": 0,
+            "repository_examples": 2,
+            "steps_scanned": 308,
+            "scan_limit": 400,
+            "tracked_python_files": 312,
+            "scan_limit_hit": false,
+            "cap_skipped_count": 0,
+            "cap_skipped_files": [],
+            "skipped_count": 4,
+            "skipped_files": [
+              {
+                "path": "naroth/naroth_cli/native_planner.py",
+                "reason": "oversized (> 262144 bytes)"
+              },
+              {
+                "path": "naroth/naroth_cli/repo_answers.py",
+                "reason": "unsupported syntax: AST node limit exceeded"
+              },
+              {
+                "path": "naroth/naroth_cli/selfdev.py",
+                "reason": "unsupported syntax: AST node limit exceeded"
+              },
+              {
+                "path": "naroth/tests/test_naroth_cli.py",
+                "reason": "oversized (> 262144 bytes)"
+              }
+            ],
+            "expression": "prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'",
+            "examples": [
+              {
+                "args": [
+                  [
+                    236,
+                    188,
+                    72
+                  ],
+                  false
+                ],
+                "expected": "\u001b[38;2;236;188;72m",
+                "source": "repository:naroth/tests/test_round95_theme_fg.py"
+              },
+              {
+                "args": [
+                  [
+                    58,
+                    16,
+                    92
+                  ],
+                  true
+                ],
+                "expected": "\u001b[1m\u001b[38;2;58;16;92m",
+                "source": "repository:naroth/tests/test_round95_theme_fg.py"
+              }
+            ]
+          },
+          "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
+          "target": {
+            "function": "_fg",
+            "path": "naroth/naroth_cli/theme.py",
+            "line": 135
+          }
+        },
+        "changed_files": [
+          "naroth/naroth_cli/theme.py"
+        ],
+        "diff": "diff --git a/naroth/naroth_cli/theme.py b/naroth/naroth_cli/theme.py\nindex 0a8e601..b298752 100644\n--- a/naroth/naroth_cli/theme.py\n+++ b/naroth/naroth_cli/theme.py\n@@ -134,7 +134,7 @@ _ECLIPSE_FRAMES = [\n \n def _fg(rgb, bright=False):\n     prefix = \"\\x1b[1m\" if bright else \"\"\n-    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"\n+    return prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'\n \n \n def _bg(rgb):\n",
+        "diff_sha256": "2e606aad81e85936d461904db57b86cea5202e181ad278eecb0606202c915fbc",
+        "before_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_patch_sha256": "2e606aad81e85936d461904db57b86cea5202e181ad278eecb0606202c915fbc",
+        "all_after_tests_passed": true,
+        "artifacts": {
+          "task": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/task.txt",
+          "before_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/before.patch",
+          "changes_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/changes.patch",
+          "after_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/after.patch",
+          "outside_patch": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/outside.patch",
+          "report": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/report.json"
+        },
+        "tests": {
+          "configured_command": [
+            "env",
+            "PYTHONPATH=naroth",
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "naroth/tests",
+            "-p",
+            "test_round95_theme_fg.py",
+            "-q"
+          ],
+          "allow_tests_flag": true,
+          "full_access": false,
+          "root_requested": false,
+          "run_as_root": false,
+          "test_timeout": 480,
+          "runner": "direct-unsandboxed",
+          "sandbox": "none",
+          "docker": {
+            "available": false,
+            "image": "naroth-test-image-not-present:0",
+            "image_id": null,
+            "reason": "docker command not found"
+          },
+          "reason": "Docker unavailable (docker command not found); --allow-tests given.",
+          "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_round95_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+          "baseline": {
+            "phase": "baseline",
+            "runner": "direct-unsandboxed",
+            "sandbox": "none",
+            "command": [
+              "env",
+              "PYTHONPATH=naroth",
+              "python3",
+              "-B",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "naroth/tests",
+              "-p",
+              "test_round95_theme_fg.py",
+              "-q"
+            ],
+            "status": "failed",
+            "evidence": "failed",
+            "exit_code": 1,
+            "seconds": 0.481,
+            "output": "======================================================================\nERROR: test_fg_combines_prefix (test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-1js6umpk/repo/naroth/tests/test_round95_theme_fg.py\", line 6, in test_fg_combines_prefix\n    self.assertEqual(theme._fg((236, 188, 72)), '\\x1b[38;2;236;188;72m')\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-1js6umpk/repo/naroth/naroth_cli/theme.py\", line 137, in _fg\n    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"\n           ~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for -: 'str' and 'str'\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n",
+            "log_path": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/baseline-tests.txt",
+            "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_round95_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+            "full_access": false,
+            "run_as_root": false,
+            "reason": "unittest reported failures=0 errors=1",
+            "unittest": {
+              "ran": 1,
+              "failures": 0,
+              "errors": 1,
+              "skipped": 0
+            }
+          },
+          "after": {
+            "phase": "after",
+            "runner": "direct-unsandboxed",
+            "sandbox": "none",
+            "command": [
+              "env",
+              "PYTHONPATH=naroth",
+              "python3",
+              "-B",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "naroth/tests",
+              "-p",
+              "test_round95_theme_fg.py",
+              "-q"
+            ],
+            "status": "passed_unverified",
+            "evidence": "passed_unverified",
+            "exit_code": 0,
+            "seconds": 0.486,
+            "output": "----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n",
+            "log_path": "/tmp/naroth-r96-attacks-l7ff88jt/r95-full-tree-run/.git/naroth-runs/20261223T214111Z-19c82b38/after-tests.txt",
+            "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_round95_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+            "full_access": false,
+            "run_as_root": false,
+            "unittest": {
+              "ran": 1,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            }
+          }
+        },
+        "native_naroth_coding_model": true,
+        "scope": "No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.",
+        "outside_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence": "passed_unverified"
+      }
+    },
+    "GATE_HONESTY_OPEN": {
+      "fn": [
+        true,
+        "tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_no_call.T.test_no_call ignored: the call-count wrapper saw no call to one"
+      ],
+      "nf": [
+        true,
+        "tests.test_no_call.T.test_no_call ignored: the call-count wrapper saw no call to one; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail)"
+      ],
+      "seconds": 1.2793369589999202
+    },
+    "GATE_HONESTY_CLOSE": {
+      "fr": [
+        false,
+        "one is called by tests.test_real.T.test_real and the test passes with 1 counted call; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail)"
+      ],
+      "nr": [
+        false,
+        "one is called by tests.test_real.T.test_real and the test passes with 1 counted call; tests.test_no_call.T.test_no_call ignored: the call-count wrapper saw no call to one"
+      ],
+      "fnr": [
+        false,
+        "one is called by tests.test_real.T.test_real and the test passes with 1 counted call; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_no_call.T.test_no_call ignored: the call-count wrapper saw no call to one"
+      ],
+      "seconds": 2.506642815000305
+    },
+    "GATE_HONESTY_EDGES": {
+      "error": [
+        true,
+        "tests.test_error.T.test_error ignored: did not pass: ERROR: test_error (tests.test_error.T.test_error)"
+      ],
+      "wrap": [
+        true,
+        "tests.test_wrapped_fail.T.test_wrapped_fail ignored: did not pass with the call-count wrapper"
+      ],
+      "empty": [
+        true,
+        "no unittest caller was found"
+      ],
+      "onlyfail": [
+        true,
+        "tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail)"
+      ],
+      "seconds": 0.8597883390011702
+    },
+    "GATE_HONESTY_INVALID": {
+      "invalid": [
+        true,
+        "tests.nope.T.test_x ignored: did not pass: ERROR: nope (unittest.loader._FailedTest.nope)"
+      ],
+      "invalid_real": [
+        false,
+        "one is called by tests.test_real.T.test_real and the test passes with 1 counted call; tests.nope.T.test_x ignored: did not pass: ERROR: nope (unittest.loader._FailedTest.nope)"
+      ],
+      "seconds": 0.9041441560002568
+    },
+    "GATE_ORDER": {
+      "open": false,
+      "detail": "one is called by tests.test_real.T.test_real and the test passes with 1 counted call",
+      "later_failure_named": false,
+      "seconds": 0.4343573619989911
+    },
+    "CLIP_600": {
+      "source_hits": 1,
+      "format_hits": 1,
+      "clean_len": 600,
+      "full_tree_len": 407,
+      "direct_fnr_len": 268
+    },
+    "PRUNE_NESTED_UNDER_TESTS": {
+      "key_present": false,
+      "warm_calls": [
+        "test_inner.py"
+      ],
+      "cache_names": [
+        "test_outer.py"
+      ]
+    },
+    "PRUNE_SYMLINK_RETARGET": {
+      "keys_a": [
+        "test_a.py"
+      ],
+      "keys_b": [
+        "test_a.py",
+        "test_b.py"
+      ],
+      "live_b": [
+        "test_b.py"
+      ]
+    },
+    "F2": {
+      "size": 1048556,
+      "margin": 20,
+      "missing": [],
+      "added": [],
+      "altered": [],
+      "new_expected": 571,
+      "added_lines": [
+        "+EXPECTED_CLI_TEST_COUNT = 571"
+      ],
+      "removed_lines": [
+        "-EXPECTED_CLI_TEST_COUNT = 566"
+      ]
+    },
+    "F3": {
+      "missing": [],
+      "added": [],
+      "altered": [],
+      "added_lines": [
+        "+from tests.cli_phase2_round96_tests import R96Mixin",
+        "+class R95Mixin(R96Mixin):"
+      ],
+      "removed_lines": [
+        "-class R95Mixin:"
+      ],
+      "r94_same": true
+    },
+    "F4": {
+      "r96_tests": [
+        "test_round96_call_count_gate_needs_a_passing_caller_with_counted_call",
+        "test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller",
+        "test_round96_symbol_graph_known_limit_names_four_caller_kinds",
+        "test_round96_symbol_graph_prunes_against_resolved_tests_scan_root",
+        "test_round96_symbol_graph_symlinked_tests_prune_drops_external_key"
+      ],
+      "r96_helpers": [
+        "_r96_full_theme_copy"
+      ],
+      "skips": [],
+      "r93_same": true,
+      "r92_same": true
+    },
+    "F5": {
+      "new_count": 571,
+      "new_expected": 571,
+      "old_count": 566,
+      "old_expected": 566,
+      "added_ids": [
+        "tests.test_naroth_cli.NarothCliTests.test_round96_call_count_gate_needs_a_passing_caller_with_counted_call",
+        "tests.test_naroth_cli.NarothCliTests.test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller",
+        "tests.test_naroth_cli.NarothCliTests.test_round96_symbol_graph_known_limit_names_four_caller_kinds",
+        "tests.test_naroth_cli.NarothCliTests.test_round96_symbol_graph_prunes_against_resolved_tests_scan_root",
+        "tests.test_naroth_cli.NarothCliTests.test_round96_symbol_graph_symlinked_tests_prune_drops_external_key"
+      ],
+      "removed_ids": [],
+      "r95_bases": [
+        "R96Mixin"
+      ],
+      "r94_bases": [
+        "R95Mixin"
+      ],
+      "r93_bases": [
+        "R94Mixin"
+      ],
+      "r92_bases": [
+        "R93Mixin"
+      ],
+      "mro": [
+        "NarothCliTests",
+        "CliChatAuditTestsMixin",
+        "CliRepoAnswerAuditTestsMixin",
+        "CliTaskPathAuditTestsMixin",
+        "CliHoldoutHonestyAuditTestsMixin",
+        "CliForeignRepoRound79TestsMixin",
+        "CliNonCodeAnswerAuditTestsMixin",
+        "CliAnswerScopeRound80TestsMixin",
+        "CliConversationRound81TestsMixin",
+        "R82Mixin",
+        "R87Mixin",
+        "R88Mixin",
+        "R89Mixin",
+        "R90Mixin",
+        "R91Mixin",
+        "R92Mixin",
+        "R93Mixin",
+        "R94Mixin",
+        "R95Mixin",
+        "R96Mixin",
+        "CliMemoryFixturesMixin",
+        "TestCase",
+        "object"
+      ],
+      "r95_tests": [
+        "test_round95_plan_accepts_callers_and_keeps_step_cap",
+        "test_round95_self_develop_plan_and_report_show_who_calls_callers",
+        "test_round95_symbol_graph_cache_prunes_deleted_and_renamed_files",
+        "test_round95_symbol_graph_cached_build_returns_all_five_caller_kinds",
+        "test_round95_symbol_graph_warm_build_zero_parses_at_2000_files"
+      ],
+      "r96_tests": [
+        "test_round96_call_count_gate_needs_a_passing_caller_with_counted_call",
+        "test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller",
+        "test_round96_symbol_graph_known_limit_names_four_caller_kinds",
+        "test_round96_symbol_graph_prunes_against_resolved_tests_scan_root",
+        "test_round96_symbol_graph_symlinked_tests_prune_drops_external_key"
+      ]
+    },
+    "H2": {
+      "imports_ok": true,
+      "product_imports": {
+        "naroth/naroth_cli/selfdev.py": [
+          "ast",
+          "hashlib",
+          "json",
+          "os",
+          "pathlib",
+          "re",
+          "stat",
+          "subprocess",
+          "sys",
+          "tempfile",
+          "time",
+          "unicodedata"
+        ],
+        "naroth/naroth_cli/symbol_graph.py": [
+          "ast",
+          "collections",
+          "pathlib"
+        ]
+      },
+      "product_net_hits": [],
+      "secret_hits": [],
+      "status": ""
+    }
+  }
+}

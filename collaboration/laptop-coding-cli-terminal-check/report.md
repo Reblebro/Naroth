@@ -1,117 +1,121 @@
-# Round 95 independent check
+# Round 96 independent check
 
-Checked head: `7038ea86b7dbe0a2b9b079972e92f4e86dcacd96` (parent `f5d8113fcc18ce6e8432b11f835683e3c948976f`).
-Checked on branch `work/accuracy-auditor` in a clean detached R95 worktree at `/tmp/naroth-cli-head-r95-24405f95`.
+Checked head: `5a0784cd844321ac2d0064843155ae84214dd4dc` (parent `7038ea86b7dbe0a2b9b079972e92f4e86dcacd96`).
+Checked on branch `work/accuracy-auditor` in a clean detached R96 worktree at `/tmp/naroth-cli-head-r96-24405f95`.
 No edit was made to `work/laptop-coding-cli`. No push, merge, or deploy was done.
 `gap_discovery.py` SHA-256 is `5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5` (unchanged).
+Changed files in the R96 diff: 6 (`collaboration/laptop-coding-cli.md`, `selfdev.py`, `symbol_graph.py`, `cli_phase2_round95_tests.py`, `cli_phase2_round96_tests.py` new, `test_naroth_cli.py`).
 
 ## Verdict
 
-**ONE MORE ROUND**
+**SHIP IT**
 
-Reasons: three functional defects and one doc defect.
-
-1. **Full-tree fixture caller breaks the call-count gate.** On a full tree copy with 18 test files, the fixture string mention in `test_naroth_cli.py` adds `tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop` as a `theme._fg` caller. The call-count gate runs that method, it fails line 19130 (`repo-clip-nonpositive-limit` not found after clip was pre-fixed), and the real `self_develop` run returns `gap_remains` even though the real test passes, the probe closes, and the fix is applied. `selfdev.py:1601-1640`, call at `:1832-1838`.
-2. **Prune drops a nested tree's live entry.** After an inner tree builds, an outer tree scan prunes the inner tree's live cache key because it is under the outer base and not in the outer scan's `live_paths`. Next inner warm build reparses its test file. `symbol_graph.py:236-247`.
-3. **Prune leaks a symlinked external tests dir key.** `base/tests` is a symlink to an external dir; after the external test file is deleted, the cache keeps the external resolved key because it is not relative to `base.resolve()`. `symbol_graph.py:236-247`.
-4. **Known-limit docstring misses reference/string-only pairs.** A pair called only by nested/lambda/reference/embedded-string callers has four fresh probe callers but no `called_functions` pair, so `who_calls` returns `[]`. The docstring names only nested `def` and `lambda`. `symbol_graph.py:22-25`.
-
-The writer's three main claims are proven for the stated fixtures: B4 prune numbers match, B5 returns all five caller kinds cold and warm, and callers reach the plan/report on the minimal theme copy. The gate passes.
+No blocking defect found. All four Round 95 defects are fixed and pinned by tests. Three non-blocking limits are recorded in section 7. The self-development result is `passed_unverified`, not a verified receipt.
 
 ## 1. Own gate
 
 Command:
 
 ```text
-cd /tmp/naroth-cli-head-r95-24405f95/naroth-cli && PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit 7038ea86b7dbe0a2b9b079972e92f4e86dcacd96
+cd /tmp/naroth-cli-head-r96-24405f95/naroth-cli && PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit 5a0784cd844321ac2d0064843155ae84214dd4dc
 ```
 
 Result: **23/23 PASS, `OVERALL: PASS`, exit 0, wrapper exit 0**.
 
 ```text
-PASS full-cli-tests: 566 tests in 812.868s; limit 1800s
+PASS full-cli-tests: 571 tests in 890.881s; limit 1800s
 OVERALL: PASS
 exit code: 0
 ```
 
-- Printed suite time: **812.868 s** (writer 806.199 s; difference +6.669 s).
-- Real wall time: **2138 s** (start epoch 1798052987, end epoch 1798055125; writer 2169 s; difference -31 s). My gate ran with no attack or probe scripts in parallel.
+- Printed suite time: **890.881 s**, 571 tests (limit 1800 s). My Round 95 run printed 566 tests in 812.868 s, so the R96 suite is +5 tests and +78.013 s.
+- Real wall time: **2342 s** (start epoch 1798059143, end epoch 1798061485). My gate ran with no attack or probe scripts in parallel.
 - `test_naroth_cli.py` size is 1,048,556 B; cap 1,048,576 B; margin **20 B**.
-- Evidence: `gate_r95.json`, `gate_r95.log`, `round95_gate_summary.py`.
+- Evidence: `gate_r96.json`, `gate_r96.log`, `round96_gate_summary.py`.
 
-## 2. Claim 1: B4 prune - writer numbers proven, two prune edges fail
+## 2. Defect 1 fixed: call-count gate closes on any counted passing caller
 
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B round95_attacks.py` (22 checks: **18 PASS, 4 FAIL**). Evidence: `round95_attacks.json`.
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B round96_attacks.py` (30 checks: **28 PASS, 0 FAIL, 2 LIMIT**). Evidence: `round96_attacks.json`.
 
-- **Delete both base test files: PASS.** Base cold entries 2, sibling tree entry 1; after deleting base files, base entries 0, sibling entry stays 1, pairs `[]`, warm build 0 parses.
-- **20 renames, one live file: PASS.** Entries after each cycle are `[1, 1, ..., 1]`; final name `test_r020.py`; warm 0 parses. Same fixture on old head `f5d8113f` gives **21** entries.
-- **300 files: PASS.** Cold 300 parses in 0.168 s, cache 300; warm **0 parses** in 0.018 s, cache 300; delete one -> cache 299, 0 parses.
-- **2,000 files: PASS.** Cold 2,000 parses in 1.205 s, cache 2,000; warm **0 parses** in 0.113 s, cache 2,000; delete one -> cache 1,999, 0 parses.
-- **Sibling trees with the same file name: PASS.** Both live entries stay after each build; warm 0 parses.
-- **Symlink leaf test file: PASS.** `_test_file_paths` ignores it; 0 paths, 0 calls, 0 cache.
-- **Nested tree live entry: FAIL (defect 2).** Inner cold cache `['test_inner.py']`; outer build leaves cache `['test_outer.py']`; inner live key present after outer build=`False`; inner warm build reparses `['test_inner.py']`.
-- **Symlinked tests dir: FAIL (defect 3).** Cold key is `/tmp/.../b4-external-tests/test_linked.py`; after deleting external file, live files `[]`, build calls `[]`, cache still has that external key.
+Re-ran the R95 defect 1 case: full repo copy with 18 `test_*.py` files (17 repo files plus added `test_round95_theme_fg.py`), full `test_naroth_cli.py`, theme regression planted, clip pre-fixed to select `theme-fg-operator-regression`, and two `theme._fg` callers (fixture method plus added real test).
 
-Cause and fix for defects 2 and 3: `symbol_graph.py:236-247` uses `base.resolve()` as the prune ownership root. `_test_file_paths` scans only `base/tests` (`gap_discovery.py:1250-1267`). Smallest fix: compute `tests_root = (base / "tests").resolve()` and prune keys under `tests_root` that are not live. That leaves nested trees' keys alone and prunes keys reached through a symlinked tests dir.
+- **Graph:** cold default build 1101 parse calls (18 test files + 1083 embedded strings) in 3.405 s; warm 0 parses in 0.0038 s; `who_calls('theme', '_fg')` equals fresh probe callers: `tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop` and `tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix`.
+- **Direct gate, both callers: PASS.** `_call_count_gate` returns still_open=`False` in **2.448 s**. Detail: `_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (...)`. Real caller only: still_open=`False` in 0.590 s. Fixture caller alone fails at `test_naroth_cli.py:19130` (`AssertionError: 'repo-clip-nonpositive-limit' not found in []`, 0.798 s).
+- **Full `self_develop` on a fresh 18-file copy: PASS.** **15.103 s**; status **`passed_unverified`**; gap `theme-fg-operator-regression`; strategy `example-repair`; `real_pass=True`, `gap_closed=True`, `applied=True`; changed `naroth/naroth_cli/theme.py`; callers = `[fixture, real]`; `call_count_detail` is 407 characters and names the real caller with `2 counted calls` and the fixture caller as `ignored` / `did not pass`; `error` is `Tests reported success, but this run is not verified.`; report planner callers are both; `step_cap=4`, `steps=1`, `attempts=1`; plan row and rendered report include both callers and `step cap=4`. This result remains an unverified pass, not a verified receipt.
+- **Honesty cases: PASS.**
+  - Failing caller + passing caller with 0 counted calls: still_open=`True` in both orders `[failure, no_call]` and `[no_call, failure]`; detail names both callers as ignored with reasons `did not pass` and `saw no call`, and contains no `passes with`.
+  - Failing caller + passing caller with 1 counted call: still_open=`False`; detail names the real caller with `1 counted call` and the failing caller as ignored `did not pass`. Same for `[no_call, real]` and `[failure, no_call, real]`.
+  - Erroring caller, caller that fails only under the wrapper, empty caller list, and one failing caller all keep the gap open with a named reason.
+  - Unloadable caller id keeps the gap open when alone and is named ignored when a real counted caller also exists.
+- **Clip is 600 characters: PASS.** One `call_count_detail, 600` in the result (`selfdev.py:1902`) and one `_clean_text(data.get('call_count_detail'), 600)` in `format_self_develop` (`selfdev.py:2267`); `_clean_text("A"*800, 600)` is 600 chars ending in `...`; full-tree stored detail is 407 chars.
+- Code: `selfdev.py:1601-1666`.
 
-## 3. Claim 2: B5 full call sites - strict pair proven, non-strict doc defect
+## 3. Defects 2 and 3 fixed: prune root is the resolved tests scan directory
 
-- **Cold build: PASS.** Fixture with one direct, one nested `def`, one `lambda`, one reference, and one embedded-string caller returns all five callers for the strict pair `alpha.one`; graph edges equal fresh probe edges; parse calls `['test_a.py', '<embedded>']`; 0.002 s.
-- **Warm/cached build: PASS.** 0 parse calls; all five callers again; warm edges equal cold; `gap_data` sites and `symbol_graph.who_calls` convenience both return all five; docstring checks pass.
-- **Non-strict-only pair: FAIL (defect 4).** Fresh probe callers are `test_lambda`, `test_nested`, `test_ref`, `test_string`, but `called_functions` pairs are empty, build pairs `[]`, and `who_calls` returns `[]`. The module docstring known-limit paragraph (`symbol_graph.py:22-25`) names only nested `def` and `lambda`, so "docstrings now describe the code" is incomplete.
+- **Nested tree live entry: PASS.** Inner cold cache `['test_inner.py']`; outer build leaves cache `['test_inner.py', 'test_outer.py']`; inner live key present after outer build=`True`; inner warm build parses 0 files.
+- **Symlinked tests directory: PASS.** Cold key is the resolved external `.../test_linked.py`; after deleting the file through the symlink, live files `[]`, build calls `[]`, cache keys `[]`, pairs `[]`, edges `[]`.
+- **Prune regression numbers: PASS.** Delete both base files -> 2 entries to 0, sibling tree entry stays; 20 renames -> entries `[1]*20`, final `test_r020.py`; 300 files: cold 300 parses in 0.156 s, warm 0 parses in 0.017 s, cache 300, delete one -> 299 and 0 parses; 2000 files: cold 2000 parses in 1.138 s, warm 0 parses in 0.114 s, cache 2000, delete one -> 1999 and 0 parses; sibling trees with the same file name both stay live; a symlinked leaf test file is ignored.
+- Code: `symbol_graph.py:243-254`.
 
-Smallest fix for defect 4: extend the known-limit sentence to say reference-only and embedded-string-only callers are also missed by `called_functions`, so `who_calls` returns `[]` for a pair with only those callers. Do not add full sites to `called_functions` pairs, because that could close untested gaps falsely.
+## 4. Defect 4 fixed: docstring names all four caller kinds
 
-## 4. Claim 3: callers reach the plan - proven on minimal copy, fails on full tree
-
-- **Minimal theme copy real run: PASS.** `selfdev.self_develop` returns `passed_unverified`, gap `theme-fg-operator-regression`, strategy `example-repair`, `callers=['tests.test_theme_fg.T.test_fg']`, `step_cap=4`, steps 1, attempts 1, changed `naroth/naroth_cli/theme.py`; real pass/gap closed/applied all true; call count detail "`_fg` is called by `tests.test_theme_fg.T.test_fg` and the test passes with 2 counted calls". Report planner callers match; plan row is `native-naroth-planner, strategy=example-repair, callers: tests.test_theme_fg.T.test_fg, 1 edit, step cap=4`; rendered report has the callers row and `step cap: 4`; formatted self-develop contains the caller. Profile saw `core.run_task` and `native_planner.plan` with callers and `SymbolGraph.who_calls` for `theme._fg`.
-- **Plan accepts and caps callers: PASS.** Cleaned/deduped caller ids, length cap 50, callers are metadata only (strategy, steps, and edits unchanged with or without callers), `step_cap=4` unchanged.
-- **Clean repo graph observation: PASS.** On clean HEAD without added tests, 17 test files parse, 199 pairs. `repo.clip` and `theme._fg` each have one fixture probe site in `test_self_check...`, but neither pair is in `called_functions`, so `who_calls` returns `[]` for both. Thus the very first clean-repo gap (`repo-clip-nonpositive-limit`) has no callers and skips the call-count gate.
-- **Full tree copy: FAIL (defect 1).** Copy has 18 test files (17 repo test files plus `test_round95_theme_fg.py`), theme regression planted, clip pre-fixed to select the theme gap. Cold graph build: 1101 parse calls (18 files + 1083 embedded parses), 3.645 s; warm 0 parses, 0.004 s. `who_calls('theme','_fg')` returns both the fixture method and `tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix`, equal to fresh probe. Direct `_call_count_gate` with both callers: still open, 2.16 s, fixture method fails. With only the real caller: gate closes, 0.59 s, 2 counted calls. Full `self_develop`: **status `gap_remains`** in 15.80 s, `real_pass=True`, `gap_closed=False`, `applied=True`, changed `theme.py`; planner callers include both; plan row and rendered report include the fixture caller; error is the fixture test failure at `test_naroth_cli.py:19130` (`AssertionError: 'repo-clip-nonpositive-limit' not found in []`).
-
-Judgment on the honest-open note: the hurt is real and blocking when a target pair has a strict caller in a full tree. The existing fixture method is treated as a caller of `theme._fg`, the gate runs it, and an unrelated assertion failure keeps the gap open, changing `passed_unverified` to `gap_remains`. It does not hit the very first clean-repo gap (`repo.clip`) only because the fixture mention lacks a strict `called_functions` pair, so `who_calls` is empty there.
-
-Smallest fix for defect 1: in `_call_count_gate` (`selfdev.py:1601-1640`), try each caller test separately and close the gap when at least one caller test passes with a counted call; do not let an unrelated failing caller test hold the gate open. If a stricter rule is wanted, skip caller ids whose only graph edge is an embedded-string site (but keep them in `who_calls` and the plan).
+- Docstring `symbol_graph.py:26-33` names nested `def`, `lambda`, reference-only, and embedded-string-only callers; says `who_calls` returns `[]`, calls it a false negative, and says tests pin it.
+- Non-strict-only pair fixture: fresh probe call sites are the four callers `test_lambda`, `test_nested`, `test_ref`, `test_string`; `called_functions` pairs `[]`; build pairs `[]`; `who_calls('alpha', 'two') == []`; cold parse calls `['test_a.py', '<embedded>']`; warm build 0 parses; warm `who_calls` still `[]`.
+- B5 strict pair still returns all five caller kinds cold and warm, with warm 0 parses and graph edges equal to fresh probe edges.
 
 ## 5. New tests, loader, old bodies
 
-- **New tests: 5/5 PASS on `7038ea86`; 4/5 FAIL on `f5d8113f`; 1/5 passes on old too.** Evidence: `round95_new_tests.py`, `round95_new_tests.json`; both worktrees stayed clean.
-  - `...cache_prunes_deleted_and_renamed_files`: new PASS, old FAIL (cache entries remained 2 instead of `[]`).
-  - `...warm_build_zero_parses_at_2000_files`: new PASS, old PASS (R94 already had 2000-file warm zero-parse; this test guards regression, not new behavior).
-  - `...cached_build_returns_all_five_caller_kinds`: new PASS, old FAIL (only `test_plain` returned).
-  - `...self_develop_plan_and_report_show_who_calls_callers`: new PASS, old FAIL (`KeyError: 'callers'`).
-  - `...plan_accepts_callers_and_keeps_step_cap`: new PASS, old FAIL (`TypeError: plan() got an unexpected keyword argument 'callers'`).
-- **Hygiene: PASS.** 9 changed files; parent exact; `test_naroth_cli.py` 1,048,556 B under 1,048,576 B cap, margin 20 B; 526 old AST functions missing `[]`, added `[]`, altered `[]`; only `EXPECTED_CLI_TEST_COUNT 561 -> 566` changed. Round 94 test bodies are unchanged (only R95 import and `R94Mixin(R95Mixin)` base); Round 93 and 92 test files byte-identical. Round 95 file has exactly five `test_round95_*` methods, no skips. Loader old 561, new 566; added ids are the five R95 methods; removed `[]`; MRO includes R95Mixin -> R94Mixin -> R93Mixin -> R92Mixin.
-- **Imports and hygiene: PASS.** Changed product modules import only stdlib and local modules; added lines have no network/Ollama/secret tokens; worktree clean.
-- **Product diff note:** `theme.py` also changed 24 lines to render callers in the plan row and report; `core.py` passes callers into the native planner; no hidden change to `_fg` logic in this diff.
+- New file `naroth/tests/cli_phase2_round96_tests.py`: `R96Mixin` at line 58, helper `_r96_full_theme_copy` at line 59, exactly five `test_round96_*` methods at lines 109, 140, 189, 234, 269; no skips. Evidence: `round96_new_tests.py`, `round96_new_tests.json`.
+- `R95Mixin` now inherits `R96Mixin` (`cli_phase2_round95_tests.py:12` import, `:68` class base). Round 95 test bodies are unchanged (AST function dumps: missing `[]`, added `[]`, altered `[]`; diff added 2 lines, removed 1 line). Round 94, 93, and 92 test files are byte-identical.
+- `test_naroth_cli.py`: size 1,048,556 B under 1,048,576 B cap; 526 functions unchanged; only `EXPECTED_CLI_TEST_COUNT` changed 566 -> 571 (`test_naroth_cli.py:43`; one added and one removed line).
+- Loader: new count 571 and expected 571; old count 566 and expected 566; exactly 5 added `test_round96_*` IDs; none removed; `R96Mixin` in MRO; bases `R95Mixin -> R96Mixin`, `R94Mixin -> R95Mixin`, `R93Mixin -> R94Mixin`, `R92Mixin -> R93Mixin`.
+- Hygiene: changed product modules use only stdlib/local imports; added product lines have no network/Ollama/secret tokens; R96 worktree stayed clean; `gap_discovery.py` SHA-256 unchanged.
 
-## 6. Regression set at R95
+## 6. New Round 96 tests on both heads
 
-- Cap regression C0-C5: **6/6 PASS** (`round95_cap_regression.json`).
-- Round 89 probes: **34/34 PASS** (`round95_probes_r89.json`).
-- Round 89/90/91 probes: **23/23 PASS** (`round95_probes_r91.json`).
-- Round 91 call-count attacks: **30/30 PASS** (`round95_count_attack.json`), no false close.
-- `gap_discovery.py` SHA-256 unchanged from R93/R94.
+5/5 PASS on `5a0784cd`; 0/5 PASS on old `7038ea86` (all five fail):
 
-## 7. What I could not verify
+| Test | New | Old | Old failure |
+| --- | --- | --- | --- |
+| `test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller` | PASS 10.61 s | FAIL 9.53 s | line 121: `'gap_remains' != 'passed_unverified'` |
+| `test_round96_call_count_gate_needs_a_passing_caller_with_counted_call` | PASS 2.30 s | FAIL 1.25 s | line 175: `tests.test_no_call.T.test_no_call` not found in old detail (old reports only the first failed caller) |
+| `test_round96_symbol_graph_prunes_against_resolved_tests_scan_root` | PASS 1.03 s | FAIL 1.06 s | line 223: `AssertionError: 0 != 1` inner cache entries |
+| `test_round96_symbol_graph_symlinked_tests_prune_drops_external_key` | PASS 1.06 s | FAIL 1.18 s | external key list remained instead of `[]` |
+| `test_round96_symbol_graph_known_limit_names_four_caller_kinds` | PASS 1.05 s | FAIL 1.01 s | old docstring lacks `reference-only` and `embedded-string-only` |
 
-- No full clean-repo `self_develop` run with the whole 566-test command. The full-tree run used 18 test files with a targeted test command for the added test (same shape as the writer's real-run scenario) and clip pre-fixed to force the theme gap.
-- The full-tree failure depends on the fixture method failing because clip is pre-fixed; on untouched clean HEAD the first gap is `repo.clip` with empty callers. I did not run a full-suite self-develop on an untouched clean copy because that would rerun the long CLI suite.
-- No interactive TUI session; callers are checked in `format_self_develop` and `render_task_report` output.
+Both worktrees stayed clean after the runs.
+
+## 7. Known limits
+
+- **No full clean-repo `self_develop` with the whole 571-test command.** The full-tree run used 18 test files, a targeted test command, and clip pre-fixed to select the theme gap. Untouched clean HEAD still has `repo.clip` as the first gap with empty callers.
+- **Prune limit: nested tree under the outer `tests` directory.** If a nested tree is at `outer/tests/inner/naroth/tests/test_inner.py`, the outer scan's prune root `(outer/tests).resolve()` still contains it, so the inner live key is dropped (key present=`False`; inner warm build reparses `test_inner.py`; cache after outer `['test_outer.py']`). Normal nested layout (`outer/naroth`) passes. `symbol_graph.py:243-254`. If wanted later: document that a nested tree must not sit under the outer `tests` directory, or track nested scan roots.
+- **Prune limit: retargeted tests symlink.** Retargeting `base/tests` from external dir A to external dir B leaves A's key (`test_a.py`) beside B's new key (`test_b.py`): cache 2 vs 1 live file. Delete through a symlink does not leak. `symbol_graph.py:243-254`. If wanted later: remember the previous resolved tests root per base and prune it too.
+- **Detail limit: callers after the first counted pass are not run or named.** `_call_count_gate` returns at `selfdev.py:1663` on the first counted pass. `[real, failure]` closes (open=`False`) with detail naming only the real caller (`later failing caller named=False`). In the required full-tree case the failing fixture caller sorts first and is named ignored; the claimed honesty cases pass. If exact wording is required, keep scanning to name later ignored callers or say "callers tried before a counted pass".
+- The full-tree fixture failure depends on clip being pre-fixed; on untouched clean HEAD the first gap has no callers.
 - Prune edge cases and 300/2,000-file trees are synthetic POSIX fixtures; no Windows tests.
-- I ran my gate with no parallel probes; I cannot prove the writer's environment had no parallel probes, only compare reported times.
-- Network/secret check is static imports and added-line tokens, not a socket-blocked end-to-end run of every changed module.
+- No interactive TUI session; callers are checked in `format_self_develop` and `render_task_report` output.
+- I ran my gate with no parallel probes; I cannot prove the writer's environment had no parallel probes.
+- Network/secret check is static imports and added-line tokens, not a socket-blocked end-to-end run.
+- Self-development output is `passed_unverified`; no verified receipt is claimed.
 
-## 8. What I need from you
+## 8. Regression set at R96
 
-Nothing. If the writer fixes the four defects above, send the next commit for the next round.
+- Round 96 attacks: **28 PASS, 0 FAIL, 2 LIMIT** (`round96_attacks.json`).
+- Cap regression C0-C5: **6/6 PASS** (`round96_cap_regression.json`); C0 confirms `native_planner.py` is unchanged from parent `7038ea86`.
+- Round 89 probes: **34/34 PASS** (`round96_probes_r89.json`).
+- Round 89/90/91 probes: **23/23 PASS** (`round96_probes_r91.json`).
+- Round 91 call-count attacks: **30/30 PASS** (`round96_count_attack.json`), no false close.
+
+## 9. What I need from you
+
+Nothing. If you want the prune edge limits or later-caller naming closed, send another commit; otherwise this ships.
 
 ## Evidence files
 
-- Gate: `gate_r95.json`, `gate_r95.log`, `round95_gate_summary.py`
-- R95 attacks and full-tree runs: `round95_attacks.py`, `round95_attacks.json`
-- New tests on old/new heads: `round95_new_tests.py`, `round95_new_tests.json`
-- Cap regression C0-C5: `round95_cap_regression.py`, `round95_cap_regression.json`
-- Round 89 probes: `round95_probes_r89.py`, `round95_probes_r89.json`
-- Round 89/90/91 probes: `round95_probes_r91.py`, `round95_probes_r91.json`
-- Call-count attacks: `round95_count_attack.py`, `round95_count_attack.json`
+- Gate: `gate_r96.json`, `gate_r96.log`, `round96_gate_summary.py`
+- R96 attacks and honesty/limit probes: `round96_attacks.py`, `round96_attacks.json`
+- New tests on old/new heads: `round96_new_tests.py`, `round96_new_tests.json`
+- Cap regression C0-C5: `round96_cap_regression.py`, `round96_cap_regression.json`
+- Round 89 probes: `round96_probes_r89.py`, `round96_probes_r89.json`
+- Round 89/90/91 probes: `round96_probes_r91.py`, `round96_probes_r91.json`
+- Call-count attacks: `round96_count_attack.py`, `round96_count_attack.json`

@@ -1,0 +1,151 @@
+{
+  "new_head": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "expected_new_head": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "old_head": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+  "expected_old_head": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+  "new_worktree_clean": true,
+  "old_worktree_clean": true,
+  "test_file": "/tmp/naroth-cli-head-r96-24405f95/naroth/tests/cli_phase2_round96_tests.py",
+  "methods": {
+    "test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller": {
+      "new": {
+        "method": "test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 10.61,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller (tests.test_naroth_cli.NarothCliTests.test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nok\n\n----------------------------------------------------------------------\nRan 1 test in 9.585s\n\nOK"
+      },
+      "old": {
+        "method": "test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 9.53,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller (__main__.OldHeadR96.test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nFAIL\n\n======================================================================\nFAIL: test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller (__main__.OldHeadR96.test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r96-24405f95/naroth/tests/cli_phase2_round96_tests.py\", line 121, in test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller\n    self.assertEqual(result[\"status\"], \"passed_unverified\", result.get(\"error\"))\nAssertionError: 'gap_remains' != 'passed_unverified'\n- gap_remains\n+ passed_unverified\n : tests passed but the known gap is still detected: _fg call-count test tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy...\n\n----------------------------------------------------------------------\nRan 1 test in 8.499s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round96_call_count_gate_needs_a_passing_caller_with_counted_call": {
+      "new": {
+        "method": "test_round96_call_count_gate_needs_a_passing_caller_with_counted_call",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 2.3,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round96_call_count_gate_needs_a_passing_caller_with_counted_call (tests.test_naroth_cli.NarothCliTests.test_round96_call_count_gate_needs_a_passing_caller_with_counted_call) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 1.320s\n\nOK"
+      },
+      "old": {
+        "method": "test_round96_call_count_gate_needs_a_passing_caller_with_counted_call",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 1.25,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round96_call_count_gate_needs_a_passing_caller_with_counted_call (__main__.OldHeadR96.test_round96_call_count_gate_needs_a_passing_caller_with_counted_call) ... FAIL\n\n======================================================================\nFAIL: test_round96_call_count_gate_needs_a_passing_caller_with_counted_call (__main__.OldHeadR96.test_round96_call_count_gate_needs_a_passing_caller_with_counted_call)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r96-24405f95/naroth/tests/cli_phase2_round96_tests.py\", line 175, in test_round96_call_count_gate_needs_a_passing_caller_with_counted_call\n    self.assertIn(no_call, detail)\nAssertionError: 'tests.test_no_call.T.test_no_call' not found in 'one call-count test tests.test_fail.T.test_fail did not pass: FAIL: test_fail (tests.test_fail.T.test_fail)'\n\n----------------------------------------------------------------------\nRan 1 test in 0.217s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round96_symbol_graph_prunes_against_resolved_tests_scan_root": {
+      "new": {
+        "method": "test_round96_symbol_graph_prunes_against_resolved_tests_scan_root",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 1.03,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round96_symbol_graph_prunes_against_resolved_tests_scan_root (tests.test_naroth_cli.NarothCliTests.test_round96_symbol_graph_prunes_against_resolved_tests_scan_root) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.004s\n\nOK"
+      },
+      "old": {
+        "method": "test_round96_symbol_graph_prunes_against_resolved_tests_scan_root",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 1.06,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round96_symbol_graph_prunes_against_resolved_tests_scan_root (__main__.OldHeadR96.test_round96_symbol_graph_prunes_against_resolved_tests_scan_root) ... FAIL\n\n======================================================================\nFAIL: test_round96_symbol_graph_prunes_against_resolved_tests_scan_root (__main__.OldHeadR96.test_round96_symbol_graph_prunes_against_resolved_tests_scan_root)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r96-24405f95/naroth/tests/cli_phase2_round96_tests.py\", line 223, in test_round96_symbol_graph_prunes_against_resolved_tests_scan_root\n    self.assertEqual(len(inner_entries), 1)\nAssertionError: 0 != 1\n\n----------------------------------------------------------------------\nRan 1 test in 0.005s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round96_symbol_graph_symlinked_tests_prune_drops_external_key": {
+      "new": {
+        "method": "test_round96_symbol_graph_symlinked_tests_prune_drops_external_key",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 1.06,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round96_symbol_graph_symlinked_tests_prune_drops_external_key (tests.test_naroth_cli.NarothCliTests.test_round96_symbol_graph_symlinked_tests_prune_drops_external_key) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.003s\n\nOK"
+      },
+      "old": {
+        "method": "test_round96_symbol_graph_symlinked_tests_prune_drops_external_key",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 1.18,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round96_symbol_graph_symlinked_tests_prune_drops_external_key (__main__.OldHeadR96.test_round96_symbol_graph_symlinked_tests_prune_drops_external_key) ... FAIL\n\n======================================================================\nFAIL: test_round96_symbol_graph_symlinked_tests_prune_drops_external_key (__main__.OldHeadR96.test_round96_symbol_graph_symlinked_tests_prune_drops_external_key)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r96-24405f95/naroth/tests/cli_phase2_round96_tests.py\", line 264, in test_round96_symbol_graph_symlinked_tests_prune_drops_external_key\n    self.assertEqual(_r96_cache_entries(external), [])\nAssertionError: Lists differ: [('/tmp/tmpopsx70sx/r96-symlink/external-t[52 chars]',))] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n('/tmp/tmpopsx70sx/r96-symlink/external-tests/test_ext.py', 1798061580628932332, 139, ('alpha',))\n\n+ []\n- [('/tmp/tmpopsx70sx/r96-symlink/external-tests/test_ext.py',\n-   1798061580628932332,\n-   139,\n-   ('alpha',))]\n\n----------------------------------------------------------------------\nRan 1 test in 0.004s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round96_symbol_graph_known_limit_names_four_caller_kinds": {
+      "new": {
+        "method": "test_round96_symbol_graph_known_limit_names_four_caller_kinds",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 1.05,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round96_symbol_graph_known_limit_names_four_caller_kinds (tests.test_naroth_cli.NarothCliTests.test_round96_symbol_graph_known_limit_names_four_caller_kinds) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.004s\n\nOK"
+      },
+      "old": {
+        "method": "test_round96_symbol_graph_known_limit_names_four_caller_kinds",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 1.01,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round96_symbol_graph_known_limit_names_four_caller_kinds (__main__.OldHeadR96.test_round96_symbol_graph_known_limit_names_four_caller_kinds) ... FAIL\n\n======================================================================\nFAIL: test_round96_symbol_graph_known_limit_names_four_caller_kinds (__main__.OldHeadR96.test_round96_symbol_graph_known_limit_names_four_caller_kinds)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r96-24405f95/naroth/tests/cli_phase2_round96_tests.py\", line 275, in test_round96_symbol_graph_known_limit_names_four_caller_kinds\n    self.assertIn(token, doc)\nAssertionError: 'reference-only' not found in \"Reader for call relationships already found by the gap probe.\\n\\nThe graph joins data the gap probe already defines:\\n\\n- ``called_functions`` names the ``(module, function)`` pairs called in test\\n  method bodies.\\n- ``test_call_sites`` names candidate callers with their unittest ids.\\n\\nThe default ``build`` uses an in-memory per-run cache of that probe data.  Each\\ncache entry is keyed by the test file path, ``mtime_ns``, ``size`` and the\\nsorted tuple of local ``naroth_cli`` module names.  A cache hit does not read or\\nparse the test file.  The cache has no entry cap, so a warm build parses nothing\\nfor a tree of any size.  On each scan, entries under that tree for test files\\nthat were deleted or renamed away are dropped, so the cache size tracks the\\nlive test files in the tree.  On a cold cache miss, default ``build`` reads and\\nparses each ``tests/test_*.py`` file once and runs the gap probe's own tree\\nextractor twice on that one tree (strict calls, then full call sites with nested\\nscopes, references and embedded Python strings); embedded strings are parsed\\nonly on that cold miss.  Callers that already hold the probe data can pass\\n``called_pairs`` and ``call_sites`` and skip the cache and all parsing.\\n\\nKnown limit: executed calls inside a nested ``def`` or ``lambda`` are missed by\\n``called_functions`` because its scan stays at test-method top level, so\\n``who_calls`` returns ``[]`` for such a pair.  That is a false negative, pinned\\nby tests.  This module is a reader, not a second parser: the round 91 call-count\\nprobe remains the only gate for closing an untested-function gap.\\n\"\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (failures=1)"
+      }
+    }
+  },
+  "summary": {
+    "total": 5,
+    "new_passed": 5,
+    "old_failed": 5,
+    "old_passed": 0
+  },
+  "all_new_pass": true,
+  "all_old_fail": true,
+  "old_worktree_clean_after": true,
+  "new_worktree_clean_after": true
+}
