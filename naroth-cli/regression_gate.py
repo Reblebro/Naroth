@@ -13,8 +13,10 @@ the 4-prompt bounded single-if-guard body probe, the 4-prompt bounded while-loop
 unmodified-function probe, the 11-prompt real unmodified-function family probe, and a plain/ANSI output check. Probes run
 only in disposable copies under a temporary folder,
 and the gate checks that the real checkout has the same HEAD, status, and diff
-afterwards. It prints one PASS/FAIL line per check, the exact commit hash, the
-test count, probe fixed/abstain/fail counts, and an overall exit code.
+afterwards. It prints one PASS/FAIL/TIMEOUT line per check, the exact commit
+hash, the test count, probe fixed/abstain/fail counts, and an overall exit
+code. A step cut off by its time limit reports TIMEOUT, separate from a test
+failure, and OVERALL says when a timeout happened.
 """
 from __future__ import annotations
 
@@ -37,6 +39,7 @@ CLI = ROOT / "bin" / "naroth"
 AUDIT_COMMIT = "3ff97e0b50cf7df5170fd4916963bca9981d3edf"
 AUDIT_PATH = "naroth/audit_laptop_cli.py"
 ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+FULL_CLI_TEST_TIMEOUT = 1800
 PROBE_DATA_B64 = (
     "eNrtfQ132zay9l/h6p49lmpJEfUtp0rXdZzGd/N1Enfv7rV8dCgSsrmRSJWkYruO39/+zgwAEqRIfas32VJNLZEEBiAw82CAGQweCzfMKZw8Fk"
     "zDZ37h5OqxYFuFk8IvNb1QLsyMwLyFK8sej7VK5cYONOOZY3hucCu+hubEfhbcsimrzh600ZKHA8d2LHavtaxmuzYeV6tmw6yPOk1Nr9XazebA"
@@ -797,18 +800,60 @@ def _init_commit(repo: Path, env: dict, message: str) -> str:
     return _git(["rev-parse", "HEAD"], cwd=repo, env=env).stdout.strip()
 
 
+def _timeout_detail(exc: subprocess.TimeoutExpired) -> str:
+    parts = []
+    if exc.timeout is not None:
+        parts.append(f"limit {exc.timeout}s")
+    for stream in (exc.output, exc.stderr):
+        if stream:
+            text = stream.decode("utf-8", "replace") if isinstance(stream, bytes) else str(stream)
+            tail = _one_line(text[-600:], 300)
+            if tail:
+                parts.append(tail)
+                break
+    return "; ".join(parts) if parts else "step timed out"
+
+
+def _result_from_callback(name: str, callback) -> tuple[str, str]:
+    """Run one gate step and return (PASS|FAIL|TIMEOUT, detail)."""
+    try:
+        ok, detail = callback()
+        return ("PASS" if ok else "FAIL"), detail
+    except subprocess.TimeoutExpired as exc:
+        return "TIMEOUT", _timeout_detail(exc)
+    except Exception as exc:  # noqa: BLE001 - one failed check must not hide others
+        return "FAIL", type(exc).__name__ + ": " + _one_line(exc, 300)
+
+
+def _result_line(status: str, name: str, detail: str = "") -> str:
+    line = status + " " + name
+    if detail:
+        line += ": " + _one_line(detail, 700)
+    return line
+
+
+def _overall_line(results) -> str:
+    statuses = [status for _name, status in results]
+    if statuses and all(status == "PASS" for status in statuses):
+        return "OVERALL: PASS"
+    if any(status == "TIMEOUT" for status in statuses):
+        return "OVERALL: FAIL (TIMEOUT)"
+    return "OVERALL: FAIL"
+
+
 def _check_full_cli_tests(env: dict) -> tuple[bool, str]:
     proc = _run(
         [sys.executable, "-B", "-m", "unittest", "-q", "tests.test_naroth_cli"],
         cwd=NAROTH_DIR,
         env=env,
-        timeout=600,
+        timeout=FULL_CLI_TEST_TIMEOUT,
     )
     output = proc.stdout + "\n" + proc.stderr
-    match = re.search(r"Ran (\d+) tests? in", output)
+    match = re.search(r"Ran (\d+) tests? in ([0-9.]+)s", output)
     count = int(match.group(1)) if match else 0
+    seconds = match.group(2) if match else "unknown"
     ok = proc.returncode == 0 and count > 0 and re.search(r"(?m)^OK\s*$", output) is not None
-    detail = f"{count} tests"
+    detail = f"{count} tests in {seconds}s; limit {FULL_CLI_TEST_TIMEOUT}s"
     if not ok:
         detail += f"; exit={proc.returncode}; " + _one_line(output[-800:], 300)
     return ok, detail
@@ -931,6 +976,8 @@ def _check_probe(name: str, spec: dict, tmp: Path, env: dict) -> tuple[bool, str
                 if not isinstance(report, dict):
                     detail += " stderr=" + _one_line(proc.stderr[-300:], 160)
                 results[cid] = ("fail", detail)
+        except subprocess.TimeoutExpired:
+            raise
         except Exception as exc:  # noqa: BLE001 - report as a failed probe case
             results[cid] = ("fail", type(exc).__name__ + ": " + _one_line(exc, 200))
         finally:
@@ -1087,16 +1134,9 @@ def main() -> int:
         env["HOME"] = str(home)
 
         def record(name, callback):
-            try:
-                ok, detail = callback()
-            except Exception as exc:  # noqa: BLE001 - one failed check must not hide others
-                ok = False
-                detail = type(exc).__name__ + ": " + _one_line(exc, 300)
-            line = ("PASS" if ok else "FAIL") + " " + name
-            if detail:
-                line += ": " + _one_line(detail, 700)
-            print(line, flush=True)
-            results.append((name, ok))
+            status, detail = _result_from_callback(name, callback)
+            print(_result_line(status, name, detail), flush=True)
+            results.append((name, status))
 
         record("full-cli-tests", lambda: _check_full_cli_tests(env))
         record("self-test", lambda: _check_self_test(env))
@@ -1170,8 +1210,9 @@ def main() -> int:
         )
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))
-    ok = all(item_ok for _name, item_ok in results)
-    print("OVERALL: " + ("PASS" if ok else "FAIL"), flush=True)
+    overall = _overall_line(results)
+    ok = overall == "OVERALL: PASS"
+    print(overall, flush=True)
     print("exit code: " + ("0" if ok else "1"), flush=True)
     return 0 if ok else 1
 

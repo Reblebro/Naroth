@@ -1194,6 +1194,7 @@ def _inspect_code(naroth_dir: Path) -> dict:
     test_lines = len(test_text.splitlines()) if test_text is not None else 0
     test_cases = 0
     test_parse_error = False
+    test_tree = None
     if test_text is not None:
         try:
             test_tree = ast.parse(test_text, filename=test_file.name)
@@ -1206,9 +1207,14 @@ def _inspect_code(naroth_dir: Path) -> dict:
             test_parse_error = True
     untested: list[str] = []
     if test_text is not None:
-        test_words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", test_text))
+        if test_tree is not None:
+            called_names = gap_discovery.called_function_names(
+                naroth_dir, own_file=test_file, own_tree=test_tree,
+            )
+        else:
+            called_names = gap_discovery.called_function_names(naroth_dir)
         for module_name, function_name in defined:
-            if function_name not in test_words:
+            if function_name not in called_names:
                 label = f"{module_name}.{function_name}"
                 if label not in untested:
                     untested.append(label)

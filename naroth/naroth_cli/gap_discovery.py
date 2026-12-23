@@ -22,6 +22,7 @@ import time
 from . import session_resume
 
 MAX_UNITTEST_OUTPUT = 512 * 1024
+MAX_TEST_FILE_BYTES = 1024 * 1024
 MAX_ABSTENTION_BYTES = 512 * 1024
 MAX_ABSTENTION_LINES = 200
 MAX_ABSTAIN_FILES = 8
@@ -562,6 +563,154 @@ def _function_probe(module_name: str, function_name: str):
     return probe
 
 
+def _test_call_target(call: ast.Call) -> str:
+    """Return the called name for ``fn(...)`` or ``module.fn(...)``, else ''."""
+    func = call.func
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return ""
+
+
+def _test_file_paths(naroth_dir: Path) -> list[Path]:
+    """Return deterministic, regular test_*.py files in naroth_dir/tests."""
+    tests_dir = naroth_dir / "tests"
+    try:
+        entries = sorted(tests_dir.iterdir(), key=lambda path: path.name)
+    except OSError:
+        return []
+    files: list[Path] = []
+    for path in entries:
+        if not path.name.startswith("test_") or not path.name.endswith(".py"):
+            continue
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode) and not path.is_symlink() and info.st_size <= MAX_TEST_FILE_BYTES:
+            files.append(path)
+    return files
+
+
+def _test_module_name(path: Path, naroth_dir: Path) -> str:
+    try:
+        rel = path.relative_to(naroth_dir).with_suffix("")
+        parts = list(rel.parts)
+        if parts and all(part.isidentifier() for part in parts):
+            return ".".join(parts)
+    except (OSError, ValueError):
+        pass
+    return path.stem
+
+
+def _calls_in_tree(tree, text: str, label: str, module_name: str) -> list[dict]:
+    lines = text.splitlines()
+    sites: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+
+    def scan_test(node, classes):
+        qual = ".".join(classes + [node.name])
+        test_id = module_name + "." + qual if module_name else qual
+        for stmt in node.body:
+            for sub in ast.walk(stmt):
+                if not isinstance(sub, ast.Call):
+                    continue
+                name = _test_call_target(sub)
+                if not name or (name, test_id) in seen:
+                    continue
+                seen.add((name, test_id))
+                line_no = int(getattr(sub, "lineno", 0) or 0)
+                line_text = lines[line_no - 1].strip() if 0 < line_no <= len(lines) else ""
+                sites.append({
+                    "name": name,
+                    "file": label,
+                    "line": line_no,
+                    "test_id": test_id,
+                    "source": _clean_text(line_text, 120),
+                })
+
+    def visit(node, classes):
+        if isinstance(node, ast.ClassDef):
+            for child in node.body:
+                visit(child, classes + [node.name])
+            return
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name.startswith("test_"):
+                scan_test(node, classes)
+            return
+        for child in ast.iter_child_nodes(node):
+            visit(child, classes)
+
+    visit(tree, [])
+    return sites
+
+
+def _calls_in_test_file(path: Path, naroth_dir: Path) -> list[dict]:
+    """Return calls made inside test_* method bodies of one test file."""
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return []
+    if b"\x00" in raw:
+        return []
+    text = raw.decode("utf-8", "replace")
+    try:
+        tree = ast.parse(text, filename=path.name)
+    except (SyntaxError, ValueError, RecursionError):
+        return []
+    try:
+        label = path.relative_to(naroth_dir).as_posix()
+    except ValueError:
+        label = path.name
+    return _calls_in_tree(tree, text, label, _test_module_name(path, naroth_dir))
+
+
+def test_call_sites(naroth_dir) -> list[dict]:
+    """Return call sites inside test_* methods of every tests/test_*.py file."""
+    base = Path(naroth_dir)
+    sites: list[dict] = []
+    for path in _test_file_paths(base):
+        sites.extend(_calls_in_test_file(path, base))
+    return sites
+
+
+def called_function_names(naroth_dir, own_file=None, own_tree=None) -> set[str]:
+    """Return every function name called inside a test method body.
+
+    When ``own_file`` and its already-parsed ``own_tree`` are passed, that file
+    is not parsed a second time.
+    """
+    base = Path(naroth_dir)
+    names: set[str] = set()
+    skip = None
+    if own_file is not None and own_tree is not None:
+        try:
+            skip = Path(own_file).resolve()
+        except OSError:
+            skip = None
+    for path in _test_file_paths(base):
+        if skip is not None:
+            try:
+                if path.resolve() == skip:
+                    continue
+            except OSError:
+                pass
+        names.update(site["name"] for site in _calls_in_test_file(path, base))
+    if own_tree is not None and own_file is not None:
+        try:
+            label = Path(own_file).relative_to(base).as_posix()
+        except ValueError:
+            label = Path(own_file).name
+        module_name = _test_module_name(Path(own_file), base)
+        try:
+            text = Path(own_file).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        names.update(site["name"] for site in _calls_in_tree(own_tree, text, label, module_name))
+    return names
+
+
 def _probe_untested_function(base, module_name: str, function_name: str) -> tuple[bool, str]:
     base_path = Path(base)
     naroth_dir = None
@@ -572,42 +721,29 @@ def _probe_untested_function(base, module_name: str, function_name: str) -> tupl
             break
     if naroth_dir is None:
         return True, "own test file naroth/tests/test_naroth_cli.py is missing"
-    test_file = naroth_dir / "tests" / "test_naroth_cli.py"
-    try:
-        info = test_file.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_size > 1024 * 1024:
-            return True, "own test file is unreadable"
-        test_text = test_file.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return True, "own test file is unreadable"
-    word = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(function_name) + r"(?![A-Za-z0-9_])")
-    if not word.search(test_text):
-        return True, f"own test file does not name {function_name}"
-    try:
-        tree = ast.parse(test_text, filename=test_file.name)
-    except (SyntaxError, ValueError, RecursionError):
-        return True, "own test file has a syntax error"
+    sites = [site for site in test_call_sites(naroth_dir) if site["name"] == function_name]
+    if not sites:
+        return True, f"own test file does not name {function_name} in a test call"
     targets: list[str] = []
-
-    def visit(node, classes):
-        if isinstance(node, ast.ClassDef):
-            classes = classes + [node.name]
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
-            segment = ast.get_source_segment(test_text, node) or ""
-            if word.search(segment):
-                qual = ".".join(classes + [node.name])
-                targets.append("tests.test_naroth_cli." + qual)
-        for child in ast.iter_child_nodes(node):
-            visit(child, classes)
-
-    visit(tree, [])
-    if not targets:
-        return True, f"no test method in the own test file names {function_name}"
+    for site in sites:
+        if site["test_id"] not in targets:
+            targets.append(site["test_id"])
     passed, output = _run_unittest_targets(naroth_dir, targets)
+    first = sites[0]
+    call_site = f"{first['file']}:{first['line']}"
     if passed:
-        return False, f"{function_name} is named in the own test file and its test passes"
-    detail = _clean_text(output, 160)
-    return True, f"real test run for {function_name} did not pass" + (": " + detail if detail else "")
+        more = "" if len(sites) == 1 else f" (+{len(sites) - 1} more call sites)"
+        return False, (
+            f"{function_name} is called at {call_site} in {first['test_id']} "
+            f"and the test passes{more}"
+        )
+    clean_output = _ANSI_RE.sub("", str(output or ""))
+    headers = [line.strip() for line in clean_output.splitlines() if _HEADER_RE.match(line)]
+    detail = _clean_text(headers[0] if headers else clean_output, 160)
+    return True, (
+        f"{function_name} is called at {call_site} in {first['test_id']} "
+        "but the test did not pass" + (": " + detail if detail else "")
+    )
 
 
 def scan_untested_functions(inspect_result, repo_root) -> list[dict]:

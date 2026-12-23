@@ -33,11 +33,12 @@ from tests.cli_answer_scope_round80_tests import CliAnswerScopeRound80TestsMixin
 from tests.cli_conversation_round81_tests import CliConversationRound81TestsMixin
 from tests.cli_terminal_fit_round82_tests import R82Mixin
 from tests.cli_gap_discovery_round87_tests import R87Mixin
+from tests.cli_gap_discovery_round88_tests import R88Mixin
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 507
+EXPECTED_CLI_TEST_COUNT = 512
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -86,7 +87,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, R88Mixin, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -20848,8 +20849,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertFalse(other_state["skills"]["verify-ci"]["known"])
         self.assertFalse(other_state["runs"][0]["passed"])
 
-        # Even a forged receipt claiming verified and a forged matching ledger
-        # entry cannot back a verify-ci pass.
+        # A forged receipt plus matching forged ledger entry backs nothing.
         forged_home = self.root / "round64-forged-backing-home"
         forged_dir = forged_home / "Naroth"
         forged_dir.mkdir(parents=True)
@@ -20911,7 +20911,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         ledger = json.loads(ledger_file.read_text(encoding="utf-8"))
         self.assertEqual(len(ledger["receipts"]), 2)
 
-        # Tampering with the memory count alone drops the unbacked skill.
+        # Tampering with memory count alone drops the unbacked skill.
         memory_file = home / "Naroth" / "self-development.json"
         memory = json.loads(memory_file.read_text(encoding="utf-8"))
         memory["skills"]["tests"]["successes"] = 5
@@ -20925,7 +20925,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertFalse(tampered["runs"][-1]["passed"])
         self.assertEqual(tampered["runs"][-1]["evidence"], "passed_unverified")
 
-        # The real self-check CLI path also mints its backing record.
+        # Real self-check CLI path also mints its backing record.
         check_home = self.root / "round64-real-selfcheck-home"
         check_home.mkdir()
         self.assertTrue(selfdev.record_self_check(check_home, {
@@ -21048,7 +21048,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(state["skills"]["demo-skill"]["evidence"], "passed_unverified")
         self.assertNotIn("evidence_ref", state["skills"]["demo-skill"])
 
-        # A skill literally named verify-ci is refused in every casing.
+        # A skill named verify-ci is refused in every casing.
         for index, name in enumerate(("verify-ci", "Verify-CI", "VERIFY-CI", "VeRiFy-Ci")):
             with self.subTest(name=name):
                 home = self.root / f"round65-verify-skill-{index}"
@@ -21070,7 +21070,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                     home, memory_file, "task", type_name, f"{index + 9:x}" * 32)
 
     def test_verify_ci_type_whitespace_and_control_never_backs_run_under_other_kind(self):
-        # Tabs, newlines, spaces, and NUL in a type cannot hide verify-ci.
+        # Tabs, newlines, spaces, NUL in a type cannot hide verify-ci.
         cases = (
             ("\tverify-ci", "task"),
             ("\t VERIFY-ci \t", "test-run"),
@@ -21087,7 +21087,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                     home, memory_file, kind, type_name, f"{index + 9:x}" * 32)
 
     def test_verify_ci_type_ascii_allowlist_never_backs_lookalike_runs(self):
-        # Only plain-ASCII run types may back verified evidence.
+        # Only plain-ASCII run types back verified evidence.
         cases = (
             ("\uff56\uff45\uff52\uff49\uff46\uff59\uff0d\uff43\uff49", "task"),
             ("verify\u2010ci", "task"),
