@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from naroth_cli import gap_discovery, native_planner, skills, symbol_graph, theme
+from tests.cli_phase2_round94_tests import R94Mixin
 
 _BATCH14_RANGE_CALC = (
     'RESET = "\\x1b[0m"\n\n'
@@ -87,7 +88,7 @@ def _r93_graph_fixture(root, name):
     return base, test_file
 
 
-class R93Mixin:
+class R93Mixin(R94Mixin):
     def test_round93_batch14_fixture_stops_at_cap_and_report_agrees(self):
         repo = self.make_repo(
             calc=_BATCH14_RANGE_CALC, test=_BATCH14_RANGE_TEST,

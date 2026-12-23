@@ -11,6 +11,7 @@ No progress is faked.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,7 @@ import tempfile
 import time
 import unicodedata
 
-from . import gap_discovery, levels, runner, session_resume, theme
+from . import gap_discovery, levels, runner, session_resume, skills, symbol_graph, theme
 
 DATA_DIR = "Naroth"
 ABSTAINED_DIR = ".naroth"
@@ -1162,7 +1163,7 @@ def _lesson_lines(state: dict) -> list[str]:
     return lines[:5]
 
 
-def _inspect_code(naroth_dir: Path) -> dict:
+def _inspect_code(naroth_dir: Path, *, called_pairs=None) -> dict:
     package_dir = naroth_dir / "naroth_cli"
     test_file = naroth_dir / "tests" / "test_naroth_cli.py"
     modules: list[Path] = []
@@ -1206,16 +1207,34 @@ def _inspect_code(naroth_dir: Path) -> dict:
         except (SyntaxError, ValueError, RecursionError):
             test_parse_error = True
     untested: list[str] = []
+    call_sites = None
     if test_text is not None:
-        if test_tree is not None:
-            called_pairs = gap_discovery.called_functions(
-                naroth_dir, own_file=test_file, own_tree=test_tree,
-            )
-        else:
-            called_pairs = gap_discovery.called_functions(naroth_dir)
+        if called_pairs is None:
+            resolved_pairs = None
+            try:
+                parsed = (
+                    (test_file, test_text, test_tree)
+                    if test_tree is not None else None
+                )
+                resolved_pairs, resolved_sites = symbol_graph.gap_data(
+                    naroth_dir, parsed_test=parsed,
+                )
+                call_sites = list(resolved_sites)
+            except Exception:
+                resolved_pairs = None
+                call_sites = None
+            if resolved_pairs is None:
+                if test_tree is not None:
+                    resolved_pairs = gap_discovery.called_functions(
+                        naroth_dir, own_file=test_file, own_tree=test_tree,
+                    )
+                else:
+                    resolved_pairs = gap_discovery.called_functions(naroth_dir)
+            called_pairs = resolved_pairs
+        called_set = set(called_pairs or ())
         for module_name, function_name in defined:
             stem = module_name[:-3] if module_name.endswith(".py") else module_name
-            if (stem, function_name) not in called_pairs:
+            if (stem, function_name) not in called_set:
                 label = f"{module_name}.{function_name}"
                 if label not in untested:
                     untested.append(label)
@@ -1229,6 +1248,10 @@ def _inspect_code(naroth_dir: Path) -> dict:
         "parse_errors": parse_errors,
         "test_parse_error": test_parse_error,
         "untested": untested,
+        "test_tree": test_tree,
+        "test_text": test_text,
+        "called_pairs": set(called_pairs or ()),
+        "call_sites": call_sites,
     }
 
 
@@ -1440,7 +1463,8 @@ def _remember_gap(queue: GapQueue, seen: set, home, gap) -> None:
     queue.append(gap)
 
 
-def dynamic_gaps(base, home=None) -> GapQueue:
+def dynamic_gaps(base, home=None, *, called_pairs=None, graph=None,
+                 inspect_result=None) -> GapQueue:
     """Build the open gap queue from fixed and live deterministic sources."""
     base = Path(base)
     repo_root = base.parent
@@ -1451,20 +1475,21 @@ def dynamic_gaps(base, home=None) -> GapQueue:
     except Exception:
         static_gaps = []
     for gap in static_gaps:
-        _remember_gap(queue, seen, home, gap)
+        _remember_gap(queue, seen, home, _gap_with_callers(gap, graph))
     try:
         test_output, work = gap_discovery.live_test_source(base, repo_root)
     except Exception:
         test_output, work = "", repo_root
     try:
         for gap in gap_discovery.mine_failing_tests(test_output, repo_root, work):
-            _remember_gap(queue, seen, home, gap)
+            _remember_gap(queue, seen, home, _gap_with_callers(gap, graph))
     except Exception:
         pass
     try:
-        inspect_result = _inspect_code(base)
+        if inspect_result is None:
+            inspect_result = _inspect_code(base, called_pairs=called_pairs)
         for gap in gap_discovery.scan_untested_functions(inspect_result, repo_root):
-            _remember_gap(queue, seen, home, gap)
+            _remember_gap(queue, seen, home, _gap_with_callers(gap, graph))
     except Exception:
         pass
     try:
@@ -1474,7 +1499,7 @@ def dynamic_gaps(base, home=None) -> GapQueue:
     if abstain_path is not None:
         try:
             for gap in gap_discovery.harvest_abstentions(abstain_path):
-                _remember_gap(queue, seen, home, gap)
+                _remember_gap(queue, seen, home, _gap_with_callers(gap, graph))
         except Exception:
             pass
     return queue
@@ -1531,6 +1556,113 @@ def _report_verified_pass(report: dict) -> bool:
     tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
     after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
     return _verified_test_pass(after)
+
+
+_KNOWN_GAP_TARGETS = {
+    "repo-clip-nonpositive-limit": ("repo", "clip"),
+    "theme-fg-operator-regression": ("theme", "_fg"),
+}
+
+
+def _gap_function_target(gap, gap_key=None):
+    """Return the (module, function) pair a gap targets, or None."""
+    if not isinstance(gap, dict):
+        return None
+    function = gap.get("function_name")
+    if (gap.get("source") == "untested" and isinstance(function, str)
+            and isinstance(gap.get("file"), str) and function):
+        stem = Path(gap["file"]).stem
+        if stem:
+            return stem, function
+    if isinstance(gap_key, str) and gap_key in _KNOWN_GAP_TARGETS:
+        return _KNOWN_GAP_TARGETS[gap_key]
+    module = gap.get("module")
+    if isinstance(module, str) and isinstance(function, str) and module and function:
+        return module, function
+    return None
+
+
+def _gap_with_callers(gap, graph):
+    """Attach who_calls callers from the run's graph to a gap copy."""
+    if graph is None or not isinstance(gap, dict):
+        return gap
+    raw_id = gap.get("id")
+    gap_key = _verified_type_key(raw_id)
+    if gap_key is None:
+        gap_key = gap_discovery.dynamic_gap_key(raw_id)
+    target = _gap_function_target(gap, gap_key)
+    if target is None:
+        return gap
+    item = dict(gap)
+    item["callers"] = graph.who_calls(target[0], target[1])
+    return item
+
+
+def _call_count_gate(base, callers, target) -> tuple[bool, str]:
+    """Run the caller tests with the target wrapped and return (still_open, detail)."""
+    module, function = target
+    targets = [caller for caller in callers if isinstance(caller, str) and caller]
+    if not targets:
+        return True, "no unittest caller was found"
+    passed, output = gap_discovery._run_unittest_targets(base, targets)
+    if not passed:
+        clean = gap_discovery._ANSI_RE.sub("", str(output or ""))
+        headers = [line.strip() for line in clean.splitlines() if gap_discovery._HEADER_RE.match(line)]
+        detail = gap_discovery._clean_text(headers[0] if headers else clean, 160)
+        return True, (
+            f"{function} call-count test {targets[0]} did not pass"
+            + (": " + detail if detail else "")
+        )
+    counted, count_error = gap_discovery._run_unittest_count(
+        base, targets, module, function,
+    )
+    if counted is None:
+        return True, (
+            "the call-count check did not confirm the call"
+            + (": " + count_error if count_error else "")
+        )
+    if counted["error"]:
+        return True, (
+            "the call-count wrapper could not replace the target: " + counted["error"]
+        )
+    if not counted["ok"] or counted["ran"] < 1:
+        return True, (
+            f"{function} call-count test {targets[0]} did not pass with the call-count wrapper"
+        )
+    count = counted["count"]
+    if count < 1:
+        return True, f"the call-count wrapper saw no call to {function}"
+    more = "" if len(targets) == 1 else f" (+{len(targets) - 1} more call sites)"
+    return False, (
+        f"{function} is called by {targets[0]} and the test passes with {count} "
+        f"counted call{'s' if count != 1 else ''}{more}"
+    )
+
+
+def skills_library_path(home, naroth_dir) -> Path:
+    """Return the owner-only skill library path for one repository."""
+    base = memory_path(home).parent
+    try:
+        root = str((Path(naroth_dir).resolve().parent))
+    except (OSError, RuntimeError, ValueError):
+        root = str(Path(naroth_dir).parent)
+    digest = hashlib.sha256(root.encode("utf-8", "replace")).hexdigest()[:16]
+    return base / "skills" / (digest + ".json")
+
+
+def _open_skill_library(base, home):
+    try:
+        path = skills_library_path(home, base)
+    except (OSError, RuntimeError, ValueError, TypeError):
+        path = None
+    return skills.SkillLibrary(path)
+
+
+def _record_run_skills(library, report, apply_info) -> list[dict]:
+    """Record source-change skills only for an applied run with real source changes."""
+    if not isinstance(apply_info, dict) or apply_info.get("status") != "applied":
+        return []
+    return library.record(report)
 
 
 def _gap_blocked_strategy(home, gap: dict) -> str | None:
@@ -1612,8 +1744,11 @@ def record_self_develop(home, gap: dict, strategy: str, status: str,
 
 
 def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
-                       *, allow_tests: bool = True, known_ids: list[str] | None = None) -> dict:
+                       *, allow_tests: bool = True, known_ids: list[str] | None = None,
+                       graph=None, library=None) -> dict:
     from . import core  # local import avoids a module import cycle
+    if library is None:
+        library = _open_skill_library(base, home)
     raw_gap_id = gap.get("id") if isinstance(gap, dict) else None
     gap_key = _verified_type_key(raw_gap_id)
     record_gap = gap
@@ -1634,7 +1769,12 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
             "report_status": "error", "error": "invalid_gap_id",
             "step": refusal["step"], "raw": refusal["raw"], "rule": refusal["rule"],
             "known_gaps": list(known_ids or []),
+            "skills": library.skills, "recorded_skills": [],
         }
+    target = _gap_function_target(gap, gap_key)
+    callers = []
+    if graph is not None and target is not None:
+        callers = graph.who_calls(target[0], target[1])
     report = None
     strategy = str(gap.get("strategy") or "known-gap-fix")
     error = ""
@@ -1670,6 +1810,8 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
             "strategy": strategy, "real_pass": False, "gap_closed": False,
             "applied": False, "tests_status": "not_run", "changed_files": [],
             "report_status": "error", "error": error or None, "known_gaps": [],
+            "callers": list(callers), "probe_detail": None, "call_count_detail": None,
+            "skills": library.skills, "recorded_skills": [],
         }
     planner = report.get("planner") if isinstance(report.get("planner"), dict) else {}
     actual_strategy = planner.get("strategy")
@@ -1683,7 +1825,15 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
             still_open, detail = True, "probe failed: " + _clean_text(exc, 120)
     else:
         still_open, detail = True, "no probe for this gap"
-    gap_closed = not still_open
+    call_count_detail = ""
+    call_count_open = False
+    if callers and target is not None:
+        try:
+            call_count_open, call_count_detail = _call_count_gate(base, callers, target)
+        except Exception as exc:
+            call_count_open = True
+            call_count_detail = "call-count probe failed: " + _clean_text(exc, 120)
+    gap_closed = (not still_open) and not call_count_open
     real_pass = _report_real_pass(report)
     verified_pass = _report_verified_pass(report)
     success = bool(real_pass and gap_closed)
@@ -1696,14 +1846,17 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
         error = runner.IN_BAND_NO_SKILL_LINE
     elif real_pass and not gap_closed:
         final_status = "gap_remains"
-        error = "tests passed but the known gap is still detected: " + str(detail)
+        remain = call_count_detail if call_count_open else str(detail)
+        error = "tests passed but the known gap is still detected: " + str(remain)
     else:
         final_status = report_status
-        error = str(report.get("error") or "") or str(detail or "")
+        remain = call_count_detail if call_count_open and not still_open else str(detail or "")
+        error = str(report.get("error") or "") or str(remain)
     record_self_develop(home, record_gap, strategy, final_status, success, error, report=report)
     tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
     after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
     apply_info = report.get("apply") if isinstance(report.get("apply"), dict) else {}
+    recorded = _record_run_skills(library, report, apply_info)
     return {
         "status": final_status, "evidence": final_status, "level": level, "gap": gap.get("id"),
         "gap_description": gap.get("description"), "goal": gap.get("goal"),
@@ -1715,6 +1868,11 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
         "report_status": report_status,
         "error": _clean_text(error, 240) if error else None,
         "known_gaps": list(known_ids or []),
+        "callers": list(callers),
+        "probe_detail": _clean_text(detail, 240) if detail else None,
+        "call_count_detail": _clean_text(call_count_detail, 240) if call_count_detail else None,
+        "skills": library.skills,
+        "recorded_skills": list(recorded),
     }
 
 
@@ -1726,7 +1884,40 @@ def self_develop(*, naroth_dir=None, home=None, level: str = "Smart",
     chosen = levels.get_level(level).name if level in levels.LEVEL_NAMES else "Smart"
     # Repair any hand-edited verified label on disk before the loop starts.
     load_memory(home)
-    open_gaps = dynamic_gaps(base, home)
+    library = _open_skill_library(base, home)
+    inspect_result = None
+    try:
+        inspect_result = _inspect_code(base)
+    except Exception:
+        inspect_result = None
+    graph = None
+    called_pairs = None
+    try:
+        parsed_test = None
+        if (isinstance(inspect_result, dict)
+                and inspect_result.get("test_tree") is not None
+                and inspect_result.get("test_file") is not None):
+            parsed_test = (
+                inspect_result["test_file"],
+                inspect_result.get("test_text") or "",
+                inspect_result["test_tree"],
+            )
+        called_pairs = inspect_result.get("called_pairs") if isinstance(inspect_result, dict) else None
+        call_sites = inspect_result.get("call_sites") if isinstance(inspect_result, dict) else None
+        if called_pairs is None or call_sites is None:
+            called_pairs, call_sites = symbol_graph.gap_data(
+                base, parsed_test=parsed_test,
+            )
+        graph = symbol_graph.build(
+            base, called_pairs=called_pairs, call_sites=call_sites,
+        )
+    except Exception:
+        called_pairs = None
+        graph = None
+    open_gaps = dynamic_gaps(
+        base, home, called_pairs=called_pairs, graph=graph,
+        inspect_result=inspect_result,
+    )
     ids = [gap["id"] for gap in open_gaps]
     if not open_gaps:
         blocked_gaps = getattr(open_gaps, "blocked", None) or []
@@ -1739,6 +1930,7 @@ def self_develop(*, naroth_dir=None, home=None, level: str = "Smart",
                 "tests_status": "not_run", "changed_files": [], "report_status": "blocked",
                 "error": f"the failed strategy {avoid} is not reused for {gap['id']}",
                 "known_gaps": [item["id"] for item, _avoid in blocked_gaps],
+                "skills": library.skills, "recorded_skills": [],
             }
         return {
             "status": "no_gap", "evidence": "no_gap", "level": chosen, "gap": None,
@@ -1746,6 +1938,7 @@ def self_develop(*, naroth_dir=None, home=None, level: str = "Smart",
             "real_pass": False, "gap_closed": False, "applied": False,
             "tests_status": "not_run", "changed_files": [], "report_status": "no_gap",
             "error": None, "known_gaps": ids,
+            "skills": library.skills, "recorded_skills": [],
         }
     blocked = []
     for gap in open_gaps:
@@ -1755,6 +1948,7 @@ def self_develop(*, naroth_dir=None, home=None, level: str = "Smart",
             continue
         return _attempt_known_gap(
             base, repo_root, home, gap, chosen, allow_tests=allow_tests, known_ids=ids,
+            graph=graph, library=library,
         )
     gap, avoid = blocked[0]
     return {
@@ -1764,6 +1958,7 @@ def self_develop(*, naroth_dir=None, home=None, level: str = "Smart",
         "tests_status": "not_run", "changed_files": [], "report_status": "blocked",
         "error": f"the failed strategy {avoid} is not reused for {gap['id']}",
         "known_gaps": ids,
+        "skills": library.skills, "recorded_skills": [],
     }
 
 
@@ -2015,6 +2210,18 @@ def format_self_develop(result: dict, level: str = "Smart") -> str:
     strategy = _clean_text(data.get("strategy") or "none", 80)
     error = _clean_text(data.get("error") or "", 200)
     known = data.get("known_gaps") if isinstance(data.get("known_gaps"), list) else []
+
+    def skill_ids(items) -> str:
+        out: list[str] = []
+        for item in items if isinstance(items, list) else []:
+            if isinstance(item, dict):
+                text = item.get("id") or item.get("name") or item.get("file")
+            else:
+                text = item
+            if isinstance(text, str) and text and text not in out:
+                out.append(text)
+        return ", ".join(out) or "none"
+
     lines = [
         f"SELF-DEVELOP // {chosen}",
         f"  {'known gaps:':<14} {len(known)} open from the fixed list",
@@ -2023,8 +2230,14 @@ def format_self_develop(result: dict, level: str = "Smart") -> str:
         f"  {'real tests:':<14} {data.get('tests_status') or 'not_run'} (real pass: {'yes' if data.get('real_pass') else 'no'})",
         f"  {'evidence:':<14} {data.get('evidence') or data.get('tests_status') or 'not_run'}",
         f"  {'applied:':<14} {'yes' if data.get('applied') else 'no'}",
+        f"  {'skills:':<14} {skill_ids(data.get('skills'))}",
+        f"  {'recorded:':<14} {skill_ids(data.get('recorded_skills'))}",
         f"  {'result:':<14} {_develop_voice(chosen, status, gap, strategy, error or 'no detail')}",
     ]
+    if data.get("call_count_detail"):
+        lines.append(f"  {'call count:':<14} {_clean_text(data.get('call_count_detail'), 240)}")
+    if data.get("probe_detail"):
+        lines.append(f"  {'probe:':<14} {_clean_text(data.get('probe_detail'), 240)}")
     if error:
         lines.append(f"  {'detail:':<14} {error}")
     return "\n".join(theme.sanitize_text(line) for line in lines) + "\n"

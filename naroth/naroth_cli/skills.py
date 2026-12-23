@@ -92,14 +92,22 @@ def is_test_file(path) -> bool:
     norm = _normalize_path(path)
     if norm is None:
         return False
+    raw_base = PurePosixPath(norm).name
     parts = [part.casefold() for part in PurePosixPath(norm).parts]
     base = parts[-1]
     if any(part in _TEST_DIR_NAMES for part in parts[:-1]):
         return True
     if base == "conftest.py":
         return True
-    if base.startswith("test") and PurePosixPath(base).suffix in SOURCE_SUFFIXES:
-        return True
+    suffix = PurePosixPath(raw_base).suffix.casefold()
+    if suffix in SOURCE_SUFFIXES:
+        if base in ("test.py", "tests.py", "testing.py"):
+            return True
+        if base.startswith("test_"):
+            return True
+        if (raw_base.startswith("Test") and len(raw_base) > 4
+                and (raw_base[4].isupper() or raw_base[4].isdigit() or raw_base[4] == "_")):
+            return True
     stem = base.rsplit(".", 1)[0]
     if stem.endswith(("_test", "_tests", "_spec", "_specs")):
         return True
