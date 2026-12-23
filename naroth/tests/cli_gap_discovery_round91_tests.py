@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from naroth_cli import gap_discovery, selfdev
+from tests.cli_phase2_round92_tests import R92Mixin
 
 _BROKEN_MODULE = (
     "def add_numbers(a, b):\n"
@@ -17,7 +18,7 @@ _PLACEHOLDER = (
 )
 
 
-class R91Mixin:
+class R91Mixin(R92Mixin):
     def _r91_write_fixture(self, name, module_source, test_source):
         repo = self.root / name
         base = repo / "naroth"

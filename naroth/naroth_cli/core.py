@@ -1081,6 +1081,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "edit_count": 0 if test_only else (len(plan["edits"]) if plan is not None else None),
         "round_budget": budgets["round_budget"],
         "step_budget": budgets["step_budget"],
+        "step_cap": (native_mod.plan_step_cap(budgets["step_budget"])
+                     if plan is None and not test_only else None),
+        "chain_cap": (native_mod.MAX_CHAIN_STEPS
+                      if plan is None and not test_only else None),
         "retry_budget": effective_retry,
         "attempts": 0 if test_only else (None if plan is not None else 0),
         "strategy": None,
@@ -1268,6 +1272,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 "steps": native_result.get("steps", 0),
                 "attempts": native_result.get("attempts", 0),
                 "step_budget": budgets["step_budget"],
+                "step_cap": native_result.get(
+                    "step_cap", native_mod.plan_step_cap(budgets["step_budget"])
+                ),
+                "chain_cap": native_result.get("chain_cap", native_mod.MAX_CHAIN_STEPS),
                 "retry_budget": native_result.get("retry_budget", effective_retry),
                 "memory": native_result.get("memory"),
                 "evidence": native_result.get("evidence", {}),

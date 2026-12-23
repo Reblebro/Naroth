@@ -29,6 +29,7 @@ from . import repo
 MODULES = ("project_structure", "code_gate69", "synthesis65")
 MAX_SCAN_FILES = 400
 MAX_EXAMPLES = 24
+MAX_CHAIN_STEPS = 4
 _UNSET = object()
 
 NATIVE_NOTE = (
@@ -5839,6 +5840,77 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
     return edit, info
 
 
+def plan_step_cap(step_budget=8) -> int:
+    """Return min(step_budget, 4) for one multi-step plan chain."""
+    budget = step_budget if type(step_budget) is int and step_budget > 0 else 1
+    return min(budget, MAX_CHAIN_STEPS)
+
+
+def build_multi_step_plan(steps, *, step_budget=8, goal: str = "") -> dict:
+    """Build a deterministic multi-step plan, capped at min(step_budget, 4)."""
+    items = list(steps) if isinstance(steps, (list, tuple)) else []
+    budget = step_budget if type(step_budget) is int and step_budget > 0 else 1
+    cap = min(budget, MAX_CHAIN_STEPS)
+    kept = list(items[:cap])
+    requested = len(items)
+    cut = requested - len(kept)
+    note = (
+        f"plan capped at {cap} step(s): min(step_budget={budget}, "
+        f"chain cap={MAX_CHAIN_STEPS})"
+    )
+    if cut > 0:
+        note += f"; cut {cut} longer step(s)"
+    else:
+        note += "; no steps cut"
+    return {
+        "goal": str(goal or ""),
+        "steps": kept,
+        "step_count": len(kept),
+        "requested_steps": requested,
+        "step_budget": budget,
+        "chain_cap": MAX_CHAIN_STEPS,
+        "step_cap": cap,
+        "cut_steps": cut,
+        "capped": cut > 0,
+        "note": note,
+    }
+
+
+def _plan_step_text(step) -> str:
+    if isinstance(step, str):
+        text = step
+    elif isinstance(step, dict):
+        text = ", ".join(f"{key}={value}" for key, value in sorted(step.items()))
+    else:
+        text = str(step)
+    text = "".join(ch if ch >= " " and ch != "\x7f" else " " for ch in text)
+    return " ".join(text.split())
+
+
+def format_multi_step_plan(plan) -> str:
+    """Render a multi-step plan with its cap and cut count visible."""
+    data = plan if isinstance(plan, dict) else {}
+    steps = data.get("steps") if isinstance(data.get("steps"), list) else []
+    requested = data.get("requested_steps")
+    if type(requested) is not int or isinstance(requested, bool) or requested < len(steps):
+        requested = len(steps)
+    note = data.get("note")
+    if not isinstance(note, str) or not note:
+        cap = data.get("step_cap")
+        if type(cap) is not int or isinstance(cap, bool) or cap < 1:
+            cap = len(steps)
+        note = f"plan capped at {cap} step(s); no steps cut"
+    lines = [
+        f"plan: {len(steps)} of {requested} step(s) shown",
+        "cap: " + _plan_step_text(note),
+    ]
+    if not steps:
+        lines.append("  (no steps)")
+    for number, step in enumerate(steps, 1):
+        lines.append(f"  {number}. {_plan_step_text(step)}")
+    return "\n".join(lines) + "\n"
+
+
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
          test_command=None, memory_hint=None, named_paths=None) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
@@ -5898,6 +5970,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         "strategy": None,
         "steps": 0,
         "step_budget": step_budget,
+        "step_cap": plan_step_cap(step_budget),
+        "chain_cap": MAX_CHAIN_STEPS,
         "attempts": 0,
         "retry_budget": retry_budget,
         "evidence": {},

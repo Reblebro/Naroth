@@ -902,6 +902,9 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
         edit_count = planner.get("edit_count")
         if isinstance(edit_count, int) and not isinstance(edit_count, bool):
             plan_bits.append(f"{edit_count} edit" + ("" if edit_count == 1 else "s"))
+        step_cap = planner.get("step_cap")
+        if isinstance(step_cap, int) and not isinstance(step_cap, bool) and step_cap > 0:
+            plan_bits.append(f"step cap={step_cap}")
         planner_status = _clean_step_value(planner.get("status"))
         if planner_status == "unsupported":
             plan_bits.append("could not plan")
@@ -1652,6 +1655,9 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     )
     result_rows.append(row("attempts", attempts_text))
     result_rows.append(row("steps", steps_text))
+    step_cap_value = planner.get("step_cap")
+    if isinstance(step_cap_value, int) and not isinstance(step_cap_value, bool):
+        result_rows.append(row("step cap", str(step_cap_value)))
     access_text = "enabled (opt-in)" if full_access.get("enabled") else "off (default limited)"
     if full_access.get("enabled"):
         access_text += "; run tests as root: " + ("yes" if full_access.get("run_as_root") else "no")
