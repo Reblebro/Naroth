@@ -4,6 +4,7 @@ from __future__ import annotations
 from unittest import mock
 
 from naroth_cli import gap_discovery, selfdev
+from tests.cli_gap_discovery_round91_tests import R91Mixin
 
 _BROKEN_MODULE = (
     "def add_numbers(a, b):\n"
@@ -19,7 +20,7 @@ _PLACEHOLDER = (
 )
 
 
-class R90Mixin:
+class R90Mixin(R91Mixin):
     def _r90_write_fixture(self, name, module_source, test_source):
         repo = self.root / name
         base = repo / "naroth"
@@ -129,10 +130,10 @@ class R90Mixin:
         )
         still_open, detail = gap["probe"](base)
         self.assertTrue(still_open, detail)
-        self.assertIn("runtime trace did not execute", detail)
+        self.assertIn("call-count wrapper saw no call", detail)
 
-    def test_round90_trace_failure_keeps_gap_open(self):
-        base = self._r90_write_fixture("r90-trace-fail", _WORKING_MODULE, _PLACEHOLDER)
+    def test_round90_count_failure_keeps_gap_open(self):
+        base = self._r90_write_fixture("r90-count-fail", _WORKING_MODULE, _PLACEHOLDER)
         gap = self._r90_gap(base)
         (base / "tests" / "test_naroth_cli.py").write_text(
             "import unittest\n"
@@ -143,11 +144,11 @@ class R90Mixin:
             encoding="utf-8",
         )
         with mock.patch.object(
-            gap_discovery, "_run_unittest_trace", return_value=(None, "no subprocess"),
+            gap_discovery, "_run_unittest_count", return_value=(None, "no subprocess"),
         ):
             still_open, detail = gap["probe"](base)
         self.assertTrue(still_open, detail)
-        self.assertIn("runtime trace did not confirm", detail)
+        self.assertIn("call-count check did not confirm", detail)
         closed, detail = gap["probe"](base)
         self.assertFalse(closed, detail)
 

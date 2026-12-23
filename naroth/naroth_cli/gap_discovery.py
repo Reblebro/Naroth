@@ -29,7 +29,6 @@ MAX_ABSTENTION_LINES = 200
 MAX_ABSTAIN_FILES = 8
 MAX_SIGNATURE_CHARS = 240
 PROBE_TIMEOUT = 60
-TRACE_TIMEOUT = 30
 SMALL_OWN_TEST_LINES = 500
 _ANSI_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
 _HEADER_RE = re.compile(r"^\s*(FAIL|ERROR):\s+(.+?)\s*$")
@@ -249,99 +248,231 @@ def _run_unittest_targets(base, targets: list[str]) -> tuple[bool, str]:
     return passed, output
 
 
-_TRACE_RUNNER = """
+_COUNT_RUNNER = """
+import functools
+import importlib
 import io
 import json
 import os
 import sys
+import types
 import unittest
 
 out_path = sys.argv[1]
-targets = sys.argv[2:]
-root = os.path.realpath(os.getcwd())
-executed = {}
-names = {}
-
-
-def _real_name(filename):
-    name = names.get(filename)
-    if name is None:
-        name = os.path.realpath(filename)
-        names[filename] = name
-    return name
-
-
-def _local(frame, event, arg):
-    if event == "line":
-        executed.setdefault(_real_name(frame.f_code.co_filename), set()).add(frame.f_lineno)
-    return _local
-
-
-def _global(frame, event, arg):
-    if event == "call":
-        name = _real_name(frame.f_code.co_filename)
-        if name == root or name.startswith(root + os.sep):
-            return _local
-    return None
-
-
+module_name = sys.argv[2]
+function_name = sys.argv[3]
+targets = sys.argv[4:]
+counter_path = os.environ.get("NAROTH_CALL_COUNT_FILE", "")
+site_dir = os.environ.get("NAROTH_CALL_SITE_DIR", "")
+error = ""
+output = ""
 ok = False
 ran = 0
-try:
-    suite = unittest.defaultTestLoader.loadTestsFromNames(targets)
-    sys.settrace(_global)
+count = 0
+module = None
+original = None
+replaced = False
+
+
+def _bump():
+    fd = os.open(counter_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
     try:
-        runner = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0)
-        result = runner.run(suite)
+        os.write(fd, b"1")
     finally:
-        sys.settrace(None)
-    ok = bool(result.wasSuccessful())
-    ran = int(result.testsRun)
-except BaseException:
-    sys.settrace(None)
-    ok = False
+        os.close(fd)
+
+
+def _bump_wrapper(real):
+    @functools.wraps(real)
+    def wrapper(*args, **kwargs):
+        _bump()
+        return real(*args, **kwargs)
+    return wrapper
+
+
+def _load_module():
+    names = []
+    if not module_name.startswith("naroth_cli."):
+        names.append("naroth_cli." + module_name)
+    names.append(module_name)
+    failures = []
+    for name in names:
+        try:
+            return importlib.import_module(name), ""
+        except Exception as exc:
+            failures.append(name + ": " + type(exc).__name__)
+    return None, "could not import " + module_name + " (" + "; ".join(failures) + ")"
+
+
+try:
+    module, error = _load_module()
+    if module is not None:
+        try:
+            original = getattr(module, function_name)
+        except AttributeError:
+            error = (
+                "target function " + function_name + " is missing from module "
+                + str(module.__name__)
+            )
+        else:
+            if not isinstance(original, types.FunctionType):
+                error = (
+                    "target " + function_name + " is not a Python function "
+                    "(built-in or C function); cannot replace it"
+                )
+            elif not counter_path:
+                error = "call counter file is not set"
+            else:
+                try:
+                    setattr(module, function_name, _bump_wrapper(original))
+                    replaced = True
+                except Exception as exc:
+                    error = "could not replace " + function_name + ": " + type(exc).__name__
+    if not error:
+        if site_dir:
+            os.environ["NAROTH_CALL_COUNT_FILE"] = counter_path
+            os.environ["NAROTH_CALL_MODULE"] = str(module.__name__)
+            os.environ["NAROTH_CALL_FUNCTION"] = function_name
+            old_path = os.environ.get("PYTHONPATH", "")
+            os.environ["PYTHONPATH"] = site_dir + (
+                os.pathsep + old_path if old_path else ""
+            )
+        try:
+            suite = unittest.defaultTestLoader.loadTestsFromNames(targets)
+        except BaseException as exc:
+            error = "could not load test: " + type(exc).__name__ + ": " + str(exc)
+        else:
+            try:
+                os.unlink(counter_path)
+            except OSError:
+                pass
+            stream = io.StringIO()
+            try:
+                result = unittest.TextTestRunner(stream=stream, verbosity=0).run(suite)
+            except BaseException as exc:
+                output = type(exc).__name__ + ": " + str(exc)
+                ok = False
+                ran = 0
+            else:
+                ok = bool(result.wasSuccessful())
+                ran = int(result.testsRun)
+                output = stream.getvalue()
+            try:
+                count = int(os.path.getsize(counter_path))
+            except OSError:
+                count = 0
+finally:
+    if replaced and module is not None:
+        try:
+            setattr(module, function_name, original)
+        except Exception:
+            pass
+    if counter_path:
+        try:
+            count = int(os.path.getsize(counter_path))
+        except OSError:
+            count = 0
 with open(out_path, "w", encoding="utf-8") as handle:
     json.dump({
         "ok": ok,
         "ran": ran,
-        "lines": {key: sorted(value) for key, value in executed.items()},
+        "count": count,
+        "error": error,
+        "output": output[-2000:],
     }, handle)
 """
 
+_COUNT_SITE = """
+import functools
+import importlib
+import os
+import types
 
-def _run_unittest_trace(base, targets: list[str]) -> tuple[dict | None, str]:
-    """Run passing targets under sys.settrace and return executed lines."""
+_counter = os.environ.get("NAROTH_CALL_COUNT_FILE", "")
+_module_name = os.environ.get("NAROTH_CALL_MODULE", "")
+_function_name = os.environ.get("NAROTH_CALL_FUNCTION", "")
+
+
+def _bump():
+    fd = os.open(_counter, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+        os.write(fd, b"1")
+    finally:
+        os.close(fd)
+
+
+def _install():
+    if not (_counter and _module_name and _function_name):
+        return
+    try:
+        module = importlib.import_module(_module_name)
+        original = getattr(module, _function_name)
+    except Exception:
+        return
+    if not isinstance(original, types.FunctionType):
+        return
+
+    @functools.wraps(original)
+    def wrapper(*args, **kwargs):
+        _bump()
+        return original(*args, **kwargs)
+
+    try:
+        setattr(module, _function_name, wrapper)
+    except Exception:
+        return
+
+
+_install()
+"""
+
+
+def _run_unittest_count(base, targets: list[str], module_name: str,
+                        function_name: str) -> tuple[dict | None, str]:
+    """Run passing targets with the target function wrapped and count calls."""
     if not targets:
         return None, "no runnable unittest target"
     cwd, env = _test_run_target(base, targets[0])
     try:
-        with tempfile.TemporaryDirectory(prefix="naroth-trace-") as tmp:
-            out_path = Path(tmp) / "trace.json"
-            argv = [sys.executable, "-B", "-c", _TRACE_RUNNER, str(out_path), *targets]
+        with tempfile.TemporaryDirectory(prefix="naroth-count-") as tmp:
+            tmp_path = Path(tmp)
+            out_path = tmp_path / "count.json"
+            counter_path = tmp_path / "calls"
+            site_dir = tmp_path / "site"
+            site_dir.mkdir()
+            (site_dir / "sitecustomize.py").write_text(_COUNT_SITE, encoding="utf-8")
+            env["NAROTH_CALL_COUNT_FILE"] = str(counter_path)
+            env["NAROTH_CALL_SITE_DIR"] = str(site_dir)
+            argv = [
+                sys.executable, "-B", "-c", _COUNT_RUNNER, str(out_path),
+                module_name, function_name, *targets,
+            ]
             proc = subprocess.run(
                 argv, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                timeout=TRACE_TIMEOUT, check=False,
+                timeout=PROBE_TIMEOUT, check=False,
             )
             if proc.returncode != 0:
-                return None, "trace subprocess exited with " + str(proc.returncode)
+                return None, "call-count subprocess exited with " + str(proc.returncode)
             data = json.loads(out_path.read_text(encoding="utf-8"))
     except (OSError, subprocess.SubprocessError, ValueError, RecursionError) as exc:
-        return None, "could not trace test: " + _clean_text(exc, 120)
-    if type(data) is not dict or data.get("ok") is not True or int(data.get("ran") or 0) < 1:
-        return None, "runtime trace did not see the test pass"
-    lines = data.get("lines")
-    if not isinstance(lines, dict):
-        return None, "runtime trace returned no line data"
-    executed: dict[str, set[int]] = {}
-    for name, rows in lines.items():
-        if not isinstance(name, str) or not isinstance(rows, list):
-            continue
-        executed[name] = {
-            row for row in rows
-            if isinstance(row, int) and not isinstance(row, bool) and row > 0
-        }
-    return executed, ""
+        return None, "could not count test calls: " + _clean_text(exc, 120)
+    if type(data) is not dict:
+        return None, "call count returned no data"
+    raw_ran = data.get("ran")
+    raw_count = data.get("count")
+    if (isinstance(raw_ran, bool) or not isinstance(raw_ran, int)
+            or isinstance(raw_count, bool) or not isinstance(raw_count, int)):
+        return None, "call count returned invalid data"
+    error = data.get("error")
+    output = data.get("output")
+    return {
+        "ok": data.get("ok") is True,
+        "ran": raw_ran,
+        "count": max(0, raw_count),
+        "error": _clean_text(error, 160) if isinstance(error, str) else "",
+        "output": output if isinstance(output, str) else "",
+    }, ""
 
 
 def _probe_failing_test(base, test_id: str) -> tuple[bool, str]:
@@ -796,102 +927,108 @@ def _empty_iterable(node) -> bool:
         and not node.value
 
 
-def _iter_block(statements):
+def _iter_block(statements, nested=False):
     """Yield runtime nodes for one block; later statements after an exit skip."""
     for stmt in statements:
-        yield from _iter_runtime_nodes(stmt)
+        yield from _iter_runtime_nodes(stmt, nested=nested)
         if isinstance(stmt, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
             break
 
 
-def _iter_runtime_nodes(node):
+def _iter_runtime_nodes(node, nested=False):
     """Yield nodes that can run in a test body.
 
     Literal-dead branches are skipped.  Statements after a direct return,
     raise, break, or continue in the same block cannot run.  Nested ``def``
-    and ``lambda`` bodies are not entered: defining them does not run their
-    bodies, so their calls must not close a gap.  All branches of an unknown
-    condition can run.  The probe confirms each remaining site with a trace.
+    and ``lambda`` bodies are entered only when ``nested`` is true; the probe
+    candidate finder uses that so thread and subprocess targets can be named
+    while the counted run decides whether the function really ran.  All
+    branches of an unknown condition can run.
     """
     if node is None:
         return
     if isinstance(node, ast.Lambda):
+        if nested:
+            yield node
+            yield from _iter_runtime_nodes(node.body, nested=True)
         for default in node.args.defaults:
-            yield from _iter_runtime_nodes(default)
+            yield from _iter_runtime_nodes(default, nested=nested)
         for default in node.args.kw_defaults:
-            yield from _iter_runtime_nodes(default)
+            yield from _iter_runtime_nodes(default, nested=nested)
         return
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
         yield node
         for decorator in node.decorator_list:
-            yield from _iter_runtime_nodes(decorator)
+            yield from _iter_runtime_nodes(decorator, nested=nested)
         for default in node.args.defaults:
-            yield from _iter_runtime_nodes(default)
+            yield from _iter_runtime_nodes(default, nested=nested)
         for default in node.args.kw_defaults:
-            yield from _iter_runtime_nodes(default)
+            yield from _iter_runtime_nodes(default, nested=nested)
+        if nested:
+            yield from _iter_block(node.body, nested=True)
         return
     if isinstance(node, ast.If):
         yield node
-        yield from _iter_runtime_nodes(node.test)
+        yield from _iter_runtime_nodes(node.test, nested=nested)
         condition = _constant_bool(node.test)
         if condition is not False:
-            yield from _iter_block(node.body)
+            yield from _iter_block(node.body, nested=nested)
         if condition is not True:
-            yield from _iter_block(node.orelse)
+            yield from _iter_block(node.orelse, nested=nested)
         return
     if isinstance(node, ast.IfExp):
         yield node
-        yield from _iter_runtime_nodes(node.test)
+        yield from _iter_runtime_nodes(node.test, nested=nested)
         condition = _constant_bool(node.test)
         if condition is not False:
-            yield from _iter_runtime_nodes(node.body)
+            yield from _iter_runtime_nodes(node.body, nested=nested)
         if condition is not True:
-            yield from _iter_runtime_nodes(node.orelse)
+            yield from _iter_runtime_nodes(node.orelse, nested=nested)
         return
     if isinstance(node, ast.While):
         yield node
-        yield from _iter_runtime_nodes(node.test)
+        yield from _iter_runtime_nodes(node.test, nested=nested)
         if _constant_bool(node.test) is not False:
-            yield from _iter_block(node.body)
-        yield from _iter_block(node.orelse)
+            yield from _iter_block(node.body, nested=nested)
+        yield from _iter_block(node.orelse, nested=nested)
         return
     if isinstance(node, (ast.For, ast.AsyncFor)):
         yield node
-        yield from _iter_runtime_nodes(node.iter)
-        yield from _iter_runtime_nodes(node.target)
+        yield from _iter_runtime_nodes(node.iter, nested=nested)
+        yield from _iter_runtime_nodes(node.target, nested=nested)
         if not _empty_iterable(node.iter):
-            yield from _iter_block(node.body)
-        yield from _iter_block(node.orelse)
+            yield from _iter_block(node.body, nested=nested)
+        yield from _iter_block(node.orelse, nested=nested)
         return
     if isinstance(node, ast.Try) or isinstance(node, getattr(ast, "TryStar", ())):
         yield node
-        yield from _iter_block(node.body)
+        yield from _iter_block(node.body, nested=nested)
         for handler in node.handlers:
-            yield from _iter_runtime_nodes(handler.type)
-            yield from _iter_block(handler.body)
-        yield from _iter_block(node.orelse)
-        yield from _iter_block(node.finalbody)
+            yield from _iter_runtime_nodes(handler.type, nested=nested)
+            yield from _iter_block(handler.body, nested=nested)
+        yield from _iter_block(node.orelse, nested=nested)
+        yield from _iter_block(node.finalbody, nested=nested)
         return
     if isinstance(node, (ast.With, ast.AsyncWith)):
         yield node
         for item in node.items:
-            yield from _iter_runtime_nodes(item.context_expr)
-            yield from _iter_runtime_nodes(item.optional_vars)
-        yield from _iter_block(node.body)
+            yield from _iter_runtime_nodes(item.context_expr, nested=nested)
+            yield from _iter_runtime_nodes(item.optional_vars, nested=nested)
+        yield from _iter_block(node.body, nested=nested)
         return
     if isinstance(node, ast.ClassDef):
         yield node
         for decorator in node.decorator_list:
-            yield from _iter_runtime_nodes(decorator)
+            yield from _iter_runtime_nodes(decorator, nested=nested)
         for base in node.bases:
-            yield from _iter_runtime_nodes(base)
+            yield from _iter_runtime_nodes(base, nested=nested)
         for keyword in node.keywords:
-            yield from _iter_runtime_nodes(keyword.value)
-        yield from _iter_block(node.body)
+            yield from _iter_runtime_nodes(keyword.value, nested=nested)
+        yield from _iter_block(node.body, nested=nested)
         return
     yield node
     for child in ast.iter_child_nodes(node):
-        yield from _iter_runtime_nodes(child)
+        yield from _iter_runtime_nodes(child, nested=nested)
 
 
 def _dotted_name(node) -> tuple[str, ...] | None:
@@ -945,9 +1082,8 @@ def _record_import(node, module_imports, function_imports, local_modules):
                 function_imports[bound] = (node.module, alias.name)
 
 
-def _resolve_call(call, module_imports, function_imports, shadowed, self_modules):
+def _resolve_func(func, module_imports, function_imports, shadowed, self_modules):
     """Return (function, module) only when the receiver resolves to a module."""
-    func = call.func
     if isinstance(func, ast.Name):
         if func.id in shadowed:
             return None
@@ -974,6 +1110,24 @@ def _resolve_call(call, module_imports, function_imports, shadowed, self_modules
         return None
     module_path = base if len(chain) == 1 else base + "." + ".".join(chain[1:])
     return func.attr, module_path
+
+
+def _resolve_call(call, module_imports, function_imports, shadowed, self_modules):
+    """Return (function, module) only when the receiver resolves to a module."""
+    return _resolve_func(
+        call.func, module_imports, function_imports, shadowed, self_modules,
+    )
+
+
+def _resolve_reference(node, module_imports, function_imports, shadowed, self_modules):
+    """Return (function, module) when a live value reference names a module function."""
+    if not isinstance(node, (ast.Name, ast.Attribute)):
+        return None
+    if not isinstance(node.ctx, ast.Load):
+        return None
+    return _resolve_func(
+        node, module_imports, function_imports, shadowed, self_modules,
+    )
 
 
 def _function_shadowed(func_node) -> set[str]:
@@ -1124,8 +1278,67 @@ def _test_module_name(path: Path, naroth_dir: Path) -> str:
     return path.stem
 
 
+def _embedded_sites(source: str, local_modules) -> list[tuple[str, str]]:
+    """Return (function, module) pairs called or named in embedded Python text."""
+    if not source or len(source) > 10000:
+        return []
+    try:
+        tree = ast.parse(source, filename="<embedded>")
+    except (SyntaxError, ValueError, RecursionError):
+        return []
+    module_imports: dict[str, str] = {}
+    function_imports: dict[str, tuple[str, str]] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            _record_import(stmt, module_imports, function_imports, local_modules)
+            continue
+        value = None
+        targets: list[ast.Name] = []
+        if isinstance(stmt, ast.Assign):
+            value = stmt.value
+            targets = [target for target in stmt.targets if isinstance(target, ast.Name)]
+        elif (isinstance(stmt, ast.AnnAssign) and stmt.value is not None
+                and isinstance(stmt.target, ast.Name)):
+            value = stmt.value
+            targets = [stmt.target]
+        kept = None
+        if value is not None:
+            chain = _dotted_name(value)
+            if chain and chain[0] in module_imports:
+                kept = module_imports[chain[0]]
+                if len(chain) > 1:
+                    kept = kept + "." + ".".join(chain[1:])
+        for name in _top_level_writes(stmt):
+            module_imports.pop(name, None)
+            function_imports.pop(name, None)
+        if kept and targets:
+            for target in targets:
+                module_imports[target.id] = kept
+    found: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    shadowed: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            resolved = _resolve_call(node, module_imports, function_imports,
+                                     shadowed, None)
+        elif isinstance(node, (ast.Name, ast.Attribute)):
+            resolved = _resolve_reference(node, module_imports, function_imports,
+                                          shadowed, None)
+        else:
+            continue
+        if resolved is None:
+            continue
+        name, module_path = resolved
+        if not name or not module_path or (name, module_path) in seen:
+            continue
+        seen.add((name, module_path))
+        found.append((name, module_path))
+    return found
+
+
 def _calls_in_tree(tree, text: str, label: str, module_name: str,
-                   local_modules=None) -> list[dict]:
+                   local_modules=None, include_nested=False,
+                   include_refs=False, scan_strings=False) -> list[dict]:
     lines = text.splitlines()
     sites: list[dict] = []
     seen: set[tuple[str, str, str]] = set()
@@ -1181,18 +1394,21 @@ def _calls_in_tree(tree, text: str, label: str, module_name: str,
                 shadowed.add(sub.id)
             elif isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 shadowed.add(sub.name)
-        for sub in nodes:
-            if not isinstance(sub, ast.Call):
-                continue
-            resolved = _resolve_call(sub, mods, funcs, shadowed, self_modules)
+        candidate_nodes = nodes
+        if include_nested:
+            candidate_nodes = list(_iter_block(node.body, nested=True))
+            for sub in candidate_nodes:
+                if isinstance(sub, (ast.Import, ast.ImportFrom)):
+                    _record_import(sub, mods, funcs, local_modules)
+
+        def record_site(resolved, line_no):
             if resolved is None:
-                continue
+                return
             name, module_path = resolved
             stem = _module_stem(module_path, local_modules)
             if not name or not stem or (stem, name, test_id) in seen:
-                continue
+                return
             seen.add((stem, name, test_id))
-            line_no = int(getattr(sub, "lineno", 0) or 0)
             line_text = lines[line_no - 1].strip() if 0 < line_no <= len(lines) else ""
             sites.append({
                 "name": name,
@@ -1202,6 +1418,24 @@ def _calls_in_tree(tree, text: str, label: str, module_name: str,
                 "test_id": test_id,
                 "source": _clean_text(line_text, 120),
             })
+
+        for sub in candidate_nodes:
+            if isinstance(sub, ast.Call):
+                resolved = _resolve_call(sub, mods, funcs, shadowed, self_modules)
+            elif include_refs and isinstance(sub, (ast.Name, ast.Attribute)):
+                resolved = _resolve_reference(sub, mods, funcs, shadowed, self_modules)
+            else:
+                continue
+            record_site(resolved, int(getattr(sub, "lineno", 0) or 0))
+        if scan_strings:
+            for sub in candidate_nodes:
+                if not (isinstance(sub, ast.Constant) and isinstance(sub.value, str)):
+                    continue
+                if "(" not in sub.value or len(sub.value) > 10000:
+                    continue
+                line_no = int(getattr(sub, "lineno", 0) or 0)
+                for name, module_path in _embedded_sites(sub.value, local_modules):
+                    record_site((name, module_path), line_no)
 
     def visit(node, classes, self_modules=None):
         if isinstance(node, ast.ClassDef):
@@ -1220,7 +1454,8 @@ def _calls_in_tree(tree, text: str, label: str, module_name: str,
     return sites
 
 
-def _calls_in_test_file(path: Path, naroth_dir: Path) -> list[dict]:
+def _calls_in_test_file(path: Path, naroth_dir: Path, include_nested=False,
+                        include_refs=False, scan_strings=False) -> list[dict]:
     """Return calls made inside test_* method bodies of one test file."""
     try:
         raw = path.read_bytes()
@@ -1238,18 +1473,27 @@ def _calls_in_test_file(path: Path, naroth_dir: Path) -> list[dict]:
     except ValueError:
         label = path.name
     try:
-        return _calls_in_tree(tree, text, label, _test_module_name(path, naroth_dir),
-                              _local_module_names(naroth_dir))
+        return _calls_in_tree(
+            tree, text, label, _test_module_name(path, naroth_dir),
+            _local_module_names(naroth_dir), include_nested=include_nested,
+            include_refs=include_refs, scan_strings=scan_strings,
+        )
     except RecursionError:
         return []
 
 
 def test_call_sites(naroth_dir) -> list[dict]:
-    """Return real module-call sites inside test_* methods of tests/test_*.py."""
+    """Return candidate module-function sites in test_* methods of tests/test_*.py.
+
+    Candidates include nested scopes, live function references, and embedded
+    Python text.  The counted run decides whether the function really ran.
+    """
     base = Path(naroth_dir)
     sites: list[dict] = []
     for path in _test_file_paths(base):
-        sites.extend(_calls_in_test_file(path, base))
+        sites.extend(_calls_in_test_file(
+            path, base, include_nested=True, include_refs=True, scan_strings=True,
+        ))
     return sites
 
 
@@ -1339,29 +1583,40 @@ def _probe_untested_function(base, module_name: str, function_name: str) -> tupl
             f"{function_name} is called at {call_site} in {first['test_id']} "
             "but the test did not pass" + (": " + detail if detail else "")
         )
-    executed, trace_error = _run_unittest_trace(naroth_dir, targets)
-    if executed is None:
+    counted, count_error = _run_unittest_count(
+        naroth_dir, targets, target_module, function_name,
+    )
+    if counted is None:
         return True, (
             f"{function_name} is called at {call_site} in {first['test_id']} "
-            "and the test passes but the runtime trace did not confirm the call"
-            + (": " + trace_error if trace_error else "")
+            "and the test passes but the call-count check did not confirm the call"
+            + (": " + count_error if count_error else "")
         )
-    confirmed = []
-    for site in sites:
-        path = str((naroth_dir / site["file"]).resolve())
-        if int(site["line"]) in executed.get(path, set()):
-            confirmed.append(site)
-    if not confirmed:
+    if counted["error"]:
         return True, (
             f"{function_name} is called at {call_site} in {first['test_id']} "
-            "but the runtime trace did not execute that call line"
+            "and the test passes but the call-count wrapper could not replace the target"
+            ": " + counted["error"]
         )
-    first = confirmed[0]
-    call_site = f"{first['file']}:{first['line']}"
-    more = "" if len(confirmed) == 1 else f" (+{len(confirmed) - 1} more call sites)"
+    if not counted["ok"] or counted["ran"] < 1:
+        clean_output = _ANSI_RE.sub("", counted["output"])
+        headers = [line.strip() for line in clean_output.splitlines() if _HEADER_RE.match(line)]
+        detail = _clean_text(headers[0] if headers else clean_output, 160)
+        return True, (
+            f"{function_name} is called at {call_site} in {first['test_id']} "
+            "but the test did not pass with the call-count wrapper"
+            + (": " + detail if detail else "")
+        )
+    count = counted["count"]
+    if count < 1:
+        return True, (
+            f"{function_name} is called at {call_site} in {first['test_id']} "
+            f"and the test passes but the call-count wrapper saw no call to {function_name}"
+        )
+    more = "" if len(sites) == 1 else f" (+{len(sites) - 1} more call sites)"
     return False, (
         f"{function_name} is called at {call_site} in {first['test_id']} "
-        f"and the test passes{more}"
+        f"and the test passes with {count} counted call{'s' if count != 1 else ''}{more}"
     )
 
 

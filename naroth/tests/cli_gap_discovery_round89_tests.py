@@ -16,14 +16,14 @@ class R89Mixin:
         (base / "tests" / "test_naroth_cli.py").write_text(test_source, encoding="utf-8")
         return base
 
-    def _r89_assert_gap_open(self, base):
+    def _r89_assert_gap_open(self, base, expected_detail="does not name"):
         inspect = selfdev._inspect_code(base)
         self.assertIn("samplemod.py.add_numbers", inspect["untested"])
         gaps = gap_discovery.scan_untested_functions(inspect, base.parent)
         gap = next(gap for gap in gaps if gap["function_name"] == "add_numbers")
         still_open, detail = gap["probe"](base)
         self.assertTrue(still_open, detail)
-        self.assertIn("does not name", detail)
+        self.assertIn(expected_detail, detail)
         return inspect, gap
 
     def test_round89_same_named_test_method_does_not_close_gap(self):
@@ -74,7 +74,7 @@ class R89Mixin:
             "        self.assertTrue(callable(helper))\n"
         )
         base = self._r89_write_fixture("r89-nested-def", module_source, test_source)
-        self._r89_assert_gap_open(base)
+        self._r89_assert_gap_open(base, "call-count wrapper saw no call")
 
     def test_round89_real_samplemod_call_still_closes_gap(self):
         module_source = (

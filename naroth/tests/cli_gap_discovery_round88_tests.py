@@ -62,8 +62,7 @@ class R88Mixin:
         self.assertEqual([gap["function_name"] for gap in gaps], ["add_numbers"])
         still_open, detail = gaps[0]["probe"](base)
         self.assertTrue(still_open, detail)
-        self.assertIn("does not name", detail)
-        self.assertIn("test call", detail)
+        self.assertIn("call-count wrapper saw no call", detail)
 
     def test_round88_real_calls_close_gap_and_remove_untested(self):
         module_source = (
