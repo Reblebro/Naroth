@@ -1,0 +1,902 @@
+{
+  "checked_head": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+  "expected_head": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+  "passed": true,
+  "failed": [],
+  "counts": {
+    "total": 6,
+    "pass": 6,
+    "fail": 0
+  },
+  "checks": [
+    {
+      "id": "C0-NATIVE-PLANNER-CAP-PLUMBING-ONLY",
+      "name": "native_planner.py differs from Round 94 only by _clean_callers and callers plumbing in plan/_plan_impl; plan_step_cap and other functions are unchanged",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "changed_funcs=['_plan_impl', 'plan']; added_funcs=['_clean_callers']; removed_funcs=[]; plan_step_cap_same=True; sha256=2292c6d0093a2df5c6c62d74ff4075cfc78b389dc227211a6f3590a8146ca510."
+    },
+    {
+      "id": "C1-BATCH14-SMART",
+      "name": "batch14 fixture through core.run_task Smart stops at 3 steps under cap 4",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "status=passed_unverified; strategy=example-repair; steps=3; attempts=1; step_budget=8; step_cap=4; chain_cap=4; expression=index > start; changed=['calc.py']; work_copy_matches=True; plan_row='native-naroth-planner, strategy=example-repair, 1 edit, step cap=4'; rendered_has_steps3=True; rendered_has_stepcap4=True; rendered_has_steps5=False; native_plan steps=3 status=planned cap=4 budget=8; native row ok=True."
+    },
+    {
+      "id": "C2-RETRY-MATRIX-BUDGETS-RETRIES",
+      "name": "Retry matrix budgets 4/8/40/80 x retries 0/1/5 keeps steps, fallback passes and attempts within the cap",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; matrix={'4/0': {'status': 'unsupported', 'steps': 4, 'attempts': 1, 'step_budget': 4, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 0, 'fallback_steps': 0, 'fallback': [], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -'}, '4/1': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 4, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '4/5': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 4, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '8/0': {'status': 'unsupported', 'steps': 4, 'attempts': 1, 'step_budget': 8, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 0, 'fallback_steps': 0, 'fallback': [], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -'}, '8/1': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 8, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '8/5': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 8, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '40/0': {'status': 'unsupported', 'steps': 4, 'attempts': 1, 'step_budget': 40, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 0, 'fallback_steps': 0, 'fallback': [], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -'}, '40/1': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 40, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '40/5': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 40, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '80/0': {'status': 'unsupported', 'steps': 4, 'attempts': 1, 'step_budget': 80, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 0, 'fallback_steps': 0, 'fallback': [], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -'}, '80/1': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 80, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '80/5': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 80, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}}."
+    },
+    {
+      "id": "C3-CORE-SMART-MAX-RETRY-FIXTURE",
+      "name": "Retry fixture through core.run_task Smart and MAX gives planner_failed with steps <= 4 and matching rows",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; results={'Smart': {'status': 'planner_failed', 'steps': 4, 'attempts': 2, 'step_budget': 8, 'step_cap': 4, 'retry_budget': 1, 'changed_files': [], 'plan_row': 'native-naroth-planner, 0 edits, step cap=4, could not plan', 'has_steps_row': True, 'has_stepcap_row': True, 'has_steps21': False, 'has_attempts6': False, 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, 'MAX': {'status': 'planner_failed', 'steps': 4, 'attempts': 2, 'step_budget': 80, 'step_cap': 4, 'retry_budget': 5, 'changed_files': [], 'plan_row': 'native-naroth-planner, 0 edits, step cap=4, could not plan', 'has_steps_row': True, 'has_stepcap_row': True, 'has_steps21': False, 'has_attempts6': False, 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}}."
+    },
+    {
+      "id": "C4-THREE-STEP-NOT-PADDED",
+      "name": "A genuine 3-step plan stays at 3 steps under budgets 4/8/80 and through core Smart",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; results={'plan/4': {'status': 'planned', 'strategy': 'example-repair', 'steps': 3, 'step_budget': 4, 'step_cap': 4, 'expression': 'a // b'}, 'plan/8': {'status': 'planned', 'strategy': 'example-repair', 'steps': 3, 'step_budget': 8, 'step_cap': 4, 'expression': 'a // b'}, 'plan/80': {'status': 'planned', 'strategy': 'example-repair', 'steps': 3, 'step_budget': 80, 'step_cap': 4, 'expression': 'a // b'}, 'core/Smart': {'status': 'passed_unverified', 'steps': 3, 'step_budget': 8, 'step_cap': 4, 'changed_files': ['calc.py'], 'plan_row': 'native-naroth-planner, strategy=example-repair, 1 edit, step cap=4', 'has_steps3': True, 'has_stepcap4': True, 'has_steps4': False}}."
+    },
+    {
+      "id": "C5-MULTISTEP-HELPER-SUBPLAN-FALLBACK",
+      "name": "Multi-step helper caps at 4, 3-step helper is not cut, sub-plan items stay opaque, and fallback-heavy real plans stay within cap",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "helper_ok=True; cap_builds={4: (4, 4, 4), 8: (4, 4, 4), 40: (4, 4, 4), 80: (4, 4, 4)}; three={'goal': '', 'steps': ['one', 'two', 'three'], 'step_count': 3, 'requested_steps': 3, 'step_budget': 8, 'chain_cap': 4, 'step_cap': 4, 'cut_steps': 0, 'capped': False, 'note': 'plan capped at 4 step(s): min(step_budget=8, chain cap=4); no steps cut'}; nested=(4, 6, 2); product_call_counts={'__init__.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, '__main__.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'chat.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'config.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'core.py': {'build_multi_step_plan': 0, 'plan_step_cap': 2, 'chain': 0}, 'diff_command.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'full_access.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'gap_discovery.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'init_generator.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'levels.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'native_planner.py': {'build_multi_step_plan': 1, 'plan_step_cap': 2, 'chain': 0}, 'presenter.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'repo.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'repo_answers.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'runner.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'selfdev.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'selftest.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'session_resume.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'skills.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'symbol_graph.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'talk.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'theme.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'undo_command.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'undo_journal.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'voice.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}}; bad=[]; fallback_results={'gap/8/5': {'status': 'planned', 'strategy': 'keyword-absolute-difference', 'steps': 1, 'attempts': 3, 'step_budget': 8, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 1)], 'fb_steps': 1}, 'gap/40/5': {'status': 'planned', 'strategy': 'keyword-absolute-difference', 'steps': 1, 'attempts': 3, 'step_budget': 40, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 1)], 'fb_steps': 1}, 'gap/80/5': {'status': 'planned', 'strategy': 'keyword-absolute-difference', 'steps': 1, 'attempts': 3, 'step_budget': 80, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 1)], 'fb_steps': 1}, 'avg/8/5': {'status': 'planned', 'strategy': 'keyword-average', 'steps': 4, 'attempts': 4, 'step_budget': 8, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 1)], 'fb_steps': 1}, 'avg/40/5': {'status': 'planned', 'strategy': 'keyword-average', 'steps': 4, 'attempts': 4, 'step_budget': 40, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 1)], 'fb_steps': 1}, 'avg/80/5': {'status': 'planned', 'strategy': 'keyword-average', 'steps': 4, 'attempts': 4, 'step_budget': 80, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 1)], 'fb_steps': 1}, 'dbl/8/5': {'status': 'planned', 'strategy': 'keyword-double', 'steps': 4, 'attempts': 5, 'step_budget': 8, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 1)], 'fb_steps': 1}, 'dbl/40/5': {'status': 'planned', 'strategy': 'keyword-double', 'steps': 4, 'attempts': 5, 'step_budget': 40, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 1)], 'fb_steps': 1}, 'dbl/80/5': {'status': 'planned', 'strategy': 'keyword-double', 'steps': 4, 'attempts': 5, 'step_budget': 80, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 1)], 'fb_steps': 1}, 'vague/8/5': {'status': 'unsupported', 'strategy': None, 'steps': 3, 'attempts': 6, 'step_budget': 8, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 0), (5, 'keyword-negated', 0)], 'fb_steps': 0}, 'vague/40/5': {'status': 'unsupported', 'strategy': None, 'steps': 3, 'attempts': 6, 'step_budget': 40, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 0), (5, 'keyword-negated', 0)], 'fb_steps': 0}, 'vague/80/5': {'status': 'unsupported', 'strategy': None, 'steps': 3, 'attempts': 6, 'step_budget': 80, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 0), (5, 'keyword-negated', 0)], 'fb_steps': 0}}."
+    }
+  ],
+  "detail": {
+    "checked_head": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+    "expected_head": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+    "target": "/tmp/naroth-cli-head-r95-24405f95",
+    "C1": {
+      "core": {
+        "status": "passed_unverified",
+        "steps": 3,
+        "attempts": 1,
+        "step_budget": 8,
+        "step_cap": 4,
+        "plan_row": "native-naroth-planner, strategy=example-repair, 1 edit, step cap=4"
+      },
+      "native": {
+        "status": "planned",
+        "steps": 3,
+        "attempts": 1,
+        "step_budget": 8,
+        "step_cap": 4
+      }
+    },
+    "C2": {
+      "4/0": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 1,
+        "step_budget": 4,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 0,
+        "fallback_steps": 0,
+        "fallback": [],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -"
+      },
+      "4/1": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 4,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "4/5": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 4,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "8/0": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 1,
+        "step_budget": 8,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 0,
+        "fallback_steps": 0,
+        "fallback": [],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -"
+      },
+      "8/1": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 8,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "8/5": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 8,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "40/0": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 1,
+        "step_budget": 40,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 0,
+        "fallback_steps": 0,
+        "fallback": [],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -"
+      },
+      "40/1": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 40,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "40/5": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 40,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "80/0": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 1,
+        "step_budget": 80,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 0,
+        "fallback_steps": 0,
+        "fallback": [],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -"
+      },
+      "80/1": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 80,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "80/5": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 80,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      }
+    },
+    "C3": {
+      "Smart": {
+        "status": "planner_failed",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 8,
+        "step_cap": 4,
+        "retry_budget": 1,
+        "changed_files": [],
+        "plan_row": "native-naroth-planner, 0 edits, step cap=4, could not plan",
+        "has_steps_row": true,
+        "has_stepcap_row": true,
+        "has_steps21": false,
+        "has_attempts6": false,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "MAX": {
+        "status": "planner_failed",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 80,
+        "step_cap": 4,
+        "retry_budget": 5,
+        "changed_files": [],
+        "plan_row": "native-naroth-planner, 0 edits, step cap=4, could not plan",
+        "has_steps_row": true,
+        "has_stepcap_row": true,
+        "has_steps21": false,
+        "has_attempts6": false,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      }
+    },
+    "C4": {
+      "plan/4": {
+        "status": "planned",
+        "strategy": "example-repair",
+        "steps": 3,
+        "step_budget": 4,
+        "step_cap": 4,
+        "expression": "a // b"
+      },
+      "plan/8": {
+        "status": "planned",
+        "strategy": "example-repair",
+        "steps": 3,
+        "step_budget": 8,
+        "step_cap": 4,
+        "expression": "a // b"
+      },
+      "plan/80": {
+        "status": "planned",
+        "strategy": "example-repair",
+        "steps": 3,
+        "step_budget": 80,
+        "step_cap": 4,
+        "expression": "a // b"
+      },
+      "core/Smart": {
+        "status": "passed_unverified",
+        "steps": 3,
+        "step_budget": 8,
+        "step_cap": 4,
+        "changed_files": [
+          "calc.py"
+        ],
+        "plan_row": "native-naroth-planner, strategy=example-repair, 1 edit, step cap=4",
+        "has_steps3": true,
+        "has_stepcap4": true,
+        "has_steps4": false
+      }
+    },
+    "C5": {
+      "cap_builds": {
+        "4": {
+          "steps": 4,
+          "cap": 4,
+          "cut": 4
+        },
+        "8": {
+          "steps": 4,
+          "cap": 4,
+          "cut": 4
+        },
+        "40": {
+          "steps": 4,
+          "cap": 4,
+          "cut": 4
+        },
+        "80": {
+          "steps": 4,
+          "cap": 4,
+          "cut": 4
+        }
+      },
+      "three": {
+        "goal": "",
+        "steps": [
+          "one",
+          "two",
+          "three"
+        ],
+        "step_count": 3,
+        "requested_steps": 3,
+        "step_budget": 8,
+        "chain_cap": 4,
+        "step_cap": 4,
+        "cut_steps": 0,
+        "capped": false,
+        "note": "plan capped at 4 step(s): min(step_budget=8, chain cap=4); no steps cut"
+      },
+      "nested": {
+        "goal": "",
+        "steps": [
+          {
+            "steps": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          },
+          {
+            "steps": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          },
+          {
+            "steps": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          },
+          {
+            "steps": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          }
+        ],
+        "step_count": 4,
+        "requested_steps": 6,
+        "step_budget": 80,
+        "chain_cap": 4,
+        "step_cap": 4,
+        "cut_steps": 2,
+        "capped": true,
+        "note": "plan capped at 4 step(s): min(step_budget=80, chain cap=4); cut 2 longer step(s)"
+      },
+      "product_calls": {
+        "__init__.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "__main__.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "chat.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "config.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "core.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 2,
+          "chain": 0
+        },
+        "diff_command.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "full_access.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "gap_discovery.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "init_generator.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "levels.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "native_planner.py": {
+          "build_multi_step_plan": 1,
+          "plan_step_cap": 2,
+          "chain": 0
+        },
+        "presenter.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "repo.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "repo_answers.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "runner.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "selfdev.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "selftest.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "session_resume.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "skills.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "symbol_graph.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "talk.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "theme.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "undo_command.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "undo_journal.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "voice.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        }
+      },
+      "fallback": {
+        "gap/8/5": {
+          "status": "planned",
+          "strategy": "keyword-absolute-difference",
+          "steps": 1,
+          "attempts": 3,
+          "step_budget": 8,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "gap/40/5": {
+          "status": "planned",
+          "strategy": "keyword-absolute-difference",
+          "steps": 1,
+          "attempts": 3,
+          "step_budget": 40,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "gap/80/5": {
+          "status": "planned",
+          "strategy": "keyword-absolute-difference",
+          "steps": 1,
+          "attempts": 3,
+          "step_budget": 80,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "avg/8/5": {
+          "status": "planned",
+          "strategy": "keyword-average",
+          "steps": 4,
+          "attempts": 4,
+          "step_budget": 8,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "avg/40/5": {
+          "status": "planned",
+          "strategy": "keyword-average",
+          "steps": 4,
+          "attempts": 4,
+          "step_budget": 40,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "avg/80/5": {
+          "status": "planned",
+          "strategy": "keyword-average",
+          "steps": 4,
+          "attempts": 4,
+          "step_budget": 80,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "dbl/8/5": {
+          "status": "planned",
+          "strategy": "keyword-double",
+          "steps": 4,
+          "attempts": 5,
+          "step_budget": 8,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "dbl/40/5": {
+          "status": "planned",
+          "strategy": "keyword-double",
+          "steps": 4,
+          "attempts": 5,
+          "step_budget": 40,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "dbl/80/5": {
+          "status": "planned",
+          "strategy": "keyword-double",
+          "steps": 4,
+          "attempts": 5,
+          "step_budget": 80,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "vague/8/5": {
+          "status": "unsupported",
+          "strategy": null,
+          "steps": 3,
+          "attempts": 6,
+          "step_budget": 8,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              0
+            ],
+            [
+              5,
+              "keyword-negated",
+              0
+            ]
+          ],
+          "fb_steps": 0
+        },
+        "vague/40/5": {
+          "status": "unsupported",
+          "strategy": null,
+          "steps": 3,
+          "attempts": 6,
+          "step_budget": 40,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              0
+            ],
+            [
+              5,
+              "keyword-negated",
+              0
+            ]
+          ],
+          "fb_steps": 0
+        },
+        "vague/80/5": {
+          "status": "unsupported",
+          "strategy": null,
+          "steps": 3,
+          "attempts": 6,
+          "step_budget": 80,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              0
+            ],
+            [
+              5,
+              "keyword-negated",
+              0
+            ]
+          ],
+          "fb_steps": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "new_head": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+  "expected_new_head": "7038ea86b7dbe0a2b9b079972e92f4e86dcacd96",
+  "old_head": "f5d8113fcc18ce6e8432b11f835683e3c948976f",
+  "expected_old_head": "f5d8113fcc18ce6e8432b11f835683e3c948976f",
+  "new_worktree_clean": true,
+  "old_worktree_clean": true,
+  "test_file": "/tmp/naroth-cli-head-r95-24405f95/naroth/tests/cli_phase2_round95_tests.py",
+  "methods": {
+    "test_round95_symbol_graph_cache_prunes_deleted_and_renamed_files": {
+      "new": {
+        "method": "test_round95_symbol_graph_cache_prunes_deleted_and_renamed_files",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 1.16,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round95_symbol_graph_cache_prunes_deleted_and_renamed_files (tests.test_naroth_cli.NarothCliTests.test_round95_symbol_graph_cache_prunes_deleted_and_renamed_files) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.047s\n\nOK"
+      },
+      "old": {
+        "method": "test_round95_symbol_graph_cache_prunes_deleted_and_renamed_files",
+        "target": "/tmp/naroth-cli-head-r94-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 1.03,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "FAIL: test_round95_symbol_graph_cache_prunes_deleted_and_renamed_files (__main__.OldHeadR95.test_round95_symbol_graph_cache_prunes_deleted_and_renamed_files)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r95-24405f95/naroth/tests/cli_phase2_round95_tests.py\", line 85, in test_round95_symbol_graph_cache_prunes_deleted_and_renamed_files\n    self.assertEqual(_r95_cache_entries(base), [])\nAssertionError: Lists differ: [('/tmp/tmppmswgfuo/r95-prune/naroth/tests[139 chars]',))] != []\n\nFirst list contains 2 additional elements.\nFirst extra element 0:\n('/tmp/tmppmswgfuo/r95-prune/naroth/tests/test_a.py', 1798055465034382192, 558, ('alpha',))\n\n+ []\n- [('/tmp/tmppmswgfuo/r95-prune/naroth/tests/test_a.py',\n-   1798055465034382192,\n-   558,\n-   ('alpha',)),\n-  ('/tmp/tmppmswgfuo/r95-prune/naroth/tests/test_b.py',\n-   1798055465034498372,\n-   558,\n-   ('alpha',))]\n\n----------------------------------------------------------------------\nRan 1 test in 0.012s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round95_symbol_graph_warm_build_zero_parses_at_2000_files": {
+      "new": {
+        "method": "test_round95_symbol_graph_warm_build_zero_parses_at_2000_files",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 2.68,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round95_symbol_graph_warm_build_zero_parses_at_2000_files (tests.test_naroth_cli.NarothCliTests.test_round95_symbol_graph_warm_build_zero_parses_at_2000_files) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 1.515s\n\nOK"
+      },
+      "old": {
+        "method": "test_round95_symbol_graph_warm_build_zero_parses_at_2000_files",
+        "target": "/tmp/naroth-cli-head-r94-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 3.24,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round95_symbol_graph_warm_build_zero_parses_at_2000_files (__main__.OldHeadR95.test_round95_symbol_graph_warm_build_zero_parses_at_2000_files) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 1.937s\n\nOK"
+      }
+    },
+    "test_round95_symbol_graph_cached_build_returns_all_five_caller_kinds": {
+      "new": {
+        "method": "test_round95_symbol_graph_cached_build_returns_all_five_caller_kinds",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 1.23,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round95_symbol_graph_cached_build_returns_all_five_caller_kinds (tests.test_naroth_cli.NarothCliTests.test_round95_symbol_graph_cached_build_returns_all_five_caller_kinds) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.005s\n\nOK"
+      },
+      "old": {
+        "method": "test_round95_symbol_graph_cached_build_returns_all_five_caller_kinds",
+        "target": "/tmp/naroth-cli-head-r94-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 1.1,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "AssertionError: Lists differ: ['tests.test_a.T.test_plain'] != ['tests.test_a.T.test_lambda', 'tests.test_a.T.test_nested', 't[78 chars]ing']\n\nFirst differing element 0:\n'tests.test_a.T.test_plain'\n'tests.test_a.T.test_lambda'\n\nSecond list contains 4 additional elements.\nFirst extra element 1:\n'tests.test_a.T.test_nested'\n\n+ ['tests.test_a.T.test_lambda',\n+  'tests.test_a.T.test_nested',\n- ['tests.test_a.T.test_plain']\n? ^                           ^\n\n+  'tests.test_a.T.test_plain',\n? ^                           ^\n\n+  'tests.test_a.T.test_ref',\n+  'tests.test_a.T.test_string']\n\n----------------------------------------------------------------------\nRan 1 test in 0.009s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round95_self_develop_plan_and_report_show_who_calls_callers": {
+      "new": {
+        "method": "test_round95_self_develop_plan_and_report_show_who_calls_callers",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 6.18,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round95_self_develop_plan_and_report_show_who_calls_callers (tests.test_naroth_cli.NarothCliTests.test_round95_self_develop_plan_and_report_show_who_calls_callers) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nok\n\n----------------------------------------------------------------------\nRan 1 test in 4.946s\n\nOK"
+      },
+      "old": {
+        "method": "test_round95_self_develop_plan_and_report_show_who_calls_callers",
+        "target": "/tmp/naroth-cli-head-r94-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 5.73,
+        "ran": 1,
+        "failures": 0,
+        "errors": 1,
+        "result_line": "RESULT 1 0 1 False",
+        "tail": "RESULT 1 0 1 False\ntest_round95_self_develop_plan_and_report_show_who_calls_callers (__main__.OldHeadR95.test_round95_self_develop_plan_and_report_show_who_calls_callers) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nERROR\n\n======================================================================\nERROR: test_round95_self_develop_plan_and_report_show_who_calls_callers (__main__.OldHeadR95.test_round95_self_develop_plan_and_report_show_who_calls_callers)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r95-24405f95/naroth/tests/cli_phase2_round95_tests.py\", line 193, in test_round95_self_develop_plan_and_report_show_who_calls_callers\n    report[\"planner\"][\"callers\"], [\"tests.test_theme_fg.T.test_fg\"],\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^\nKeyError: 'callers'\n\n----------------------------------------------------------------------\nRan 1 test in 4.752s\n\nFAILED (errors=1)"
+      }
+    },
+    "test_round95_plan_accepts_callers_and_keeps_step_cap": {
+      "new": {
+        "method": "test_round95_plan_accepts_callers_and_keeps_step_cap",
+        "target": "/tmp/naroth-cli-head-r95-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 1.89,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round95_plan_accepts_callers_and_keeps_step_cap (tests.test_naroth_cli.NarothCliTests.test_round95_plan_accepts_callers_and_keeps_step_cap) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.857s\n\nOK"
+      },
+      "old": {
+        "method": "test_round95_plan_accepts_callers_and_keeps_step_cap",
+        "target": "/tmp/naroth-cli-head-r94-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 1.07,
+        "ran": 1,
+        "failures": 0,
+        "errors": 1,
+        "result_line": "RESULT 1 0 1 False",
+        "tail": "RESULT 1 0 1 False\ntest_round95_plan_accepts_callers_and_keeps_step_cap (__main__.OldHeadR95.test_round95_plan_accepts_callers_and_keeps_step_cap) ... ERROR\n\n======================================================================\nERROR: test_round95_plan_accepts_callers_and_keeps_step_cap (__main__.OldHeadR95.test_round95_plan_accepts_callers_and_keeps_step_cap)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r95-24405f95/naroth/tests/cli_phase2_round95_tests.py\", line 214, in test_round95_plan_accepts_callers_and_keeps_step_cap\n    plan = native_planner.plan(\n           ^^^^^^^^^^^^^^^^^^^^\nTypeError: plan() got an unexpected keyword argument 'callers'\n\n----------------------------------------------------------------------\nRan 1 test in 0.011s\n\nFAILED (errors=1)"
+      }
+    }
+  },
+  "summary": {
+    "total": 5,
+    "new_passed": 5,
+    "old_failed": 4,
+    "old_passed": 1
+  },
+  "all_new_pass": true,
+  "old_worktree_clean_after": true,
+  "new_worktree_clean_after": true
+}
