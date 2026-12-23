@@ -1,0 +1,833 @@
+{
+  "checked_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+  "expected_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+  "head_matches": true,
+  "all_checks_pass": false,
+  "failed_checks": [
+    "S2b-NESTED-EXECUTED-CALLER",
+    "S6-REPARSE",
+    "K2b-TEST-ONLY-EDGE-NAMES",
+    "P5-REAL-PLANNER-STEP-CAP-BYPASS",
+    "P6-RETRY-FALLBACK-CAP-BYPASS",
+    "P6b-CORE-MAX-RETRY-ROW"
+  ],
+  "checks": [
+    {
+      "id": "S1-SAME-NAME-TWO-MODULES",
+      "name": "Same function name in two modules stays separate per module",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "pairs=[('alpha', 'run'), ('beta', 'run')]; alpha who_calls=['tests.test_a.T.test_a']; beta who_calls=['tests.test_a.T.test_b']; edges=[('alpha', 'run', 'tests.test_a.T.test_a'), ('beta', 'run', 'tests.test_a.T.test_b')]."
+    },
+    {
+      "id": "S2-NESTED-UNEXECUTED-CONSERVATIVE",
+      "name": "Unexecuted nested def/lambda: graph stays conservative and does not claim a caller",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "results={'nested_unexecuted': {'called_pairs': [], 'site_count': 1, 'graph_pairs': [], 'who_calls': []}, 'nested_executed': {'called_pairs': [], 'site_count': 1, 'graph_pairs': [], 'who_calls': []}, 'lambda_unexecuted': {'called_pairs': [], 'site_count': 1, 'graph_pairs': [], 'who_calls': []}, 'lambda_executed': {'called_pairs': [], 'site_count': 1, 'graph_pairs': [], 'who_calls': []}}."
+    },
+    {
+      "id": "S2b-NESTED-EXECUTED-CALLER",
+      "name": "Executed nested def/lambda: graph answers who calls the function",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "results={'nested_unexecuted': {'called_pairs': [], 'site_count': 1, 'graph_pairs': [], 'who_calls': []}, 'nested_executed': {'called_pairs': [], 'site_count': 1, 'graph_pairs': [], 'who_calls': []}, 'lambda_unexecuted': {'called_pairs': [], 'site_count': 1, 'graph_pairs': [], 'who_calls': []}, 'lambda_executed': {'called_pairs': [], 'site_count': 1, 'graph_pairs': [], 'who_calls': []}}. The probe's called_functions excludes nested scopes, so the graph drops the site even when the nested def/lambda really runs (false negative, not a false caller)."
+    },
+    {
+      "id": "S3-COMMENTED-CALLER",
+      "name": "A commented-out caller is ignored",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "pairs=[]; who_calls=[]; sites=[]."
+    },
+    {
+      "id": "S4-EMPTY-DATA",
+      "name": "Empty gap data gives an empty graph without error",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "pairs=[]; edges=[]; who_calls=[]."
+    },
+    {
+      "id": "S5-STALE-AND-REBUILD",
+      "name": "Stale injected data is accepted as-is; a fresh default build reads current probe data",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "stale injected: pairs=[('mod', 'gone')], who_calls=['tests.test_old.T.test_old'] (no freshness/version check in the API; caller chose the stale data). fresh build on current empty test: pairs=[], edges=[]."
+    },
+    {
+      "id": "S6-REPARSE",
+      "name": "symbol_graph.build does not re-parse Python source on the default path",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "fixture build parsed 4 times (files=['test_a.py', 'test_b.py']), pairs=[('samplemod', 'add_numbers')]; real repo build parsed 1117 times across 18 unique test files and produced 199 pairs / 818 edges. Default build calls gap_discovery.called_functions and test_call_sites; each parses every test_*.py with ast.parse (gap_discovery.py:1468 and :1286). No re-parse happens only when both called_pairs and call_sites are injected."
+    },
+    {
+      "id": "S7-STDLIB-ONLY-NO-NETWORK",
+      "name": "symbol_graph and skills use only the standard library (plus local gap_discovery) and make no network call",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "symbol_graph imports=['__future__', 'collections']; skills imports=['__future__', 'json', 'os', 'pathlib', 'stat', 'tempfile']; gap_discovery imports=['__future__', 'ast', 'collections', 'hashlib', 'json', 'os', 'pathlib', 're', 'stat', 'subprocess', 'sys', 'tempfile', 'time']; stdout/stdlib check=True; socket-block error=None."
+    },
+    {
+      "id": "S8-REAL-REPO-ANSWERS",
+      "name": "Real repo graph answers the three known module/function pairs",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "pairs=199; edges=818; known-pair answers match={levels.get_level: ['tests.test_naroth_cli.NarothCliTests.test_level_budgets_are_real_monotonic_and_max_is_largest', 'tests.test_naroth_cli.NarothCliTests.test_level_order_max_capitalization_and_help'], config.load_task_plan: ['tests.test_naroth_cli.NarothCliTests.test_config_and_plan_schema_reject_bad_input'], core.resolve_repo: ['tests.test_naroth_cli.NarothCliTests.test_chat_invalid_repo_nul_symlink_loop_and_nosuchuser_keep_chat_open']}."
+    },
+    {
+      "id": "K1-DETERMINISM-ORDER-HASHSEED",
+      "name": "Skills are deterministic across runs, dict orders, file order, and PYTHONHASHSEED; no timestamp fields",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "first files=['alpha.py', 'pkg/zeta.py']; dict-order equal=True; mixed-order equal=True; library bytes equal=True; second record bytes unchanged=True; keys=['evidence', 'file', 'id', 'kind', 'language', 'name']; hashseed outputs identical=True."
+    },
+    {
+      "id": "K2-TEST-ONLY-STANDARD",
+      "name": "Standard test-only changes record no skill",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "results={'tests/test_x.py': [], 'test_calc.py': [], 'pkg/tests/helper.py': [], 'src/component.test.js': [], 'spec/thing.spec.ts': [], 'web/app_test.py': [], 'conftest.py': [], 'tests/__init__.py': []}."
+    },
+    {
+      "id": "K2b-TEST-ONLY-EDGE-NAMES",
+      "name": "Every test-only path by common name convention records no skill",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "results={'test.py': {'is_test_file': False, 'changed_source_files': ['test.py'], 'recorded': ['source-change:test.py']}, 'tests.py': {'is_test_file': False, 'changed_source_files': ['tests.py'], 'recorded': ['source-change:tests.py']}, 'pkg/tests.py': {'is_test_file': False, 'changed_source_files': ['pkg/tests.py'], 'recorded': ['source-change:pkg/tests.py']}, 'foo_tests.py': {'is_test_file': False, 'changed_source_files': ['foo_tests.py'], 'recorded': ['source-change:foo_tests.py']}, 'TestFoo.py': {'is_test_file': False, 'changed_source_files': ['TestFoo.py'], 'recorded': ['source-change:TestFoo.py']}, 'pkg/testing.py': {'is_test_file': False, 'changed_source_files': ['pkg/testing.py'], 'recorded': ['source-change:pkg/testing.py']}, 'pkg/testdata/x.py': {'is_test_file': False, 'changed_source_files': ['pkg/testdata/x.py'], 'recorded': ['source-change:pkg/testdata/x.py']}}; these test-only names still record skills: ['test.py', 'tests.py', 'pkg/tests.py', 'foo_tests.py', 'TestFoo.py', 'pkg/testing.py', 'pkg/testdata/x.py']. is_test_file checks test_* prefix, *_test/_spec suffix, .test./.spec. middle, conftest.py, and test/tests/spec directories, but not plain test.py or tests.py."
+    },
+    {
+      "id": "K3-RENAME-DELETE-MOVE",
+      "name": "Rename, delete, and move through core._changed_files produce deterministic skill records",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "rename changed=['pkg/new.py', 'pkg/old.py'] skills=['source-change:pkg/new.py', 'source-change:pkg/old.py']; delete changed=['pkg/old.py'] skills=['source-change:pkg/old.py']; move changed=['pkg/old.py', 'src/moved.py'] skills=['source-change:pkg/old.py', 'source-change:src/moved.py']; test-only changed=['tests/test_x.py'] skills=[]. Skills record per changed path, so rename/move record both old and new paths and delete records the removed path; changed_files has no add/delete/rename status."
+    },
+    {
+      "id": "K4-OUTSIDE-AND-NORMALIZE",
+      "name": "Absolute, parent-traversing, NUL, overlong and UNC paths are rejected; safe relative paths normalize",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "unsafe results={'../outside.py': [], '/tmp/outside.py': [], 'pkg/../../outside.py': [], 'pkg\\\\..\\\\..\\\\outside.py': [], '//server/share/x.py': [], 'a\\x00b.py': [], 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.py': [], 'pkg//double.py': []}; normalized={'./pkg/a.py': ['pkg/a.py'], 'pkg\\\\sub\\\\a.py': ['pkg/sub/a.py'], 'pkg/./a.py': []}; drive/tilde inputs={'C:/outside.py': ['C:/outside.py'], '~/outside.py': ['~/outside.py']}. Note: C:/outside.py is accepted as the relative path 'C:/outside.py' on POSIX; ~/outside.py is accepted as a relative path under the repo."
+    },
+    {
+      "id": "P1-PLAN-STEP-CAP",
+      "name": "plan_step_cap returns min(step_budget, 4) for positive ints and a safe 1 for invalid input",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "plan_step_cap values={1: 1, 2: 2, 3: 3, 4: 4, 5: 4, 8: 4, 40: 4, 80: 4, 0: 1, -1: 1, None: 1, 2.5: 1, '8': 1}."
+    },
+    {
+      "id": "P2-MULTI-STEP-PLAN-HELPER",
+      "name": "build_multi_step_plan keeps min(budget,4), does not cut a 3-step plan, and formats the cap",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "budgets={1: [(1, 1, 1, 7), (2, 2, 2, 6), (3, 3, 3, 5), (4, 4, 4, 4), (8, 4, 4, 4), (80, 4, 4, 4)]}; three={'goal': '', 'steps': ['one', 'two', 'three'], 'step_count': 3, 'requested_steps': 3, 'step_budget': 8, 'chain_cap': 4, 'step_cap': 4, 'cut_steps': 0, 'capped': False, 'note': 'plan capped at 4 step(s): min(step_budget=8, chain cap=4); no steps cut'}; three_text='plan: 3 of 3 step(s) shown\\ncap: plan capped at 4 step(s): min(step_budget=8, chain cap=4); no steps cut\\n  1. one\\n  2. two\\n  3. three\\n'."
+    },
+    {
+      "id": "P3-NESTED-SUBPLAN",
+      "name": "build_multi_step_plan does not expand nested sub-plans; each dict counts as one step",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "nested_plan step_count=4 requested=6 cut=2 note='plan capped at 4 step(s): min(step_budget=8, chain cap=4); cut 2 longer step(s)'. No recursive sub-plan execution path exists in the new helper; a caller that treats each dict as a multi-step sub-plan would hide its inner steps."
+    },
+    {
+      "id": "P4-PRINTED-ROW-MATCHES-RETURNED",
+      "name": "Theme plan row shows the same step_cap that native_planner returned",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "rows={2: {'step_budget': 2, 'step_cap': 2, 'chain_cap': 4, 'steps': 1, 'plan_row': 'native-naroth-planner, strategy=example-repair, step cap=2', 'has_expected_cap_text': True}, 4: {'step_budget': 4, 'step_cap': 4, 'chain_cap': 4, 'steps': 1, 'plan_row': 'native-naroth-planner, strategy=example-repair, step cap=4', 'has_expected_cap_text': True}, 8: {'step_budget': 8, 'step_cap': 4, 'chain_cap': 4, 'steps': 1, 'plan_row': 'native-naroth-planner, strategy=example-repair, step cap=4', 'has_expected_cap_text': True}, 40: {'step_budget': 40, 'step_cap': 4, 'chain_cap': 4, 'steps': 1, 'plan_row': 'native-naroth-planner, strategy=example-repair, step cap=4', 'has_expected_cap_text': True}}."
+    },
+    {
+      "id": "P5-REAL-PLANNER-STEP-CAP-BYPASS",
+      "name": "A real native planner result with step_cap=4 must not spend 5 steps",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "core.run_task Smart report: status=passed_unverified, strategy=example-repair, steps=5, step_budget=8, step_cap=4, chain_cap=4; step_rows plan='native-naroth-planner, strategy=example-repair, 1 edit, step cap=4'; rendered contains 'steps: 5'=True, 'step cap: 4'=True. native_planner._plan_impl passes step_budget (8) not plan_step_cap(step_budget) to example repair and to the spent arithmetic."
+    },
+    {
+      "id": "P6-RETRY-FALLBACK-CAP-BYPASS",
+      "name": "Retries and fallback passes must not spend more than the cap of 4",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "native_planner.plan results={'8/1': {'status': 'unsupported', 'steps': 8, 'attempts': 1, 'step_budget': 8, 'step_cap': 4, 'fallback_passes': 1}, '8/5': {'status': 'unsupported', 'steps': 8, 'attempts': 1, 'step_budget': 8, 'step_cap': 4, 'fallback_passes': 1}, '40/1': {'status': 'unsupported', 'steps': 21, 'attempts': 2, 'step_budget': 40, 'step_cap': 4, 'fallback_passes': 1}, '40/5': {'status': 'unsupported', 'steps': 21, 'attempts': 6, 'step_budget': 40, 'step_cap': 4, 'fallback_passes': 5}, '80/5': {'status': 'unsupported', 'steps': 21, 'attempts': 6, 'step_budget': 80, 'step_cap': 4, 'fallback_passes': 5}}. With step_budget=8/retry=1: steps=8; with step_budget=40/retry=5: steps=21, attempts=6, fallback_passes=5; all report step_cap=4 and chain_cap=4. The fallback loop uses step_budget for remaining and spent, not plan_step_cap."
+    },
+    {
+      "id": "P6b-CORE-MAX-RETRY-ROW",
+      "name": "core.run_task MAX retry report must not show attempts 6 and steps 21 beside step cap 4",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "core.run_task MAX status=planner_failed, steps=21, attempts=6, step_budget=80, step_cap=4, retry_budget=5, fallback_passes=5; rendered has 'attempts: 6'=True, 'steps: 21'=True, 'step cap: 4'=True."
+    },
+    {
+      "id": "H1-CHANGED-FILES",
+      "name": "Changed files match the expected Round 92 set",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "diff b1ff901..c42256e name-status=['A\\tnaroth/naroth_cli/skills.py', 'A\\tnaroth/naroth_cli/symbol_graph.py', 'A\\tnaroth/tests/cli_phase2_round92_tests.py', 'M\\tcollaboration/laptop-coding-cli.md', 'M\\tnaroth/naroth_cli/core.py', 'M\\tnaroth/naroth_cli/native_planner.py', 'M\\tnaroth/naroth_cli/theme.py', 'M\\tnaroth/tests/cli_gap_discovery_round91_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py']."
+    },
+    {
+      "id": "H2-TEST-FILE-SIZE-DIFF",
+      "name": "test_naroth_cli.py stays under 1 MiB and only EXPECTED_CLI_TEST_COUNT 536 -> 548 changed",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "size=1048547 B; cap=1048576 B (margin=29 B); AST functions old=526 new=526 missing=[] altered=[]; EXPECTED_CLI_TEST_COUNT=548; diff lines=['-EXPECTED_CLI_TEST_COUNT = 536', '+EXPECTED_CLI_TEST_COUNT = 548']."
+    },
+    {
+      "id": "H3-LOADER-R92MIXIN",
+      "name": "Loader count 548 is real; all 12 R92Mixin tests load; no old test id is removed",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "R91 loader=536; R92 loader=548; R92Mixin test defs=12; loaded=12; R91Mixin bases=['R92Mixin']; R92Mixin bases=[]; added ids=12 (all 12 match R92Mixin test names=True); removed ids=[]; loader errors R91='', R92=''."
+    },
+    {
+      "id": "H4-NO-WEAKENED-OR-DELETED-TESTS",
+      "name": "No old test file lost or changed a test body; only the R91 mixin base/import changed",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "old test files checked=16; weakened=[]; changed existing test files={'cli_gap_discovery_round91_tests.py': {'missing_methods': [], 'altered_methods': [], 'changed_lines': ['+from tests.cli_phase2_round92_tests import R92Mixin', '-class R91Mixin:', '+class R91Mixin(R92Mixin):']}, 'test_naroth_cli.py': {'missing_methods': [], 'altered_methods': [], 'changed_lines': ['-EXPECTED_CLI_TEST_COUNT = 536', '+EXPECTED_CLI_TEST_COUNT = 548']}}; new test file methods=12."
+    },
+    {
+      "id": "H5-GAP-DISCOVERY-UNCHANGED",
+      "name": "gap_discovery.py is byte-identical to b1ff9011",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "git diff --quiet exit=0; sha256 new=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5; old=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5."
+    },
+    {
+      "id": "H6-NO-OLLAMA-NETWORK-ADDED",
+      "name": "No Ollama client, third-party network import, or network call line was added",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "new-module imports={'symbol_graph': ['__future__', 'collections'], 'skills': ['__future__', 'json', 'os', 'pathlib', 'stat', 'tempfile']}; added product source lines with network tokens=[]; all added imports forbidden intersection=[]."
+    },
+    {
+      "id": "O1-MODULE-WIRING",
+      "name": "Observation: new modules are imported by tests only",
+      "passed": true,
+      "outcome": "OBSERVATION",
+      "evidence": "product files importing symbol_graph=[]; skills=[]. Both new modules are exercised only by tests/cli_phase2_round92_tests.py."
+    }
+  ],
+  "detail": {
+    "checked_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+    "expected_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+    "old_head": "b1ff9011f317d91e71be107f2953cca82fcbea9d",
+    "target": "/tmp/naroth-cli-head-r92-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r92-24405f95/naroth/naroth_cli/__init__.py",
+    "S1": {
+      "pairs": [
+        [
+          "alpha",
+          "run"
+        ],
+        [
+          "beta",
+          "run"
+        ]
+      ],
+      "edges": [
+        [
+          "alpha",
+          "run",
+          "tests.test_a.T.test_a"
+        ],
+        [
+          "beta",
+          "run",
+          "tests.test_a.T.test_b"
+        ]
+      ]
+    },
+    "S2": {
+      "nested_unexecuted": {
+        "called_pairs": [],
+        "site_count": 1,
+        "graph_pairs": [],
+        "who_calls": []
+      },
+      "nested_executed": {
+        "called_pairs": [],
+        "site_count": 1,
+        "graph_pairs": [],
+        "who_calls": []
+      },
+      "lambda_unexecuted": {
+        "called_pairs": [],
+        "site_count": 1,
+        "graph_pairs": [],
+        "who_calls": []
+      },
+      "lambda_executed": {
+        "called_pairs": [],
+        "site_count": 1,
+        "graph_pairs": [],
+        "who_calls": []
+      }
+    },
+    "S5": {
+      "stale_pairs": [
+        [
+          "mod",
+          "gone"
+        ]
+      ],
+      "stale_who_calls": [
+        "tests.test_old.T.test_old"
+      ],
+      "fresh_pairs": []
+    },
+    "S6": {
+      "fixture_parse_count": 4,
+      "fixture_parsed_files": [
+        "test_a.py",
+        "test_b.py"
+      ],
+      "real_parse_count": 1117,
+      "real_parsed_files": 18,
+      "real_pairs": 199,
+      "real_edges": 818
+    },
+    "S7": {
+      "direct_imports": {
+        "symbol_graph": [
+          "__future__",
+          "collections"
+        ],
+        "skills": [
+          "__future__",
+          "json",
+          "os",
+          "pathlib",
+          "stat",
+          "tempfile"
+        ]
+      },
+      "gap_imports": [
+        "__future__",
+        "ast",
+        "collections",
+        "hashlib",
+        "json",
+        "os",
+        "pathlib",
+        "re",
+        "stat",
+        "subprocess",
+        "sys",
+        "tempfile",
+        "time"
+      ],
+      "socket_error": null
+    },
+    "K1": {
+      "first": [
+        {
+          "id": "source-change:alpha.py",
+          "name": "source-change:alpha.py",
+          "kind": "source-change",
+          "file": "alpha.py",
+          "language": "python",
+          "evidence": "source-changed"
+        },
+        {
+          "id": "source-change:pkg/zeta.py",
+          "name": "source-change:pkg/zeta.py",
+          "kind": "source-change",
+          "file": "pkg/zeta.py",
+          "language": "python",
+          "evidence": "source-changed"
+        }
+      ],
+      "hashseed_unique_outputs": 1,
+      "library_bytes_equal": true
+    },
+    "K2": {
+      "tests/test_x.py": [],
+      "test_calc.py": [],
+      "pkg/tests/helper.py": [],
+      "src/component.test.js": [],
+      "spec/thing.spec.ts": [],
+      "web/app_test.py": [],
+      "conftest.py": [],
+      "tests/__init__.py": []
+    },
+    "K2b": {
+      "test.py": {
+        "is_test_file": false,
+        "changed_source_files": [
+          "test.py"
+        ],
+        "recorded": [
+          "source-change:test.py"
+        ]
+      },
+      "tests.py": {
+        "is_test_file": false,
+        "changed_source_files": [
+          "tests.py"
+        ],
+        "recorded": [
+          "source-change:tests.py"
+        ]
+      },
+      "pkg/tests.py": {
+        "is_test_file": false,
+        "changed_source_files": [
+          "pkg/tests.py"
+        ],
+        "recorded": [
+          "source-change:pkg/tests.py"
+        ]
+      },
+      "foo_tests.py": {
+        "is_test_file": false,
+        "changed_source_files": [
+          "foo_tests.py"
+        ],
+        "recorded": [
+          "source-change:foo_tests.py"
+        ]
+      },
+      "TestFoo.py": {
+        "is_test_file": false,
+        "changed_source_files": [
+          "TestFoo.py"
+        ],
+        "recorded": [
+          "source-change:TestFoo.py"
+        ]
+      },
+      "pkg/testing.py": {
+        "is_test_file": false,
+        "changed_source_files": [
+          "pkg/testing.py"
+        ],
+        "recorded": [
+          "source-change:pkg/testing.py"
+        ]
+      },
+      "pkg/testdata/x.py": {
+        "is_test_file": false,
+        "changed_source_files": [
+          "pkg/testdata/x.py"
+        ],
+        "recorded": [
+          "source-change:pkg/testdata/x.py"
+        ]
+      }
+    },
+    "K3": {
+      "rename": {
+        "changed": [
+          "pkg/new.py",
+          "pkg/old.py"
+        ],
+        "skills": [
+          "source-change:pkg/new.py",
+          "source-change:pkg/old.py"
+        ]
+      },
+      "delete": {
+        "changed": [
+          "pkg/old.py"
+        ],
+        "skills": [
+          "source-change:pkg/old.py"
+        ]
+      },
+      "move": {
+        "changed": [
+          "pkg/old.py",
+          "src/moved.py"
+        ],
+        "skills": [
+          "source-change:pkg/old.py",
+          "source-change:src/moved.py"
+        ]
+      },
+      "test_only": {
+        "changed": [
+          "tests/test_x.py"
+        ],
+        "skills": []
+      }
+    },
+    "K4": {
+      "unsafe": {
+        "../outside.py": [],
+        "/tmp/outside.py": [],
+        "pkg/../../outside.py": [],
+        "pkg\\..\\..\\outside.py": [],
+        "//server/share/x.py": [],
+        "a\u0000b.py": [],
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.py": [],
+        "pkg//double.py": []
+      },
+      "normalized": {
+        "./pkg/a.py": [
+          "pkg/a.py"
+        ],
+        "pkg\\sub\\a.py": [
+          "pkg/sub/a.py"
+        ],
+        "pkg/./a.py": []
+      },
+      "drive_and_tilde": {
+        "C:/outside.py": [
+          "C:/outside.py"
+        ],
+        "~/outside.py": [
+          "~/outside.py"
+        ]
+      }
+    },
+    "P1": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 4,
+      "8": 4,
+      "40": 4,
+      "80": 4,
+      "0": 1,
+      "-1": 1,
+      "null": 1,
+      "2.5": 1,
+      "8": 1
+    },
+    "P2": {
+      "1": {
+        "steps": 1,
+        "step_cap": 1,
+        "cut": 7
+      },
+      "2": {
+        "steps": 2,
+        "step_cap": 2,
+        "cut": 6
+      },
+      "3": {
+        "steps": 3,
+        "step_cap": 3,
+        "cut": 5
+      },
+      "4": {
+        "steps": 4,
+        "step_cap": 4,
+        "cut": 4
+      },
+      "8": {
+        "steps": 4,
+        "step_cap": 4,
+        "cut": 4
+      },
+      "80": {
+        "steps": 4,
+        "step_cap": 4,
+        "cut": 4
+      },
+      "three": {
+        "goal": "",
+        "steps": [
+          "one",
+          "two",
+          "three"
+        ],
+        "step_count": 3,
+        "requested_steps": 3,
+        "step_budget": 8,
+        "chain_cap": 4,
+        "step_cap": 4,
+        "cut_steps": 0,
+        "capped": false,
+        "note": "plan capped at 4 step(s): min(step_budget=8, chain cap=4); no steps cut"
+      }
+    },
+    "P3": {
+      "goal": "",
+      "steps": [
+        {
+          "steps": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ]
+        },
+        {
+          "steps": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ]
+        },
+        {
+          "steps": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ]
+        },
+        {
+          "steps": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ]
+        }
+      ],
+      "step_count": 4,
+      "requested_steps": 6,
+      "step_budget": 8,
+      "chain_cap": 4,
+      "step_cap": 4,
+      "cut_steps": 2,
+      "capped": true,
+      "note": "plan capped at 4 step(s): min(step_budget=8, chain cap=4); cut 2 longer step(s)"
+    },
+    "P4": {
+      "2": {
+        "step_budget": 2,
+        "step_cap": 2,
+        "chain_cap": 4,
+        "steps": 1,
+        "plan_row": "native-naroth-planner, strategy=example-repair, step cap=2",
+        "has_expected_cap_text": true
+      },
+      "4": {
+        "step_budget": 4,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "steps": 1,
+        "plan_row": "native-naroth-planner, strategy=example-repair, step cap=4",
+        "has_expected_cap_text": true
+      },
+      "8": {
+        "step_budget": 8,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "steps": 1,
+        "plan_row": "native-naroth-planner, strategy=example-repair, step cap=4",
+        "has_expected_cap_text": true
+      },
+      "40": {
+        "step_budget": 40,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "steps": 1,
+        "plan_row": "native-naroth-planner, strategy=example-repair, step cap=4",
+        "has_expected_cap_text": true
+      }
+    },
+    "P5": {
+      "status": "passed_unverified",
+      "strategy": "example-repair",
+      "steps": 5,
+      "step_budget": 8,
+      "step_cap": 4,
+      "chain_cap": 4,
+      "step_rows_plan": "native-naroth-planner, strategy=example-repair, 1 edit, step cap=4",
+      "rendered_has_steps5": true,
+      "rendered_has_stepcap4": true
+    },
+    "P6": {
+      "8/1": {
+        "status": "unsupported",
+        "steps": 8,
+        "attempts": 1,
+        "step_budget": 8,
+        "step_cap": 4,
+        "fallback_passes": 1
+      },
+      "8/5": {
+        "status": "unsupported",
+        "steps": 8,
+        "attempts": 1,
+        "step_budget": 8,
+        "step_cap": 4,
+        "fallback_passes": 1
+      },
+      "40/1": {
+        "status": "unsupported",
+        "steps": 21,
+        "attempts": 2,
+        "step_budget": 40,
+        "step_cap": 4,
+        "fallback_passes": 1
+      },
+      "40/5": {
+        "status": "unsupported",
+        "steps": 21,
+        "attempts": 6,
+        "step_budget": 40,
+        "step_cap": 4,
+        "fallback_passes": 5
+      },
+      "80/5": {
+        "status": "unsupported",
+        "steps": 21,
+        "attempts": 6,
+        "step_budget": 80,
+        "step_cap": 4,
+        "fallback_passes": 5
+      }
+    },
+    "P6b": {
+      "status": "planner_failed",
+      "steps": 21,
+      "attempts": 6,
+      "step_budget": 80,
+      "step_cap": 4,
+      "retry_budget": 5,
+      "fallback_passes": 5,
+      "rendered_has_attempts6": true,
+      "rendered_has_steps21": true,
+      "rendered_has_stepcap4": true
+    },
+    "H1": [
+      "A\tnaroth/naroth_cli/skills.py",
+      "A\tnaroth/naroth_cli/symbol_graph.py",
+      "A\tnaroth/tests/cli_phase2_round92_tests.py",
+      "M\tcollaboration/laptop-coding-cli.md",
+      "M\tnaroth/naroth_cli/core.py",
+      "M\tnaroth/naroth_cli/native_planner.py",
+      "M\tnaroth/naroth_cli/theme.py",
+      "M\tnaroth/tests/cli_gap_discovery_round91_tests.py",
+      "M\tnaroth/tests/test_naroth_cli.py"
+    ],
+    "H2": {
+      "size": 1048547,
+      "margin": 29,
+      "ast_functions": 526,
+      "old_expected": 536,
+      "new_expected": 548,
+      "changed_lines": [
+        "-EXPECTED_CLI_TEST_COUNT = 536",
+        "+EXPECTED_CLI_TEST_COUNT = 548"
+      ]
+    },
+    "H3": {
+      "r91_count": 536,
+      "r92_count": 548,
+      "r92_tests": [
+        "test_round92_gap_targets_still_skip_private_display_and_keep_live_probe",
+        "test_round92_multi_step_plan_caps_longer_plan_to_four_and_prints_cap",
+        "test_round92_multi_step_plan_respects_smaller_step_budget",
+        "test_round92_native_plan_report_shows_step_cap",
+        "test_round92_new_modules_use_only_stdlib_and_no_network",
+        "test_round92_skills_library_persists_sorted_and_owner_only",
+        "test_round92_skills_mixed_changes_keep_only_source_files",
+        "test_round92_skills_same_run_gives_same_list_twice",
+        "test_round92_skills_test_only_change_records_no_skill",
+        "test_round92_symbol_graph_answers_three_real_pairs",
+        "test_round92_symbol_graph_handles_bad_data_and_missing_pairs",
+        "test_round92_symbol_graph_reads_probe_data_without_reparse"
+      ],
+      "loaded_r92": [
+        "tests.test_naroth_cli.NarothCliTests.test_round92_gap_targets_still_skip_private_display_and_keep_live_probe",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_multi_step_plan_caps_longer_plan_to_four_and_prints_cap",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_multi_step_plan_respects_smaller_step_budget",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_native_plan_report_shows_step_cap",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_new_modules_use_only_stdlib_and_no_network",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_skills_library_persists_sorted_and_owner_only",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_skills_mixed_changes_keep_only_source_files",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_skills_same_run_gives_same_list_twice",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_skills_test_only_change_records_no_skill",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_symbol_graph_answers_three_real_pairs",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_symbol_graph_handles_bad_data_and_missing_pairs",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_symbol_graph_reads_probe_data_without_reparse"
+      ],
+      "added_ids": [
+        "tests.test_naroth_cli.NarothCliTests.test_round92_gap_targets_still_skip_private_display_and_keep_live_probe",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_multi_step_plan_caps_longer_plan_to_four_and_prints_cap",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_multi_step_plan_respects_smaller_step_budget",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_native_plan_report_shows_step_cap",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_new_modules_use_only_stdlib_and_no_network",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_skills_library_persists_sorted_and_owner_only",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_skills_mixed_changes_keep_only_source_files",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_skills_same_run_gives_same_list_twice",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_skills_test_only_change_records_no_skill",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_symbol_graph_answers_three_real_pairs",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_symbol_graph_handles_bad_data_and_missing_pairs",
+        "tests.test_naroth_cli.NarothCliTests.test_round92_symbol_graph_reads_probe_data_without_reparse"
+      ],
+      "removed_ids": [],
+      "r91_bases": [
+        "R92Mixin"
+      ],
+      "r92_bases": []
+    },
+    "H4": {
+      "old_files_checked": 16,
+      "weakened": [],
+      "changed_existing": {
+        "cli_gap_discovery_round91_tests.py": {
+          "missing_methods": [],
+          "altered_methods": [],
+          "changed_lines": [
+            "+from tests.cli_phase2_round92_tests import R92Mixin",
+            "-class R91Mixin:",
+            "+class R91Mixin(R92Mixin):"
+          ]
+        },
+        "test_naroth_cli.py": {
+          "missing_methods": [],
+          "altered_methods": [],
+          "changed_lines": [
+            "-EXPECTED_CLI_TEST_COUNT = 536",
+            "+EXPECTED_CLI_TEST_COUNT = 548"
+          ]
+        }
+      },
+      "new_test_methods": [
+        "R92Mixin.test_round92_gap_targets_still_skip_private_display_and_keep_live_probe",
+        "R92Mixin.test_round92_multi_step_plan_caps_longer_plan_to_four_and_prints_cap",
+        "R92Mixin.test_round92_multi_step_plan_respects_smaller_step_budget",
+        "R92Mixin.test_round92_native_plan_report_shows_step_cap",
+        "R92Mixin.test_round92_new_modules_use_only_stdlib_and_no_network",
+        "R92Mixin.test_round92_skills_library_persists_sorted_and_owner_only",
+        "R92Mixin.test_round92_skills_mixed_changes_keep_only_source_files",
+        "R92Mixin.test_round92_skills_same_run_gives_same_list_twice",
+        "R92Mixin.test_round92_skills_test_only_change_records_no_skill",
+        "R92Mixin.test_round92_symbol_graph_answers_three_real_pairs",
+        "R92Mixin.test_round92_symbol_graph_handles_bad_data_and_missing_pairs",
+        "R92Mixin.test_round92_symbol_graph_reads_probe_data_without_reparse"
+      ]
+    },
+    "H5": {
+      "diff_exit": 0,
+      "sha_new": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+      "sha_old": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+    },
+    "H6": {
+      "added_imports": {
+        "symbol_graph": [
+          "__future__",
+          "collections"
+        ],
+        "skills": [
+          "__future__",
+          "json",
+          "os",
+          "pathlib",
+          "stat",
+          "tempfile"
+        ]
+      },
+      "network_lines": []
+    },
+    "observation_product_refs": {
+      "symbol_graph": [],
+      "skills": []
+    }
+  }
+}
