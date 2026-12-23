@@ -563,14 +563,286 @@ def _function_probe(module_name: str, function_name: str):
     return probe
 
 
-def _test_call_target(call: ast.Call) -> str:
-    """Return the called name for ``fn(...)`` or ``module.fn(...)``, else ''."""
+def _local_module_names(naroth_dir: Path) -> set[str]:
+    """Return the regular top-level module names in naroth_dir/naroth_cli."""
+    names: set[str] = set()
+    try:
+        paths = sorted((Path(naroth_dir) / "naroth_cli").glob("*.py"))
+    except OSError:
+        return names
+    for path in paths:
+        if path.name == "__init__.py":
+            continue
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode) and not path.is_symlink():
+            names.add(path.stem)
+    return names
+
+
+def _module_stem(module_path: str | None, local_modules: set[str] | None) -> str:
+    if not module_path:
+        return ""
+    prefix = "naroth_cli."
+    if local_modules is not None:
+        if module_path in local_modules:
+            return module_path
+        if module_path.startswith(prefix):
+            rest = module_path[len(prefix):]
+            if rest in local_modules:
+                return rest
+        return ""
+    if module_path.startswith(prefix) and "." not in module_path[len(prefix):]:
+        return module_path[len(prefix):]
+    return module_path if "." not in module_path else ""
+
+
+def _constant_bool(node) -> bool | None:
+    """Return a literal condition value, or None when it is not static."""
+    if isinstance(node, ast.Constant):
+        return bool(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        inner = _constant_bool(node.operand)
+        return None if inner is None else not inner
+    if isinstance(node, ast.BoolOp):
+        values = [_constant_bool(value) for value in node.values]
+        if isinstance(node.op, ast.And):
+            if any(value is False for value in values):
+                return False
+            return True if all(value is True for value in values) else None
+        if any(value is True for value in values):
+            return True
+        return False if all(value is False for value in values) else None
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set, ast.Dict)):
+        items = node.keys if isinstance(node, ast.Dict) else node.elts
+        return bool(items)
+    return None
+
+
+def _empty_iterable(node) -> bool:
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set, ast.Dict)):
+        items = node.keys if isinstance(node, ast.Dict) else node.elts
+        return not items
+    return isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)) \
+        and not node.value
+
+
+def _iter_runtime_nodes(node):
+    """Yield nodes that can run in a test body.
+
+    Literal-dead branches are skipped.  Nested ``def`` and ``lambda`` bodies
+    are not entered: defining them does not run their bodies, so their calls
+    must not close a gap.  All branches of an unknown condition can run.
+    """
+    if node is None:
+        return
+    if isinstance(node, ast.Lambda):
+        for default in node.args.defaults:
+            yield from _iter_runtime_nodes(default)
+        for default in node.args.kw_defaults:
+            yield from _iter_runtime_nodes(default)
+        return
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        yield node
+        for decorator in node.decorator_list:
+            yield from _iter_runtime_nodes(decorator)
+        for default in node.args.defaults:
+            yield from _iter_runtime_nodes(default)
+        for default in node.args.kw_defaults:
+            yield from _iter_runtime_nodes(default)
+        return
+    if isinstance(node, ast.If):
+        yield node
+        yield from _iter_runtime_nodes(node.test)
+        condition = _constant_bool(node.test)
+        if condition is not False:
+            for item in node.body:
+                yield from _iter_runtime_nodes(item)
+        if condition is not True:
+            for item in node.orelse:
+                yield from _iter_runtime_nodes(item)
+        return
+    if isinstance(node, ast.IfExp):
+        yield node
+        yield from _iter_runtime_nodes(node.test)
+        condition = _constant_bool(node.test)
+        if condition is not False:
+            yield from _iter_runtime_nodes(node.body)
+        if condition is not True:
+            yield from _iter_runtime_nodes(node.orelse)
+        return
+    if isinstance(node, ast.While):
+        yield node
+        yield from _iter_runtime_nodes(node.test)
+        if _constant_bool(node.test) is not False:
+            for item in node.body:
+                yield from _iter_runtime_nodes(item)
+        for item in node.orelse:
+            yield from _iter_runtime_nodes(item)
+        return
+    if isinstance(node, (ast.For, ast.AsyncFor)):
+        yield node
+        yield from _iter_runtime_nodes(node.iter)
+        yield from _iter_runtime_nodes(node.target)
+        if not _empty_iterable(node.iter):
+            for item in node.body:
+                yield from _iter_runtime_nodes(item)
+        for item in node.orelse:
+            yield from _iter_runtime_nodes(item)
+        return
+    if isinstance(node, ast.Try) or isinstance(node, getattr(ast, "TryStar", ())):
+        yield node
+        for item in node.body:
+            yield from _iter_runtime_nodes(item)
+        for handler in node.handlers:
+            yield from _iter_runtime_nodes(handler.type)
+            for item in handler.body:
+                yield from _iter_runtime_nodes(item)
+        for item in node.orelse:
+            yield from _iter_runtime_nodes(item)
+        for item in node.finalbody:
+            yield from _iter_runtime_nodes(item)
+        return
+    if isinstance(node, (ast.With, ast.AsyncWith)):
+        yield node
+        for item in node.items:
+            yield from _iter_runtime_nodes(item.context_expr)
+            yield from _iter_runtime_nodes(item.optional_vars)
+        for item in node.body:
+            yield from _iter_runtime_nodes(item)
+        return
+    if isinstance(node, ast.ClassDef):
+        yield node
+        for decorator in node.decorator_list:
+            yield from _iter_runtime_nodes(decorator)
+        for base in node.bases:
+            yield from _iter_runtime_nodes(base)
+        for keyword in node.keywords:
+            yield from _iter_runtime_nodes(keyword.value)
+        for item in node.body:
+            yield from _iter_runtime_nodes(item)
+        return
+    yield node
+    for child in ast.iter_child_nodes(node):
+        yield from _iter_runtime_nodes(child)
+
+
+def _dotted_name(node) -> tuple[str, ...] | None:
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return None
+    parts.append(node.id)
+    parts.reverse()
+    return tuple(parts)
+
+
+def _record_import(node, module_imports, function_imports, local_modules):
+    if isinstance(node, ast.Import):
+        for alias in node.names:
+            if alias.asname:
+                module_imports[alias.asname] = alias.name
+            else:
+                top = alias.name.split(".", 1)[0]
+                module_imports[top] = top
+        return
+    if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+        for alias in node.names:
+            if alias.name == "*":
+                continue
+            bound = alias.asname or alias.name
+            module_path = node.module + "." + alias.name
+            rest = module_path[len("naroth_cli."):] \
+                if module_path.startswith("naroth_cli.") else ""
+            if local_modules and (module_path in local_modules or rest in local_modules):
+                module_imports[bound] = module_path
+            else:
+                function_imports[bound] = (node.module, alias.name)
+
+
+def _resolve_call(call, module_imports, function_imports, shadowed, self_modules):
+    """Return (function, module) only when the receiver resolves to a module."""
     func = call.func
     if isinstance(func, ast.Name):
-        return func.id
-    if isinstance(func, ast.Attribute):
-        return func.attr
-    return ""
+        if func.id in shadowed:
+            return None
+        target = function_imports.get(func.id)
+        if target is None:
+            return None
+        module_path, function_name = target
+        return function_name, module_path
+    if not isinstance(func, ast.Attribute):
+        return None
+    chain = _dotted_name(func.value)
+    if chain is None or chain[0] in shadowed:
+        return None
+    if chain[0] == "self":
+        if not self_modules or len(chain) < 2:
+            return None
+        base = self_modules.get(chain[1])
+        if not base:
+            return None
+        module_path = base if len(chain) == 2 else base + "." + ".".join(chain[2:])
+        return func.attr, module_path
+    base = module_imports.get(chain[0])
+    if not base:
+        return None
+    module_path = base if len(chain) == 1 else base + "." + ".".join(chain[1:])
+    return func.attr, module_path
+
+
+def _self_module_attrs(class_node, module_imports, local_modules):
+    """Map ``self.<name>`` attributes assigned to imported modules."""
+    values: dict[str, set[str | None]] = {}
+    methods: set[str] = set()
+
+    def record(attr, value, mods):
+        path = None
+        chain = _dotted_name(value)
+        if chain and chain[0] in mods:
+            path = mods[chain[0]]
+            if len(chain) > 1:
+                path = path + "." + ".".join(chain[1:])
+        values.setdefault(attr, set()).add(path)
+
+    class_mods = dict(module_imports)
+    class_funcs: dict = {}
+    for stmt in class_node.body:
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            _record_import(stmt, class_mods, class_funcs, local_modules)
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            methods.add(stmt.name)
+            local_mods = dict(class_mods)
+            local_funcs: dict = {}
+            for item in stmt.body:
+                for node in _iter_runtime_nodes(item):
+                    if isinstance(node, (ast.Import, ast.ImportFrom)):
+                        _record_import(node, local_mods, local_funcs, local_modules)
+                    elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                        for target in targets:
+                            if (isinstance(target, ast.Attribute)
+                                    and isinstance(target.value, ast.Name)
+                                    and target.value.id == "self" and node.value is not None):
+                                record(target.attr, node.value, local_mods)
+            continue
+        if isinstance(stmt, ast.Assign):
+            for target in stmt.targets:
+                if isinstance(target, ast.Name):
+                    record(target.id, stmt.value, class_mods)
+        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) \
+                and stmt.value is not None:
+            record(stmt.target.id, stmt.value, class_mods)
+    attrs: dict[str, str | None] = {}
+    for attr, found in values.items():
+        attrs[attr] = next(iter(found)) if len(found) == 1 else None
+    for method in methods:
+        attrs.setdefault(method, None)
+    return attrs
 
 
 def _test_file_paths(naroth_dir: Path) -> list[Path]:
@@ -604,43 +876,74 @@ def _test_module_name(path: Path, naroth_dir: Path) -> str:
     return path.stem
 
 
-def _calls_in_tree(tree, text: str, label: str, module_name: str) -> list[dict]:
+def _calls_in_tree(tree, text: str, label: str, module_name: str,
+                   local_modules=None) -> list[dict]:
     lines = text.splitlines()
     sites: list[dict] = []
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str]] = set()
+    module_imports: dict[str, str] = {}
+    function_imports: dict[str, tuple[str, str]] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            _record_import(stmt, module_imports, function_imports, local_modules)
 
-    def scan_test(node, classes):
+    def scan_test(node, classes, self_modules):
         qual = ".".join(classes + [node.name])
         test_id = module_name + "." + qual if module_name else qual
-        for stmt in node.body:
-            for sub in ast.walk(stmt):
-                if not isinstance(sub, ast.Call):
-                    continue
-                name = _test_call_target(sub)
-                if not name or (name, test_id) in seen:
-                    continue
-                seen.add((name, test_id))
-                line_no = int(getattr(sub, "lineno", 0) or 0)
-                line_text = lines[line_no - 1].strip() if 0 < line_no <= len(lines) else ""
-                sites.append({
-                    "name": name,
-                    "file": label,
-                    "line": line_no,
-                    "test_id": test_id,
-                    "source": _clean_text(line_text, 120),
-                })
+        mods = dict(module_imports)
+        funcs = dict(function_imports)
+        shadowed: set[str] = set()
+        arguments = list(node.args.posonlyargs) + list(node.args.args) \
+            + list(node.args.kwonlyargs)
+        if node.args.vararg:
+            arguments.append(node.args.vararg)
+        if node.args.kwarg:
+            arguments.append(node.args.kwarg)
+        for arg in arguments:
+            if arg.arg not in ("self", "cls"):
+                shadowed.add(arg.arg)
+        nodes = [sub for stmt in node.body for sub in _iter_runtime_nodes(stmt)]
+        for sub in nodes:
+            if isinstance(sub, (ast.Import, ast.ImportFrom)):
+                _record_import(sub, mods, funcs, local_modules)
+            elif isinstance(sub, ast.Name) and isinstance(sub.ctx, (ast.Store, ast.Del)):
+                shadowed.add(sub.id)
+            elif isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                shadowed.add(sub.name)
+        for sub in nodes:
+            if not isinstance(sub, ast.Call):
+                continue
+            resolved = _resolve_call(sub, mods, funcs, shadowed, self_modules)
+            if resolved is None:
+                continue
+            name, module_path = resolved
+            stem = _module_stem(module_path, local_modules)
+            if not name or not stem or (stem, name, test_id) in seen:
+                continue
+            seen.add((stem, name, test_id))
+            line_no = int(getattr(sub, "lineno", 0) or 0)
+            line_text = lines[line_no - 1].strip() if 0 < line_no <= len(lines) else ""
+            sites.append({
+                "name": name,
+                "module": stem,
+                "file": label,
+                "line": line_no,
+                "test_id": test_id,
+                "source": _clean_text(line_text, 120),
+            })
 
-    def visit(node, classes):
+    def visit(node, classes, self_modules=None):
         if isinstance(node, ast.ClassDef):
+            own_modules = _self_module_attrs(node, module_imports, local_modules)
             for child in node.body:
-                visit(child, classes + [node.name])
+                visit(child, classes + [node.name], own_modules)
             return
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if node.name.startswith("test_"):
-                scan_test(node, classes)
+                scan_test(node, classes, self_modules)
             return
         for child in ast.iter_child_nodes(node):
-            visit(child, classes)
+            visit(child, classes, self_modules)
 
     visit(tree, [])
     return sites
@@ -663,11 +966,15 @@ def _calls_in_test_file(path: Path, naroth_dir: Path) -> list[dict]:
         label = path.relative_to(naroth_dir).as_posix()
     except ValueError:
         label = path.name
-    return _calls_in_tree(tree, text, label, _test_module_name(path, naroth_dir))
+    try:
+        return _calls_in_tree(tree, text, label, _test_module_name(path, naroth_dir),
+                              _local_module_names(naroth_dir))
+    except RecursionError:
+        return []
 
 
 def test_call_sites(naroth_dir) -> list[dict]:
-    """Return call sites inside test_* methods of every tests/test_*.py file."""
+    """Return real module-call sites inside test_* methods of tests/test_*.py."""
     base = Path(naroth_dir)
     sites: list[dict] = []
     for path in _test_file_paths(base):
@@ -675,14 +982,15 @@ def test_call_sites(naroth_dir) -> list[dict]:
     return sites
 
 
-def called_function_names(naroth_dir, own_file=None, own_tree=None) -> set[str]:
-    """Return every function name called inside a test method body.
+def called_functions(naroth_dir, own_file=None, own_tree=None) -> set[tuple[str, str]]:
+    """Return (module, function) pairs really called in test method bodies.
 
     When ``own_file`` and its already-parsed ``own_tree`` are passed, that file
     is not parsed a second time.
     """
     base = Path(naroth_dir)
-    names: set[str] = set()
+    local_modules = _local_module_names(base)
+    found: set[tuple[str, str]] = set()
     skip = None
     if own_file is not None and own_tree is not None:
         try:
@@ -696,7 +1004,8 @@ def called_function_names(naroth_dir, own_file=None, own_tree=None) -> set[str]:
                     continue
             except OSError:
                 pass
-        names.update(site["name"] for site in _calls_in_test_file(path, base))
+        for site in _calls_in_test_file(path, base):
+            found.add((site["module"], site["name"]))
     if own_tree is not None and own_file is not None:
         try:
             label = Path(own_file).relative_to(base).as_posix()
@@ -707,8 +1016,22 @@ def called_function_names(naroth_dir, own_file=None, own_tree=None) -> set[str]:
             text = Path(own_file).read_text(encoding="utf-8", errors="replace")
         except OSError:
             text = ""
-        names.update(site["name"] for site in _calls_in_tree(own_tree, text, label, module_name))
-    return names
+        try:
+            own_sites = _calls_in_tree(own_tree, text, label, module_name, local_modules)
+        except RecursionError:
+            own_sites = []
+        for site in own_sites:
+            found.add((site["module"], site["name"]))
+    return found
+
+
+def called_function_names(naroth_dir, own_file=None, own_tree=None) -> set[str]:
+    """Return function names with a real module call in a test method body."""
+    return {
+        name for _module, name in called_functions(
+            naroth_dir, own_file=own_file, own_tree=own_tree,
+        )
+    }
 
 
 def _probe_untested_function(base, module_name: str, function_name: str) -> tuple[bool, str]:
@@ -721,7 +1044,13 @@ def _probe_untested_function(base, module_name: str, function_name: str) -> tupl
             break
     if naroth_dir is None:
         return True, "own test file naroth/tests/test_naroth_cli.py is missing"
-    sites = [site for site in test_call_sites(naroth_dir) if site["name"] == function_name]
+    target_module = module_name[:-3] if module_name.endswith(".py") else module_name
+    if target_module.startswith("naroth_cli."):
+        target_module = target_module[len("naroth_cli."):]
+    sites = [
+        site for site in test_call_sites(naroth_dir)
+        if site["name"] == function_name and site["module"] == target_module
+    ]
     if not sites:
         return True, f"own test file does not name {function_name} in a test call"
     targets: list[str] = []

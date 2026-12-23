@@ -34,11 +34,12 @@ from tests.cli_conversation_round81_tests import CliConversationRound81TestsMixi
 from tests.cli_terminal_fit_round82_tests import R82Mixin
 from tests.cli_gap_discovery_round87_tests import R87Mixin
 from tests.cli_gap_discovery_round88_tests import R88Mixin
+from tests.cli_gap_discovery_round89_tests import R89Mixin
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 512
+EXPECTED_CLI_TEST_COUNT = 516
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -87,7 +88,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, R88Mixin, CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, R88Mixin, R89Mixin, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -20825,7 +20826,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             path.write_text(json.dumps(data) + "\n", encoding="utf-8")
             return path
 
-        # Right-commit CLI receipt is still ci_unverified and backs nothing.
+        # Right-commit receipt is ci_unverified and backs nothing.
         forge(self.home, right)
         state = selfdev.load_memory(self.home)
         self.assertEqual(state["skills"]["verify-ci"]["successes"], 0)
@@ -20849,7 +20850,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertFalse(other_state["skills"]["verify-ci"]["known"])
         self.assertFalse(other_state["runs"][0]["passed"])
 
-        # A forged receipt plus matching forged ledger entry backs nothing.
+        # A forged receipt and ledger entry back nothing.
         forged_home = self.root / "round64-forged-backing-home"
         forged_dir = forged_home / "Naroth"
         forged_dir.mkdir(parents=True)
@@ -21065,7 +21066,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                 home = self.root / f"round66-type-case-{index}"
                 memory_file = self._write_verified_run(
                     home, "task", type_name, f"{index + 5:x}" * 32)
-                # The prepare pass must not mint a receipt for such a run.
+                # Prepare pass mints no receipt for such a run.
                 self._assert_unbacked_run(
                     home, memory_file, "task", type_name, f"{index + 9:x}" * 32)
 
@@ -21082,7 +21083,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                 home = self.root / f"round67-type-control-{index}"
                 memory_file = self._write_verified_run(
                     home, kind, type_name, f"{index + 1:x}" * 32)
-                # The prepare pass must not mint a receipt for such a run.
+                # Prepare pass mints no receipt for such a run.
                 self._assert_unbacked_run(
                     home, memory_file, kind, type_name, f"{index + 9:x}" * 32)
 
@@ -21103,7 +21104,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                 home = self.root / f"round68-type-ascii-{index}"
                 memory_file = self._write_verified_run(
                     home, kind, type_name, f"{index + 1:x}" * 32)
-                # The prepare pass must not mint a receipt for such a run.
+                # Prepare pass mints no receipt for such a run.
                 self._assert_unbacked_run(
                     home, memory_file, kind, type_name, f"{index + 9:x}" * 32)
 

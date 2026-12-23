@@ -1208,13 +1208,14 @@ def _inspect_code(naroth_dir: Path) -> dict:
     untested: list[str] = []
     if test_text is not None:
         if test_tree is not None:
-            called_names = gap_discovery.called_function_names(
+            called_pairs = gap_discovery.called_functions(
                 naroth_dir, own_file=test_file, own_tree=test_tree,
             )
         else:
-            called_names = gap_discovery.called_function_names(naroth_dir)
+            called_pairs = gap_discovery.called_functions(naroth_dir)
         for module_name, function_name in defined:
-            if function_name not in called_names:
+            stem = module_name[:-3] if module_name.endswith(".py") else module_name
+            if (stem, function_name) not in called_pairs:
                 label = f"{module_name}.{function_name}"
                 if label not in untested:
                     untested.append(label)
