@@ -1143,7 +1143,7 @@ def _value_components(values):
 
 def _statement_candidates(target: dict, params: list[str], examples: dict,
                           wrapped_examples: dict | None, raise_examples: dict | None = None,
-                          allow_constants: bool = True):
+                          allow_constants: bool = True, interleave_comparisons: bool = True):
     function = target["node"]
     nodes = _body_expression_nodes(function)
     seen = set()
@@ -1206,17 +1206,79 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
                     if fresh(node, candidate) is not None:
                         yield node, candidate, "missing-tuple-case"
 
-    # 2. Fix comparison operators, including membership checks.
+    # 1b. Expand a type guard before generic comparison neighbors.
+    gathered_args = [args for args, _expected, _source in examples.values()]
+    if wrapped_examples:
+        gathered_args.extend(args for args, _expected, _source in wrapped_examples.values())
+    for node in nodes:
+        if (not isinstance(node, ast.Compare) or len(node.ops) != 1 or
+                not isinstance(node.left, ast.Call) or
+                not isinstance(node.left.func, ast.Name) or node.left.func.id != "type" or
+                len(node.left.args) != 1 or node.left.keywords or
+                not isinstance(node.left.args[0], ast.Name) or
+                node.left.args[0].id not in params):
+            continue
+        param_index = params.index(node.left.args[0].id)
+        extras = []
+        for args in gathered_args:
+            if param_index < len(args):
+                type_name = _type_name_of(args[param_index])
+                if type_name and type_name not in extras:
+                    extras.append(type_name)
+        op = node.ops[0]
+        right = node.comparators[0]
+        if (type(op) in (ast.IsNot, ast.NotEq) and isinstance(right, ast.Name) and
+                right.id in _SAFE_TYPE_NAMES):
+            allowed = [right.id] + [name for name in extras if name != right.id]
+            if len(allowed) <= 1:
+                continue
+            candidate = copy.deepcopy(node)
+            candidate.ops = [ast.NotIn()]
+            candidate.comparators = [ast.Tuple(
+                elts=[ast.Name(id=name, ctx=ast.Load()) for name in allowed],
+                ctx=ast.Load(),
+            )]
+            if fresh(node, candidate) is not None:
+                yield node, candidate, "type-guard"
+        elif (type(op) is ast.NotIn and isinstance(right, ast.Tuple) and
+              all(isinstance(item, ast.Name) and item.id in _SAFE_TYPE_NAMES for item in right.elts)):
+            allowed = [item.id for item in right.elts]
+            missing = [name for name in extras if name not in allowed]
+            if not missing:
+                continue
+            candidate = copy.deepcopy(node)
+            candidate.comparators = [ast.Tuple(
+                elts=[ast.Name(id=name, ctx=ast.Load()) for name in allowed + missing],
+                ctx=ast.Load(),
+            )]
+            if fresh(node, candidate) is not None:
+                yield node, candidate, "type-guard"
+
+    # 2. Fix comparison operators, including membership checks. Try the first
+    # neighbor of every comparison before second neighbors.
+    comparisons = []
     for node in nodes:
         if (isinstance(node, ast.Compare) and len(node.ops) == 1 and
                 type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq, ast.In, ast.NotIn)):
-            for op_type in _comparison_neighbors(type(node.ops[0])):
-                if op_type is type(node.ops[0]):
-                    continue
-                candidate = copy.deepcopy(node)
-                candidate.ops = [op_type()]
-                if fresh(node, candidate) is not None:
-                    yield node, candidate, "comparison"
+            comparisons.append((node, _comparison_neighbors(type(node.ops[0]))))
+    def comparison_ops():
+        if interleave_comparisons:
+            for neighbor_index in range(2):
+                for node, neighbors in comparisons:
+                    if neighbor_index < len(neighbors):
+                        yield node, neighbors[neighbor_index]
+        else:
+            for node, neighbors in comparisons:
+                for op_type in neighbors:
+                    yield node, op_type
+
+    for node, op_type in comparison_ops():
+        if op_type is type(node.ops[0]):
+            continue
+        candidate = copy.deepcopy(node)
+        candidate.ops = [op_type()]
+        if fresh(node, candidate) is not None:
+            yield node, candidate, "comparison"
 
     # 3. Expand a type guard with input types from real gathered examples.
     gathered_args = [args for args, _expected, _source in examples.values()]
@@ -1724,38 +1786,40 @@ def _loop_comparison_boundary_proven(original_expr, candidate_expr, snapshots: l
 
 
 def _for_loop_mutation_priority(before, after):
-    def visit(left, right):
+    def visit(left, right, depth):
         if type(left) is not type(right):
-            return 5
+            return 7, -depth
         if isinstance(left, ast.BoolOp) and type(left.op) is not type(right.op):
-            return 0
-        if isinstance(left, ast.BinOp) and type(left.op) is not type(right.op):
-            return 1
+            return 0, -depth
         if isinstance(left, ast.Compare) and [type(op) for op in left.ops] != [type(op) for op in right.ops]:
-            return 2
+            if {type(op) for op in left.ops} & {ast.Eq, ast.NotEq}:
+                return 1, -depth
+            return 3, -depth
+        if isinstance(left, ast.BinOp) and type(left.op) is not type(right.op):
+            return 2, -depth
         if isinstance(left, ast.UnaryOp) and type(left.op) is not type(right.op):
-            return 3
+            return 4, -depth
         if isinstance(left, ast.Name) and left.id != right.id:
-            return 4
+            return 5, -depth
         if isinstance(left, ast.Constant) and left.value != right.value:
-            return 5
+            return 6, -depth
         for field in left._fields:
             first = getattr(left, field, None)
             second = getattr(right, field, None)
             if isinstance(first, list) and isinstance(second, list):
                 for left_item, right_item in zip(first, second):
                     if isinstance(left_item, ast.AST) and isinstance(right_item, ast.AST):
-                        found = visit(left_item, right_item)
+                        found = visit(left_item, right_item, depth + 1)
                         if found is not None:
                             return found
             elif isinstance(first, ast.AST) and isinstance(second, ast.AST):
-                found = visit(first, second)
+                found = visit(first, second, depth + 1)
                 if found is not None:
                     return found
         return None
 
-    found = visit(before, after)
-    return 5 if found is None else found
+    found = visit(before, after, 0)
+    return (7, 0) if found is None else found
 
 
 def _for_loop_candidates(shape: tuple, examples: dict, *, constants=None, helpers=None,
@@ -2380,11 +2444,19 @@ def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
         if not any(_example_value_equal(expected, existing) for existing in distinct_expected):
             distinct_expected.append(expected)
     allow_wrap_offsets = len(normal_cases) >= 2 and len(distinct_expected) >= 2
-    expressions = [stmt.value for stmt in bindings] + [return_stmt.value]
+    bound_names = [
+        stmt.targets[0].id for stmt in bindings
+        if isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id not in params
+    ]
+    ordered = [(return_stmt, return_stmt.value, list(dict.fromkeys(list(params) + bound_names)))]
+    prior_names = list(params)
+    for stmt in bindings:
+        ordered.append((stmt, stmt.value, list(prior_names)))
+        if isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id not in prior_names:
+            prior_names.append(stmt.targets[0].id)
     seen = set()
     for constants_flag in (False, True):
-        names = list(params)
-        for stmt, expr in zip(list(bindings) + [return_stmt], expressions):
+        for stmt, expr, names in ordered:
             for candidate in _minimal_body_expression_candidates(
                     expr, names, constants=constants_flag):
                 key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
@@ -2393,12 +2465,7 @@ def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
                     continue
                 seen.add(key)
                 yield expr, candidate, "binding-expression"
-            if stmt is not return_stmt and isinstance(stmt.targets[0], ast.Name):
-                name = stmt.targets[0].id
-                if name not in names:
-                    names.append(name)
-    names = list(params)
-    for stmt, expr in zip(list(bindings) + [return_stmt], expressions):
+    for stmt, expr, names in ordered:
         for candidate in _expression_candidates(
                 expr, names, expected_literals=expected_values,
                 allow_expected_literals=allow_expected,
@@ -2411,10 +2478,6 @@ def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
                 continue
             seen.add(key)
             yield expr, candidate, "binding-expression"
-        if stmt is not return_stmt and isinstance(stmt.targets[0], ast.Name):
-            name = stmt.targets[0].id
-            if name not in names:
-                names.append(name)
 
 
 def _comparison_metric(node, params: list[str]):
@@ -2574,11 +2637,18 @@ def _conditional_candidates(params: list[str], shape: tuple, examples: dict, *, 
         return seen == {True, False}
 
     seen = set()
-    expressions = (
-        (test_node, "conditional-condition"),
-        (then_node, "conditional-return"),
-        (else_node, "conditional-return"),
-    )
+    if isinstance(then_node, ast.Constant) and isinstance(else_node, ast.Constant):
+        expressions = (
+            (test_node, "conditional-condition"),
+            (then_node, "conditional-return"),
+            (else_node, "conditional-return"),
+        )
+    else:
+        expressions = (
+            (then_node, "conditional-return"),
+            (else_node, "conditional-return"),
+            (test_node, "conditional-condition"),
+        )
     for expr, kind in expressions:
         for constants_flag in (False, True):
             for candidate in _minimal_body_expression_candidates(
@@ -2737,7 +2807,8 @@ def _wrap_offset_proven(current: ast.AST, params: list[str], cases, op_type):
 def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                                 wrapped_examples: dict | None, budget: int, info: dict, *,
                                 task: str = "", raise_examples: dict | None = None,
-                                substring_examples: dict | None = None):
+                                substring_examples: dict | None = None,
+                                boundary_repair: bool = False):
     normal_cases = [(args, expected) for args, expected, _source in examples.values()]
     wrapped_cases = [(args, expected) for args, expected, _source in (wrapped_examples or {}).values()]
     raise_cases = [(args, expected) for args, expected, _source in (raise_examples or {}).values()]
@@ -2858,7 +2929,8 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             guard_proof_reason = proof_reason
             candidate_iter = _statement_candidates(
                 target, params, examples, wrapped_examples, raise_examples=raise_examples,
-                allow_constants=not bool(_BRANCH_INTENT.search(task)))
+                allow_constants=not bool(_BRANCH_INTENT.search(task)),
+                interleave_comparisons=not boundary_repair)
             fallback_statement_candidates = False
         else:
             candidate_iter = _single_if_guard_candidates(
@@ -2868,7 +2940,8 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     else:
         candidate_iter = _statement_candidates(
             target, params, examples, wrapped_examples, raise_examples=raise_examples,
-            allow_constants=not bool(_BRANCH_INTENT.search(task)))
+            allow_constants=not bool(_BRANCH_INTENT.search(task)),
+            interleave_comparisons=not boundary_repair)
         fallback_statement_candidates = False
     for phase in range(2):
         for replace_node, new_node, kind in candidate_iter:
@@ -2892,7 +2965,8 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         if fallback_statement_candidates and phase == 0:
             candidate_iter = _statement_candidates(
                 target, params, examples, wrapped_examples, raise_examples=raise_examples,
-                allow_constants=not bool(_BRANCH_INTENT.search(task)))
+                allow_constants=not bool(_BRANCH_INTENT.search(task)),
+                interleave_comparisons=not boundary_repair)
         else:
             break
     if not info["reason"]:
@@ -3645,24 +3719,8 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
         seen.add(key)
         return True
 
-    # First try minimal single-node mutations of the existing expression.
+    # First try comparison operator changes, before integer boundary shifts.
     for path, node in paths:
-        if isinstance(node, ast.BinOp) and type(node.op) in ops:
-            for op_type in ops:
-                if type(node.op) is op_type:
-                    continue
-                candidate = _replace_at(current, path, ast.BinOp(
-                    left=copy.deepcopy(node.left), op=op_type(), right=copy.deepcopy(node.right)
-                ))
-                if fresh(candidate):
-                    yield candidate
-        if isinstance(node, ast.UnaryOp) and type(node.op) in (ast.USub, ast.UAdd):
-            for op_type in (ast.USub, ast.UAdd):
-                if type(node.op) is op_type:
-                    continue
-                candidate = _replace_at(current, path, ast.UnaryOp(op=op_type(), operand=copy.deepcopy(node.operand)))
-                if fresh(candidate):
-                    yield candidate
         if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_OPS:
             current_op = type(node.ops[0])
             if current_op in (ast.Gt, ast.GtE):
@@ -3678,6 +3736,38 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                     left=copy.deepcopy(node.left), ops=[op_type()],
                     comparators=[copy.deepcopy(node.comparators[0])],
                 ))
+                if fresh(candidate):
+                    yield candidate
+    # Then try integer off-by-one mutations. A constant with parameters is
+    # left to explicit return-value wording or symbolic synthesis, so a single
+    # example cannot turn a list function into a guessed constant.
+    constant_with_params = isinstance(current, ast.Constant) and bool(params)
+    if not constant_with_params:
+        for path, node in paths:
+            if isinstance(node, ast.Constant) and type(node.value) is int:
+                for delta in (1, -1):
+                    value = node.value + delta
+                    if abs(value) > code_gate69.MAX_INT:
+                        continue
+                    candidate = _replace_at(current, path, ast.Constant(value=value))
+                    if fresh(candidate):
+                        yield candidate
+    # Then try minimal single-node mutations of the existing expression.
+    for path, node in paths:
+        if isinstance(node, ast.BinOp) and type(node.op) in ops:
+            for op_type in ops:
+                if type(node.op) is op_type:
+                    continue
+                candidate = _replace_at(current, path, ast.BinOp(
+                    left=copy.deepcopy(node.left), op=op_type(), right=copy.deepcopy(node.right)
+                ))
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.UnaryOp) and type(node.op) in (ast.USub, ast.UAdd):
+            for op_type in (ast.USub, ast.UAdd):
+                if type(node.op) is op_type:
+                    continue
+                candidate = _replace_at(current, path, ast.UnaryOp(op=op_type(), operand=copy.deepcopy(node.operand)))
                 if fresh(candidate):
                     yield candidate
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in params:
@@ -3699,20 +3789,6 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                 )
                 if fresh(candidate):
                     yield candidate
-    # Then try integer off-by-one mutations. A constant with parameters is
-    # left to explicit return-value wording or symbolic synthesis, so a single
-    # example cannot turn a list function into a guessed constant.
-    constant_with_params = isinstance(current, ast.Constant) and bool(params)
-    if not constant_with_params:
-        for path, node in paths:
-            if isinstance(node, ast.Constant) and type(node.value) is int:
-                for delta in (1, -1):
-                    value = node.value + delta
-                    if abs(value) > code_gate69.MAX_INT:
-                        continue
-                    candidate = _replace_at(current, path, ast.Constant(value=value))
-                    if fresh(candidate):
-                        yield candidate
     # Then try expected literal values when the task or signature supports it.
     if allow_expected_literals:
         for value in expected_literals:
@@ -3723,14 +3799,6 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
             candidate = ast.Constant(value=value)
             if fresh(candidate):
                 yield candidate
-    # Then try simple two-parameter arithmetic combinations.
-    for left in params:
-        for right in params:
-            for op_type in ops:
-                candidate = ast.BinOp(left=ast.Name(id=left, ctx=ast.Load()), op=op_type(),
-                                      right=ast.Name(id=right, ctx=ast.Load()))
-                if fresh(candidate):
-                    yield candidate
     # Then try wrapping the whole expression with +1/-1 and simplifying.
     # A single example cannot distinguish a real wrap from a guessed offset,
     # and string len() offsets need a plain-ASCII base value plus an offset match.
@@ -3742,6 +3810,14 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
             candidate = _simplify_arithmetic(wrapped)
             if fresh(candidate):
                 yield candidate
+    # Then try simple two-parameter arithmetic combinations.
+    for left in params:
+        for right in params:
+            for op_type in ops:
+                candidate = ast.BinOp(left=ast.Name(id=left, ctx=ast.Load()), op=op_type(),
+                                      right=ast.Name(id=right, ctx=ast.Load()))
+                if fresh(candidate):
+                    yield candidate
 
 
 def _helper_candidates(params: list[str]):
@@ -3824,7 +3900,7 @@ def _verify_source(name: str, params: list[str], expression: str) -> str:
     return f"def {name}({', '.join(params)}):\n    return {expression}\n"
 
 
-def _boundary_candidates(expr: ast.AST, params: list[str]):
+def _boundary_candidates(expr: ast.AST, params: list[str], *, comparison_first: bool = False):
     original_key = ast.dump(expr, include_attributes=False)
     seen = set()
 
@@ -3850,37 +3926,44 @@ def _boundary_candidates(expr: ast.AST, params: list[str]):
             if candidate is not None:
                 yield candidate
 
-    # Then try integer off-by-one constant fixes.
-    for path, node in _paths(expr):
-        if isinstance(node, ast.Constant) and type(node.value) is int:
-            for delta in (1, -1):
-                value = node.value + delta
-                if abs(value) > code_gate69.MAX_INT:
-                    continue
-                candidate = fresh(_replace_at(expr, path, ast.Constant(value=value)))
-                if candidate is not None:
-                    yield candidate
+    def constant_candidates():
+        for path, node in _paths(expr):
+            if isinstance(node, ast.Constant) and type(node.value) is int:
+                for delta in (1, -1):
+                    value = node.value + delta
+                    if abs(value) > code_gate69.MAX_INT:
+                        continue
+                    candidate = fresh(_replace_at(expr, path, ast.Constant(value=value)))
+                    if candidate is not None:
+                        yield candidate
 
-    # Then try comparison operator neighbors.
-    for path, node in _paths(expr):
-        if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_OPS:
-            current_op = type(node.ops[0])
-            if current_op in (ast.Gt, ast.GtE):
-                order = (ast.GtE, ast.Gt, ast.LtE, ast.Lt, ast.Eq, ast.NotEq)
-            elif current_op in (ast.Lt, ast.LtE):
-                order = (ast.LtE, ast.Lt, ast.GtE, ast.Gt, ast.Eq, ast.NotEq)
-            else:
-                order = (ast.NotEq, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
-            for op_type in order:
-                if op_type is current_op:
-                    continue
-                replacement = ast.Compare(
-                    left=copy.deepcopy(node.left), ops=[op_type()],
-                    comparators=[copy.deepcopy(node.comparators[0])],
-                )
-                candidate = fresh(_replace_at(expr, path, replacement))
-                if candidate is not None:
-                    yield candidate
+    def comparison_candidates():
+        for path, node in _paths(expr):
+            if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_OPS:
+                current_op = type(node.ops[0])
+                if current_op in (ast.Gt, ast.GtE):
+                    order = (ast.GtE, ast.Gt, ast.LtE, ast.Lt, ast.Eq, ast.NotEq)
+                elif current_op in (ast.Lt, ast.LtE):
+                    order = (ast.LtE, ast.Lt, ast.GtE, ast.Gt, ast.Eq, ast.NotEq)
+                else:
+                    order = (ast.NotEq, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
+                for op_type in order:
+                    if op_type is current_op:
+                        continue
+                    replacement = ast.Compare(
+                        left=copy.deepcopy(node.left), ops=[op_type()],
+                        comparators=[copy.deepcopy(node.comparators[0])],
+                    )
+                    candidate = fresh(_replace_at(expr, path, replacement))
+                    if candidate is not None:
+                        yield candidate
+
+    if comparison_first:
+        yield from comparison_candidates()
+        yield from constant_candidates()
+    else:
+        yield from constant_candidates()
+        yield from comparison_candidates()
 
 
 def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
@@ -3899,17 +3982,24 @@ def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
         return _try_multi_statement_repair(
             name, target, examples, wrapped_examples, budget, info, task=task,
             raise_examples=raise_examples, substring_examples=substring_examples,
+            boundary_repair=True,
         )
     if not examples:
         if wrapped_examples or raise_examples or substring_examples:
             return _try_multi_statement_repair(
                 name, target, examples, wrapped_examples, budget, info, task=task,
                 raise_examples=raise_examples, substring_examples=substring_examples,
+                boundary_repair=True,
             )
         info["reason"] = "no gathered examples are available to verify a boundary repair"
         return None, info
     cases = [(args, expected) for args, expected, _source in examples.values()]
-    for candidate in _boundary_candidates(expr, params):
+    comparison_first = bool(re.search(
+        r"\blength\s+(?:check|comparison|condition)\b"
+        r"|\b(?:check|comparison|condition)\b[^.;\n]{0,40}\blength\b",
+        task, re.I,
+    ))
+    for candidate in _boundary_candidates(expr, params, comparison_first=comparison_first):
         if info["steps"] >= budget:
             info["reason"] = "planner step budget exhausted"
             return None, info
@@ -3961,6 +4051,14 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
         return None, info
+    if params and isinstance(expr, ast.Constant) and any(
+            isinstance(value, (list, tuple, dict, set, str, bytes, type(None)))
+            for args, _expected, _source in examples.values() for value in args):
+        info["steps"] = 1 if budget > 0 else 0
+        info["reason"] = (
+            "no safe candidate expression matched the available examples within the step budget"
+        )
+        return None, info
     expected_values = []
     for _args, expected, _source in examples.values():
         if not any(_example_value_equal(expected, existing) for existing in expected_values):
@@ -3979,7 +4077,10 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
             allow_expected_literals=allow_expected,
             allow_wrap_offsets=allow_wrap_offsets, wrap_cases=cases):
         if info["steps"] >= budget:
-            info["reason"] = "planner step budget exhausted"
+            info["reason"] = (
+                "planner step budget exhausted; no safe candidate expression matched "
+                "the available examples within the step budget"
+            )
             return None, info
         info["steps"] += 1
         candidate_text = ast.unparse(candidate)
@@ -5934,7 +6035,10 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
 
 def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
                test_command=None, memory_hint=None, named_paths=None) -> dict:
-    step_budget = step_budget if type(step_budget) is int and step_budget > 0 else 1
+    requested_step_budget = (
+        step_budget if type(step_budget) is int and step_budget > 0 else 1
+    )
+    step_budget = plan_step_cap(requested_step_budget)
     retry_budget = retry_budget if type(retry_budget) is int and retry_budget > 0 else 0
     memory = memory_hint if isinstance(memory_hint, dict) else {}
     avoid_raw = memory.get("avoid_strategies")
@@ -5969,8 +6073,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         "plan": None,
         "strategy": None,
         "steps": 0,
-        "step_budget": step_budget,
-        "step_cap": plan_step_cap(step_budget),
+        "step_budget": requested_step_budget,
+        "step_cap": step_budget,
         "chain_cap": MAX_CHAIN_STEPS,
         "attempts": 0,
         "retry_budget": retry_budget,
@@ -6478,6 +6582,11 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     edit = None
     strategy = None
     spent = branch_failure_steps
+    simple_target_params = _simple_return(target)[0]
+    retry_reserve = (
+        1 if retry_budget >= 1 and step_budget > 1 and simple_target_params is not None else 0
+    )
+    primary_cap = max(0, step_budget - retry_reserve)
     reasons = [branch_failure_reason] if branch_failure_reason else []
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and _BOUNDARY_INTENT.search(task) and not blocked("boundary-repair")):
@@ -6495,7 +6604,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     if (edit is None and (examples or repo_wrapped_examples or repo_raises_examples)
             and not blocked("example-repair")):
         edit, info = _try_example_repair(
-            name, target, examples, max(0, step_budget - spent), task=task,
+            name, target, examples, max(0, primary_cap - spent), task=task,
             wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
         )
         spent = min(step_budget, spent + info["steps"])
@@ -6550,6 +6659,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     )
     fallback_log = []
     if edit is None and retry_budget >= 1:
+        budget_noted = False
         for pass_number, (pass_strategy, pass_fn) in enumerate(fallback_passes, start=1):
             if retry_budget < pass_number:
                 break
@@ -6558,12 +6668,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     skipped_memory.append(pass_strategy)
                 continue
             remaining = max(0, step_budget - spent)
-            if remaining > 0:
-                result["attempts"] = result.get("attempts", 0) + 1
-                edit, info = pass_fn(name, target, task, examples, remaining)
-            else:
-                info = {"strategy": pass_strategy, "steps": 0,
-                        "reason": "planner step budget exhausted"}
+            if remaining <= 0:
+                if not budget_noted:
+                    reasons.append("planner step budget exhausted")
+                    budget_noted = True
+                continue
+            result["attempts"] = result.get("attempts", 0) + 1
+            edit, info = pass_fn(name, target, task, examples, remaining)
             spent = min(step_budget, spent + info["steps"])
             reasons.append(info["reason"])
             result["steps"] = spent
@@ -6577,7 +6688,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 strategy = info["strategy"]
                 result["evidence"]["expression"] = info.get("expression")
                 break
-            if remaining <= 0:
+            if spent >= step_budget:
                 break
         if fallback_log:
             result["evidence"]["fallback_passes"] = fallback_log

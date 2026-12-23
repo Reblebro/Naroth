@@ -10,6 +10,7 @@ from unittest import mock
 
 from naroth_cli import gap_discovery, native_planner, selfdev, skills, symbol_graph, theme
 from tests.cli_memory_fixtures import NAROTH_DIR
+from tests.cli_phase2_round93_tests import R93Mixin
 
 _GAP_MODULE = (
     "import sys\n\n"
@@ -26,7 +27,7 @@ _GAP_PLACEHOLDER = (
 )
 
 
-class R92Mixin:
+class R92Mixin(R93Mixin):
     def test_round92_symbol_graph_answers_three_real_pairs(self):
         graph = symbol_graph.build(NAROTH_DIR)
         self.assertGreaterEqual(len(graph.pairs), 150)
@@ -103,10 +104,15 @@ class R92Mixin:
             gap_discovery, "test_call_sites", return_value=sites[:2],
         ) as sites_mock:
             built = symbol_graph.build(base)
-        self.assertEqual(called_mock.call_count, 1)
-        self.assertEqual(sites_mock.call_count, 1)
+        self.assertEqual(called_mock.call_count, 0)
+        self.assertEqual(sites_mock.call_count, 0)
+        self.assertEqual(built.pairs, [])
+        self.assertEqual(built.who_calls("alpha", "one"), [])
+        explicit = symbol_graph.build(base, called_pairs=called, call_sites=sites[:2])
+        self.assertEqual(called_mock.call_count, 0)
+        self.assertEqual(sites_mock.call_count, 0)
         self.assertEqual(
-            built.who_calls("alpha", "one"),
+            explicit.who_calls("alpha", "one"),
             ["tests.test_a.T.test_one", "tests.test_b.T.test_one"],
         )
         self.assertEqual(symbol_graph.who_calls(base, "alpha", "one"), [])

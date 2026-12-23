@@ -40,7 +40,7 @@ from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 548
+EXPECTED_CLI_TEST_COUNT = 556
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -9501,12 +9501,11 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         )
         self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
-        self.assertEqual(report["planner"]["steps"], 5)
+        self.assertEqual(report["planner"]["steps"], 3)
+        self.assertEqual(report["planner"]["step_budget"], 8)
+        self.assertEqual(report["planner"]["step_cap"], 4)
         self.assertEqual(report["planner"]["evidence"]["expression"], "index > start")
-        expected = calc.replace("if index < start:", "if index > start:")
-        self.assertEqual(
-            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected
-        )
+        self.assertEqual((Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), calc.replace("if index < start:", "if index > start:"))
         self.assertIn("+        if index > start:", report["diff"])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
         with self.assertRaises(ValueError):
@@ -10889,17 +10888,16 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                 )
                 self.assertEqual(result["status"], "unsupported")
                 self.assertEqual(result["retry_budget"], budget)
-                self.assertEqual(result["attempts"], 1 + budget)
+                self.assertEqual(result["step_budget"], 40)
+                self.assertEqual(result["step_cap"], 4)
+                self.assertEqual(result["steps"], 4)
+                self.assertLessEqual(result["steps"], result["step_cap"])
                 passes = result["evidence"].get("fallback_passes", [])
-                self.assertEqual([item["strategy"] for item in passes],
-                                 strategies[:budget])
-                self.assertEqual([item["pass"] for item in passes],
-                                 list(range(1, budget + 1)))
-                self.assertLessEqual(result["steps"], result["step_budget"])
+                self.assertEqual(result["attempts"], 2 if budget else 1)
+                self.assertEqual([(p["strategy"], p["steps"]) for p in passes],
+                                 [("keyword-operator", 1)] if budget else [])
                 final = result
-        self.assertEqual(final["evidence"]["fallback_passes"][0]["steps"], 1)
-        self.assertIn("did not match all gathered examples",
-                      final["evidence"]["fallback_passes"][0]["reason"])
+        self.assertIn("planner step budget exhausted", final["summary"])
         self.assertIn("--task-file", final["summary"])
 
     def test_terminal_end_to_end_level_memory_autoscan_and_no_repo_voice(self):

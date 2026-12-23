@@ -1,22 +1,39 @@
 """Reader for call relationships already found by the gap probe.
 
-The graph is built only from data ``gap_discovery`` already produces:
+The graph joins data the gap probe already defines:
 
 - ``called_functions`` names the ``(module, function)`` pairs called in test
   method bodies.
 - ``test_call_sites`` names candidate callers with their unittest ids.
 
-This module never parses Python source.  It joins the existing probe data into
-a small read-only graph and answers "who calls this function".  The round 91
-call-count probe remains the only gate for closing an untested-function gap.
+The default ``build`` uses an in-memory per-run cache of that probe data.  Each
+cache entry is keyed by the test file path, ``mtime_ns`` and ``size``.  A cache
+hit does not read or parse the test file.  On a cold cache miss, default
+``build`` reads and parses each ``tests/test_*.py`` file once and runs the gap
+probe's own tree extractor twice on that one tree (strict calls, then full call
+sites with nested scopes, references and embedded Python strings); embedded
+strings are parsed only on that cold miss.  Callers that already hold the probe
+data can pass ``called_pairs`` and ``call_sites`` and skip the cache and all
+parsing.
+
+Known limit: executed calls inside a nested ``def`` or ``lambda`` are missed by
+``called_functions`` because its scan stays at test-method top level, so
+``who_calls`` returns ``[]`` for such a pair.  That is a false negative, pinned
+by tests.  This module is a reader, not a second parser: the round 91 call-count
+probe remains the only gate for closing an untested-function gap.
 """
 from __future__ import annotations
 
+import ast
 from collections import defaultdict
+from pathlib import Path
 
 from . import gap_discovery
 
 __all__ = ["SymbolGraph", "build", "who_calls"]
+
+_MAX_SCAN_CACHE_ENTRIES = 256
+_SCAN_CACHE: dict[tuple[str, int, int], tuple[tuple[dict, ...], tuple[dict, ...]]] = {}
 
 
 def _clean_pair(module, function) -> tuple[str, str] | None:
@@ -121,16 +138,85 @@ class SymbolGraph:
         )
 
 
+def _scan_test_file(path: Path, base: Path, local_modules) -> tuple[tuple[dict, ...], tuple[dict, ...]]:
+    """Scan one test file once with the gap probe's tree extractor."""
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return (), ()
+    if b"\x00" in raw:
+        return (), ()
+    text = raw.decode("utf-8", "replace")
+    try:
+        tree = ast.parse(text, filename=path.name)
+    except (SyntaxError, ValueError, RecursionError):
+        return (), ()
+    try:
+        label = path.relative_to(base).as_posix()
+    except ValueError:
+        label = path.name
+    try:
+        module_name = gap_discovery._test_module_name(path, base)
+    except (OSError, ValueError):
+        module_name = path.stem
+    try:
+        strict = tuple(gap_discovery._calls_in_tree(
+            tree, text, label, module_name, local_modules,
+        ))
+    except RecursionError:
+        strict = ()
+    try:
+        full = tuple(gap_discovery._calls_in_tree(
+            tree, text, label, module_name, local_modules,
+            include_nested=True, include_refs=True, scan_strings=True,
+        ))
+    except RecursionError:
+        full = ()
+    return strict, full
+
+
+def _cached_gap_data(naroth_dir):
+    """Return (called pairs, call sites) from the per-run file cache."""
+    base = Path(naroth_dir)
+    local_modules = gap_discovery._local_module_names(base)
+    pairs: set[tuple[str, str]] = set()
+    sites: list[dict] = []
+    for path in gap_discovery._test_file_paths(base):
+        try:
+            info = path.lstat()
+            key = (str(path.resolve()), info.st_mtime_ns, info.st_size)
+        except OSError:
+            continue
+        cached = _SCAN_CACHE.get(key)
+        if cached is None:
+            cached = _scan_test_file(path, base, local_modules)
+            if len(_SCAN_CACHE) >= _MAX_SCAN_CACHE_ENTRIES:
+                _SCAN_CACHE.clear()
+            _SCAN_CACHE[key] = cached
+        strict, full = cached
+        for site in strict:
+            pair = _clean_pair(site.get("module"), site.get("name"))
+            if pair is not None:
+                pairs.add(pair)
+        sites.extend(full)
+    return pairs, sites
+
+
 def build(naroth_dir, *, called_pairs=None, call_sites=None) -> SymbolGraph:
     """Build a graph from called_functions and test_call_sites probe data.
 
-    When ``called_pairs`` or ``call_sites`` is given, that value is used as-is
-    and the matching probe function is not run.
+    With neither argument, the default path uses the per-run gap-data cache keyed
+    by each test file's path, mtime_ns and size; a cold miss parses each test file
+    once.  When either argument is given, the matching probe side is only run if
+    it is missing.
     """
-    if called_pairs is None:
-        called_pairs = gap_discovery.called_functions(naroth_dir)
-    if call_sites is None:
-        call_sites = gap_discovery.test_call_sites(naroth_dir)
+    if called_pairs is None and call_sites is None:
+        called_pairs, call_sites = _cached_gap_data(naroth_dir)
+    else:
+        if called_pairs is None:
+            called_pairs = gap_discovery.called_functions(naroth_dir)
+        if call_sites is None:
+            call_sites = gap_discovery.test_call_sites(naroth_dir)
     pairs: set[tuple[str, str]] = set()
     for item in called_pairs or ():
         if isinstance(item, (tuple, list)) and len(item) == 2:
@@ -153,5 +239,5 @@ def build(naroth_dir, *, called_pairs=None, call_sites=None) -> SymbolGraph:
 
 
 def who_calls(naroth_dir, module: str, function: str) -> list[str]:
-    """Convenience query that builds the graph from the probe data once."""
+    """Convenience query that builds the graph from the cached probe data."""
     return build(naroth_dir).who_calls(module, function)

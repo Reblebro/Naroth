@@ -65,7 +65,10 @@ _LANGUAGE_BY_SUFFIX = {
     ".zsh": "shell",
 }
 
-_TEST_DIR_NAMES = frozenset({"test", "tests", "__tests__", "spec", "specs"})
+_TEST_DIR_NAMES = frozenset({
+    "test", "tests", "testing", "testdata", "test_data",
+    "__tests__", "spec", "specs",
+})
 
 
 def _normalize_path(raw) -> str | None:
@@ -95,10 +98,10 @@ def is_test_file(path) -> bool:
         return True
     if base == "conftest.py":
         return True
-    if base.startswith("test_") and PurePosixPath(base).suffix in SOURCE_SUFFIXES:
+    if base.startswith("test") and PurePosixPath(base).suffix in SOURCE_SUFFIXES:
         return True
     stem = base.rsplit(".", 1)[0]
-    if stem.endswith(("_test", "_spec")):
+    if stem.endswith(("_test", "_tests", "_spec", "_specs")):
         return True
     pieces = base.split(".")
     if len(pieces) >= 3 and pieces[-2] in ("test", "spec"):
