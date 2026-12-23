@@ -1285,6 +1285,13 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 planner_report["edit_count"] = 0
                 patches["changes"] = b""
                 patches["after"] = patches["before"]
+                try:
+                    from . import selfdev as selfdev_mod
+                    selfdev_mod.record_abstention(
+                        goal, target, named_inside, "planner_failed",
+                    )
+                except Exception:
+                    pass
                 return finish(
                     "planner_failed",
                     error=native_result.get("summary") or (

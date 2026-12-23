@@ -1,0 +1,835 @@
+"""Deterministic, network-free gap discovery for the Naroth CLI.
+
+The helpers in this module turn live evidence into small gap dictionaries.
+Every gap carries a callable ``probe(base)`` that returns ``(still_open, detail)``
+so the self-development loop can verify a fix the same way it verifies the
+fixed ``KNOWN_GAPS`` entries.  Only the Python standard library is used.
+"""
+from __future__ import annotations
+
+import ast
+from collections import OrderedDict
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import subprocess
+import sys
+import time
+
+from . import session_resume
+
+MAX_UNITTEST_OUTPUT = 512 * 1024
+MAX_ABSTENTION_BYTES = 512 * 1024
+MAX_ABSTENTION_LINES = 200
+MAX_ABSTAIN_FILES = 8
+MAX_SIGNATURE_CHARS = 240
+PROBE_TIMEOUT = 60
+SMALL_OWN_TEST_LINES = 500
+_ANSI_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
+_HEADER_RE = re.compile(r"^\s*(FAIL|ERROR):\s+(.+?)\s*$")
+_FRAME_RE = re.compile(r'^\s*File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>[^,\s]+)')
+_RAN_RE = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s\s*$")
+_OK_RE = re.compile(r"(?m)^OK\s*$")
+_FAILED_RE = re.compile(r"(?m)^FAILED \(")
+_WORD_SPLIT_RE = re.compile(r"[^a-z0-9_]+")
+
+
+def _clean_text(value, limit: int) -> str:
+    text = "" if value is None else str(value)
+    text = _ANSI_RE.sub("", text)
+    text = "".join(ch if ch >= " " and ch != "\x7f" else " " for ch in text)
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[: limit - 3].rstrip() + "..." if limit > 3 else text[:limit]
+    return text
+
+
+def _mask_quoted_and_numbers(text: str) -> str:
+    text = str(text or "")
+    text = re.sub(r"([\"'`])(?:\\.|(?!\1).)*\1", "<str>", text)
+    text = re.sub(r"\d+(?:\.\d+)?", "#", text)
+    return text
+
+
+def normalize_abstention_task(task) -> str:
+    """Return a lowercase, number- and string-masked task signature."""
+    text = session_resume.scrub_text("" if task is None else str(task))
+    text = _mask_quoted_and_numbers(text).casefold()
+    text = " ".join(text.split())
+    if len(text) > MAX_SIGNATURE_CHARS:
+        text = text[: MAX_SIGNATURE_CHARS - 3].rstrip() + "..."
+    return text
+
+
+def _hash_id(prefix: str, *parts) -> str:
+    raw = "\x00".join("" if part is None else str(part) for part in parts)
+    return prefix + hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def dynamic_gap_key(raw) -> str | None:
+    """Return a valid run-type key for a gap id, including dynamic ids.
+
+    Known gap ids keep the strict round 71 rule.  Dynamic ids such as
+    ``untested:module:function`` contain ':' and are not valid run types, so
+    they map to one stable, bounded lowercase key for memory records.
+    """
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    if re.fullmatch(r"[a-z0-9]+([._-][a-z0-9]+)*", text.lower()) and len(text) <= 64:
+        return text
+    if len(text) <= 64 and ":" not in text:
+        return None
+    mapped = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    if not mapped:
+        return None
+    if len(mapped) > 64:
+        digest = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:8]
+        mapped = mapped[:55].rstrip("-") + "-" + digest
+    return mapped if re.fullmatch(r"[a-z0-9]+([._-][a-z0-9]+)*", mapped) else None
+
+
+def _strip_dot_prefix(text: str) -> str:
+    while text.startswith("./"):
+        text = text[2:]
+    return text
+
+
+def safe_repo_files(repo_root, files=None, limit: int = MAX_ABSTAIN_FILES) -> list[str]:
+    """Return up to ``limit`` safe repo-relative file paths without escapes."""
+    root = Path(repo_root)
+    try:
+        root_resolved = root.resolve(strict=True)
+    except (OSError, RuntimeError, ValueError):
+        return []
+    if not root_resolved.is_dir():
+        return []
+    raw_items = []
+    if isinstance(files, str):
+        raw_items = [files]
+    elif isinstance(files, (list, tuple, set)):
+        raw_items = list(files)
+    kept: list[str] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        if not isinstance(item, str) or not item or "\x00" in item or len(item) > 300:
+            continue
+        text = item.replace("\\", "/")
+        candidate = Path(text)
+        try:
+            if candidate.is_absolute():
+                resolved = candidate.resolve(strict=True)
+                rel = resolved.relative_to(root_resolved).as_posix()
+            else:
+                pure = PurePosixPath(text)
+                if any(part == ".." for part in pure.parts):
+                    continue
+                rel = _strip_dot_prefix(pure.as_posix())
+                if not rel or rel == ".":
+                    continue
+                target = root / rel
+                if target.is_symlink() or not target.is_file():
+                    continue
+                resolved = target.resolve(strict=True)
+                resolved.relative_to(root_resolved)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if not rel or rel.startswith("/") or ".." in PurePosixPath(rel).parts:
+            continue
+        if rel not in seen:
+            seen.add(rel)
+            kept.append(rel)
+        if len(kept) >= max(0, int(limit)):
+            return kept
+    if kept:
+        return kept
+    skipped_dirs = {".git", "__pycache__", ".venv", "venv", "node_modules",
+                    ".mypy_cache", ".pytest_cache", ".ruff_cache"}
+    scanned: list[str] = []
+    try:
+        for current, dirs, names in os.walk(root_resolved):
+            dirs[:] = sorted(d for d in dirs if d not in skipped_dirs and not (Path(current) / d).is_symlink())
+            for name in sorted(names):
+                path = Path(current) / name
+                try:
+                    info = path.lstat()
+                except OSError:
+                    continue
+                if not stat.S_ISREG(info.st_mode) or path.is_symlink():
+                    continue
+                rel = path.relative_to(root_resolved).as_posix()
+                if len(rel) > 200:
+                    continue
+                scanned.append(rel)
+                if len(scanned) >= max(0, int(limit)):
+                    return scanned
+    except OSError:
+        return []
+    return scanned
+
+
+def _repo_relative_path(file_text: str, repo_root, work=None) -> str:
+    """Normalize a traceback path to a safe repo-relative POSIX path."""
+    text = str(file_text or "").replace("\\", "/")
+    if not text:
+        return ""
+    candidate = Path(text)
+    for root in (repo_root, work):
+        if root is None:
+            continue
+        try:
+            root_path = Path(root)
+            if candidate.is_absolute():
+                rel = candidate.resolve().relative_to(root_path.resolve()).as_posix()
+            else:
+                pure = PurePosixPath(text)
+                if any(part == ".." for part in pure.parts):
+                    continue
+                rel = _strip_dot_prefix(pure.as_posix())
+            if rel and rel != "." and not rel.startswith("/") and ".." not in PurePosixPath(rel).parts:
+                return rel
+        except (OSError, RuntimeError, ValueError):
+            continue
+    return PurePosixPath(text).name
+
+
+def _real_unittest_passed(output: str, returncode) -> tuple[bool, int]:
+    text = _ANSI_RE.sub("", str(output or ""))
+    ran_match = None
+    for ran_match in _RAN_RE.finditer(text):
+        pass
+    ran = int(ran_match.group(1)) if ran_match is not None else 0
+    passed = bool(
+        returncode == 0 and ran >= 1 and _OK_RE.search(text)
+        and not _FAILED_RE.search(text)
+    )
+    return passed, ran
+
+
+def _test_run_target(base, test_id: str) -> tuple[Path, dict]:
+    base_path = Path(base)
+    if (base_path / "tests").is_dir():
+        cwd = base_path
+    elif (base_path / "naroth" / "tests").is_dir():
+        cwd = base_path / "naroth"
+    else:
+        cwd = base_path
+    env = os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    existing = env.get("PYTHONPATH", "")
+    roots = [str(cwd), str(base_path)]
+    env["PYTHONPATH"] = os.pathsep.join(roots + ([existing] if existing else []))
+    return cwd, env
+
+
+def _run_unittest_targets(base, targets: list[str]) -> tuple[bool, str]:
+    """Run named unittest targets under ``base`` and report a real pass."""
+    if not targets:
+        return False, "no runnable unittest target"
+    cwd, env = _test_run_target(base, targets[0])
+    argv = [sys.executable, "-B", "-m", "unittest", "-q", *targets]
+    try:
+        proc = subprocess.run(
+            argv, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            timeout=PROBE_TIMEOUT, check=False,
+        )
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        return False, "could not run test: " + _clean_text(exc, 120)
+    output = (proc.stdout or "") + (proc.stderr or "")
+    passed, _ran = _real_unittest_passed(output, proc.returncode)
+    return passed, output
+
+
+def _probe_failing_test(base, test_id: str) -> tuple[bool, str]:
+    if not test_id:
+        return True, "no unittest name was parsed for this failure"
+    passed, output = _run_unittest_targets(base, [test_id])
+    if passed:
+        return False, f"unittest target {test_id} now passes"
+    text = _clean_text(output, 160)
+    return True, f"unittest target {test_id} still fails" + (": " + text if text else "")
+
+
+def _parse_failure_header(rest: str) -> tuple[str, str]:
+    """Return (test_method_function_name, full_test_id) from a FAIL header."""
+    match = re.match(r"^(\S+)(?:\s+\(([^)]*)\))?\s*$", rest.strip())
+    if not match:
+        return "", ""
+    method = match.group(1)
+    qual = (match.group(2) or "").strip()
+    if not method:
+        return "", ""
+    if not qual:
+        full = method
+    elif qual == method or qual.endswith("." + method):
+        full = qual
+    else:
+        full = qual + "." + method
+    if "." in method:
+        method = method.rsplit(".", 1)[-1]
+    return method, full
+
+
+def _parse_failure_block(kind: str, header: str, lines: list[str]) -> dict | None:
+    method, test_id = _parse_failure_header(header)
+    if not method:
+        return None
+    frames = []
+    for index, line in enumerate(lines):
+        frame = _FRAME_RE.match(line)
+        if frame:
+            frames.append((index, frame.group("file"), int(frame.group("line"))))
+    file_text = ""
+    line_no = 0
+    code_line = ""
+    error_line = ""
+    if frames:
+        frame_index, file_text, line_no = frames[-1]
+        for follow in lines[frame_index + 1:]:
+            stripped = follow.strip()
+            if not stripped:
+                continue
+            if stripped.startswith("Traceback (most recent call last):"):
+                continue
+            if _FRAME_RE.match(follow):
+                continue
+            if follow[:1].isspace() and not code_line:
+                code_line = stripped
+                continue
+            error_line = stripped
+            break
+    if not error_line:
+        for line in reversed(lines):
+            stripped = line.strip()
+            if stripped and not set(stripped) <= {"-", "="} and not _FRAME_RE.match(line):
+                error_line = stripped
+                break
+    assertion = _clean_text(code_line or error_line or kind, 240)
+    return {
+        "kind": kind,
+        "function_name": method,
+        "test_id": test_id,
+        "traceback_file": file_text,
+        "traceback_line": line_no,
+        "failing_assertion": assertion,
+        "error_line": _clean_text(error_line, 240),
+    }
+
+
+def _parse_failure_blocks(test_output: str) -> list[dict]:
+    text = _ANSI_RE.sub("", str(test_output or ""))
+    lines = text.splitlines()
+    blocks: list[dict] = []
+    index = 0
+    while index < len(lines):
+        header = _HEADER_RE.match(lines[index])
+        if not header:
+            index += 1
+            continue
+        kind = header.group(1)
+        header_rest = header.group(2)
+        body: list[str] = []
+        index += 1
+        while index < len(lines):
+            if _HEADER_RE.match(lines[index]):
+                break
+            body.append(lines[index])
+            index += 1
+        # Drop the trailing separator before the next block.
+        while body and set(body[-1].strip()) in ({"="}, {"-"}, set()) and body[-1].strip():
+            body.pop()
+        parsed = _parse_failure_block(kind, header_rest, body)
+        if parsed is not None:
+            blocks.append(parsed)
+    return blocks
+
+
+def _failing_probe(test_id: str):
+    def probe(base):
+        return _probe_failing_test(base, test_id)
+    return probe
+
+
+def mine_failing_tests(test_output, repo_root, work) -> list[dict]:
+    """Parse unittest FAIL/ERROR blocks into test-failure gap dictionaries."""
+    root = Path(repo_root)
+    work_path = Path(work) if work is not None else None
+    gaps: list[dict] = []
+    seen: set[str] = set()
+    for block in _parse_failure_blocks(test_output):
+        rel_file = _repo_relative_path(block["traceback_file"], root, work_path)
+        function_name = block["function_name"]
+        assertion = block["failing_assertion"]
+        gap_id = _hash_id("test-failure-", rel_file, function_name, assertion)
+        if gap_id in seen:
+            continue
+        seen.add(gap_id)
+        goal = f"Fix the failing test {function_name} in {rel_file or 'the test suite'}."
+        gaps.append({
+            "id": gap_id,
+            "source": "test_failure",
+            "file": rel_file,
+            "function_name": function_name,
+            "failing_assertion": assertion,
+            "traceback_line": int(block["traceback_line"]),
+            "goal": goal[:200],
+            "strategy": "fix-failing-test",
+            "probe": _failing_probe(block["test_id"]),
+            "test_id": block["test_id"],
+        })
+    return gaps
+
+
+def _is_display_expr(node, display_names: set[str]) -> bool:
+    if node is None:
+        return True
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, (str, bytes)) or node.value is None
+    if isinstance(node, ast.JoinedStr):
+        return True
+    if isinstance(node, ast.Name):
+        return node.id in display_names
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        return all(_is_display_expr(item, display_names) for item in node.elts)
+    if isinstance(node, ast.Dict):
+        return all(
+            _is_display_expr(key, display_names) and _is_display_expr(value, display_names)
+            for key, value in zip(node.keys, node.values) if key is not None
+        )
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+        if _is_display_expr(node.left, display_names) and _is_display_expr(node.right, display_names):
+            return True
+        if isinstance(node.op, ast.Mod) and isinstance(node.left, (ast.Constant, ast.JoinedStr)):
+            return True
+        if isinstance(node.op, ast.Add):
+            def text_part(part):
+                if isinstance(part, (ast.Constant, ast.JoinedStr)):
+                    return _is_display_expr(part, display_names)
+                if isinstance(part, ast.Name):
+                    return True
+                return _is_display_expr(part, display_names)
+            if (isinstance(node.left, (ast.Constant, ast.JoinedStr)) and text_part(node.right)):
+                return True
+            if (isinstance(node.right, (ast.Constant, ast.JoinedStr)) and text_part(node.left)):
+                return True
+        return False
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return False
+    if isinstance(node, ast.Call):
+        func = node.func
+        if isinstance(func, ast.Name):
+            return func.id in {"str", "repr", "format", "chr", "ord"} or func.id in display_names
+        if isinstance(func, ast.Attribute):
+            if func.attr in {"format", "join", "strip", "lstrip", "rstrip", "replace",
+                             "upper", "lower", "casefold", "title", "capitalize",
+                             "ljust", "rjust", "center", "zfill", "splitlines",
+                             "split", "encode", "removeprefix", "removesuffix"}:
+                receiver_is_display = (
+                    func.value.id in display_names
+                    if isinstance(func.value, ast.Name)
+                    else isinstance(func.value, (ast.Constant, ast.JoinedStr, ast.BinOp, ast.Call, ast.Attribute))
+                )
+                return receiver_is_display
+            if func.attr in {"append", "extend"}:
+                return False
+        return False
+    if isinstance(node, ast.Attribute):
+        return isinstance(node.value, ast.Name) and node.value.id in display_names
+    if isinstance(node, ast.IfExp):
+        return _is_display_expr(node.body, display_names) and _is_display_expr(node.orelse, display_names)
+    if isinstance(node, ast.Compare):
+        return False
+    return False
+
+
+def _is_display_call(call: ast.Call) -> bool:
+    func = call.func
+    if isinstance(func, ast.Name):
+        return func.id in {"print"}
+    if isinstance(func, ast.Attribute):
+        if func.attr in {"write", "writelines", "flush"}:
+            receiver = func.value
+            if isinstance(receiver, ast.Attribute) and isinstance(receiver.value, ast.Name):
+                return receiver.value.id in {"sys", "stdout", "stderr", "out"}
+            return isinstance(receiver, ast.Name) and receiver.id in {"stdout", "stderr", "out", "stream"}
+        if func.attr in {"_out", "_write", "_emit", "_print", "append", "extend", "add"}:
+            return True
+    return False
+
+
+def _display_targets(target, display_names: set[str]) -> bool:
+    if isinstance(target, ast.Name):
+        display_names.add(target.id)
+        return True
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return all(_display_targets(item, display_names) for item in target.elts)
+    return False
+
+
+def _is_display_statement(stmt, display_names: set[str]) -> bool:
+    if isinstance(stmt, ast.Pass):
+        return True
+    if isinstance(stmt, ast.Expr):
+        value = stmt.value
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            return True
+        if isinstance(value, ast.Call):
+            if _is_display_call(value):
+                return True
+            if isinstance(value.func, ast.Attribute) and value.func.attr in {"append", "extend", "add"}:
+                receiver = value.func.value
+                receiver_name = receiver.id if isinstance(receiver, ast.Name) else ""
+                if not receiver_name or receiver_name in display_names or receiver_name in {"lines", "parts", "rows", "out"}:
+                    if receiver_name:
+                        display_names.add(receiver_name)
+                    return all(_is_display_expr(arg, display_names) for arg in value.args)
+        return False
+    if isinstance(stmt, ast.Assign):
+        if not all(_display_targets(target, display_names) for target in stmt.targets):
+            return False
+        return _is_display_expr(stmt.value, display_names)
+    if isinstance(stmt, ast.AnnAssign):
+        if stmt.value is None:
+            return True
+        return _display_targets(stmt.target, display_names) and _is_display_expr(stmt.value, display_names)
+    if isinstance(stmt, ast.AugAssign):
+        return _is_display_expr(stmt.value, display_names)
+    if isinstance(stmt, ast.Return):
+        return stmt.value is None or _is_display_expr(stmt.value, display_names)
+    if isinstance(stmt, ast.If):
+        return (all(_is_display_statement(item, display_names) for item in stmt.body)
+                and all(_is_display_statement(item, display_names) for item in stmt.orelse))
+    if isinstance(stmt, (ast.For, ast.AsyncFor)):
+        if isinstance(stmt.target, ast.Name):
+            display_names.add(stmt.target.id)
+        return all(_is_display_statement(item, display_names) for item in stmt.body)
+    if isinstance(stmt, ast.While):
+        return all(_is_display_statement(item, display_names) for item in stmt.body)
+    if isinstance(stmt, ast.Try):
+        return (all(_is_display_statement(item, display_names) for item in stmt.body)
+                and all(_is_display_statement(item, display_names)
+                        for handler in stmt.handlers for item in handler.body))
+    if isinstance(stmt, ast.With):
+        return all(_is_display_statement(item, display_names) for item in stmt.body)
+    return False
+
+
+def _is_pure_display_wrapper(node: ast.AST) -> bool:
+    body = list(getattr(node, "body", []) or [])
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) \
+            and isinstance(body[0].value.value, str):
+        body = body[1:]
+    if not body:
+        return False
+    display_names: set[str] = set()
+    return all(_is_display_statement(stmt, display_names) for stmt in body)
+
+
+def _find_function(tree: ast.AST, function_name: str):
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == function_name:
+            return node
+    return None
+
+
+def _find_untested_file(repo_root: Path, module_name: str) -> tuple[Path | None, str]:
+    filename = module_name if module_name.endswith(".py") else module_name + ".py"
+    for folder in (repo_root / "naroth" / "naroth_cli", repo_root / "naroth_cli",
+                   repo_root / "naroth", repo_root):
+        candidate = folder / filename
+        try:
+            info = candidate.lstat()
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode) and not candidate.is_symlink():
+            try:
+                rel = candidate.relative_to(repo_root).as_posix()
+            except ValueError:
+                rel = filename
+            return candidate, rel
+    return None, filename
+
+
+def _function_probe(module_name: str, function_name: str):
+    def probe(base):
+        return _probe_untested_function(base, module_name, function_name)
+    return probe
+
+
+def _probe_untested_function(base, module_name: str, function_name: str) -> tuple[bool, str]:
+    base_path = Path(base)
+    naroth_dir = None
+    for candidate in (base_path, base_path / "naroth"):
+        test_file = candidate / "tests" / "test_naroth_cli.py"
+        if test_file.is_file() and not test_file.is_symlink():
+            naroth_dir = candidate
+            break
+    if naroth_dir is None:
+        return True, "own test file naroth/tests/test_naroth_cli.py is missing"
+    test_file = naroth_dir / "tests" / "test_naroth_cli.py"
+    try:
+        info = test_file.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 1024 * 1024:
+            return True, "own test file is unreadable"
+        test_text = test_file.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return True, "own test file is unreadable"
+    word = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(function_name) + r"(?![A-Za-z0-9_])")
+    if not word.search(test_text):
+        return True, f"own test file does not name {function_name}"
+    try:
+        tree = ast.parse(test_text, filename=test_file.name)
+    except (SyntaxError, ValueError, RecursionError):
+        return True, "own test file has a syntax error"
+    targets: list[str] = []
+
+    def visit(node, classes):
+        if isinstance(node, ast.ClassDef):
+            classes = classes + [node.name]
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            segment = ast.get_source_segment(test_text, node) or ""
+            if word.search(segment):
+                qual = ".".join(classes + [node.name])
+                targets.append("tests.test_naroth_cli." + qual)
+        for child in ast.iter_child_nodes(node):
+            visit(child, classes)
+
+    visit(tree, [])
+    if not targets:
+        return True, f"no test method in the own test file names {function_name}"
+    passed, output = _run_unittest_targets(naroth_dir, targets)
+    if passed:
+        return False, f"{function_name} is named in the own test file and its test passes"
+    detail = _clean_text(output, 160)
+    return True, f"real test run for {function_name} did not pass" + (": " + detail if detail else "")
+
+
+def scan_untested_functions(inspect_result, repo_root) -> list[dict]:
+    """Turn public untested functions into gap dictionaries.
+
+    Private helpers and pure terminal/UI print or display-string wrappers are
+    skipped.  The source of the untested list is ``selfdev._inspect_code()``.
+    """
+    if not isinstance(inspect_result, dict):
+        return []
+    root = Path(repo_root)
+    gaps: list[dict] = []
+    seen: set[str] = set()
+    file_cache: dict[str, tuple] = {}
+    function_cache: dict[Path, dict] = {}
+    for label in inspect_result.get("untested") or []:
+        if not isinstance(label, str) or "." not in label:
+            continue
+        module_file, function_name = label.rsplit(".", 1)
+        if not function_name or function_name.startswith("_"):
+            continue
+        module_stem = module_file[:-3] if module_file.endswith(".py") else module_file
+        module_stem = module_stem.replace("/", ".").replace("\\", ".")
+        gap_id = f"untested:{module_stem}:{function_name}"
+        if gap_id in seen:
+            continue
+        if module_file not in file_cache:
+            file_cache[module_file] = _find_untested_file(root, module_file)
+        source_path, rel_file = file_cache[module_file]
+        if source_path is None:
+            continue
+        functions = function_cache.get(source_path)
+        if functions is None:
+            try:
+                info = source_path.lstat()
+                if not stat.S_ISREG(info.st_mode) or info.st_size > 1024 * 1024:
+                    functions = {}
+                else:
+                    text = source_path.read_text(encoding="utf-8", errors="replace")
+                    tree = ast.parse(text, filename=source_path.name)
+                    functions = {}
+                    for item in ast.walk(tree):
+                        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                            functions.setdefault(item.name, item)
+            except (OSError, SyntaxError, ValueError, RecursionError):
+                functions = {}
+            function_cache[source_path] = functions
+        node = functions.get(function_name)
+        if node is None or _is_pure_display_wrapper(node):
+            continue
+        seen.add(gap_id)
+        gaps.append({
+            "id": gap_id,
+            "source": "untested",
+            "file": rel_file,
+            "function_name": function_name,
+            "goal": f"Add a unit test for {module_stem}.{function_name}.",
+            "strategy": "add-unit-test",
+            "probe": _function_probe(module_stem, function_name),
+        })
+    return gaps
+
+
+def _read_abstention_rows(path: Path) -> list[dict]:
+    try:
+        info = path.lstat()
+    except OSError:
+        return []
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        return []
+    if info.st_size > MAX_ABSTENTION_BYTES:
+        return []
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return []
+    rows: list[dict] = []
+    for line in raw.decode("utf-8", "replace").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            item = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if type(item) is not dict:
+            continue
+        task = item.get("task", item.get("task_signature", item.get("signature")))
+        signature = normalize_abstention_task(task)
+        if not signature:
+            continue
+        files = []
+        raw_files = item.get("files")
+        if isinstance(raw_files, list):
+            for entry in raw_files:
+                if (isinstance(entry, str) and entry and len(entry) <= 200
+                        and "\x00" not in entry and not entry.startswith("/")
+                        and "\\" not in entry and ".." not in PurePosixPath(entry).parts):
+                    if entry not in files:
+                        files.append(entry)
+        rows.append({
+            "signature": signature,
+            "files": files[:MAX_ABSTAIN_FILES],
+            "reason": _clean_text(item.get("reason"), 40),
+            "day": _clean_text(item.get("day"), 20),
+        })
+    return rows
+
+
+def _signature_count(path: Path, signature: str) -> int:
+    count = 0
+    for row in _read_abstention_rows(path):
+        if row["signature"] == signature:
+            count += 1
+    return count
+
+
+def _abstention_probe(path: Path, signature: str):
+    def probe(base):
+        count = _signature_count(path, signature)
+        if count >= 2:
+            return True, f"the normalized task signature still recurs {count} times"
+        return False, "the recurring task signature no longer reaches the threshold"
+    return probe
+
+
+def harvest_abstentions(path=None) -> list[dict]:
+    """Read the abstention log and return patterns seen at least twice."""
+    if path is None:
+        base = session_resume._safe_home(None)
+        if base is None:
+            return []
+        path = base / ".naroth" / "abstained-tasks.jsonl"
+    log_path = Path(path)
+    grouped: OrderedDict[str, dict] = OrderedDict()
+    for row in _read_abstention_rows(log_path):
+        entry = grouped.get(row["signature"])
+        if entry is None:
+            entry = {"count": 0, "files": []}
+            grouped[row["signature"]] = entry
+        entry["count"] += 1
+        for rel in row["files"]:
+            if rel not in entry["files"] and len(entry["files"]) < MAX_ABSTAIN_FILES:
+                entry["files"].append(rel)
+    gaps: list[dict] = []
+    for signature, entry in grouped.items():
+        if entry["count"] < 2:
+            continue
+        goal = f"Plan or solve the recurring abstained task: {signature}"
+        if len(goal) > 200:
+            goal = goal[:197].rstrip() + "..."
+        gaps.append({
+            "id": _hash_id("abstention-", signature),
+            "source": "abstention",
+            "task_signature": signature,
+            "files": list(entry["files"]),
+            "count": entry["count"],
+            "goal": goal,
+            "strategy": "recurring-abstention",
+            "probe": _abstention_probe(log_path, signature),
+        })
+    return gaps
+
+
+def live_test_source(base, repo_root) -> tuple[str, Path]:
+    """Return the latest failing test output and the work tree it describes.
+
+    Recent run reports are checked first.  When they have no failure block and
+    the own test file is small, the real own unittest file is run once so a
+    live failing test is still discovered without running a large suite here.
+    """
+    base_path = Path(base)
+    root = Path(repo_root)
+    runs = root / ".git" / "naroth-runs"
+    reports: list[Path] = []
+    try:
+        reports = sorted((path for path in runs.iterdir() if path.is_dir()), reverse=True)[:10]
+    except OSError:
+        reports = []
+    for folder in reports:
+        report_path = folder / "report.json"
+        try:
+            info = report_path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 4 * 1024 * 1024:
+                continue
+            data = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, RecursionError):
+            continue
+        if type(data) is not dict:
+            continue
+        tests = data.get("tests") if isinstance(data.get("tests"), dict) else {}
+        work = data.get("work_copy")
+        work_path = Path(work) if isinstance(work, str) and work else root
+        phase = tests.get("after")
+        if isinstance(phase, dict):
+            output = phase.get("output")
+            if isinstance(output, str) and ("FAIL:" in output or "ERROR:" in output):
+                return output[:MAX_UNITTEST_OUTPUT], work_path
+    test_file = base_path / "tests" / "test_naroth_cli.py"
+    try:
+        info = test_file.lstat()
+        if stat.S_ISREG(info.st_mode) and not test_file.is_symlink() and info.st_size <= 256 * 1024:
+            text = test_file.read_text(encoding="utf-8", errors="replace")
+            if len(text.splitlines()) <= SMALL_OWN_TEST_LINES:
+                cwd, env = _test_run_target(base_path, "tests.test_naroth_cli")
+                proc = subprocess.run(
+                    [sys.executable, "-B", "-m", "unittest", "-q", "tests.test_naroth_cli"],
+                    cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                    timeout=30, check=False,
+                )
+                output = (proc.stdout or "") + (proc.stderr or "")
+                if "FAIL:" in output or "ERROR:" in output:
+                    return output[:MAX_UNITTEST_OUTPUT], base_path
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return "", base_path
+
+
+def latest_abstention_path(home=None) -> Path | None:
+    """Return the safe ~/.naroth/abstained-tasks.jsonl path, else None."""
+    base = session_resume._safe_home(home)
+    if base is None:
+        return None
+    return base / ".naroth" / "abstained-tasks.jsonl"

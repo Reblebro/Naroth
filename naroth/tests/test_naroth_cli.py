@@ -1,4 +1,4 @@
-"""Tests for the Naroth local coding CLI, including a real toy-repository smoke test."""
+"""Tests for the Naroth local coding CLI and toy-repo smoke test."""
 from __future__ import annotations
 
 import ast
@@ -32,11 +32,12 @@ from tests.cli_noncode_answer_audit_tests import CliNonCodeAnswerAuditTestsMixin
 from tests.cli_answer_scope_round80_tests import CliAnswerScopeRound80TestsMixin
 from tests.cli_conversation_round81_tests import CliConversationRound81TestsMixin
 from tests.cli_terminal_fit_round82_tests import R82Mixin
+from tests.cli_gap_discovery_round87_tests import R87Mixin
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 498
+EXPECTED_CLI_TEST_COUNT = 507
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -85,7 +86,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -120,7 +121,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(Path(artifacts["changes_patch"]).read_text(encoding="utf-8"), report["diff"])
         self.assertEqual(Path(artifacts["after_patch"]).read_text(encoding="utf-8"), report["diff"])
         self.assertEqual(json.loads(Path(artifacts["report"]).read_text(encoding="utf-8")), report)
-        # The recorded patch is real: Git accepts it against the target checkout.
+        # Recorded patch is real: Git accepts it against the target.
         repo_mod.git(repo, "apply", "--check", str(artifacts["changes_patch"]))
 
         work = Path(report["work_copy"])
@@ -351,7 +352,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual((work / "notes.txt").read_text(encoding="utf-8"), "new\n")
         self.assertEqual((work / "scratch.txt").read_text(encoding="utf-8"), "scratch\n")
         self.assertIn("return a + b", (work / "calc.py").read_text(encoding="utf-8"))
-        # The owner's checkout keeps its dirty files and original calc.py, with no new commit.
+        # Owner checkout keeps dirty files and original calc.py; no new commit.
         self.assertEqual((repo / "notes.txt").read_text(encoding="utf-8"), "new\n")
         self.assertEqual((repo / "scratch.txt").read_text(encoding="utf-8"), "scratch\n")
         self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
@@ -18482,7 +18483,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(state["skills"]["self-check"]["successes"], 2)
         self.assertTrue(state["skills"]["self-check"]["known"])
         self.assertEqual(state["skills"]["self-check"]["evidence"], "passed_verified")
-        # A runner that claims verified without the evidence label stays unverified.
+        # Unlabeled verified runner stays unverified.
         unlabeled_runner = lambda _base, _test_file: {
             "ok": True, "verified": True, "ran": 366, "returncode": 0, "seconds": 0.1,
             "summary": "Ran 366 test(s), exit 0",
@@ -18842,7 +18843,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         out = proc.stdout
         self.assertNotIn("Traceback", proc.stderr)
         self.assertNotIn("planner_failed", out)
-        # Flatten panel borders and wrapping so the check is terminal-width independent.
+        # Flatten borders/wrapping for terminal-width independence.
         flat = self._flat_panel_text(out)
         self.assertGreaterEqual(flat.count(runner.IN_BAND_NO_SKILL_LINE), 3)
         self.assertEqual(out.count("naroth: " + runner.IN_BAND_NO_SKILL_LINE), 3)
@@ -19147,6 +19148,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         develop_text = selfdev.format_self_develop(first, "Smart")
         self.assertIn("SELF-DEVELOP // Smart", develop_text)
         self.assertIn(runner.IN_BAND_NO_SKILL_LINE, develop_text)
+        (copy1 / "naroth" / "tests" / "test_naroth_cli.py").unlink()
         second = selfdev.self_develop(naroth_dir=copy1 / "naroth", home=home1, level="Smart")
         self.assertEqual(second["status"], "no_gap")
 
@@ -19225,6 +19227,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(failure["avoid_strategy"], "selfdev-clip-boundary-guard")
         self.assertEqual(failure["count"], 1)
         runs_first = sorted((copy3 / ".git" / "naroth-runs").iterdir())
+        (copy3 / "naroth" / "tests" / "test_naroth_cli.py").unlink()
         again = selfdev.self_develop(naroth_dir=copy3 / "naroth", home=home3, level="Smart")
         self.assertEqual(again["status"], "blocked")
         self.assertEqual(again["strategy"], "selfdev-clip-boundary-guard")
@@ -21036,7 +21039,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(memory_file.read_bytes(), first_bytes)
 
     def test_verify_ci_kind_casing_never_backs_skill_and_verify_ci_skill_refused(self):
-        # A mixed-case kind must not back a normal skill even when names match.
+        # Mixed-case kinds cannot back a skill.
         attack_home = self.root / "round65-kind-case-home"
         self._write_skill(attack_home, "demo-skill", "2" * 32, kind="Verify-CI")
         state = selfdev.load_memory(attack_home)
@@ -21056,7 +21059,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                 self.assertEqual(skill["evidence"], "passed_unverified")
 
     def test_verify_ci_type_casing_never_backs_run_under_other_kind(self):
-        # A type that folds to verify-ci must never back a run under any kind.
+        # verify-ci types never back a run.
         for index, type_name in enumerate(("verify-ci", "VERIFY-CI", "Verify-Ci")):
             with self.subTest(type=type_name):
                 home = self.root / f"round66-type-case-{index}"
@@ -21084,7 +21087,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                     home, memory_file, kind, type_name, f"{index + 9:x}" * 32)
 
     def test_verify_ci_type_ascii_allowlist_never_backs_lookalike_runs(self):
-        # Only plain-ASCII [A-Za-z0-9._-] run types may back verified evidence.
+        # Only plain-ASCII run types may back verified evidence.
         cases = (
             ("\uff56\uff45\uff52\uff49\uff46\uff59\uff0d\uff43\uff49", "task"),
             ("verify\u2010ci", "task"),
@@ -21316,7 +21319,6 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         )
         self.assertIsNotNone(problem)
         self.assertIn("README", problem)
-
 
 if __name__ == "__main__":
     unittest.main()

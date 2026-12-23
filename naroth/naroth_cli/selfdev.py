@@ -22,9 +22,11 @@ import tempfile
 import time
 import unicodedata
 
-from . import levels, runner, session_resume, theme
+from . import gap_discovery, levels, runner, session_resume, theme
 
 DATA_DIR = "Naroth"
+ABSTAINED_DIR = ".naroth"
+ABSTAINED_FILE = "abstained-tasks.jsonl"
 MEMORY_FILE = "self-development.json"
 CI_RECEIPT_FILE = "ci-verification.json"
 VERIFIED_EVIDENCE_FILE = "verified-evidence.json"
@@ -606,6 +608,64 @@ def save_memory(state: dict, home=None) -> bool:
         fd, tmp = tempfile.mkstemp(prefix=".selfdev-", dir=str(path.parent))
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(encoded)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+        return True
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return False
+
+
+def abstention_path(home=None) -> Path:
+    """Return ~/.naroth/abstained-tasks.jsonl for a safe home directory."""
+    base = session_resume._safe_home(home)
+    if base is None:
+        raise ValueError(
+            "HOME must be an absolute directory other than / and outside any Git repository"
+        )
+    return base / ABSTAINED_DIR / ABSTAINED_FILE
+
+
+def record_abstention(task, repo_root, files, reason, home=None) -> bool:
+    """Append one sanitized abstention line; cap the bounded owner-only log."""
+    signature = gap_discovery.normalize_abstention_task(task)
+    if not signature:
+        return False
+    safe_files = gap_discovery.safe_repo_files(
+        repo_root, files, limit=gap_discovery.MAX_ABSTAIN_FILES,
+    )
+    reason_code = re.sub(r"[^a-z0-9_-]+", "-", str(reason or "").strip().lower()).strip("-")
+    reason_code = (reason_code or "unknown")[:40]
+    entry = {
+        "task": signature,
+        "files": safe_files,
+        "reason": reason_code,
+        "day": time.strftime("%Y-%m-%d", time.gmtime()),
+    }
+    line = json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    try:
+        path = abstention_path(home)
+        base = path.parents[1]
+        if session_resume._folder_status(base, path.parent, create=True) != "ok":
+            return False
+        lines: list[str] = []
+        status, raw = session_resume._read_bounded_file(path, gap_discovery.MAX_ABSTENTION_BYTES)
+        if status == "ok" and raw:
+            lines = raw.decode("utf-8", "replace").splitlines()
+        elif status not in ("ok", "missing"):
+            return False
+        lines.append(line)
+        lines = lines[-gap_discovery.MAX_ABSTENTION_LINES:]
+        encoded = ("\n".join(lines) + "\n").encode("utf-8")
+        fd, tmp = tempfile.mkstemp(prefix=".abstained-", dir=str(path.parent))
+        try:
+            with os.fdopen(fd, "wb") as stream:
                 stream.write(encoded)
             os.chmod(tmp, 0o600)
             os.replace(tmp, path)
@@ -1351,6 +1411,68 @@ def _open_known_gaps(base: Path) -> list[dict]:
     return opened
 
 
+class GapQueue(list):
+    """Open gaps plus the blocked gaps that were skipped from the queue."""
+
+    def __init__(self):
+        super().__init__()
+        self.blocked = []
+
+
+def _remember_gap(queue: GapQueue, seen: set, home, gap) -> None:
+    if not isinstance(gap, dict):
+        return
+    gap_id = gap.get("id")
+    if not isinstance(gap_id, str) or not gap_id or gap_id in seen:
+        return
+    avoid = _gap_blocked_strategy(home, gap)
+    if avoid:
+        queue.blocked.append((gap, avoid))
+        return
+    seen.add(gap_id)
+    queue.append(gap)
+
+
+def dynamic_gaps(base, home=None) -> GapQueue:
+    """Build the open gap queue from fixed and live deterministic sources."""
+    base = Path(base)
+    repo_root = base.parent
+    queue = GapQueue()
+    seen: set = set()
+    try:
+        static_gaps = _open_known_gaps(base)
+    except Exception:
+        static_gaps = []
+    for gap in static_gaps:
+        _remember_gap(queue, seen, home, gap)
+    try:
+        test_output, work = gap_discovery.live_test_source(base, repo_root)
+    except Exception:
+        test_output, work = "", repo_root
+    try:
+        for gap in gap_discovery.mine_failing_tests(test_output, repo_root, work):
+            _remember_gap(queue, seen, home, gap)
+    except Exception:
+        pass
+    try:
+        inspect_result = _inspect_code(base)
+        for gap in gap_discovery.scan_untested_functions(inspect_result, repo_root):
+            _remember_gap(queue, seen, home, gap)
+    except Exception:
+        pass
+    try:
+        abstain_path = abstention_path(home)
+    except (ValueError, OSError, TypeError):
+        abstain_path = None
+    if abstain_path is not None:
+        try:
+            for gap in gap_discovery.harvest_abstentions(abstain_path):
+                _remember_gap(queue, seen, home, gap)
+        except Exception:
+            pass
+    return queue
+
+
 def _relative_base(base: Path, repo_root: Path) -> str:
     try:
         rel = base.resolve().relative_to(repo_root.resolve()).as_posix()
@@ -1406,7 +1528,10 @@ def _report_verified_pass(report: dict) -> bool:
 
 def _gap_blocked_strategy(home, gap: dict) -> str | None:
     state = load_memory(home)
-    gap_key = _verified_type_key(gap.get("id") if isinstance(gap, dict) else None)
+    raw_id = gap.get("id") if isinstance(gap, dict) else None
+    gap_key = _verified_type_key(raw_id)
+    if gap_key is None and isinstance(raw_id, str) and ":" in raw_id:
+        gap_key = gap_discovery.dynamic_gap_key(raw_id)
     failure = state.get("failures", {}).get(gap_key) if gap_key else None
     if not isinstance(failure, dict) or failure.get("resolved"):
         return None
@@ -1484,6 +1609,12 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
     from . import core  # local import avoids a module import cycle
     raw_gap_id = gap.get("id") if isinstance(gap, dict) else None
     gap_key = _verified_type_key(raw_gap_id)
+    record_gap = gap
+    if gap_key is None and isinstance(gap, dict) and callable(gap.get("probe")):
+        gap_key = gap_discovery.dynamic_gap_key(raw_gap_id)
+        if gap_key is not None:
+            record_gap = dict(gap)
+            record_gap["id"] = gap_key
     if gap_key is None:
         refusal = _gap_id_refusal(raw_gap_id, "_attempt_known_gap")
         return {
@@ -1501,7 +1632,7 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
     strategy = str(gap.get("strategy") or "known-gap-fix")
     error = ""
     try:
-        if gap.get("mode") == "task":
+        if gap.get("mode") == "task" or (callable(gap.get("probe")) and gap.get("mode") != "plan"):
             report = core.run_task(
                 repo_root, task=gap["goal"], allow_tests=bool(allow_tests),
                 level="MAX", apply_patch=True, full_access=False, root=False,
@@ -1525,7 +1656,7 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
         error = _clean_text(exc, 200)
     if not isinstance(report, dict):
         error = error or "the self-development task returned no report"
-        record_self_develop(home, gap, strategy, "error", False, error)
+        record_self_develop(home, record_gap, strategy, "error", False, error)
         return {
             "status": "error", "evidence": "error", "level": level, "gap": gap.get("id"),
             "gap_description": gap.get("description"), "goal": gap.get("goal"),
@@ -1537,9 +1668,12 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
     actual_strategy = planner.get("strategy")
     if isinstance(actual_strategy, str) and actual_strategy:
         strategy = actual_strategy
-    probe = _KNOWN_GAP_PROBES.get(gap_key)
+    probe = gap.get("probe") if callable(gap.get("probe")) else _KNOWN_GAP_PROBES.get(gap_key)
     if callable(probe):
-        still_open, detail = probe(base)
+        try:
+            still_open, detail = probe(base)
+        except Exception as exc:
+            still_open, detail = True, "probe failed: " + _clean_text(exc, 120)
     else:
         still_open, detail = True, "no probe for this gap"
     gap_closed = not still_open
@@ -1559,7 +1693,7 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
     else:
         final_status = report_status
         error = str(report.get("error") or "") or str(detail or "")
-    record_self_develop(home, gap, strategy, final_status, success, error, report=report)
+    record_self_develop(home, record_gap, strategy, final_status, success, error, report=report)
     tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
     after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
     apply_info = report.get("apply") if isinstance(report.get("apply"), dict) else {}
@@ -1585,9 +1719,20 @@ def self_develop(*, naroth_dir=None, home=None, level: str = "Smart",
     chosen = levels.get_level(level).name if level in levels.LEVEL_NAMES else "Smart"
     # Repair any hand-edited verified label on disk before the loop starts.
     load_memory(home)
-    open_gaps = _open_known_gaps(base)
+    open_gaps = dynamic_gaps(base, home)
     ids = [gap["id"] for gap in open_gaps]
     if not open_gaps:
+        blocked_gaps = getattr(open_gaps, "blocked", None) or []
+        if blocked_gaps:
+            gap, avoid = blocked_gaps[0]
+            return {
+                "status": "blocked", "evidence": "blocked", "level": chosen, "gap": gap["id"],
+                "gap_description": gap.get("description"), "goal": gap.get("goal"),
+                "strategy": avoid, "real_pass": False, "gap_closed": False, "applied": False,
+                "tests_status": "not_run", "changed_files": [], "report_status": "blocked",
+                "error": f"the failed strategy {avoid} is not reused for {gap['id']}",
+                "known_gaps": [item["id"] for item, _avoid in blocked_gaps],
+            }
         return {
             "status": "no_gap", "evidence": "no_gap", "level": chosen, "gap": None,
             "gap_description": None, "goal": None, "strategy": None,
