@@ -1,128 +1,181 @@
-# Round 97 independent check
+# Round 98 and Round 99 check report
 
-Checked head: `2ceb8aefaccc010dc16660b45298a90bf93007c4` (parent `5a0784cd844321ac2d0064843155ae84214dd4dc`).
-Checked on branch `work/accuracy-auditor` in a clean detached R97 worktree at `/tmp/naroth-cli-head-r97-24405f95`.
-No edit was made to `work/laptop-coding-cli`. No push, merge, or deploy was done.
-`gap_discovery.py` SHA-256 is `5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5` (unchanged from parent).
-Changed files in the R97 diff: 6 (`collaboration/laptop-coding-cli.md`, `selfdev.py`, `symbol_graph.py`, `cli_phase2_round95_tests.py`, `cli_phase2_round97_tests.py` new, `test_naroth_cli.py`).
+## Verdict: ONE MORE ROUND
 
-## Verdict
+The gate passes and the main Round 98/99 behavior works, but the Round 99 pronoun memory has two repeatable claim breaks:
 
-**SHIP IT** on `2ceb8aefaccc010dc16660b45298a90bf93007c4`.
+1. **Memory is not fully cleared on `/level` or `/repo` change for same-name functions.** After a level or repo change, a new repo answer about a function whose name matches an older turn still lists the old turn as a pronoun choice and asks "which one do you mean" instead of answering for the new function. No caller is named from the old function; the result is a false ambiguity. Fresh CLI probes failed (2 FAIL).
+2. **A file answer can create a function topic and make the pronoun answer a caller.** A text-file or README heading answer whose quoted text matches the reply pattern (`ember returns 2`, `ember returns a value`) is stored as a function topic, and `Where is it called?` then answers `call sites for ember` instead of the honest refusal. This contradicts the claim that a file or module topic keeps the refusal (recorded as LIMIT because it needs matching file text; it is still a false memory and should be guarded).
 
-No blocking defect found. All three Round 96 limits (nested tree under outer `tests`, symlink retarget old key, callers after the first counted pass not run/named) are fixed and pinned by tests. One new residual prune edge and the earlier known limits are recorded in section 7. The self-development result is `passed_unverified`, not a verified receipt.
+Minor limits are listed below. No product code was edited. The checked branch, worktrees, and old-head test copy were read-only and stayed clean.
 
-## 1. Own gate
+## Scope and exact heads
+
+- Branch `work/laptop-coding-cli` fetched to `FETCH_HEAD`.
+- Head `1c64efd22d09567d406cbcfe2d991a13e36972be` in `/tmp/naroth-cli-head-r98-24405f95`.
+- Parent `2ceb8aefaccc010dc16660b45298a90bf93007c4` in `/tmp/naroth-cli-old-r97-24405f95`.
+- Commit chain confirmed: `2ceb8aef` -> `feaf83f5` (round 98) -> `dc6e85bc` (round 99) -> `1c64efd2` (round 99 fix).
+- Own branch `work/accuracy-auditor` only. Report and evidence committed there and pushed; nothing was pushed to main. `work/laptop-coding-cli` was not edited.
+
+## 1. Gate on exact head
 
 Command:
 
-```text
-cd /tmp/naroth-cli-head-r97-24405f95/naroth-cli && PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit 2ceb8aefaccc010dc16660b45298a90bf93007c4
+```
+cd /tmp/naroth-cli-head-r98-24405f95/naroth-cli && \
+PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py \
+  --expect-commit 1c64efd22d09567d406cbcfe2d991a13e36972be
 ```
 
-Result: **23/23 PASS, `OVERALL: PASS`, exit 0, wrapper exit 0**.
+Result: **OVERALL: PASS**, exit code 0, wrapper exit 0, **23 checks, 23 PASS, 0 FAIL**.
 
-```text
-PASS full-cli-tests: 577 tests in 944.256s; limit 1800s
-OVERALL: PASS
-exit code: 0
-```
+- `PASS full-cli-tests: 596 tests in 1174.754s; limit 1800s`
+- Wall time: 3207 s (start epoch 1798080577, end epoch 1798083784).
+- Writer claimed 878.835 s for the suite; my run was 295.919 s slower but well inside the 1800 s limit.
+- `PASS while-loop-probe-4: fixed=3 abstain=1 fail=0` matches the writer's claim.
 
-- Printed suite time: **944.256 s**, 577 tests (limit 1800 s). My Round 96 run printed 571 tests in 890.881 s, so the R97 suite is +6 tests and +53.375 s.
-- Real wall time: **2362 s** (start epoch 1798065439, end epoch 1798067801). My gate ran with no attack or probe scripts in parallel.
-- Gate claim vs my run: the writer reported `577 tests in 775.193s` and `2233 s` wall. My own wall was **2362 s** (+129 s) and my suite time was **944.256 s** (+169.063 s). The gate still passed with a 855.744 s margin under the 1800 s limit.
-- All 23 gate checks pass, including `self-test`, `audit-55`, `real-probe-36`, the real-function family probes, `plain-ansi`, and `real-repo-unchanged`.
-- `test_naroth_cli.py` size is 1,048,556 B; cap 1,048,576 B; margin **20 B** (unchanged from R96).
-- Evidence: `gate_r97.json`, `gate_r97.log`, `round97_gate_summary.py`.
+Every gate check result:
 
-## 2. Claim (a) fixed: nested tree under outer `tests`, and symlink retarget
+| # | Result | Check | Detail |
+|---|--------|-------|--------|
+| 1 | PASS | full-cli-tests | 596 tests in 1174.754s; limit 1800s |
+| 2 | PASS | self-test | NAROTH SELF-TEST PASSED |
+| 3 | PASS | audit-55 | pass=0 fixed=55 error=0 |
+| 4 | PASS | real-probe-36 | fixed=36 abstain=0 fail=0 |
+| 5 | PASS | generalization-probe-30 | fixed=13 abstain=17 fail=0 |
+| 6 | PASS | body-grammar-probe-3 | fixed=3 abstain=0 fail=0 |
+| 7 | PASS | conditional-body-probe-3 | fixed=3 abstain=0 fail=0 |
+| 8 | PASS | elif-chain-probe-3 | fixed=3 abstain=0 fail=0 |
+| 9 | PASS | condition-boundary-probe-6 | fixed=3 abstain=3 fail=0 |
+| 10 | PASS | for-loop-probe-4 | fixed=3 abstain=1 fail=0 |
+| 11 | PASS | single-if-guard-probe-4 | fixed=3 abstain=1 fail=0 |
+| 12 | PASS | while-loop-probe-4 | fixed=3 abstain=1 fail=0 |
+| 13 | PASS | equality-neighbor-probe-5 | fixed=5 abstain=0 fail=0 |
+| 14 | PASS | real-function-probe-4 | fixed=4 abstain=0 fail=0 |
+| 15 | PASS | real-function-families-probe-11 | fixed=7 abstain=4 fail=0 |
+| 16 | PASS | real-function-families-batch12-probe-8 | fixed=8 abstain=0 fail=0 |
+| 17 | PASS | real-function-families-batch13-probe-6 | fixed=1 abstain=5 fail=0 |
+| 18 | PASS | real-function-families-batch14-probe-5 | fixed=5 abstain=0 fail=0 |
+| 19 | PASS | real-function-families-batch15-probe-6 | fixed=6 abstain=0 fail=0 |
+| 20 | PASS | real-function-families-batch16-probe-6 | fixed=6 abstain=0 fail=0 |
+| 21 | PASS | real-function-families-batch17-probe-6 | fixed=6 abstain=0 fail=0 |
+| 22 | PASS | plain-ansi | plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True |
+| 23 | PASS | real-repo-unchanged | HEAD 1c64efd22d09567d406cbcfe2d991a13e36972be, status and diff unchanged |
 
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B round97_attacks.py` (37 checks: **36 PASS, 0 FAIL, 1 LIMIT**). Evidence: `round97_attacks.json`.
+The gate ran alone while its suite ran. Evidence: `gate_r98.json`, `gate_r98.log`, `round98_gate_summary.py`.
 
-- **Nested tree under outer tests: PASS.** Fixture `outer/tests/inner/naroth` with `outer/tests/test_outer.py` and `inner/tests/test_inner.py`. Inner cold build parses only `test_inner.py` and creates its key; outer cold build parses only `test_outer.py`; after the outer scan the cache holds exactly `['test_inner.py', 'test_outer.py']` and the inner key is present. Both warm builds parse **0** files and return their callers (`alpha.one` → `tests.test_inner.T.test_one` and `tests.test_outer.T.test_one`). Outer edges = 1. `_SCAN_ROOT_BY_TREE` holds `outer/tests` for the outer base and `outer/tests/inner/naroth/tests` for the inner base.
-- **Outer-first build order: PASS.** Outer build, then inner build, then outer again keeps the inner key; both warm builds parse 0.
-- **Multiple and two-level nested trees: PASS.** Cache after outer scan is `['test_deep.py', 'test_inner2.py', 'test_outer.py']`; both nested warm builds parse 0 with correct callers.
-- **Delete ownership: PASS.** Deleting the inner test and scanning inner leaves only `['test_outer.py']` and parses 0; then deleting the outer test leaves `[]` and parses 0.
-- **Round 96 symlink delete still prunes: PASS.** Build through `base/tests -> extA` makes key `['test_a.py']`; deleting `base/tests/test_a.py` through the symlink leaves keys `[]`, pairs `[]`, edges `[]`, and the next build parses 0.
-- **Symlink retarget A → B → A: PASS.** With external A (`test_a.py` calls `alpha.one`) and B (`test_b.py` calls `alpha.two`): first build keys under A `['test_a.py']`; after retarget to B, A keys `[]`, B keys `['test_b.py']`, pairs `[('alpha', 'two')]`, `who_calls('alpha','one') == []`, `who_calls('alpha','two') == ['tests.test_b.T.test_two']`, remembered root is `.../external-b`, warm build parses 0. After retargeting B back to A, B keys `[]`, A keys `['test_a.py']`, pairs `[('alpha', 'one')]`, `who_calls('alpha','two') == []`, and warm build parses 0.
-- **Retarget edge cases: PASS.**
-  - Old root with two keys (`test_a1.py`, `test_a2.py`): both old keys drop, new root has `['test_a1.py', 'test_b1.py']`, both new files parse, and a same-named `test_a1.py` in the new root gets its own new caller (`tests.test_a1.T.test_two`).
-  - Retarget to a missing directory drops A's key and yields pairs `[]`, parses 0; replacing `tests` with a real directory adds `['test_real.py']`; replacing it with the old symlink drops the old real key (absent from `_SCAN_CACHE`) and restores `['test_a.py']` with 1 cold parse.
-  - Two separate bases with symlinked `tests` do not interfere: retargeting tree 1 drops only tree 1's old key, tree 2 keeps `['test_two.py']` and parses 0 warm; the root map tracks each base separately.
-- **Nested tree under the old external root: PASS (by design).** After retargeting the outer symlink, the old external root's direct key `test_a.py` drops, while the deeper nested tree key `inner/naroth/tests/test_nested.py` stays and its warm build parses 0 with the right caller. This matches the documented direct-child rule.
-- **Residual limit (1 LIMIT):** after deleting the whole old external root (including the nested tree) and scanning the retargeted outer base, the nested cache key stays in `_SCAN_CACHE`. It is never returned by a scan of a live tree, the cache is in-memory per run, and only a scan of the deleted nested tree could drop it (that directory no longer exists). The docstring accurately limits the prune rule to direct children of the old resolved root. See section 7.
-- Round 95/94 large-tree regression: 20 renames keep entries `[1] * 20`, final key `['test_r020.py']`, warm parses 0; 300 files cold 300 parses (0.139 s), warm 0 (0.015 s), delete one → 299, next warm 0; 2000 files cold 2000 parses (1.246 s), warm 0 (0.098 s), delete one → 1999.
-- Code: `symbol_graph.py` docstring lines 9-39, `_SCAN_ROOT_BY_TREE` line 55, prune lines 250-279 (direct-child check 267-273, old-root check 269-273).
+## 2. Round 98 call-site attacks (fresh shapes)
 
-## 3. Claim (b) fixed: call-count gate runs every caller and names all
+Summary of all attack checks: **49 checks: 39 PASS, 2 FAIL, 8 LIMIT**. Scripts and full answers: `round98_99_attacks.py`, `round98_99_attacks.json`.
 
-All gate probes ran real unittest subprocesses in throwaway fixtures, with marker files proving each caller actually ran (a passing caller runs twice: once for the pass check and once for the count wrapper). Evidence: `round97_attacks.json`.
+Fresh repo `call-shapes` used target `zephyr` in `corelib.py`, imported as `from corelib import zephyr as zz` in `uses.py`, plus a module-qualified import file `via_module.py`.
 
-- **All callers run and are named: PASS.** Callers `[pass-1-call, fail, no-call, pass-2-calls]` were called in that exact order (`seen = [[p1], [fail], [nocall], [p2]]`), marker deltas `p1=2, p2=2, fail=1, nocall=2`, gate closed (`still_open=False`), and the 345-char detail named each caller with `1 counted call`, `2 counted calls`, `ignored: did not pass`, and `ignored: the call-count wrapper saw no call`; no `not reached`.
-- **Pass first does not stop the run: PASS.** `[p1, fail, nocall]` ran all three in order (fail marker 1, no-call marker 2), closed, and named both later ignored callers with reasons. This is the Round 96 limit closed.
-- **No counted pass stays open: PASS.** `[fail, nocall, err]` and `[err, nocall, fail]` both stayed open (`still_open=True`), had no `passes with`, and named all three callers as ignored with reasons; markers show all three ran.
-- **Pass after ignored callers: PASS.** `[fail, p1, nocall, p2]` ran all four in order, closed, and named all four (`1 counted call`, `2 counted calls`, both ignored reasons, no `not reached`).
-- **Wrapped-fail caller: PASS.** A caller that passes normally but fails under the count wrapper is named `ignored: did not pass with the call-count wrapper` (marker 2); later fail and no-call callers still ran and were named; gap stayed open.
-- **Hard error with no pass: PASS.** Mocked hard error on the first of four callers: `still_open=True`, only the first caller was attempted, detail is `tests.test_a.T.test_a ignored: hard error: hard boom; tests.test_b.T.test_b not reached: hard error stopped the call-count run; ...` for b, c, d, with no `ignored` after the not-reached caller.
-- **Hard error after a counted pass: PASS.** `[p1, hard-error, c]` closed (`still_open=False`), attempted p1 then the hard-error caller, and named p1 with `1 counted call`, the second caller as `ignored: hard error: hard boom after pass`, and c as `not reached: hard error stopped the call-count run`.
-- **Hard error inside the count wrapper: PASS.** A `RuntimeError` from `_run_unittest_count` on p1 was caught; `still_open=True`; detail named p1 `ignored: hard error: count boom` and p2 as not reached; only p1 was attempted.
-- **Empty, invalid, duplicate callers: PASS.** Empty and `[None, ""]` return `(True, 'no unittest caller was found')`; an unloadable caller id alone stays open and named `ignored: did not pass`; with a real counted caller it closes and names both; `[p1, p1]` closes and names p1 twice.
-- **600-char clip: PASS.** Source has one `call_count_detail, 600` hit (`selfdev.py:1917`) and one `_clean_text(data.get('call_count_detail'), 600)` hit (`selfdev.py:2281-2282`). A synthetic 12-caller detail of 1546 chars clips to 600 ending in `...`; the formatter output contains the clipped text and not the unclipped prefix.
-- **Hang caller: PASS.** A caller that sleeps 120 s hit the 60 s probe timeout in **60.57 s** and was named `ignored: did not pass: could not run test: Command '... -m unittest -q tests.test_hang.T.test_hang' timed out after 60 seconds`. The next caller (p1) still ran (markers hang=1, p1=2) and passed with 1 counted call, so the gate closed with no `not reached`.
-- **Full-tree self_develop regression: PASS.** Fresh 18-file clean-repo copy (all repo tests plus added `test_round95_theme_fg.py`, theme regression planted, clip pre-fixed):
-  - Graph: cold default build **1101 parses in 3.276 s**; warm **0 parses in 0.0075 s**; `who_calls('theme','_fg')` equals the fresh probe callers: `tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop` and `tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix`.
-  - Direct gate with both callers: `still_open=False` in **2.777 s**, detail names the real caller with `2 counted calls` and the fixture caller as `ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (...)`. Real caller alone: `still_open=False` in 0.682 s. Fixture alone fails at `test_naroth_cli.py:19130` with `AssertionError: 'repo-clip-nonpositive-limit' not found in []`.
-  - Full `self_develop` on a fresh copy: **17.299 s**; status **`passed_unverified`**; gap `theme-fg-operator-regression`; strategy `example-repair`; `real_pass=True`, `gap_closed=True`, `applied=True`; changed `['naroth/naroth_cli/theme.py']`; `call_count_detail` is **407 chars**, names the real caller with `2 counted calls` and the fixture caller as `ignored` / `did not pass`, with no `not reached`; `error` is `Tests reported success, but this run is not verified.`; report planner callers are both; `step_cap=4`, `steps=1`, `attempts=1`; plan row contains both callers and `step cap=4`. The rendered task report shows `callers:` with both ids wrapped at 80 columns and `step cap: 4`. This result remains an unverified pass, not a verified receipt.
-- Code: `selfdev.py:1601-1681`; clip at `selfdev.py:1917` and `2281-2282`.
+PASS:
+- Method call: class `Holder`, method `invoke` -> `uses.py line 6 in Holder.invoke calls zephyr (direct call)`.
+- Nested function: `outer.inner` -> direct call named `outer.inner`.
+- Try block: call in `try` body and in `except` body both named caller `in_try`; call in separate except handler named `in_handler`.
+- Import alias: `from corelib import zephyr as zz` -> `zz(...)` resolved as direct calls.
+- Module-level call: caller `<module>`.
+- Lambda call: caller `<module>.<lambda>`.
+- Module attribute call: `import corelib` then `corelib.zephyr(...)` -> direct call `indirect_ns`.
+- `getattr`: `getattr(mod, "zephyr")(6)` and split `fn = getattr(mod, "zephyr"); fn(7)` are both reported as `unresolved indirect use`, never as confirmed callers; answer text says they are not counted as callers.
+- Reference-only: `return zz` -> `uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use)`.
+- Parseable string-only: `CODE_TEXT = "from corelib import zephyr\nzephyr(8)"` -> `string-only use` named in answer.
+- Two functions with the same name in different files (`mod_a.py`, `mod_b.py` both define `pulse`): unscoped question is ambiguous, names both definitions, says it cannot choose without guessing, names no caller; file scope (`pulse in mod_a.py` / `in mod_b.py`) picks only that definition and only its caller; dotted qualifier (`mod_a.pulse`) picks one definition.
+- Zero callers: `lonesome` answered `zero callers`, not a refusal.
+- Call-site question forms: `who calls zephyr`, `which file calls zephyr`, `where is zephyr called`, `callers of zephyr?`, `calls to zephyr?`, `list callers of zephyr` route to `repo_question` and answer call sites. Direct `answer_question` also handles `callers of zephyr` and `calls to zephyr`.
+- Non-call-site questions stay byte-identical to `2ceb8aef` for all 6 compared questions (`What does load return...`, `Where is load defined?`, arguments, class definition, function count, line count). Call-site questions are new behavior (old head gives a file list, not call sites).
+- CLI chat answers a call-site question with voice prefix and all caller kinds.
 
-## 4. Claim (c) fixed: Round 97 tests, loader count, doc
+LIMIT (Round 98):
+- **Doctest-only use:** `eclipse` is used only in a docstring doctest (`>>> eclipse(3)`). `repo_call_sites("eclipse")` returns no caller and the answer says `there are zero callers of eclipse in the scanned Python files.` It does not name a string-only use. The scanner parses whole strings as Python, so doctest syntax is skipped.
+- **Bare phrase routing:** `callers of zephyr` and `calls to zephyr` without a `?` have `is_repo_question=False` and `talk.classify_intent` returns `unclear`, so chat does not route them; with `?` they work, as does direct `answer_question`. This is a small gap against the listed phrases.
 
-- **New test file:** `naroth/tests/cli_phase2_round97_tests.py` has `R97Mixin(R96Mixin)` at line 50 and exactly **6** `test_round97_*` methods at lines 51, 91, 135, 196, 219, 259; helpers `_r97_tree` (20), `_r97_cache_entries` (31), `_r97_counting_parse` (39); no skips; only stdlib/local imports; no network or secret tokens.
-- **New tests on both heads (`round97_new_tests.py/.json`):** on `2ceb8aef` **6/6 PASS**; on parent `5a0784cd` **6/6 FAIL** = **5 failures + 1 error** (hard-error test raises `RuntimeError: hard boom` because the old gate does not catch it). Old failure reasons: nested key `AssertionError: 0 != 1` (line 81); retarget leaves external A key in cache; `seen` for the all-callers test stops at the first caller; after-pass case misses `tests.test_no_call.T.test_no_call` in the detail (old detail only names the counted pass); docstring lacks `direct-child ownership`. Both worktrees clean before and after.
-- **Round 95 mixin:** only the import line and class base changed (`from tests.cli_phase2_round97_tests import R97Mixin`, `class R95Mixin(R97Mixin):`); 2 added / 2 removed lines; all Round 95 test bodies AST-identical. Round 92, 93, 94, and 96 test files are byte-identical to the parent.
-- **`test_naroth_cli.py`:** size 1,048,556 B (margin 20 B under 1 MiB); 526 functions unchanged (no missing, added, or altered bodies); diff is one line each way: `-EXPECTED_CLI_TEST_COUNT = 571`, `+EXPECTED_CLI_TEST_COUNT = 577`.
-- **Loader:** new head count **577** with expected 577; old head count **571** with expected 571; added IDs are exactly the 6 `tests.test_naroth_cli.NarothCliTests.test_round97_*` IDs; none removed; no duplicate IDs. `R97Mixin` bases `['R96Mixin']`; `R95Mixin` bases `['R97Mixin']`; MRO contains `R97Mixin`, `R96Mixin`, and `R95Mixin`; R96 mixin still has 5 tests, R95 5, R97 6.
-- **Docstring:** normalized symbol_graph docstring names `direct-child ownership`, `parent directory is that scan root`, `deeper nested tree with its own root`, `last resolved ``tests`` root`, `old resolved root`, `retargeted`, `deleted or renamed away`, and the known-limit sentence names nested ``def``, ``lambda``, reference-only, embedded-string-only callers, ``who_calls`` returns ``[]``, and false negative. `_call_count_gate` docstring names running every caller, counted pass, ignored, not reached, and hard error. Four-caller fixture still gives `who_calls('alpha','two') == []`, `caller_pairs == []`, full probe sites for all four kinds, pairs `[('alpha','one')]`, cold 2 parses, warm 0 parses, and `who_calls('alpha','one') == ['tests.test_four.T.test_plain']`.
-- **Collaboration doc:** round 97 paragraph has all claimed tokens (`direct-child ownership`, `outer/tests/inner/naroth`, `external A to external B`, `runs every caller test before it decides`, `600-character detail clip`, `gap_discovery.py` stays byte-identical, `(test count: see the loader)`); no numeric CLI test total; 56 loader pointers.
+## 3. Round 99 pronoun attacks
 
-## 5. Diff scope and hygiene
+PASS (fresh CLI chat probes and direct API):
+- Function A (`ember`) answer -> class B (`Beacon`) answer -> `Where is it called?`: honest refusal (`I don't know that from the repo or a real run, and I won't guess.`), no `call sites for ember`, no `first_user`. API returns `Which function do you mean?` and `is_repo_question=False`.
+- Two function answers (`ember` then `frost`) -> `Where is it called?`: uses the newer function `frost` (`second_user calls frost (direct call)`), not `ember`.
+- `What are their callers?` after the two answers resolves the newer function (`frost`).
+- Retarget: ember -> frost -> pronoun -> ember -> pronoun gives one frost answer and one ember answer.
+- Same-name pair (`pulse` in `alpha_mod.py` and `beta_mod.py`): definition question asks which one; pronoun asks which one again, names both files, names no caller. Two same-name answers in different files -> pronoun asks which one with both paths.
+- `/level` Simple -> MAX and MAX -> Simple: first pronoun before the change answers; pronoun right after `/level` is refused, count of `call sites for ember` is 1.
+- `/repo` change: pronoun right after `/repo <new>` is refused and does not answer with the new repo's caller of the same function name.
+- Greeting, `/new`, and `/resume` clear memory. `/resume` restored the saved history (resume line present), and the following pronoun was refused with no `call sites for` and no old user names.
+- No topic: `Where is it called?` asks which function and names no caller.
 
-- `git diff --name-status 5a0784cd..2ceb8aef` is exactly the claimed 6 files; product Python changes are only `naroth/naroth_cli/selfdev.py` and `naroth/naroth_cli/symbol_graph.py`.
-- `gap_discovery.py` SHA-256 matches `5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5` on both head and parent; diff empty.
-- Imports: changed product modules and the new test file use only stdlib/local modules; added lines have no network, Ollama, or secret tokens; R97 worktree clean at end (`status --porcelain` empty).
-- Historical tests: Round 92, 93, 94, 96 files byte-identical; Round 95 bodies unchanged.
+FAIL (Round 99 memory clearing):
+- **Cross-level same-name leak:** repo has `one.py: def ember()` and `two.py: def ember()` with callers. Prompts at Simple: `What does ember return in one.py?`, `/level MAX`, `What does ember return in two.py?`, `Where is it called?`. Answer:
 
-## 6. Regression set at R97
+  `MAX ASKS: WHICH ONE DO YOU MEAN: EMBER IN TWO.PY AT LINE 1; EMBER IN ONE.PY AT LINE 1?`
 
-- Round 97 attacks: **36 PASS, 0 FAIL, 1 LIMIT** (`round97_attacks.json`).
-- Cap regression C0-C5: **6/6 PASS** (`round97_cap_regression.json`); C0 confirms `native_planner.py` unchanged from parent `5a0784cd`.
-- Round 89 probes: **34/34 PASS** (`round97_probes_r89.json`).
-- Round 89/90/91 probes: **23/23 PASS** (`round97_probes_r91.json`).
-- Round 91 call-count attacks: **30/30 PASS** (`round97_count_attack.json`), no false close.
+  Clearing at `/level` should leave only `two.py`; the older `one.py` turn from before the level change leaks into the choice list. No caller is named; it is a false ambiguity.
+- **Cross-repo same-name leak:** start in repo P (`calc.py: def ember()`), ask `What does ember return in calc.py?`, `/repo` to repo P3 (which has `calc.py: def ember()` and `other.py: def ember()`), ask `What does ember return in other.py?`, then `Where is it called?`. Answer:
 
-## 7. Remaining limits
+  `Which one do you mean: ember in other.py at line 1; ember in calc.py at line 1?`
 
-- **Prune residual edge: deleted nested tree leaves a stale key.** When a whole nested tree under an old external symlink root is deleted, its nested cache key stays after the retargeted outer scan: key present=`True`; the stale key is never returned by a scan of a live tree, the cache is in-memory per run, and only scanning the deleted nested tree could drop it (the directory is gone). The docstring limits the retarget prune to direct children of the old resolved root. Same class applies to any deleted nested tree under the direct-child rule.
-- **Direct-child behavior:** a live nested tree under an old external root keeps its key after retarget (probed; matches the docstring and its warm build parses 0).
-- **No verified receipt:** the self-development result is `passed_unverified`; no verified receipt is claimed.
-- **Throwaway proof copy:** full-tree graph and self_develop runs use temporary copies; the real checkout was not modified.
-- **No full 577-test clean-repo self_develop run:** the gate ran the full 577-test suite; the self_develop proof copy runs the selected theme test command, not all 577 tests.
-- **Renderer-only TUI proof:** no interactive TUI session; output is checked in `format_self_develop` and `render_task_report` (rendered caller ids wrap at 80 columns).
-- **Synthetic POSIX fixtures:** prune, symlink, and gate fixtures are synthetic on POSIX; no Windows tests.
-- **Writer environment not provable:** my gate ran with no parallel probes; I cannot prove the writer's environment had no parallel probes. My suite time was 944.256 s and wall 2362 s versus the writer's 775.193 s / 2233 s.
-- **Static security check:** network/secret check is static imports and added-line tokens, not a socket-blocked end-to-end run.
-- `test_naroth_cli.py` has only 20 B margin under 1 MiB; next round must move tests out before adding more.
+  The old question from repo P is re-read against repo P3 and leaks into the choice list after the repo change. No caller is named; it is a false ambiguity.
 
-## 8. What I need from you
+Cause: `repo_answers._resolve_pronoun_call_site` checks `level` and `repo` stamps only on the last turn; the loop over older turns adds any older same-name function without checking its level or repo stamp.
 
-Nothing. If you want the deleted-nested-tree stale-key edge closed, send another commit; otherwise `2ceb8aef` ships.
+LIMIT (Round 99 memory edge cases):
+- **File-topic answer creates a function topic:** repo has `notes.txt` with first line `ember returns 2`. Ask `What is in notes.txt?` -> `Repo check: notes.txt has 1 lines. First line: ember returns 2`; then `Where is it called?` -> `Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call).` Same with a README heading `## ember returns a value` after `Which headings are in README.md?`. The reply-symbol fallback reads `X returns` from file text and remembers `ember`, so a file topic does not keep the refusal. This is a false memory, not just a display issue.
+- **Class constructor answer:** `What does class Beacon take as arguments?` names `Beacon.__init__`; the pronoun then answers `there are zero callers of __init__ in the scanned Python files` instead of refusing for a class topic. It does not guess a caller, but it does not keep the class-topic refusal.
+- **Method callers:** not probed as target here except the method `Holder.invoke` as a caller for Round 98; method calls through `self`/instance are reported only as unresolved indirect uses by design.
 
-## Evidence files
+## 4. AST node ceiling and other hard limits
 
-- Gate: `gate_r97.json`, `gate_r97.log`, `round97_gate_summary.py`
-- R97 attacks and limit probes: `round97_attacks.py`, `round97_attacks.json`
-- New tests on old/new heads: `round97_new_tests.py`, `round97_new_tests.json`
-- Cap regression C0-C5: `round97_cap_regression.py`, `round97_cap_regression.json`
-- Round 89 probes: `round97_probes_r89.py`, `round97_probes_r89.json`
-- Round 89/90/91 probes: `round97_probes_r91.py`, `round97_probes_r91.json`
-- Call-count attacks: `round97_count_attack.py`, `round97_count_attack.json`
+Measured with `ast.walk(ast.parse(...))` on the exact head and checked with `project_structure.inventory`:
+
+- **`chat.py` = 15,988 AST nodes of 16,000**, 12 nodes below the `project_structure.MAX_NODES` limit. `project_structure.inventory` returns `status=ok`. Blob hash `d3beda262e29aff78e4fa566f88b10933a53b341` matches `feaf83f5` and `2ceb8aef`; the claim "unchanged from feaf83f" is true.
+- The intermediate round 99 commit `dc6e85bc` had `chat.py` at **16,030 nodes**, above 16,000. The fix `1c64efd2` removed the 7 added lines and restored 15,988. The writer's 15,988 number is exact.
+- **`test_naroth_cli.py` = 1,048,556 bytes**, 20 bytes below the 1 MiB limit `gap_discovery.MAX_TEST_FILE_BYTES = 1,048,576`. This is a very tight hard limit; any added test line can break it.
+- **`repo_answers.py` = 25,370 AST nodes**, over the 16,000 limit (was 22,343 at `2ceb8aef`). `project_structure.inventory` returns `unsupported: AST node limit exceeded`. It is 135,360 bytes, under the 256 KiB file limit.
+- Other files over 16,000 nodes: `native_planner.py` 58,067; `selfdev.py` 16,749; `naroth/tests/test_naroth_cli.py` 165,543. Next closest product file under the limit is `theme.py` at 14,640 (1,360 nodes below).
+- So two files are close to hard limits: `chat.py` (12 nodes below 16,000) and `test_naroth_cli.py` (20 bytes below 1 MiB). `repo_answers.py` grew further over the 16,000 node limit.
+
+## 5. New tests, loader count, and changed files
+
+New tests run on both heads (`round98_99_new_tests.py` / `.json`):
+
+- On `1c64efd2`: **19/19 PASS** (8 Round 98 tests + 11 Round 99 tests).
+- On `2ceb8aef`: **19/19 FAIL** (0 pass; every test failed or errored). The old checkout used a temporary copy with the two new test files copied in; both real worktrees stayed clean before and after.
+- Test loader: **596 tests on `1c64efd2`**, **577 on `2ceb8aef`**; added exactly 19 IDs (all round 98/99), removed 0.
+- Class MRO contains the claimed chain: `R95Mixin -> R97Mixin -> R99Mixin -> R98Mixin -> R96Mixin` (plus earlier round mixins before R95).
+- Round 98 test file has 8 tests; Round 99 test file has 11 tests. No skip decorators; imports are stdlib and local modules only. No network or secret tokens.
+
+Changed files, exact (`round98_99_hygiene.py` / `.json`, 25/25 PASS):
+
+- **Round 98 (`feaf83f5`)** changed 6 files: `collaboration/laptop-coding-cli.md`, `naroth/naroth_cli/repo_answers.py`, `naroth/naroth_cli/symbol_graph.py`, `naroth/tests/cli_phase2_round97_tests.py` (only `R96Mixin` import/base -> `R98Mixin`), new `naroth/tests/cli_phase2_round98_tests.py`, `naroth/tests/test_naroth_cli.py` (`EXPECTED_CLI_TEST_COUNT` 577 -> 585).
+- **Round 99 (`dc6e85bc`)** changed 8 files: doc, `chat.py` (+7 lines), `repo_answers.py`, `session_resume.py`, `talk.py`, round97 test (only `R98Mixin` -> `R99Mixin`), new `naroth/tests/cli_phase2_round99_tests.py`, `test_naroth_cli.py` (585 -> 596).
+- **Round 99 fix (`1c64efd2`)** changed 4 files: `chat.py` (-7 lines), `repo_answers.py` (+8), `session_resume.py` (+1), `talk.py` (+22). It did not touch tests.
+- Total old-to-head: exactly the 9 claimed files (6 modified, 2 added, 1 modified test file; product Python = `repo_answers.py`, `session_resume.py`, `symbol_graph.py`, `talk.py`; `chat.py` net unchanged).
+- `test_naroth_cli.py` is 1,048,556 bytes on both heads; diff is only `-EXPECTED_CLI_TEST_COUNT = 577` / `+EXPECTED_CLI_TEST_COUNT = 596`.
+- All other test files are byte-identical old vs head; `round97` test bodies unchanged (only import/base lines changed each round); `R95Mixin` unchanged.
+- `gap_discovery.py` SHA-256 is `5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5` on both `2ceb8aef` and `1c64efd2`, matching the expected value.
+- Round 98/99 doc paragraphs exist with the claimed tokens and no hard-coded test count.
+- Pronoun reset state lives in `talk.py` and `session_resume.py`; `chat.py` has no `_repo_topic_reset`.
+
+## Remaining limits (standing and new)
+
+- New FAIL: pronoun memory from an older same-name turn leaks across `/level` and `/repo` changes as a false ambiguity (see section 3).
+- New LIMIT: file-topic answers whose quoted text matches `X returns`/`X is defined in` create a function topic and can make the pronoun answer a caller (see section 3).
+- New LIMIT: doctest-only string uses are not named as string-only; answer says zero callers.
+- New LIMIT: bare `callers of X` / `calls to X` without `?` are not routed by chat (`is_repo_question=False`, intent `unclear`); with `?` they work.
+- New LIMIT: a class constructor-arguments answer resolves `__init__` for the next pronoun instead of refusing for the class topic.
+- Node and size margins: `chat.py` 12 AST nodes below the 16,000 limit; `test_naroth_cli.py` 20 bytes below 1 MiB; `repo_answers.py` over the 16,000 node limit (25,370; old 22,343).
+- No verified test receipt: the gate suite is an in-band run; self-development results remain `passed_unverified`. No Docker verified path was run.
+- Full-tree self-development used a throwaway copy; no full 596-test clean-repo selfdev run was done this round.
+- TUI output was checked through rendered text only; no TUI visual review. POSIX only; Windows paths were not tested.
+- Synthetic repos were used for the attacks; no real external network or secret values were used.
+
+## Evidence
+
+- `gate_r98.json`, `gate_r98.log`, `round98_gate_summary.py` - exact-head gate run.
+- `round98_99_attacks.py`, `round98_99_attacks.json` - 49 attack checks (39 PASS, 2 FAIL, 8 LIMIT), raw CLI/API answers, AST measurements.
+- `round98_99_new_tests.py`, `round98_99_new_tests.json` - 19 new tests on both heads, loader counts and IDs, MRO.
+- `round98_99_hygiene.py`, `round98_99_hygiene.json` - changed files, mixin chain, test counts, hashes, chat.py nodes, doc tokens.
+
+## Need from you
+
+A Round 99 fix for the two pronoun-clearing failures (filter older same-name turns by their `level` and `repo` stamps in `repo_answers._resolve_pronoun_call_site`, and add tests for same-name functions across `/level` and `/repo`). Please also guard the reply-symbol fallback so a file or README answer cannot create a function topic, and decide whether doctest string-only uses and bare `callers of`/`calls to` phrases are fixed or documented as limits.
