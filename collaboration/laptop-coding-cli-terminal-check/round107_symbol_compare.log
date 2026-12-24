@@ -1,0 +1,59 @@
+GROUP defined: 26 same, 1 changed
+  CHANGED: Define runtime.
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+GROUP missing: 11 same, 0 changed
+GROUP ambiguous: 7 same, 1 changed
+  CHANGED: Is there an ember function?
+    old: Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
+    new: Repo check: the name ember matches 2 symbols: ember in one.py at line 1; ember in two.py at line 1. Which one do you mean?
+GROUP ambiguous_extra: 1 same, 2 changed
+  CHANGED: Is there a helper function?
+    old: Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
+    new: Repo check: helper is defined in helpers.py at line 1: def helper(x):.
+  CHANGED: Is there a zzzz function?
+    old: Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
+    new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+GROUP zzzz_control: 0 same, 9 changed
+  CHANGED: Is there a profile function?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  CHANGED: Is there a zzzz function?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+  CHANGED: Is there a function called zzzz?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+  CHANGED: Is there any zzzz method?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+  CHANGED: Is there a profile method?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  CHANGED: Is there a benchmark class?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  CHANGED: Is there a runtime function?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  CHANGED: Is there a function named profile?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  CHANGED: Is there a function called profile?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+GROUP is_there_extra: 6 same, 1 changed
+  CHANGED: Is there a function to profile?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+NON-IS-THERE CHANGED: ['Define runtime.']
+ZZZZ CONTROL: {
+ "profile_new": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+ "zzzz_new": "Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.",
+ "profile_zzzz_different_new": true,
+ "profile_old": "Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+ "zzzz_old": "Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+ "zzzz_new_named": true,
+ "zzzz_new_generic_listing": false
+}
+WORKTREES {'old': True, 'new': True}

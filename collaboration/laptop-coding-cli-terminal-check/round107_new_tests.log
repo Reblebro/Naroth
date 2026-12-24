@@ -1,0 +1,11 @@
+R107 NEW test_round107_speed_and_fast_symbols_answer_in_api_and_cli PASS 27.44 s RESULT 1 0 0 True
+R107 OLD test_round107_speed_and_fast_symbols_answer_in_api_and_cli FAIL 27.04 s RESULT 1 37 0 False
+R107 NEW test_round107_is_there_stopwords_fall_back_in_api_and_cli PASS 11.13 s RESULT 1 0 0 True
+R107 OLD test_round107_is_there_stopwords_fall_back_in_api_and_cli FAIL 5.95 s RESULT 1 4 0 False
+R107 NEW test_round107_reverse_probes_clean_api_and_cli PASS 12.19 s RESULT 1 0 0 True
+R107 OLD test_round107_reverse_probes_clean_api_and_cli FAIL 8.75 s RESULT 1 2 0 False
+R107 SUMMARY new_all_pass True old_all_fail True old_failures 43 old_errors 0
+LOADER new 621 old 618 expected_new 621 expected_old 618
+LOADER DIFF added ['tests.test_naroth_cli.NarothCliTests.test_round107_is_there_stopwords_fall_back_in_api_and_cli', 'tests.test_naroth_cli.NarothCliTests.test_round107_reverse_probes_clean_api_and_cli', 'tests.test_naroth_cli.NarothCliTests.test_round107_speed_and_fast_symbols_answer_in_api_and_cli'] removed []
+MRO ['NarothCliTests', 'CliChatAuditTestsMixin', 'CliRepoAnswerAuditTestsMixin', 'CliTaskPathAuditTestsMixin', 'CliHoldoutHonestyAuditTestsMixin', 'CliForeignRepoRound79TestsMixin', 'CliNonCodeAnswerAuditTestsMixin', 'CliAnswerScopeRound80TestsMixin', 'CliConversationRound81TestsMixin', 'R82Mixin', 'R87Mixin', 'R88Mixin', 'R89Mixin', 'R90Mixin', 'R91Mixin', 'R92Mixin', 'R93Mixin', 'R94Mixin', 'R95Mixin', 'R97Mixin', 'R107Mixin', 'R106Mixin', 'R105Mixin', 'R104Mixin', 'R103Mixin', 'R102Mixin', 'R101Mixin', 'R100Mixin', 'R99Mixin', 'R98Mixin', 'R96Mixin', 'CliMemoryFixturesMixin', 'TestCase', 'object']
+CLEAN new True old True

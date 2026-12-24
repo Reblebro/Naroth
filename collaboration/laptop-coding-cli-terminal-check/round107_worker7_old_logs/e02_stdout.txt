@@ -1,0 +1,83 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+│ · LEVEL Simple | REPO /tmp/cli-capability-72f54eb-_lh7ijeb/e02/shopkit |     │
+│ STATE passed, not verified                                                   │
+
+style: simple compact report
+
+╭─ RUN STEPS ──────────────────────────────────────────────────────────────────╮
+│ · scan    scanned 8 source files in                                          │
+│           /tmp/cli-capability-72f54eb-_lh7ijeb/e02/shopkit                   │
+│ · plan    native-naroth-planner, strategy=add-guard, 1 edit, step cap=4      │
+│ · edit    1 file: editing.py (+2/-0)                                         │
+│ · test    baseline failed -> after passed, not verified (direct-unsandboxed) │
+│ · result  PASSED_UNVERIFIED - Tests reported success, but this run is not    │
+│           verified.                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│ level: Simple                                                                │
+│ effects: quiet                                                               │
+│ status: passed, not verified                                                 │
+│ goal: Fix split_cost so it returns 0 when people is 0.                       │
+│ repo: /tmp/cli-capability-72f54eb-_lh7ijeb/e02/shopkit                       │
+│ run dir:                                                                     │
+│ /tmp/cli-capability-72f54eb-_lh7ijeb/e02/shopkit/.git/naroth-runs/20261224T1 │
+│ 84737Z-d5629ee0                                                              │
+│ work copy:                                                                   │
+│ /tmp/cli-capability-72f54eb-_lh7ijeb/e02/shopkit/.git/naroth-runs/20261224T1 │
+│ 84737Z-d5629ee0/repo                                                         │
+│ work branch: naroth/20261224T184737Z-d5629ee0                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 1                                                                  │
+│ steps: 1                                                                     │
+│ step cap: 4                                                                  │
+│ full access: off (default limited)                                           │
+│ error: Tests reported success, but this run is not verified.                 │
+│ changed files: editing.py                                                    │
+│ patch:                                                                       │
+│ /tmp/cli-capability-72f54eb-_lh7ijeb/e02/shopkit/.git/naroth-runs/20261224T1 │
+│ 84737Z-d5629ee0/changes.patch                                                │
+│ outside patch:                                                               │
+│ /tmp/cli-capability-72f54eb-_lh7ijeb/e02/shopkit/.git/naroth-runs/20261224T1 │
+│ 84737Z-d5629ee0/outside.patch                                                │
+│ report:                                                                      │
+│ /tmp/cli-capability-72f54eb-_lh7ijeb/e02/shopkit/.git/naroth-runs/20261224T1 │
+│ 84737Z-d5629ee0/report.json                                                  │
+│ result: PASSED_UNVERIFIED                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=failed after=passed,  │
+│ not verified                                                                 │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+│ warning: WARNING: running project tests directly on the host WITHOUT a       │
+│ sandbox: python3 -B -m unittest -q. This executes repository code with your  │
+│ user permissions and can read or write files outside the working copy. The   │
+│ code is not trusted.                                                         │
+│ command: python3 -B -m unittest -q                                           │
+│ exit code: 0                                                                 │
+│ last lines:                                                                  │
+│ ---------------------------------------------------------------------- | Ran │
+│ 3 tests in 0.000s | OK                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff --git a/editing.py b/editing.py                                         │
+│ index a9c1008..a4d61e9 100644                                                │
+│ --- a/editing.py                                                             │
+│ +++ b/editing.py                                                             │
+│ @@ -2,4 +2,6 @@                                                              │
+│                                                                              │
+│                                                                              │
+│  def split_cost(total, people):                                              │
+│ +    if people == 0:                                                         │
+│ +        return 0                                                            │
+│      return total // people                                                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+usage: files changed 1|lines added 2|lines removed 0|steps 1|commands run 2
