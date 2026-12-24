@@ -1,0 +1,219 @@
+{
+  "head": "a33dec3927a8c30896c397029fea4cc7c12b9838",
+  "parent": "4cf5a84b25acb50e8d36b63e35a246d61ebba43c",
+  "base": "392c1e5b57b62da18eedd8ca432e52113e33901c",
+  "old100": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+  "worktree_heads": {
+    "new": "a33dec3927a8c30896c397029fea4cc7c12b9838",
+    "parent": "4cf5a84b25acb50e8d36b63e35a246d61ebba43c",
+    "r100": "392c1e5b57b62da18eedd8ca432e52113e33901c",
+    "old100": "1c64efd22d09567d406cbcfe2d991a13e36972be"
+  },
+  "worktree_clean": {
+    "new": true,
+    "parent": true,
+    "r100": true,
+    "old100": true
+  },
+  "commit_chain": [
+    "4cf5a84b25acb50e8d36b63e35a246d61ebba43c",
+    "a33dec3927a8c30896c397029fea4cc7c12b9838"
+  ],
+  "parents": {
+    "head": "4cf5a84b25acb50e8d36b63e35a246d61ebba43c",
+    "parent": "392c1e5b57b62da18eedd8ca432e52113e33901c"
+  },
+  "changed_files": {
+    "collaboration/laptop-coding-cli.md": "M",
+    "naroth/naroth_cli/chat.py": "M",
+    "naroth/naroth_cli/talk.py": "M",
+    "naroth/tests/cli_phase2_round101_tests.py": "A",
+    "naroth/tests/cli_phase2_round97_tests.py": "M",
+    "naroth/tests/test_naroth_cli.py": "M"
+  },
+  "first_commit_changed": {
+    "collaboration/laptop-coding-cli.md": "M",
+    "naroth/naroth_cli/chat.py": "M",
+    "naroth/naroth_cli/talk.py": "M",
+    "naroth/tests/cli_phase2_round101_tests.py": "A",
+    "naroth/tests/cli_phase2_round97_tests.py": "M",
+    "naroth/tests/test_naroth_cli.py": "M"
+  },
+  "second_commit_changed": {
+    "naroth/naroth_cli/chat.py": "M"
+  },
+  "round101_test_methods": [
+    "test_round101_level_round_trip_clears_pronoun_topic",
+    "test_round101_same_repo_twice_clears_pronoun_topic",
+    "test_round101_repo_round_trip_clears_pronoun_topic"
+  ],
+  "skip_hits": [],
+  "round101_imports": [
+    "from __future__ import annotations",
+    "from naroth_cli import voice",
+    "from tests.cli_phase2_round100_tests import R100Mixin"
+  ],
+  "mixin_chain": {
+    "round101": [
+      "R100Mixin"
+    ],
+    "round97": [
+      "R101Mixin"
+    ],
+    "r97_import": [
+      "R101Mixin"
+    ]
+  },
+  "round97_diff": "diff --git a/naroth/tests/cli_phase2_round97_tests.py b/naroth/tests/cli_phase2_round97_tests.py\nindex 39d537e3..a0da258d 100644\n--- a/naroth/tests/cli_phase2_round97_tests.py\n+++ b/naroth/tests/cli_phase2_round97_tests.py\n@@ -9 +9 @@ from naroth_cli import gap_discovery, selfdev, symbol_graph\n-from tests.cli_phase2_round100_tests import R100Mixin\n+from tests.cli_phase2_round101_tests import R101Mixin\n@@ -50 +50 @@ def _r97_counting_parse():\n-class R97Mixin(R100Mixin):\n+class R97Mixin(R101Mixin):\n",
+  "test_naroth_cli_diff": "diff --git a/naroth/tests/test_naroth_cli.py b/naroth/tests/test_naroth_cli.py\nindex 0c0328db..1f705dcd 100644\n--- a/naroth/tests/test_naroth_cli.py\n+++ b/naroth/tests/test_naroth_cli.py\n@@ -43 +43 @@ from tests.cli_memory_fixtures import (\n-EXPECTED_CLI_TEST_COUNT = 603\n+EXPECTED_CLI_TEST_COUNT = 606\n",
+  "test_naroth_cli_bytes": 1048556,
+  "other_test_files_checked": 40,
+  "other_test_files_differing": [],
+  "gap_discovery_sha256": {
+    "base": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+    "head": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+  },
+  "blob_hashes": {
+    "repo_answers_base": "74fb2c913eefcc41514f459b9d5411b0b58ff1d6",
+    "repo_answers_head": "74fb2c913eefcc41514f459b9d5411b0b58ff1d6",
+    "symbol_graph_base": "253c8177a72bc92a87016e05bdb879e92b069e61",
+    "symbol_graph_head": "253c8177a72bc92a87016e05bdb879e92b069e61",
+    "chat_base": "d3beda262e29aff78e4fa566f88b10933a53b341",
+    "chat_parent": "b50e86ff58d9e3f2c9b6c832c3c273b67ab82a38",
+    "chat_head": "c86cac93228a5e2708e56f4f37fbb80f8e52467f",
+    "talk_base": "50f03fe2a8d65d1c66203355a4205cfaf0181a17",
+    "talk_head": "780b9e850192455aa15bb910c613a53ef86a69a7"
+  },
+  "ast_nodes": {
+    "chat_base": 15988,
+    "chat_parent": 16000,
+    "chat_head": 15995,
+    "repo_answers_base": 25430,
+    "repo_answers_head": 25430,
+    "talk_base": 4847,
+    "talk_head": 5052,
+    "limit": 16000
+  },
+  "chat_diff": "diff --git a/naroth/naroth_cli/chat.py b/naroth/naroth_cli/chat.py\nindex d3beda26..c86cac93 100644\n--- a/naroth/naroth_cli/chat.py\n+++ b/naroth/naroth_cli/chat.py\n@@ -2004,0 +2005 @@ class ChatSession:\n+        self._repo_topic_reset = True\n@@ -2037 +2038 @@ class ChatSession:\n-        if name == \"/help\" or name == \"/\":\n+        if name in {\"/help\", \"/\"}:\n@@ -2069,0 +2071 @@ class ChatSession:\n+            self._repo_topic_reset = True\n",
+  "chat_diff_added": [
+    "+        self._repo_topic_reset = True",
+    "+        if name in {\"/help\", \"/\"}:",
+    "+            self._repo_topic_reset = True"
+  ],
+  "chat_diff_removed": [
+    "-        if name == \"/help\" or name == \"/\":"
+  ],
+  "doc_tokens": {
+    "round 101 closed the stale pronoun-memory defect found on head `392c1e5`": true,
+    "Every `/level` call and every `/repo` call now sets the topic reset flag on the command itself": true,
+    "advances the topic epoch": true,
+    "stale pending ambiguity choice": true,
+    "6 of the 7 new round 100 tests fail on `1c64efd` and 1 of 7 passes": true,
+    "test count: see the loader": true
+  },
+  "doc_606": {
+    "old": 0,
+    "new": 0
+  },
+  "doc_603": {
+    "old": 1,
+    "new": 1
+  },
+  "summary": {
+    "total": 18,
+    "pass": 18,
+    "fail": 0
+  },
+  "checks": [
+    {
+      "name": "Worktrees at exact heads and clean",
+      "status": "PASS",
+      "detail": "{\"new\": \"a33dec3927a8c30896c397029fea4cc7c12b9838\", \"parent\": \"4cf5a84b25acb50e8d36b63e35a246d61ebba43c\", \"r100\": \"392c1e5b57b62da18eedd8ca432e52113e33901c\", \"old100\": \"1c64efd22d09567d406cbcfe2d991a13e36972be\"} {\"new\": true, \"parent\": true, \"r100\": true, \"old100\": true}"
+    },
+    {
+      "name": "Two commits a33dec -> 4cf5a84 -> 392c1e5",
+      "status": "PASS",
+      "detail": "{\"chain\": [\"4cf5a84b25acb50e8d36b63e35a246d61ebba43c\", \"a33dec3927a8c30896c397029fea4cc7c12b9838\"], \"parents\": {\"head\": \"4cf5a84b25acb50e8d36b63e35a246d61ebba43c\", \"parent\": \"392c1e5b57b62da18eedd8ca432e52113e33901c\"}}"
+    },
+    {
+      "name": "Only the 6 claimed files changed from 392c1e5 to a33dec",
+      "status": "PASS",
+      "detail": "{\"collaboration/laptop-coding-cli.md\": \"M\", \"naroth/naroth_cli/chat.py\": \"M\", \"naroth/naroth_cli/talk.py\": \"M\", \"naroth/tests/cli_phase2_round101_tests.py\": \"A\", \"naroth/tests/cli_phase2_round97_tests.py\": \"M\", \"naroth/tests/test_naroth_cli.py\": \"M\"}"
+    },
+    {
+      "name": "First commit changes the 6 files; second commit changes only chat.py",
+      "status": "PASS",
+      "detail": "{\"first\": {\"collaboration/laptop-coding-cli.md\": \"M\", \"naroth/naroth_cli/chat.py\": \"M\", \"naroth/naroth_cli/talk.py\": \"M\", \"naroth/tests/cli_phase2_round101_tests.py\": \"A\", \"naroth/tests/cli_phase2_round97_tests.py\": \"M\", \"naroth/tests/test_naroth_cli.py\": \"M\"}, \"second\": {\"naroth/naroth_cli/chat.py\": \"M\"}}"
+    },
+    {
+      "name": "Round 101 test file has exactly the 3 claimed tests",
+      "status": "PASS",
+      "detail": "methods=['test_round101_level_round_trip_clears_pronoun_topic', 'test_round101_same_repo_twice_clears_pronoun_topic', 'test_round101_repo_round_trip_clears_pronoun_topic']"
+    },
+    {
+      "name": "Round 101 test file has no skips",
+      "status": "PASS",
+      "detail": "hits=[]"
+    },
+    {
+      "name": "Round 101 test imports are stdlib/local only",
+      "status": "PASS",
+      "detail": "[\"from __future__ import annotations\", \"from naroth_cli import voice\", \"from tests.cli_phase2_round100_tests import R100Mixin\"]"
+    },
+    {
+      "name": "Round 101 mixin extends R100 and round 97 extends R101",
+      "status": "PASS",
+      "detail": "{\"round101\": [\"R100Mixin\"], \"round97\": [\"R101Mixin\"], \"r97_import\": [\"R101Mixin\"]}"
+    },
+    {
+      "name": "Round 97 test diff only points at R101Mixin",
+      "status": "PASS",
+      "detail": "[\"-from tests.cli_phase2_round100_tests import R100Mixin\", \"+from tests.cli_phase2_round101_tests import R101Mixin\", \"-class R97Mixin(R100Mixin):\", \"+class R97Mixin(R101Mixin):\"]"
+    },
+    {
+      "name": "test_naroth_cli.py diff only updates EXPECTED_CLI_TEST_COUNT 603 -> 606",
+      "status": "PASS",
+      "detail": "[\"-EXPECTED_CLI_TEST_COUNT = 603\", \"+EXPECTED_CLI_TEST_COUNT = 606\"]"
+    },
+    {
+      "name": "test_naroth_cli.py stays 1,048,556 bytes (20 below 1 MiB)",
+      "status": "PASS",
+      "detail": "bytes=1048556"
+    },
+    {
+      "name": "All other test files are byte-identical from 392c1e5",
+      "status": "PASS",
+      "detail": "checked=40 differing=[]"
+    },
+    {
+      "name": "gap_discovery.py is byte-identical",
+      "status": "PASS",
+      "detail": "{\"base\": \"5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5\", \"head\": \"5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5\"}"
+    },
+    {
+      "name": "repo_answers.py and symbol_graph.py are byte-identical; talk.py changed",
+      "status": "PASS",
+      "detail": "{\"repo_answers_base\": \"74fb2c913eefcc41514f459b9d5411b0b58ff1d6\", \"repo_answers_head\": \"74fb2c913eefcc41514f459b9d5411b0b58ff1d6\", \"symbol_graph_base\": \"253c8177a72bc92a87016e05bdb879e92b069e61\", \"symbol_graph_head\": \"253c8177a72bc92a87016e05bdb879e92b069e61\", \"chat_base\": \"d3beda262e29aff78e4fa566f88b10933a53b341\", \"chat_parent\": \"b50e86ff58d9e3f2c9b6c832c3c273b67ab82a38\", \"chat_head\": \"c86cac93228a5e2708e56f4f37fbb80f8e52467f\", \"talk_base\": \"50f03fe2a8d65d1c66203355a4205cfaf0181a17\", \"talk_head\": \"780b9e850192455aa15bb910c613a53ef86a69a7\"}"
+    },
+    {
+      "name": "chat.py is 15,995 AST nodes (5 below 16,000; parent 16,000; base 15,988)",
+      "status": "PASS",
+      "detail": "{\"chat_base\": 15988, \"chat_parent\": 16000, \"chat_head\": 15995, \"repo_answers_base\": 25430, \"repo_answers_head\": 25430, \"talk_base\": 4847, \"talk_head\": 5052, \"limit\": 16000}"
+    },
+    {
+      "name": "repo_answers.py is unchanged at 25,430 AST nodes (over 16,000)",
+      "status": "PASS",
+      "detail": "{\"chat_base\": 15988, \"chat_parent\": 16000, \"chat_head\": 15995, \"repo_answers_base\": 25430, \"repo_answers_head\": 25430, \"talk_base\": 4847, \"talk_head\": 5052, \"limit\": 16000}"
+    },
+    {
+      "name": "chat.py diff is only two reset flags and the /help set-literal change",
+      "status": "PASS",
+      "detail": "{\"added\": [\"+        self._repo_topic_reset = True\", \"+        if name in {\\\"/help\\\", \\\"/\\\"}:\", \"+            self._repo_topic_reset = True\"], \"removed\": [\"-        if name == \\\"/help\\\" or name == \\\"/\\\":\"]}"
+    },
+    {
+      "name": "Round 101 doc paragraph has claimed tokens and no hard-coded test count",
+      "status": "PASS",
+      "detail": "{\"tokens\": {\"round 101 closed the stale pronoun-memory defect found on head `392c1e5`\": true, \"Every `/level` call and every `/repo` call now sets the topic reset flag on the command itself\": true, \"advances the topic epoch\": true, \"stale pending ambiguity choice\": true, \"6 of the 7 new round 100 tests fail on `1c64efd` and 1 of 7 passes\": true, \"test count: see the loader\": true}, \"606\": {\"old\": 0, \"new\": 0}, \"603\": {\"old\": 1, \"new\": 1}}"
+    }
+  ]
+}

@@ -1,23 +1,14 @@
-# Round 100 check report
+# Round 101 check report
 
-## Verdict: ONE MORE ROUND
+## Verdict: SHIP IT
 
-The gate passes, the two verbatim leaks from last round are fixed, the file-topic memory and routing/doctest gaps are fixed, and exactly the claimed files changed. But five fresh probes still break the pronoun-memory clearing claim:
-
-- `/level Simple -> MAX -> Simple` then `Where is it called?` answers the caller remembered at Simple before the level changes (`call_one.py line 5 in call_one calls ember (direct call)`).
-- Same level out-and-back with a newer same-name answer gives `Which one do you mean: ember in two.py at line 1; ember in one.py at line 1?` even though the old `one.py` turn is from before `/level MAX`.
-- `/repo <same repo path>` then `Where is it called?` answers `calc.py line 6 in calc_user calls ember (direct call)`.
-- `/repo <same repo path>` then a newer same-name `other.py` answer then the pronoun gives `Which one do you mean: ember in other.py at line 1; ember in calc.py at line 1?`.
-- `/repo P -> P3 -> P` then `Where is it called?` answers `helpers.py line 5 in first_user calls ember (direct call)` from the pre-change turn.
-
-Cause: `_turn_scope_matches` compares stored `level`/`repo` strings with the current strings. When scope returns to an earlier value, the old turn matches again. The reset is a stamp comparison, not a clearing event. All named callers in these failed probes exist and are real direct calls in the repo; no attack named a caller that does not exist. Three failed probes name a stale real caller; two give a stale choice list.
-
-New tests: 7/7 pass on `392c1e5b`; on `1c64efd` 6/7 fail and 1/7 passes (`test_round100_old_path_question_unchanged`, the old-path regression guard that passes on both heads). So the claim that all 7 fail on the old head is not exact; the functional tests behave as expected.
+The two Round 100 stale pronoun leaks stay fixed. The two Round 100 routing gaps stay fixed. The five Round 100 scope-return leaks are closed on exact head `a33dec39`: `/level Simple -> MAX -> Simple`, `/repo <same path>` twice, and `/repo P -> P3 -> P` all clear the old call site, and old choice lists no longer return after a scope change. Stale pending choices are ignored for pronoun questions, and `/level` keeps pending choices for normal choice replies. The gate passes on the exact head, the corrected Round 100 test claim matches the tree, and `chat.py` is at 15,995 nodes while `repo_answers.py` is unchanged at 25,430.
 
 ## Scope and exact heads
 
-- Branch `work/laptop-coding-cli`, fetched and confirmed at `392c1e5b57b62da18eedd8ca432e52113e33901c`, parent `1c64efd22d09567d406cbcfe2d991a13e36972be`.
-- Worktrees: `/tmp/naroth-cli-head-r100-24405f95` (new head), `/tmp/naroth-cli-old-r100-24405f95` (old head). Both clean before and after.
+- Branch `work/laptop-coding-cli`, fetched and confirmed at `a33dec3927a8c30896c397029fea4cc7c12b9838`.
+- Parent `4cf5a84b25acb50e8d36b63e35a246d61ebba43c`; before that `392c1e5b57b62da18eedd8ca432e52113e33901c`.
+- Worktrees: `/tmp/naroth-cli-head-r101-24405f95` (head), `/tmp/naroth-cli-old-r101-24405f95` (parent 4cf5a84), `/tmp/naroth-cli-head-r100-24405f95` (392c1e5), `/tmp/naroth-cli-old-r100-24405f95` (1c64efd). All clean before and after.
 - Own branch `work/accuracy-auditor` only. No edit to `work/laptop-coding-cli`, no push to main, no merge of product branches, no deploy, no secrets.
 
 ## 1. Gate on exact head
@@ -25,24 +16,24 @@ New tests: 7/7 pass on `392c1e5b`; on `1c64efd` 6/7 fail and 1/7 passes (`test_r
 Command:
 
 ```
-cd /tmp/naroth-cli-head-r100-24405f95/naroth-cli && \
+cd /tmp/naroth-cli-head-r101-24405f95/naroth-cli && \
 PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py \
-  --expect-commit 392c1e5b57b62da18eedd8ca432e52113e33901c
+  --expect-commit a33dec3927a8c30896c397029fea4cc7c12b9838
 ```
 
 Result: **OVERALL: PASS**, exit code 0, wrapper exit 0, **23 checks: 23 PASS, 0 FAIL**.
 
-- `PASS full-cli-tests: 603 tests in 997.091s; limit 1800s`
-- Writer claim: 712.110s. My suite run was **284.981s slower**; it passed the 1800s limit.
-- Wall time: **2584s** (start epoch 1798087321, end epoch 1798089905). Writer claimed 2120s; my run was 464s longer.
+- `PASS full-cli-tests: 606 tests in 1014.102s; limit 1800s`
+- Writer claim: 718.593s with 606 tests. Test count matches; my suite run was **295.509s slower** than the writer's time. It passed the 1800s limit.
+- Wall time: **2732s** (start epoch 1798095484, end epoch 1798098216).
 - `PASS while-loop-probe-4: fixed=3 abstain=1 fail=0` matches the claim.
-- `PASS real-repo-unchanged: HEAD 392c1e5b... (target 392c1e5b...), status and diff unchanged`.
+- `PASS real-repo-unchanged: HEAD a33dec39... (target a33dec39...), status and diff unchanged`.
 
 Every check:
 
 | # | Result | Check | Detail |
 |---|--------|-------|--------|
-| 1 | PASS | full-cli-tests | 603 tests in 997.091s; limit 1800s |
+| 1 | PASS | full-cli-tests | 606 tests in 1014.102s; limit 1800s |
 | 2 | PASS | self-test | NAROTH SELF-TEST PASSED |
 | 3 | PASS | audit-55 | pass=0 fixed=55 error=0 |
 | 4 | PASS | real-probe-36 | fixed=36 abstain=0 fail=0 |
@@ -64,106 +55,94 @@ Every check:
 | 20 | PASS | real-function-families-batch16-probe-6 | fixed=6 abstain=0 fail=0 |
 | 21 | PASS | real-function-families-batch17-probe-6 | fixed=6 abstain=0 fail=0 |
 | 22 | PASS | plain-ansi | plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True |
-| 23 | PASS | real-repo-unchanged | HEAD 392c1e5b..., status and diff unchanged |
+| 23 | PASS | real-repo-unchanged | HEAD a33dec39..., status and diff unchanged |
 
-## 2. Required rechecks (all PASS)
+## 2. Round 100 rechecks on exact head (all PASS)
 
-Attacks summary: **26 checks: 21 PASS, 5 FAIL, 0 LIMIT**. All 5 failures are the new scope-return probes in section 3. Full raw replies: `round100_attacks.json`.
+Attacks summary: **37 checks: 37 PASS, 0 FAIL, 0 LIMIT**. Raw replies: `round101_attacks.json`.
 
 - **Leak 1 verbatim PASS.** `What does ember return in one.py?` -> `/level MAX` -> `What does ember return in two.py?` -> `Where is it called?` answers at MAX:
   `MAX INSPECTED THE REPO: CALL SITES FOR EMBER: CALL_TWO.PY LINE 5 IN CALL_TWO CALLS EMBER (DIRECT CALL).`
-  No choice list, no `call_one`, no old file answer in the pronoun.
+  No choice list, no `call_one`.
 - **Leak 2 verbatim PASS.** Repo P `ember` in `calc.py` -> `/repo P3` -> `ember` in `other.py` -> pronoun answers:
   `Repo check: call sites for ember: call_other.py line 5 in call_other calls ember (direct call).`
-  No choice list, no `first_user`, no old `calc.py` caller.
-- **File topic `notes.txt` PASS.** `What is in notes.txt?` -> `Repo check: notes.txt has 1 lines. First line: ember returns 2`; `Where is it called?` -> `I don't know that from the repo or a real run, and I won't guess.` No `call sites for ember`, no `first_user`. A following named `frost` answer and pronoun answer `frost` only (`helpers.py line 9 in second_user calls frost (direct call)`). The notes answer also clears an older `ember` function topic.
-- **File topic README heading PASS.** `Which headings are in README.md?` -> `Repo check: README.md line 1 heading: Project Guide; README.md line 3 heading: ember returns a value.`; pronoun -> honest refusal, no `call sites for ember`, no `first_user`; following named `frost` question and pronoun use `frost` only. README also clears an older `ember` function topic.
-- **Doctest string-only PASS.** Multi-line `>>>` and `...` doctest in `use_doc.py`:
+  No choice list, no `first_user`.
+- **File topic notes.txt PASS.** Pronoun refuses with `I don't know that from the repo or a real run, and I won't guess.`; no `call sites for ember`; a following named `frost` answer and pronoun use `frost` only (`helpers.py line 9 in second_user calls frost (direct call)`). Notes also clears an older `ember` topic.
+- **File topic README heading PASS.** Pronoun refuses; no `call sites for ember`; following `frost` answer and pronoun use `frost` only. README also clears an older `ember` topic.
+- **Doctest string-only PASS.**
   `Repo check: call sites for eclipse: use_doc.py line 5 in guide uses eclipse inside a string (string-only use).`
-  Last round's self-docstring shape:
+  Self-doc shape:
   `Repo check: call sites for eclipse: docs.py line 2 in eclipse uses eclipse inside a string (string-only use).`
   No `zero callers`, no `direct call`.
-- **Bare phrases PASS.** API `repo_answers.answer_question(repo, "callers of zephyr", "Simple")` and `"calls to zephyr"` both return:
+- **Bare phrases PASS.** `callers of zephyr` and `calls to zephyr` both return
   `Repo check: call sites for zephyr: names.py line 6 in use_zephyr calls zephyr (direct call).`
-  Each equals its `?` form; `is_repo_question=True`, `classify_intent="repo_question"`. CLI chat gives that exact reply twice, with no refusal or clarification.
+  Each equals its `?` form; `is_repo_question=True`, `classify_intent="repo_question"`; CLI chat prints that reply twice.
+- **Round 100 extra attacks PASS.** Code-fence notes/README answers and a file question naming `ember` about fenced text refuse and set no function topic. A code answer naming `ember` and `frost` resolves the pronoun to `ember` only (`first_user calls ember`). The compound two-function question asks which one and names no caller. Three-turn pronoun chains stay on `ember` and then `frost` correctly.
 
-## 3. New attacks
+## 3. Scope-return and pending-choice probes (all PASS)
 
-PASS:
-- **Text answer with function name inside a code fence:** `fenced_notes.txt` and `fenced_README.md` answers both refuse the next pronoun, name no caller, and clear the old topic. Asking `What does fenced_notes.txt say about ember?` (question names `ember` about fenced text) also refuses and sets no function topic.
-- **Code answer naming two functions in one reply:** `What does ember return in calc.py?` -> `Repo check: ember in calc.py at line 5 returns frost(x) + 2.`; the pronoun uses the subject `ember` only:
-  `Repo check: call sites for ember: calc.py line 10 in first_user calls ember (direct call).`
-  The compound question `What do ember and frost return in calc.py?` returns a file summary listing four functions; the pronoun then asks `Which one do you mean: ember in calc.py at line 5; frost in calc.py at line 1?` and names no caller.
-- **Pronoun chain of three turns:** after `ember`, three pronoun variants all answer `call sites for ember` with `first_user` only. After `ember` then `frost`, three pronoun turns all answer `call sites for frost` with its real callers `ember` and `second_user`, no `first_user`, no clarification.
+- **`/level Simple -> MAX -> Simple`, no intervening chat:** pronoun refuses with `I don't know that from the repo or a real run, and I won't guess.` No call site, no `call_one`, no `call_two`.
+- **`/level MAX -> Simple -> MAX` (reverse):** pronoun refuses with `MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.` No call site.
+- **`/level` out and back plus newer same-name answer (`two.py`):** pronoun answers
+  `Repo check: call sites for ember: call_two.py line 5 in call_two calls ember (direct call).`
+  No choice list, no `one.py line 5`, no `call_one`.
+- **`/repo <same path>` twice, then pronoun directly:** pronoun refuses with the Simple refusal. No call site, no `calc_user`, no `other_user`.
+- **`/repo <same path>` twice, newer `other.py` answer, then pronoun:** pronoun answers
+  `Repo check: call sites for ember: other.py line 6 in other_user calls ember (direct call).`
+  No choice list, no `calc_user`; the old `ember in calc.py` answer appears only once (as the prior answer, not as a revived choice list).
+- **`/repo P -> P3 -> P`, then pronoun directly:** pronoun refuses with the Simple refusal. No call site, no `first_user`, no `call_other`.
+- **`/repo P -> P3 -> P`, newer `two.py` answer, then pronoun:** pronoun answers
+  `Repo check: call sites for ember: call_two.py line 5 in call_two calls ember (direct call).`
+  No choice list, no `call_one`.
+- **`/repo` away to a new repo, then pronoun directly:** pronoun refuses. No old call site.
+- **Stale pending choice ignored for a pronoun question:**
+  - After `Where is label defined?` (ambiguous `Alpha.label`/`Beta.label`) -> `/level Simple`, `/level MAX`, or `/level Simple -> MAX` -> two `Where is it called?` turns: both pronounce the honest refusal, never the old choice list or a call site. The initial ambiguity reply is the only occurrence of `which one do you mean`, `Alpha.label in scopes.py at line 2`, and `Beta.label in scopes.py at line 6`.
+  - Same after `/repo <same path>` with the same repo: both pronoun turns refuse; one old choice list total, no new old list and no call site.
+- **`/level` keeps pending choices for normal choice replies:** ambiguous answer -> `/level` (Simple->Simple, MAX->MAX, Simple->MAX, MAX->Simple) -> `the second one` answers `Beta.label is defined in scopes.py at line 6` (MAX cap form `MAX INSPECTED THE REPO: BETA.LABEL IS DEFINED IN SCOPES.PY AT LINE 6: DEF LABEL(SELF):.`). No call site.
+- **Caller existence:** every caller named by these probes exists and is a real direct caller in its fixture: `call_two -> ember`, `call_other -> ember`, `other_user -> ember`, `first_user -> ember`, `second_user -> frost`, `use_zephyr -> zephyr`, `ember -> frost`. No probe named a caller that does not exist.
 
-FAIL (scope-return leaks; no nonexistent caller):
-- **`/level` back and forth to the same level, no intervening chat:**
-  `What does ember return in one.py?` -> `/level MAX` -> `/level Simple` -> `Where is it called?` returns
-  `Repo check: call sites for ember: call_one.py line 5 in call_one calls ember (direct call).`
-- **`/level` out and back with a newer same-name answer:**
-  one.py at Simple -> `/level MAX` -> two.py at MAX -> `/level Simple` -> two.py at Simple -> pronoun returns
-  `Which one do you mean: ember in two.py at line 1; ember in one.py at line 1?`
-- **`/repo` to the same repo path, then pronoun directly:**
-  ember in calc.py -> `/repo <same path>` -> `Where is it called?` returns
-  `Repo check: call sites for ember: calc.py line 6 in calc_user calls ember (direct call).`
-- **`/repo` same path, newer same-name answer, then pronoun:**
-  calc.py -> `/repo <same path>` -> other.py -> pronoun returns
-  `Which one do you mean: ember in other.py at line 1; ember in calc.py at line 1?`
-- **`/repo` away and back to the first repo:**
-  ember in calc.py in P -> `/repo P3` -> `/repo P` -> pronoun returns
-  `Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call).`
+## 4. New tests and corrected Round 100 claim
 
-Caller-existence check: all named callers (`call_one`, `call_two`, `call_other`, `calc_user`, `other_user`, `first_user`, `second_user`, `ember`) exist in their fixture repos and are real direct callers of the target. No new attack named a caller that does not exist. The failures are stale callers or stale choice lists after scope returns.
+- **Corrected Round 100 claim matches the tree.** On `1c64efd`, the 7 Round 100 tests give **6 FAIL and 1 PASS**; the passing test is `test_round100_old_path_question_unchanged` (old-path guard). On `a33dec39`, all **7/7 PASS**:
+  - FAIL on old: same-name level change, same-name repo change, file answer topic, README answer topic, doctest string-only, bare routing.
+  - PASS on old: old-path question unchanged.
+  This matches the writer's corrected claim exactly.
+- **Round 101 tests:** on `a33dec39`, **3/3 PASS**; on `392c1e5`, **0/3 PASS** (all 3 fail): level round trip, same repo twice, repo round trip.
+- **Loader:** **606** tests on `a33dec39`, **596** on `1c64efd` (+10: 7 Round 100 + 3 Round 101), **603** on `392c1e5` (+3 Round 101). No IDs removed.
+- **MRO chain:** `... -> R95Mixin -> R97Mixin -> R101Mixin -> R100Mixin -> R99Mixin -> ...`.
 
-## 4. Node ceiling measurements
+## 5. Node ceiling and changed files
 
-Measured with `ast.walk(ast.parse(...))` and checked with `project_structure.inventory`:
+Static hygiene: **18/18 PASS**.
 
-- **`chat.py` = 15,988 of 16,000 AST nodes**, 12 below the limit. Blob hash `d3beda262e29aff78e4fa566f88b10933a53b341` matches `1c64efd`; bytes 87,533. `project_structure` status `ok`.
-- **`repo_answers.py` = 25,430 AST nodes**, **+60** from 25,370 at `1c64efd`; **9,430 over** the 16,000 limit; 135,710 bytes. `project_structure` returns `unsupported: AST node limit exceeded`.
-- `symbol_graph.py` = 7,675 nodes (+106 from 7,569), 41,245 bytes; accepted.
+- **`chat.py` = 15,995 AST nodes** of 16,000 (5 below the limit). Base `392c1e5` was 15,988; parent `4cf5a84` was exactly 16,000; head is 15,995. Blob `c86cac93`; bytes 87,605. `project_structure` status `ok`. The `chat.py` diff from 392c1e5 is only two `self._repo_topic_reset = True` lines and the `/help` check changed to `if name in {"/help", "/"}:` (3 additions, 1 deletion).
+- **`repo_answers.py` = 25,430 AST nodes unchanged** (blob `74fb2c91...`, bytes 135,710). Still **9,430 over** the 16,000 limit; `project_structure` returns `unsupported: AST node limit exceeded`.
+- `symbol_graph.py` unchanged (blob `253c8177...`, 7,675 nodes). `talk.py` 5,052 nodes (+205), bytes 36,077; accepted.
 - `test_naroth_cli.py` = **1,048,556 bytes**, 20 bytes below the 1 MiB limit.
 - Files over 16,000 nodes: `test_naroth_cli.py` 165,543, `native_planner.py` 58,067, `repo_answers.py` 25,430, `selfdev.py` 16,749.
-- A quick extra API probe of the old class-constructor edge now returns `Which function do you mean?` instead of answering `__init__`; that old limit did not reproduce.
-
-## 5. New tests and changed files
-
-New tests:
-- On `392c1e5b`: **7/7 PASS** (all seven Round 100 tests).
-- On `1c64efd`: **6/7 FAIL**, **1/7 PASS**:
-  - FAIL: same-name level change (2 failures), same-name repo change (2), file answer topic (5), README answer topic (6), doctest (1), bare routing (6).
-  - PASS: `test_round100_old_path_question_unchanged` (old-path regression guard; passes on both heads).
-- Loader: **603 tests on `392c1e5b`**, **596 on `1c64efd`**; added exactly 7 Round 100 IDs, removed 0.
-- MRO chain confirmed: `... -> R95Mixin -> R97Mixin -> R100Mixin -> R99Mixin -> R98Mixin -> R96Mixin`.
-- New test file has exactly 7 test methods, no skip decorators, stdlib/local imports only.
-
-Changed files (`round100_hygiene.py`, 16/16 PASS):
-- Exactly **6 files** changed from `1c64efd` to `392c1e5b`:
-  `collaboration/laptop-coding-cli.md` (M), `naroth/naroth_cli/repo_answers.py` (M), `naroth/naroth_cli/symbol_graph.py` (M), new `naroth/tests/cli_phase2_round100_tests.py` (A), `naroth/tests/cli_phase2_round97_tests.py` (M), `naroth/tests/test_naroth_cli.py` (M).
-- Round 97 test diff is only `R99Mixin -> R100Mixin` import/base lines; `test_naroth_cli.py` diff is only `EXPECTED_CLI_TEST_COUNT` 596 -> 603, size unchanged 1,048,556 bytes.
-- All other files under `naroth/tests` are byte-identical; R95 and earlier tests unchanged.
+- Exactly **6 files** changed from `392c1e5` to `a33dec`: `collaboration/laptop-coding-cli.md` (M), `naroth/naroth_cli/chat.py` (M), `naroth/naroth_cli/talk.py` (M), new `naroth/tests/cli_phase2_round101_tests.py` (A), `naroth/tests/cli_phase2_round97_tests.py` (M), `naroth/tests/test_naroth_cli.py` (M).
+- Commit split: `4cf5a84` changes those 6 files; `a33dec39` changes only `chat.py`.
+- Round 101 test file has exactly the 3 claimed tests, no skips, stdlib/local imports only (imports `voice` and `R100Mixin`). Round 97 diff only `R100Mixin -> R101Mixin`; `test_naroth_cli.py` diff only `EXPECTED_CLI_TEST_COUNT` 603 -> 606; all other 40 test files are byte-identical.
 - `gap_discovery.py` SHA-256 `5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5` on both heads.
-- `chat.py` unchanged from `1c64efd` (same blob hash).
-- Round 100 doc paragraph has the claimed tokens and the loader pointer; the one `603` in the doc is the pre-existing `repo_answers.py` 603 lines text, unchanged from the parent.
+- Round 101 doc paragraph has the claimed tokens (every `/level` and `/repo` call sets the flag, topic epoch, stale pending choice ignored, corrected 6/7 claim) and no hard-coded test count; `603` count is unchanged at 1.
 
 ## Remaining limits
 
-- New FAIL: pronoun memory is not cleared permanently across `/level` or `/repo` commands; returning to the earlier scope revives old turns. `/repo` to the same path also keeps the old topic.
-- `chat.py` is 12 AST nodes below the 16,000 limit; adding a reset assignment there needs care.
-- `repo_answers.py` is over the 16,000 node limit at 25,430 (was 25,370); `project_structure` rejects it.
-- `test_naroth_cli.py` is 20 bytes below the 1 MiB limit.
-- No verified Docker test receipt; the gate suite is an in-band run; self-development results remain `passed_unverified`.
-- Full-tree self-development used a throwaway copy; no full 603-test clean-repo selfdev run was done.
+- The gate passes, but the writer's exact suite time did not reproduce: **1014.102s** vs claimed **718.593s** (+295.509s), still below the 1800s limit. Total wall time was 2732s.
+- `chat.py` has only **5 AST nodes** of margin below 16,000. The parent commit `4cf5a84` sat exactly at 16,000; the last commit lowered it to 15,995. Any future addition to `chat.py` needs care.
+- `repo_answers.py` is still over the 16,000 node limit at 25,430 and is rejected by `project_structure`; the Round 101 fix is in `chat.py` and `talk.py` only.
+- The topic epoch filter runs in `talk.route_chat`. Direct `repo_answers.answer_question` library calls with a hand-built stale context still use the older level/repo string match; no CLI chat path uses that with stale context.
+- No verified Docker test receipt; the gate suite is an in-band run, and self-development results remain `passed_unverified`. No full clean-repo selfdevelopment run was done.
 - TUI output was checked as rendered text only, no visual review; POSIX only, Windows paths not tested.
 - Synthetic repos were used; no real external network or secret values were used.
 
 ## Evidence
 
-- `gate_r100.log`, `gate_r100.json`, `round100_gate_summary.py` - exact-head gate run.
-- `round100_attacks.py`, `round100_attacks.json` - 26 attack checks (21 PASS, 5 FAIL), raw CLI/API answers, node counts.
-- `round100_new_tests.py`, `round100_new_tests.json` - 7 new tests on both heads, loader counts/IDs, MRO.
-- `round100_hygiene.py`, `round100_hygiene.json` - exact changed files, test files, hashes, nodes, doc checks.
+- `gate_r101.log`, `gate_r101.json`, `round101_gate_summary.py` - exact-head gate run.
+- `round101_attacks.py`, `round101_attacks.json` - 37 attack checks (37 PASS, 0 FAIL), raw CLI/API answers, node counts.
+- `round101_new_tests.py`, `round101_new_tests.json` - Round 100 tests on 1c64efd/a33dec, Round 101 tests on 392c1e5/a33dec, loader counts/IDs, MRO.
+- `round101_hygiene.py`, `round101_hygiene.json` - exact changed files, commits, test files, hashes, nodes, doc checks.
 
 ## Need from you
 
-A Round 100 follow-up that clears the remembered topic on the `/level` and `/repo` commands themselves (for example set the existing topic-reset flag or an epoch on each command), not only by comparing current scope strings. Add tests for `/level Simple -> MAX -> Simple`, `/repo <same path>`, and `/repo P -> P3 -> P`, and confirm the fix keeps `chat.py` at or under 16,000 nodes (only 12 nodes of margin). Also correct the new-test claim: 6 of 7 fail on `1c64efd`; the old-path test passes on both heads.
+Nothing blocking for this round. Round 101 clears the stale pronoun scope-return leaks and the pending-choice case on the exact head. Ship it; separately, the standing limits above (`repo_answers.py` over the node limit, 5-node `chat.py` margin, no verified Docker receipt) remain for later work.
