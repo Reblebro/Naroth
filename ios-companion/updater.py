@@ -124,6 +124,26 @@ def verify_manifest(blob):
         raise ValueError('invalid release manifest') from exc
 
 
+def _server_version(text):
+    tree = ast.parse(text, filename='server.py')
+    values = []
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == 'VERSION':
+                    values.append(node.value)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == 'VERSION':
+            values.append(node.value)
+    if len(values) != 1 or not isinstance(values[0], ast.Constant) or type(values[0].value) is not str:
+        raise ValueError('server release identity mismatch')
+    return values[0].value
+
+
+def _js_constants(text, name):
+    pattern = re.compile(r"(?m)^[ \t]*(?:const|let|var)[ \t]+" + re.escape(name) + r"[ \t]*=[ \t]*(['\"])([^'\"]*)\1[ \t]*;?[ \t]*(?://[^\n]*)?$")
+    return [match.group(2) for match in pattern.finditer(text)]
+
+
 def verify_files(root, manifest):
     for name, expected in manifest['files'].items():
         path = root/name
@@ -133,13 +153,16 @@ def verify_files(root, manifest):
             raise ValueError('hash mismatch: '+name)
     for name in ('server.py','monitor.py','updater.py'):
         ast.parse((root/name).read_text(encoding='utf-8'), filename=name)
-    if f'VERSION = "{manifest["version"]}"' not in (root/'server.py').read_text():
+    server_text = (root/'server.py').read_text(encoding='utf-8')
+    if _server_version(server_text) != manifest['version']:
         raise ValueError('server release identity mismatch')
     # Prevent a correctly hashed but internally mismatched browser bundle.
-    if f"const APP_VERSION = '{manifest['version']}'" not in (root/'app.js').read_text():
+    app_text = (root/'app.js').read_text(encoding='utf-8')
+    if _js_constants(app_text, 'APP_VERSION') != [manifest['version']]:
         raise ValueError('browser release identity mismatch')
-    if (f"const VERSION = '{manifest['version']}'" not in (root/'sw.js').read_text()
-            or f"seth-ios-shell-v{manifest['version']}" not in (root/'sw.js').read_text()):
+    sw_text = (root/'sw.js').read_text(encoding='utf-8')
+    if (_js_constants(sw_text, 'VERSION') != [manifest['version']] or
+            _js_constants(sw_text, 'CACHE') != ['seth-ios-shell-v' + manifest['version']]):
         raise ValueError('offline shell release identity mismatch')
     node = shutil.which('node')
     if node:

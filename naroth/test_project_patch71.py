@@ -82,3 +82,7 @@ class PatchTests(unittest.TestCase):
         subprocess.run(['git','init','-q'],cwd=self.root,check=True)
         subprocess.run(['git','apply','--check','-'],cwd=self.root,input=r['patch'].encode(),check=True)
         self.assertIn('No newline at end of file',r['patch'])
+    def test_test_file_target_rejected(self):
+        self.put('test_mathlib.py','def total(values):\n    return sum(valus)\n')
+        with self.assertRaisesRegex(ValueError,'test files'):
+            p.plan(self.root,['test_mathlib.py'],{'test_mathlib.py:total':self.cases()})

@@ -63,9 +63,20 @@ class EvidenceTests(unittest.TestCase):
     def test_compare_different_suite_rejected(self):
         a=b.run(self.db,self.c['id'],self.spec);r=b.run(self.db,self.c['id'],{'function':'add','cases':[{'args':[1,1],'expected':2}]});self.assertRaises(ValueError,b.compare,self.db,[a['id'],r['id']]);self.assertRaises(ValueError,b.compare,self.db,[a['id'],a['id']])
     def test_real_native_and_symbolic_case_evidence(self):
-        self.file.write_text('def add(x, y):\n    return \n');ref=self.file.parent/'reference.py';ref.write_text('def add(a, b):\n    return a + b\n');w.step(self.db,self.wid);i=next(i for i in d.list_items(self.db,self.wid,True) if i['path']=='add.py');r=d.suggest(self.db,i['id'],Path(__file__).parent/'seed'/'best.pt','reference.py');neural=b.run(self.db,r['candidate']['id'],self.spec);self.assertIn(neural['after']['status'],('pass','fail','unsupported'))
-        if r.get('symbolic_candidate'):
-            symbolic=b.run(self.db,r['symbolic_candidate']['id'],self.spec);self.assertEqual(symbolic['after']['passed'],3);self.assertEqual(symbolic['before']['status'],'unsupported');self.assertEqual(b.compare(self.db,[neural['id'],symbolic['id']])['results'][0]['run'],symbolic['id'])
+        self.file.write_text('def add(x, y):\n    return \n');ref=self.file.parent/'reference.py';ref.write_text('def add(a, b):\n    return a + b\n');w.step(self.db,self.wid);i=next(i for i in d.list_items(self.db,self.wid,True) if i['path']=='add.py');r=d.suggest(self.db,i['id'],Path(__file__).parent/'seed'/'best.pt','reference.py')
+        self.assertEqual(r['status'],'candidate_archived')
+        self.assertEqual(r['candidate']['origin']['kind'],'native_suggestion')
+        self.assertEqual(r['candidate']['verdict'],'static_failed')
+        neural=b.run(self.db,r['candidate']['id'],self.spec)
+        self.assertEqual(neural['candidate'],r['candidate']['id'])
+        self.assertEqual(neural['after']['status'],'unsupported')
+        self.assertEqual(neural['after']['passed'],0)
+        self.assertIn('symbolic_candidate',r)
+        symbolic_candidate=r['symbolic_candidate']
+        self.assertEqual(symbolic_candidate['origin']['kind'],'symbolic_reference')
+        self.assertEqual(symbolic_candidate['origin']['completion'],'x + y')
+        self.assertEqual(symbolic_candidate['verdict'],'static_pass')
+        symbolic=b.run(self.db,symbolic_candidate['id'],self.spec);self.assertEqual(symbolic['after']['passed'],3);self.assertEqual(symbolic['before']['status'],'unsupported');self.assertEqual(b.compare(self.db,[neural['id'],symbolic['id']])['results'][0]['run'],symbolic['id'])
         ref.write_text('def add(a,b): return a-b');w.step(self.db,self.wid);self.assertRaises(ValueError,b.run,self.db,r['candidate']['id'],self.spec)
     def test_many_cases_deterministic(self):
         s={'function':'add','cases':[{'args':[n,2-n],'expected':2} for n in range(-64,64)]};r=b.run(self.db,self.c['id'],s);self.assertEqual(r['after']['passed'],128);self.assertEqual(b.replay(self.db,r['id'],self.c['id'])['id'],r['id'])

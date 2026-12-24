@@ -3,6 +3,8 @@ from dialogue82 import splits,normalized,metrics,calibrate,UNKNOWN
 class DialogueTests(unittest.TestCase):
     def test_disjoint(self):
         splits4=splits()
+        self.assertEqual(len(splits4),4)
+        self.assertTrue(all(splits4))
         for i,a in enumerate(splits4):
             for b in splits4[:i]:
                 self.assertFalse({normalized(p) for p,_ in a}&{normalized(p) for p,_ in b})

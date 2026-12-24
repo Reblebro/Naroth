@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """An original, small byte-level language model. No pretrained weights or API."""
-import contextlib, argparse, hashlib, json, os, random, sqlite3, tempfile
+import contextlib, argparse, hashlib, json, os, random, sqlite3, stat, tempfile
 from pathlib import Path
 import torch
 from torch import nn
@@ -90,7 +90,16 @@ def train(a):
                 metric=evaluate(m,va); checkpoint(step,metric); print(f'Step {step}: train {float(l.detach()):.4f}; validation {metric:.4f}',flush=True)
     except KeyboardInterrupt: print('Stopped. Last periodic checkpoint remains available.')
 def db_open(path):
-    path=Path(path); path.parent.mkdir(parents=True,exist_ok=True); db=sqlite3.connect(path); db.execute('CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, topic TEXT, body TEXT, evidence TEXT, digest TEXT UNIQUE, created TEXT DEFAULT CURRENT_TIMESTAMP)'); return db
+    path=Path(path)
+    if path.is_symlink(): raise ValueError('unexpected symlink database')
+    path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if path.exists():
+        info=path.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:
+            raise ValueError('database must be owner-only')
+    else:
+        fd=os.open(path,os.O_RDWR|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600);os.close(fd)
+    db=sqlite3.connect(path); os.chmod(path,0o600); db.execute('CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, topic TEXT, body TEXT, evidence TEXT, digest TEXT UNIQUE, created TEXT DEFAULT CURRENT_TIMESTAMP)'); return db
 def remember(path,topic,body,evidence):
     digest=hashlib.sha256(json.dumps([topic,body,evidence]).encode()).hexdigest()
     with contextlib.closing(db_open(path)) as db, db:

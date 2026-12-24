@@ -1,3 +1,4 @@
+import copy
 import unittest
 from unittest.mock import patch
 import language_runtime88 as l
@@ -26,6 +27,19 @@ class LanguageRuntimeTests(unittest.TestCase):
         self.assertEqual(r["method"],"authored-knowledge88")
     def test_failed_gate(self):
         self.assertFalse(l.gate({"research_gate":False}))
+        minimum={"old":8,"history":8,"fresh":8,"blind":20}
+        results={k:{"correct_answers":v,"wrong_answers":0,"unknown_rejected":1,"unknown":1} for k,v in minimum.items()}
+        valid={"research_gate":True,"results":results,"conditional":{"preferred":24}}
+        self.assertTrue(l.gate(valid))
+        for key,value in (("wrong_answers",1),("correct_answers",7)):
+            broken=copy.deepcopy(valid); broken["results"]["old"][key]=value
+            self.assertFalse(l.gate(broken))
+        broken=copy.deepcopy(valid); broken["results"]["old"]["unknown_rejected"]=0
+        self.assertFalse(l.gate(broken))
+        broken=copy.deepcopy(valid); broken["conditional"]["preferred"]=23
+        self.assertFalse(l.gate(broken))
+        broken=copy.deepcopy(valid); broken["research_gate"]=False
+        self.assertFalse(l.gate(broken))
     def test_status(self):
         self.assertTrue(a.status()["dialogue_knowledge_available"])
 if __name__=="__main__":unittest.main()

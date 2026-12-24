@@ -53,12 +53,29 @@ class ActivityTests(unittest.TestCase):
         d = json.loads(p.read_text())
         d['raw'] = 'secret'
         p.write_text(json.dumps(d))
-        self.assertNotIn('secret', json.dumps(m.snapshot(self.root)))
+        snap = m.snapshot(self.root)
+        entry = snap['anubis.json']
+        self.assertEqual(entry['state'], 'present')
+        self.assertEqual(entry['sha'], m.hashlib.sha256(p.read_bytes()).hexdigest())
+        self.assertEqual(entry['diagnostics'], 17)
+        self.assertNotIn('secret', json.dumps(snap))
 
     def test_retention(self):
         m.collect(self.root, self.db, 1800)
         m.collect(self.root, self.db, 1800 * (m.KEEP + 1))
         self.assertEqual(len(m.history(self.db)), 1)
+
+    def test_database_permissions_private(self):
+        m.collect(self.root, self.db, 1800)
+        self.assertEqual(self.db.parent.stat().st_mode & 0o077, 0)
+        self.assertEqual(self.db.stat().st_mode & 0o077, 0)
+        self.db.chmod(0o644)
+        with self.assertRaises(ValueError):
+            m.connect(self.db)
+        link = self.root / 'state' / 'linked.sqlite'
+        link.symlink_to(self.db)
+        with self.assertRaises(ValueError):
+            m.connect(link)
 
 
 if __name__ == '__main__':

@@ -20,6 +20,11 @@ MAX_CASES = 32
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
+def is_test_file(path):
+    p=Path(path)
+    name=p.name.lower()
+    return name.startswith('test_') or name.endswith('_test.py') or name=='conftest.py' or any(part.lower() in ('test','tests') for part in p.parts[:-1])
+
 def parse(data, name):
     tree = ast.parse(data, filename=name)
     if sum(1 for _ in ast.walk(tree)) > inventory.MAX_NODES:
@@ -143,6 +148,7 @@ def report(paths, specs=None):
                 candidate=close_parameter(node.id,params)
                 finding={'file':name,'function':fn.name,'line':node.lineno,'kind':'unresolved_name_hint','name':node.id,'possible_parameter':candidate,'affected_files':affected(edges,name)}
                 findings.append(finding)
+                if is_test_file(name): continue
                 if candidate is None or len(suspects)!=1: continue
                 changed=patch_name(raw[name],node,candidate)
                 parse(changed,name)

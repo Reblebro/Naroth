@@ -909,7 +909,7 @@ class Handler(BaseHTTPRequestHandler):
                 MONITOR.phone_consent(req["enabled"])
                 result = {"status":"enabled" if req["enabled"] else "disabled"}
             elif path == "/api/phone-clear":
-                if req != {"confirm":True} or MONITOR is None:
+                if type(req) is not dict or set(req) != {"confirm"} or req["confirm"] is not True or MONITOR is None:
                     raise ValueError("invalid clear request")
                 MONITOR.phone_clear()
                 result = {"status":"cleared"}

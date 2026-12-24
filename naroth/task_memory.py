@@ -1,11 +1,19 @@
 """Durable, explicit task/checkpoint ledger with evidence revision references."""
-import contextlib, argparse, datetime, hashlib, json, sqlite3
+import contextlib, argparse, datetime, hashlib, json, os, sqlite3, stat
 from pathlib import Path
 import settings, waypoints
 
 def connect(path):
-    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
-    db=sqlite3.connect(path,timeout=30);db.execute('PRAGMA journal_mode=WAL');db.execute('PRAGMA foreign_keys=ON');db.executescript('''
+    path=Path(path)
+    if path.is_symlink():raise ValueError('unexpected symlink database')
+    path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    if path.exists():
+        info=path.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:
+            raise ValueError('database must be owner-only')
+    else:
+        fd=os.open(path,os.O_RDWR|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600);os.close(fd)
+    db=sqlite3.connect(path,timeout=30);os.chmod(path,0o600);db.execute('PRAGMA journal_mode=WAL');db.execute('PRAGMA foreign_keys=ON');db.executescript('''
     CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, root TEXT NOT NULL, title TEXT NOT NULL, goal TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS checkpoints(id INTEGER PRIMARY KEY, task INTEGER NOT NULL REFERENCES tasks(id), parent INTEGER REFERENCES checkpoints(id), summary TEXT NOT NULL, next_action TEXT NOT NULL, evidence TEXT NOT NULL, digest TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(task,digest));
     CREATE INDEX IF NOT EXISTS cp_task ON checkpoints(task,id);

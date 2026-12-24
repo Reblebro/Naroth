@@ -1,0 +1,163 @@
+{
+  "total": 15,
+  "passed": 15,
+  "failed": 0,
+  "by_category": {
+    "refuse-indirect": {
+      "passed": 8,
+      "total": 8
+    },
+    "clean": {
+      "passed": 7,
+      "total": 7
+    }
+  },
+  "failed_rows": [],
+  "exact_N05_N07_R10_O03_O05": [
+    {
+      "id": "N05",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call",
+      "matched_calls": null
+    },
+    {
+      "id": "N07",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call",
+      "matched_calls": null
+    },
+    {
+      "id": "O03",
+      "passed": true,
+      "failure": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 1
+    },
+    {
+      "id": "O05",
+      "passed": true,
+      "failure": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 1
+    },
+    {
+      "id": "R10",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call",
+      "matched_calls": null
+    }
+  ],
+  "b06_to_b10": [
+    {
+      "id": "B06",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B07",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B08",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B09",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B10",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    }
+  ],
+  "real_repo": [
+    {
+      "file": "signer.py",
+      "origin": "itsdangerous 2.2.0 src/itsdangerous/signer.py",
+      "module": "hmac",
+      "returncode": 0,
+      "stderr": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 3,
+      "call_statuses": [
+        [
+          28,
+          "compare_digest",
+          "unknown"
+        ],
+        [
+          63,
+          "new",
+          "binding_matches_declaration"
+        ],
+        [
+          207,
+          "new",
+          "binding_matches_declaration"
+        ]
+      ]
+    },
+    {
+      "file": "click_utils.py",
+      "origin": "click 8.1.7 src/click/utils.py",
+      "module": "os",
+      "returncode": 0,
+      "stderr": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 2,
+      "call_statuses": [
+        [
+          121,
+          "fspath",
+          "unknown"
+        ],
+        [
+          434,
+          "fspath",
+          "unknown"
+        ]
+      ]
+    },
+    {
+      "file": "click_termui.py",
+      "origin": "click 8.1.7 src/click/termui.py",
+      "module": "inspect",
+      "returncode": 0,
+      "stderr": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 1,
+      "call_statuses": [
+        [
+          268,
+          "isgeneratorfunction",
+          "binding_matches_declaration"
+        ]
+      ]
+    }
+  ]
+}

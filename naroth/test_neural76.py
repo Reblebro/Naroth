@@ -1,17 +1,25 @@
 """Test actual persisted neural predictions, not a replacement arithmetic oracle."""
-import json,unittest
+import subprocess,sys,tempfile,unittest
 from pathlib import Path
 import torch
 from neural76 import Brain,table,Compose,evaluate
+SCRIPT=Path(__file__).resolve().with_name("neural76.py")
 class Specialist(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  torch.set_num_threads(2);m=Brain();m.load_state_dict(torch.load("neural76-output/digit-brain.pt",weights_only=True));cls.t,cls.correct,cls.total=table(m)
+  torch.set_num_threads(2)
+  cls.tmp=tempfile.TemporaryDirectory();cls.addClassCleanup(cls.tmp.cleanup)
+  out=Path(cls.tmp.name)/"neural76-output"
+  subprocess.run([sys.executable,"-B",str(SCRIPT),"--threads","2","--steps","2500","--out",str(out)],cwd=SCRIPT.parent,check=True,capture_output=True,text=True,timeout=120)
+  m=Brain();m.load_state_dict(torch.load(out/"digit-brain.pt",weights_only=True));cls.t,cls.correct,cls.total=table(m)
  def test_all_facts(self):
   self.assertEqual(self.correct,self.total);self.assertEqual(self.total,1400)
  def test_new_compositions(self):
   r=evaluate(self.t,seed=7619,n=250)
-  for s in r["scores"].values():self.assertEqual(s["exact_trace"],s["total"])
+  self.assertEqual(set(r["scores"]),{"1","3","5","10"})
+  for s in r["scores"].values():
+   self.assertEqual(s["total"],250);self.assertEqual(s["exact_trace"],s["total"])
+  self.assertGreater(r["neural_transitions"],0)
  def test_signed_and_zero(self):
   c=Compose(self.t)
   self.assertEqual(c.execute(-999,[(0,1000),(2,-99),(1,-99),(2,0)]),[1,-99,0,0])

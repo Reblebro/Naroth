@@ -25,7 +25,7 @@ jobs:
       - name: Fetch frozen native candidate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 46575272033 --repo Reblebro/Seth --name cognition-frozen-candidate --dir "$RUNNER_TEMP/native"
+        run: gh run download 46575272033 --repo "${{ github.repository }}" --name cognition-frozen-candidate --dir "$RUNNER_TEMP/native"
       - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
       - run: docker pull python:3.12-slim
       - name: Compare genuine native model proposals with mutation search

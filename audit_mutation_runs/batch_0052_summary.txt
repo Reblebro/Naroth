@@ -1,0 +1,10 @@
+batch 52: rows=9/9 caught=8 survived=0 errored=1 restored=9 test_real=9 base_clean=True/True
+MR-accept-verified | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.928 | named test ran and failed (failures=1)
+MR-accept-expression | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.876 | named test ran and failed (failures=1)
+MR-accept-edit-guard | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.92 | named test ran and failed (failures=1)
+MR-plan-strategy | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.99 | named test ran and failed (failures=1)
+MR-plan-edits-empty | status=errored | caught=no | restored=yes | test_real=yes | outcome=ERROR | rc=1 | seconds=0.908 | named test ran and errored (failures=0, errors=1)
+MR-wrapper-plan-request | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=1.023 | named test ran and failed (failures=1)
+MR-wrapper-discover | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.896 | named test ran and failed (failures=1)
+MR-discover-normal-eval | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.506 | named test ran and failed (failures=1)
+MR-request-defect-observed | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.604 | named test ran and failed (failures=1)

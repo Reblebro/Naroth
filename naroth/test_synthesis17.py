@@ -6,7 +6,9 @@ from compare17 import extended_tasks
 
 class ExtendedSynthesis(unittest.TestCase):
     def test_extended_cases(self):
-        for prompt,fit,audit in extended_tasks():
+        tasks=list(extended_tasks())
+        self.assertEqual(len(tasks),16)
+        for prompt,fit,audit in tasks:
             with self.subTest(function=fit['function']):
                 r=s.synthesize(prompt,fit,audit)
                 self.assertEqual(r['status'],'validation_pass')

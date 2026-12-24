@@ -1,0 +1,1479 @@
+{
+  "target": "414b7ed9e659f3ccbad29b644b214a66a1c5b0b2",
+  "target_files_sha256": {
+    "naroth/acorn.py": "ddf50af7e3f66a20287d7036d54ab9a66bf993800ab6ed5e9a65310e229e22d9",
+    "naroth/test_acorn.py": "d17482826dfd97d55193c6185d363b6f4264b9fff44e3121d9547ddac5a93e5f",
+    "naroth/tests/test_acorn_verification.py": "2301e053ac8addabf8807016b39405c080a02b940ea7d475aaa16a83047a8ca0",
+    "README.md": "5ebf264bc5e2b691d4bdf6d4c3a6a212edb4639e6e0f287ee148b8737af13af7"
+  },
+  "learn_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+  "summary": {
+    "total": 50,
+    "passed": 45,
+    "failed": 5,
+    "by_category": {
+      "flow": {
+        "passed": 12,
+        "total": 12
+      },
+      "rebind": {
+        "passed": 8,
+        "total": 8
+      },
+      "limit-alias": {
+        "passed": 5,
+        "total": 5
+      },
+      "limit-dynamic": {
+        "passed": 0,
+        "total": 5
+      },
+      "limit-deferred": {
+        "passed": 5,
+        "total": 5
+      },
+      "clean": {
+        "passed": 10,
+        "total": 10
+      },
+      "bad-input": {
+        "passed": 5,
+        "total": 5
+      }
+    },
+    "failed_rows": [
+      {
+        "id": "B06",
+        "category": "limit-dynamic",
+        "note": "rebind called through dict dispatch",
+        "failure": "status 'checked' != 'unsupported_source'; refusal has no reason"
+      },
+      {
+        "id": "B07",
+        "category": "limit-dynamic",
+        "note": "rebind called through stored callback list",
+        "failure": "status 'checked' != 'unsupported_source'; refusal has no reason"
+      },
+      {
+        "id": "B08",
+        "category": "limit-dynamic",
+        "note": "rebind called through getattr on namespace",
+        "failure": "status 'checked' != 'unsupported_source'; refusal has no reason"
+      },
+      {
+        "id": "B09",
+        "category": "limit-dynamic",
+        "note": "rebind passed as callback to wrapper",
+        "failure": "status 'checked' != 'unsupported_source'; refusal has no reason"
+      },
+      {
+        "id": "B10",
+        "category": "limit-dynamic",
+        "note": "rebind called through importlib module lookup",
+        "failure": "status 'checked' != 'unsupported_source'; refusal has no reason"
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "A01",
+      "category": "flow",
+      "note": "module-level if/elif/else all import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "A02",
+      "category": "flow",
+      "note": "module-level if/elif with empty else leaves path unbound",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be unbound\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name may be unbound",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A03",
+      "category": "flow",
+      "note": "try/except/else all paths import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "A04",
+      "category": "flow",
+      "note": "try/except/finally with finally import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "A05",
+      "category": "flow",
+      "note": "try/except/finally without all-path import",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be unbound\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name may be unbound",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A06",
+      "category": "flow",
+      "note": "for body import with break path",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be unbound\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name may be unbound",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A07",
+      "category": "flow",
+      "note": "while body and else both import without break",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "A08",
+      "category": "flow",
+      "note": "while break before import leaves path unbound",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be unbound\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name may be unbound",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A09",
+      "category": "flow",
+      "note": "with body import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":3,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 3,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "A10",
+      "category": "flow",
+      "note": "match exhaustive wildcard cases all import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "A11",
+      "category": "flow",
+      "note": "match guarded wildcard is not exhaustive",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be unbound\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name may be unbound",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A12",
+      "category": "flow",
+      "note": "match irrefutable capture case all import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "A13",
+      "category": "rebind",
+      "note": "global rebind through two wrapper calls",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name rebound\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "reason": "module name rebound",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A14",
+      "category": "rebind",
+      "note": "global del through two wrapper calls",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name rebound\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "reason": "module name rebound",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A15",
+      "category": "rebind",
+      "note": "alias global rebind through two wrappers",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias rebound\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "reason": "module alias rebound",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A16",
+      "category": "rebind",
+      "note": "module-level del after import",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.149,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A17",
+      "category": "rebind",
+      "note": "module-level rebind before later import",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A18",
+      "category": "rebind",
+      "note": "module-level tuple rebind after import",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A19",
+      "category": "rebind",
+      "note": "class body method shadows name before class-body call",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.149,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "A20",
+      "category": "rebind",
+      "note": "class body global rebind before top-level call",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name rebound\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "reason": "module name rebound",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B01",
+      "category": "limit-alias",
+      "note": "conditionally bound alias in if",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias must be top-level\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module alias must be top-level",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B02",
+      "category": "limit-alias",
+      "note": "conditionally bound alias in try/except",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias must be top-level\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module alias must be top-level",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B03",
+      "category": "limit-alias",
+      "note": "conditionally bound alias in with",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias must be top-level\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module alias must be top-level",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B04",
+      "category": "limit-alias",
+      "note": "conditionally bound alias in loop",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias must be top-level\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.149,
+      "result": {
+        "reason": "module alias must be top-level",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B05",
+      "category": "limit-alias",
+      "note": "alias imported inside function",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module alias must be top-level\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module alias must be top-level",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B06",
+      "category": "limit-dynamic",
+      "note": "rebind called through dict dispatch",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": false,
+      "failure": "status 'checked' != 'unsupported_source'; refusal has no reason",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":8,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.153,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 8,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "B07",
+      "category": "limit-dynamic",
+      "note": "rebind called through stored callback list",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": false,
+      "failure": "status 'checked' != 'unsupported_source'; refusal has no reason",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":8,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 8,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "B08",
+      "category": "limit-dynamic",
+      "note": "rebind called through getattr on namespace",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": false,
+      "failure": "status 'checked' != 'unsupported_source'; refusal has no reason",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":9,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.154,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 9,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "B09",
+      "category": "limit-dynamic",
+      "note": "rebind passed as callback to wrapper",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": false,
+      "failure": "status 'checked' != 'unsupported_source'; refusal has no reason",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":9,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 9,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "B10",
+      "category": "limit-dynamic",
+      "note": "rebind called through importlib module lookup",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": false,
+      "failure": "status 'checked' != 'unsupported_source'; refusal has no reason",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":12,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.152,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 12,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "B11",
+      "category": "limit-deferred",
+      "note": "lambda created under wildcard, called after import",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B12",
+      "category": "limit-deferred",
+      "note": "generator body under wildcard, iterated after import",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.149,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B13",
+      "category": "limit-deferred",
+      "note": "comprehension under wildcard before import",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B14",
+      "category": "limit-deferred",
+      "note": "nested wildcard inside function with comprehension",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B15",
+      "category": "limit-deferred",
+      "note": "lambda under wildcard called before import",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name shadowed\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "reason": "module name shadowed",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "C01",
+      "category": "clean",
+      "note": "plain top-level import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":2,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 2,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C02",
+      "category": "clean",
+      "note": "top-level alias",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":2,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 2,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C03",
+      "category": "clean",
+      "note": "star import then explicit import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":3,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 3,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C04",
+      "category": "clean",
+      "note": "function-local import binds direct call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":11,\"function\":\"f\",\"knowledge\":1,\"line\":3,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 11,
+            "function": "f",
+            "knowledge": 1,
+            "line": 3,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C05",
+      "category": "clean",
+      "note": "global rebind function never called",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.152,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C06",
+      "category": "clean",
+      "note": "class attribute in unrelated class does not block",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.15,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C07",
+      "category": "clean",
+      "note": "if/else both import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C08",
+      "category": "clean",
+      "note": "type parameter in unrelated function does not block",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":4,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 4,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C09",
+      "category": "clean",
+      "note": "two bound top-level calls",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 2
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":2,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"},{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":3,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":2,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.152,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 2,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          },
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 3,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 2,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C10",
+      "category": "clean",
+      "note": "star import then explicit alias import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":3,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.151,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 3,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "D01",
+      "category": "bad-input",
+      "note": "deep parenthesis nesting",
+      "expected": {
+        "exit": 2,
+        "stdout_empty": true,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback (most recent call last)"
+        ]
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: too many nested parentheses (<unknown>, line 1)\n",
+      "seconds": 0.15,
+      "result": null
+    },
+    {
+      "id": "D02",
+      "category": "bad-input",
+      "note": "huge unary minus chain",
+      "expected": {
+        "exit": 2,
+        "stdout_empty": true,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback (most recent call last)"
+        ]
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source nesting limit\n",
+      "seconds": 0.151,
+      "result": null
+    },
+    {
+      "id": "D03",
+      "category": "bad-input",
+      "note": "invalid UTF-8 bytes",
+      "expected": {
+        "exit": 2,
+        "stdout_empty": true,
+        "stderr_contains": [
+          "acorn error:",
+          "UTF-8"
+        ],
+        "stderr_not_contains": [
+          "Traceback (most recent call last)"
+        ]
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source must be valid UTF-8\n",
+      "seconds": 0.15,
+      "result": null
+    },
+    {
+      "id": "D04",
+      "category": "bad-input",
+      "note": "null byte in source",
+      "expected": {
+        "exit": 2,
+        "stdout_empty": true,
+        "stderr_contains": [
+          "acorn error:",
+          "null"
+        ],
+        "stderr_not_contains": [
+          "Traceback (most recent call last)"
+        ]
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source code string cannot contain null bytes\n",
+      "seconds": 0.162,
+      "result": null
+    },
+    {
+      "id": "D05",
+      "category": "bad-input",
+      "note": "very long line above source limit",
+      "expected": {
+        "exit": 2,
+        "stdout_empty": true,
+        "stderr_contains": [
+          "acorn error:",
+          "source limit"
+        ],
+        "stderr_not_contains": [
+          "Traceback (most recent call last)"
+        ]
+      },
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source limit\n",
+      "seconds": 0.15,
+      "result": null
+    }
+  ]
+}

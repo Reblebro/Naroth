@@ -18,6 +18,16 @@ MAX = 128 * 1024 * 1024
 VERSION = re.compile(r'v0\.(0|[1-9][0-9]{0,5})', re.ASCII)
 OID = re.compile(r'[0-9a-f]{40}', re.ASCII)
 SHA = re.compile(r'sha256:[0-9a-f]{64}', re.ASCII)
+ENDPOINT = re.compile(r'[A-Za-z0-9][A-Za-z0-9._~/?=&%+,:@-]{0,511}', re.ASCII)
+
+
+def check_endpoint(endpoint):
+    if type(endpoint) is not str or not ENDPOINT.fullmatch(endpoint):
+        raise ValueError('invalid API endpoint')
+    path = endpoint.split('?', 1)[0]
+    if any(part in ('', '.', '..') for part in path.split('/')):
+        raise ValueError('invalid API endpoint')
+    return endpoint
 
 
 def version(v):
@@ -60,6 +70,7 @@ def asset(release, minimum):
 
 
 def gh_json(endpoint):
+    endpoint = check_endpoint(endpoint)
     r = subprocess.run(['gh', 'api', '--hostname', 'github.com', '--method', 'GET', endpoint],
                        capture_output=True, timeout=30, check=True, cwd=Path.home())
     if len(r.stdout) > 1024 * 1024:
@@ -88,8 +99,13 @@ def atomic_json(path, data):
 
 
 def download(endpoint, target, expected=None, size=None):
+    endpoint = check_endpoint(endpoint)
     if target.is_symlink():
         raise ValueError('unexpected symlink')
+    if type(expected) is not str or not re.fullmatch(r'[0-9a-f]{64}', expected):
+        raise ValueError('expected SHA-256 digest required')
+    if type(size) is not int or not 0 < size <= MAX:
+        raise ValueError('expected size required')
     if target.is_file() and expected and target.stat().st_size == size and digest(target) == expected:
         return 'already verified'
     fd, tmp = tempfile.mkstemp(prefix='.download-', dir=target.parent)
@@ -137,12 +153,14 @@ def stage_source(commit, target):
         pass  # Missing or invalid cache metadata requires a fresh Git fetch.
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
     env.update(GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1',
-               GIT_CONFIG_GLOBAL=os.devnull)
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_ALLOW_PROTOCOL='https')
     def git(args, **kwargs):
         return subprocess.run(['git', '-c', 'credential.helper=',
                                '-c', 'credential.helper=!gh auth git-credential',
                                '-c', 'core.hooksPath=/dev/null',
-                               '-c', 'protocol.file.allow=never', *args],
+                               '-c', 'protocol.file.allow=never',
+                               '-c', 'http.followRedirects=false',
+                               '-c', 'http.sslVerify=true', *args],
                               env=env, cwd=Path.home(), timeout=180,
                               check=True, **kwargs)
     with tempfile.TemporaryDirectory(prefix='.source-', dir=target.parent) as work:
@@ -158,7 +176,8 @@ def stage_source(commit, target):
         tmp = Path(work) / 'snapshot.zip'
         def limit():
             resource.setrlimit(resource.RLIMIT_FSIZE, (MAX, MAX))
-        with tmp.open('wb') as f:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'wb') as f:
             git(['--git-dir', bare, 'archive', '--format=zip',
                  '--prefix=Seth-' + commit[:12] + '/', commit],
                 stdout=f, stderr=subprocess.PIPE, preexec_fn=limit)
@@ -171,7 +190,11 @@ def stage_source(commit, target):
 
 
 def poll(root, installed):
+    root = Path(root)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = root.stat()
+    if root.is_symlink() or not root.is_dir() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError('update directory must be owner-only and not a symlink')
     status = {'checked_utc': int(time.time()), 'installed_baseline': 'v0.' + str(installed),
               'state': 'checking', 'activated': False}
     try:
@@ -187,6 +210,9 @@ def poll(root, installed):
         except subprocess.CalledProcessError:
             rel = None
         a = asset(rel, max(installed + 1, version(announced['version'])))
+        # Only the explicitly announced release version may be used.
+        if a and a['tag'] != announced['version']:
+            a = None
         if a:
             target = root / a['name']
             status.update(state='package staged', file=target.name, version=a['tag'])

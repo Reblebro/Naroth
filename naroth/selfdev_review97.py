@@ -36,9 +36,11 @@ def build(source,state,dest,image):
             f=folder/"report.json"
             if not f.is_file():continue
             row=json.loads(bounded(f,2*1024*1024))
+            require(type(row) is dict,"experiment report shape")
             if row.get("status")!="verified_candidate":continue
-            require(row["id"]==folder.name and re.fullmatch(r"[a-f0-9]{32}",folder.name),"experiment identity")
-            require(row["id"] in archived and all(archived[row["id"]].get(k)==row.get(k) for k in ("baseline","candidate_commit","patch_sha256","bundle_sha256","trusted_digests","evaluation")),"Waypoint evidence mismatch")
+            require(type(row.get("id")) is str and row["id"]==folder.name and re.fullmatch(r"[a-f0-9]{32}",folder.name),"experiment identity")
+            record=archived.get(row["id"])
+            require(type(record) is dict and record=={k:v for k,v in row.items() if k!="waypoint_checkpoint"},"Waypoint evidence mismatch")
             require(row.get("trusted_digests")==trusted and row.get("image")==image,"verification policy or sandbox image drift")
             require(oid(row["baseline"]) and oid(row["candidate_commit"]) and oid(row["candidate_tree"]),"commit identity")
             require(row["baseline"] not in records,"ambiguous chain")

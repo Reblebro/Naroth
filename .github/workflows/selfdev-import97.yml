@@ -34,7 +34,7 @@ jobs:
       - name: Recover exact successful experiment
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 46563836135 --repo Reblebro/Seth --name seth-evolution97-evidence --dir "$RUNNER_TEMP/artifact97"
+        run: gh run download 46563836135 --repo "${{ github.repository }}" --name seth-evolution97-evidence --dir "$RUNNER_TEMP/artifact97"
       - name: Prepare exact base and images
         run: |
           git clone --no-local --no-checkout "$GITHUB_WORKSPACE" "$RUNNER_TEMP/base97"

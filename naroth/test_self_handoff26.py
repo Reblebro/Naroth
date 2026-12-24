@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,3 +41,11 @@ class HandoffTests(unittest.TestCase):
     def test_huge_definition(self):
         body='def f():\n    return '+repr('x'*25000)+'\n'
         with self.assertRaises(ValueError):h.excerpt('a.py',body,'f',{'revision':1,'sha256':sp.digest(body)})
+    def test_outside_plan_paths_rejected(self):
+        with topics.dbopen(self.db,True) as db:
+            raw=db.execute('SELECT b.body FROM knowledge k JOIN blobs b ON b.digest=k.digest WHERE k.id=?',(self.k,)).fetchone()[0]
+            plan=json.loads(raw);plan['unavailable']['outside.py']='missing'
+            body=json.dumps(plan,sort_keys=True,ensure_ascii=False,separators=(',',':'))
+            digest=topics.put_blob(db,body);db.execute('UPDATE knowledge SET digest=? WHERE id=?',(digest,self.k))
+        with self.assertRaisesRegex(ValueError,'Invalid plan scope'):
+            h.export(self.db,self.k,'budget')

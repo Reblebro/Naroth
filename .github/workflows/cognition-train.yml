@@ -54,8 +54,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "${{ github.run_id }}" --repo Reblebro/Seth --name cognition-frozen-candidate --dir "$RUNNER_TEMP/candidate"
-          gh run download 46575082829 --repo Reblebro/Seth --name cognition-baseline-v1 --dir "$RUNNER_TEMP/baseline"
+          gh run download "${{ github.run_id }}" --repo "${{ github.repository }}" --name cognition-frozen-candidate --dir "$RUNNER_TEMP/candidate"
+          gh run download 46575082829 --repo "${{ github.repository }}" --name cognition-baseline-v1 --dir "$RUNNER_TEMP/baseline"
       - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
       - name: Matched native checkpoint comparison
         run: |

@@ -25,11 +25,19 @@ class SynthesisTests(unittest.TestCase):
         with self.assertRaises(ValueError): source(['sum','sum'])
         with self.assertRaises(ValueError): run(['sum','count'],[1])
     def test_synthesis(self):
-        p=synthesize([([1,2,3],5),([-2,4,0],8),([1],0),([],0)])
+        cases=[([1,2,3],5),([-2,4,0],8),([1],0),([],0)]
+        p=synthesize(cases)
         # This example set is deliberately inconsistent with some simple rules.
         self.assertFalse(p['verified'])
         if p['program'] is not None:
-            for a,b in [([1,2,3],5),([-2,4,0],8),([1],0),([],0)]: self.assertEqual(run(p['program'],a),b)
+            for a,b in cases: self.assertEqual(run(p['program'],a),b)
+        found=synthesize([([1,2,3],6),([2],2)])
+        self.assertEqual(found['status'],'candidate')
+        self.assertFalse(found['verified'])
+        self.assertIsNotNone(found['program'])
+        self.assertEqual(found['code'],source(found['program']))
+        for a,b in ([([1,2,3],6),([2],2)]):
+            self.assertEqual(run(found['program'],a),b)
     def test_ambiguous(self):
         r=synthesize([([1],1),([1,1],2)])
         self.assertEqual(r['status'],'candidate');self.assertFalse(r['verified'])

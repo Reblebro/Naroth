@@ -3,9 +3,9 @@
   "sequence": 11,
   "version": "0.7.2",
   "files": {
-    "server.py": "bc41837facc9488228d64cf4fa1e27c4ace43fd14ae733772ce630d44a172db8",
+    "server.py": "6305ca9a75f7444c00d1c725aa70e24ee4af63a1a1ccabb6df9b3bfd43e01008",
     "monitor.py": "3b59aecad7a1d92957a09d30ce5063cc3d1fa6623bc96b1bd2866968a82d9cf7",
-    "updater.py": "14efa5c8f1939e7700b9a2d490f42e6d0235f26839dde640ffc18fd9716c165f",
+    "updater.py": "552b7016d7cd3f9733e2e0dd4c86cb14e70ff9d75e9ef8ebd2ed2907573ccdf8",
     "index.html": "f30775116e78428aec48e5d5a4f2b87b5db517599eec5c0ed2eee3096ed2e208",
     "app.js": "9553cb9bc5c5d5716a1ac2f21dae0eb5b2a312f093f873601a07c793f63f363c",
     "style.css": "a7aaf1d956ebd89c5feab44c1419239766072bbb35faae95e7be7dd46a9b168f",

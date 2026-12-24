@@ -61,8 +61,19 @@ def load_receipt(folder):
 
 
 def connect(path):
+    path = Path(path)
+    if path.is_symlink():
+        raise ValueError('unexpected symlink database')
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if path.exists():
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError('database must be owner-only')
+    else:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        os.close(fd)
     db = sqlite3.connect(path, timeout=5)
+    os.chmod(path, 0o600)
     db.execute('CREATE TABLE IF NOT EXISTS room (id INTEGER PRIMARY KEY, observed INTEGER NOT NULL, digest TEXT NOT NULL, messages TEXT NOT NULL)')
     return db
 

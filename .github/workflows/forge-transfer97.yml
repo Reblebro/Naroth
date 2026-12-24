@@ -28,7 +28,7 @@ jobs:
       - name: Retrieve exact Forge evidence
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 46566534314 --repo Reblebro/Seth --name seth-evolution97-evidence --dir "$RUNNER_TEMP/forge"
+        run: gh run download 46566534314 --repo "${{ github.repository }}" --name seth-evolution97-evidence --dir "$RUNNER_TEMP/forge"
       - name: Reconstruct and re-evaluate against fresh source
         run: |
           git clone --no-local --no-checkout "$GITHUB_WORKSPACE" "$RUNNER_TEMP/old"

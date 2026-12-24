@@ -30,7 +30,12 @@ class DossierTests(unittest.TestCase):
     def test_missing_dependency(self):
         self.write('native.py','import hardware\n');a=self.audit();self.assertFalse(sd.dossier(self.db,a['id'])['dependencies'][0]['target_in_snapshot'])
     def test_no_execution(self):
-        marker=self.base/'marker';self.write('synthesis.py',f'from pathlib import Path\nPath({str(marker)!r}).touch()\n');a=self.audit();sd.dossier(self.db,a['id']);self.assertFalse(marker.exists())
+        marker=self.base/'marker';self.write('synthesis.py',f'from pathlib import Path\nPath({str(marker)!r}).touch()\n');a=self.audit();d=sd.dossier(self.db,a['id']);self.assertFalse(marker.exists())
+        rows={m['path']:m for m in d['modules']}
+        self.assertEqual(set(rows),{'native.py','synthesis.py'})
+        self.assertTrue(rows['synthesis.py']['parse_ok'])
+        self.assertEqual(len(d['categories']),5)
+        self.assertIn('No code execution',d['scope'])
     def test_historical_snapshot_and_review(self):
         a=self.audit();sr.record_review(self.db,a['id'],'native.py',1,'defer','Needs workload data');self.write('native.py',LONG+'\n# comment\n');b=self.audit()
         self.assertEqual(sd.dossier(self.db,a['id'])['review_hints'][0]['review_status'],'defer');self.assertEqual(sd.dossier(self.db,b['id'])['review_hints'][0]['review_status'],'unreviewed')

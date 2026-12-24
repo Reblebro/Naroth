@@ -31,6 +31,20 @@ class ReviewTests(unittest.TestCase):
             mailbox.publish(folder, receipt)
             _, messages = room.load_receipt(folder)
             self.assertTrue(any('Evidence needed:' in b for a,b in messages))
+    def test_room_database_private(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / 'state'
+            db = folder / 'history.sqlite'
+            room.connect(db).close()
+            self.assertEqual(folder.stat().st_mode & 0o077, 0)
+            self.assertEqual(db.stat().st_mode & 0o077, 0)
+            db.chmod(0o644)
+            with self.assertRaises(ValueError):
+                room.connect(db)
+            link = folder / 'link.sqlite'
+            link.symlink_to(db)
+            with self.assertRaises(ValueError):
+                room.connect(link)
     def test_html_and_pause(self):
         rows = [{'observed': 1, 'messages': [['Seth / diagnostic review', '<script>bad</script>']]}]*2
         out = room.render(rows,'ok',live=False).decode()

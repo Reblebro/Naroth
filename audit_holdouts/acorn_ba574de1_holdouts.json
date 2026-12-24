@@ -1,0 +1,1103 @@
+{
+  "target": "ba574de1742a798d0756b7057a06596aefe3ca7a",
+  "rows": [
+    {
+      "id": "FI01",
+      "category": "scope_rules",
+      "note": "local import after call makes name local and unbound at call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample\ndef h():\n    sample.f(1)\n    import sample\n",
+      "source_hex": null,
+      "source_sha256": "74a2c63ef886c46d6b9588d8f20582a66fbfb88950feaad8d672b6200b6585ea"
+    },
+    {
+      "id": "FI02",
+      "category": "scope_rules",
+      "note": "no top import; local import after call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "def h():\n    sample.f(1)\n    import sample\n",
+      "source_hex": null,
+      "source_sha256": "04d28885f96434cbef82694fe47729260b0382df369414ab66207a61daeb899f"
+    },
+    {
+      "id": "FI03",
+      "category": "scope_rules",
+      "note": "alias local import after call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample as s\ndef h():\n    s.f(1)\n    import sample as s\n",
+      "source_hex": null,
+      "source_sha256": "2b7da5cb9a680c675e56549f7cc1211b321740d286690290e1bdcc458b13820e"
+    },
+    {
+      "id": "FI04",
+      "category": "scope_rules",
+      "note": "conditional local import after call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample\ndef h(c):\n    sample.f(1)\n    if c:\n        import sample\n",
+      "source_hex": null,
+      "source_sha256": "7d5e95a54f1b7ad0d76a38206444e8ffc0e772fa49364eb3ea38dce8fa8ab131"
+    },
+    {
+      "id": "FI05",
+      "category": "scope_rules",
+      "note": "local submodule import after call still binds local sample",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample\ndef h():\n    sample.f(1)\n    import sample.sub\n",
+      "source_hex": null,
+      "source_sha256": "90bed599d44bd18e99955bcbeb186d77d587ad7152c2d34885515c13310b8696"
+    },
+    {
+      "id": "FI06",
+      "category": "scope_rules",
+      "note": "local from-import after call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample\ndef h():\n    sample.f(1)\n    from other import sample\n",
+      "source_hex": null,
+      "source_sha256": "1604468f3de78ba3fe8ca153122dd8bf056c5cdb763cf5d0752adf0ce8ea0e0a"
+    },
+    {
+      "id": "FI07",
+      "category": "scope_rules",
+      "note": "explicit local alias import after call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample\ndef h():\n    sample.f(1)\n    import sample as sample\n",
+      "source_hex": null,
+      "source_sha256": "4ee6b2ac268a12f8aa51d3c3144697d8c7c2e3fd72ff4ad5927645752ee689b9"
+    },
+    {
+      "id": "FI08",
+      "category": "scope_rules",
+      "note": "control: local import binds sub only, call uses global sample",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef h():\n    sample.f(1)\n    import sample.sub as sub\n",
+      "source_hex": null,
+      "source_sha256": "c1d7e71813f7dae6a807ed2d3b2f780b24ea938f123acfff6040a2b7c3dcf9a4"
+    },
+    {
+      "id": "FI09",
+      "category": "scope_rules",
+      "note": "local import rebinds local sample after call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample\ndef h():\n    sample.f(1)\n    import other as sample\n",
+      "source_hex": null,
+      "source_sha256": "acd66346d82313e55400e5af50256ee4725681c0fbc6bff0c860532c7481c810"
+    },
+    {
+      "id": "FI10",
+      "category": "scope_rules",
+      "note": "nested function has its own later local import",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample\ndef h():\n    def inner():\n        sample.f(1)\n        import sample\n",
+      "source_hex": null,
+      "source_sha256": "2abe1863438f9ed8686e676ca177169b0b76648edfec02d52f3e20ba9efe6a45"
+    },
+    {
+      "id": "CA01",
+      "category": "scope_rules",
+      "note": "top-level alias import after wildcard and after call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\ns.f(1)\nimport sample as s\n",
+      "source_hex": null,
+      "source_sha256": "4bc4d8be8d481f5efea28677c98ca2eac57b5a9745f81c59ecfefd27cca8ead9"
+    },
+    {
+      "id": "CA02",
+      "category": "scope_rules",
+      "note": "top-level alias then later wildcard before call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample as s\nfrom other import *\ns.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "0ba670ea96632e437519b7031ee061bff6fe438636623665d738921ac72ebbb1"
+    },
+    {
+      "id": "CA03",
+      "category": "scope_rules",
+      "note": "top-level alias after wildcard restores binding before call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\nimport sample as s\ns.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "6b1c8ee3fe9f6d1501a424ba3820a6f5770712d9716c8520833f7c25a5ab1239"
+    },
+    {
+      "id": "CA04",
+      "category": "scope_rules",
+      "note": "top-level module import after wildcard and after call",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\nsample.f(1)\nimport sample\n",
+      "source_hex": null,
+      "source_sha256": "d3af44ef92886ec240a07f492d3ce6e2d2b00954c4029905d1ff9f2afd06eced"
+    },
+    {
+      "id": "CA05",
+      "category": "scope_rules",
+      "note": "wildcard in conditional scope",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample as s\nif c:\n    from other import *\ns.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "e0f0b87c8850853119fd569b45acc82707e3173cf782f04e90896ba326f96624"
+    },
+    {
+      "id": "CA06",
+      "category": "scope_rules",
+      "note": "conditional alias import may leave local alias unbound",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample as s\ndef h(c):\n    if c:\n        import sample as s\n    s.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "8d5fa2e193ca1b363e87ad87ba5b2d1490861be4ce63adedb2bb1794740855bb"
+    },
+    {
+      "id": "CA07",
+      "category": "scope_rules",
+      "note": "alias import only in one conditional branch",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\nif c:\n    import sample as s\nelse:\n    pass\ns.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "5ba84ebafb06fd107960139942df13f451ae8001023f8f6637ef19569d6676bc"
+    },
+    {
+      "id": "CA08",
+      "category": "scope_rules",
+      "note": "control: bounded local use, no later import or wildcard",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample as s\ndef h():\n    s.f(1)\n    return s\n",
+      "source_hex": null,
+      "source_sha256": "ddb3d27ef57a32ebcdbea1b02cb991858a561566834b1298ef9db36f18708a7a"
+    },
+    {
+      "id": "CA09",
+      "category": "scope_rules",
+      "note": "conditional alias import under wildcard",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\nif c:\n    import sample as s\ns.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "ecf6ab03f842c040ed520bf53076d2fd2f69bd69eac4c3ab861f47ae11e5cd61"
+    },
+    {
+      "id": "CA10",
+      "category": "scope_rules",
+      "note": "wildcard only in else branch",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample as s\nif c:\n    pass\nelse:\n    from other import *\ns.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "af746603d2ba39b998f33427693ec246320de51b136c8135e653e7b766cad346"
+    },
+    {
+      "id": "BR01",
+      "category": "scope_rules",
+      "note": "import in same executed if branch before call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\nif c:\n    import sample\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "41d09c2ad2c9df3be58e71beb58302b8e29e05d6485fc5a70eb5300965aa592f"
+    },
+    {
+      "id": "BR02",
+      "category": "scope_rules",
+      "note": "import in same executed else branch before call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\nif c:\n    pass\nelse:\n    import sample\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "07a7ae955300cd76ba4e1ce9d6caf03bada4f0b2b340bba930d4bf1ffae2f656"
+    },
+    {
+      "id": "BR03",
+      "category": "scope_rules",
+      "note": "import in same executed try suite before call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\ntry:\n    import sample\n    sample.f(1)\nexcept Exception:\n    pass\n",
+      "source_hex": null,
+      "source_sha256": "dee504cdb44f12e15ee45e83a86e07043c50730a737ea659411f113532c97ac3"
+    },
+    {
+      "id": "BR04",
+      "category": "scope_rules",
+      "note": "import in finally before call in finally",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\ntry:\n    pass\nfinally:\n    import sample\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "1ed4003a8b146b61d7b82608292ed105326ad76ac83e0f2053be0c0dea4b89d9"
+    },
+    {
+      "id": "BR05",
+      "category": "scope_rules",
+      "note": "call in else branch, import only in if branch",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\nif c:\n    import sample\nelse:\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "c374c44ee62cd4dd35e1c6584e04674ff671d6a82ad0121a5b91b4b2b48dde13"
+    },
+    {
+      "id": "BR06",
+      "category": "scope_rules",
+      "note": "call in if branch, import only in else branch",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\nif c:\n    sample.f(1)\nelse:\n    import sample\n",
+      "source_hex": null,
+      "source_sha256": "52c553587fa8f78e0360d84dd3105758cc61a8c4e2821632b4d05a89811576ba"
+    },
+    {
+      "id": "BR07",
+      "category": "scope_rules",
+      "note": "function local import in if leaves else call unbound",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\ndef h(c):\n    if c:\n        import sample\n    else:\n        sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "e3043a96f04ee3e91f5a42c515957e4852f17b57fd728c06af9aed848458d47e"
+    },
+    {
+      "id": "BR08",
+      "category": "scope_rules",
+      "note": "both if and else execute an import before the call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "def h(c):\n    if c:\n        import sample\n    else:\n        import sample\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "05506aebe467e07ff9c12ace191e0850d51b84cbe0f993c1b7a30a4891fd4e88"
+    },
+    {
+      "id": "BR09",
+      "category": "scope_rules",
+      "note": "finally import executes before the call after try",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "def h():\n    try:\n        pass\n    finally:\n        import sample\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "edaa3e5957e1f58dc89004d554af5fc8e4abbc5987020333b95e1f8921ff150b"
+    },
+    {
+      "id": "BR10",
+      "category": "scope_rules",
+      "note": "local import in finally leaves earlier try call unbound",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "def h():\n    try:\n        sample.f(1)\n    finally:\n        import sample\n",
+      "source_hex": null,
+      "source_sha256": "25676e5e2af7d7dd8147623eab785469f375d1151112958526bfb3e6b6fa1638"
+    },
+    {
+      "id": "NS01",
+      "category": "scope_rules",
+      "note": "nested function inherits enclosing import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\ndef h():\n    import sample\n    def inner():\n        sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "c23dcb4f04223b24b504d866c91efd5e2a783c8ecd0913c1d622d55af76d14bd"
+    },
+    {
+      "id": "NS02",
+      "category": "scope_rules",
+      "note": "class body inherits enclosing import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\ndef h():\n    import sample\n    class C:\n        sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "cda3618cfd8a087e3989f8c18db19c5d9349affc7f3e404a5e4aa92496524d63"
+    },
+    {
+      "id": "NS03",
+      "category": "scope_rules",
+      "note": "method inherits enclosing function import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\ndef h():\n    import sample\n    class C:\n        def m(self):\n            sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "f3b20fe5830f739a6f327476c68e030c0c0f4af4afe1e4a5ff944c9bd1a6fab2"
+    },
+    {
+      "id": "NS04",
+      "category": "scope_rules",
+      "note": "nested class body inherits enclosing function import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\ndef h():\n    import sample\n    class A:\n        class B:\n            sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "2ae52e4d089aa61a29258769592e15eec8a5962d3f0deb5a6fddf93225edd4d7"
+    },
+    {
+      "id": "NS05",
+      "category": "scope_rules",
+      "note": "nested function inherits enclosing import, no wildcard",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "def h():\n    import sample\n    def inner():\n        sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "128f521b2c7dbddcc6f8eca04639bf53bbdedad94b1d51f48463788c615bf3e0"
+    },
+    {
+      "id": "NS06",
+      "category": "scope_rules",
+      "note": "class body own import before call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "def h():\n    import sample\n    class C:\n        import sample\n        sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "e09831105c91dfc4e2dfc9923dfcd49a80afc6a7be59447f9465b5be44d44179"
+    },
+    {
+      "id": "NS07",
+      "category": "scope_rules",
+      "note": "class body later import shadows call under wildcard",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\ndef h():\n    import sample\n    class C:\n        sample.f(1)\n        import sample\n",
+      "source_hex": null,
+      "source_sha256": "c45fd1336c143b5a1ba6dc27b11079614969d21a8d51fdc5e56f4834773face0"
+    },
+    {
+      "id": "NS08",
+      "category": "scope_rules",
+      "note": "class body later import leaves call unbound even with enclosing import",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "def h():\n    import sample\n    class C:\n        sample.f(1)\n        import sample\nh()\n",
+      "source_hex": null,
+      "source_sha256": "e147d63dfd2409f59cd4acfa8f06f46efeb3583b2474e0234961eca1a8acf71b"
+    },
+    {
+      "id": "NS09",
+      "category": "scope_rules",
+      "note": "inner function later import shadows enclosing binding",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\ndef h():\n    import sample\n    def inner():\n        sample.f(1)\n        import sample\n",
+      "source_hex": null,
+      "source_sha256": "828ac4afc0ac995334ffad26df07d3a5921361237dd1ab84d3ec8b057ab9fb7d"
+    },
+    {
+      "id": "NS10",
+      "category": "scope_rules",
+      "note": "default expression evaluated in enclosing scope after import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "def h():\n    import sample\n    def inner(x=sample.f(1)):\n        pass\nh()\n",
+      "source_hex": null,
+      "source_sha256": "cc13b033ab18f514d059047cd6bdd2fc9efd21c3011fa7313b696f4ab286b068"
+    },
+    {
+      "id": "TP01",
+      "category": "pep695",
+      "note": "function type parameter shadows in body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "def h[sample]():\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "879a604fda4710c6b1052db180316403c56e2cfd7fc806fc56d566706fbac2bd"
+    },
+    {
+      "id": "TP02",
+      "category": "pep695",
+      "note": "ParamSpec shadows in body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "def h[**sample]():\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "6f959b8e87506ce9371cfe85f9710d391061108e6a4b8f76932c0aa08498b1ef"
+    },
+    {
+      "id": "TP03",
+      "category": "pep695",
+      "note": "TypeVarTuple shadows in body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "def h[*sample]():\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "4784da36c487f7c3743ceb3f5075a154e01739e6fbce406830eea4d269a513cb"
+    },
+    {
+      "id": "TP04",
+      "category": "pep695",
+      "note": "class type parameter shadows in body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "class C[sample]:\n    x = sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "88fb4836157400066bc6dcef3b50f81d875c982132d6259ba3bff059a3dd18d1"
+    },
+    {
+      "id": "TP05",
+      "category": "pep695",
+      "note": "class type parameter visible in method",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "class C[sample]:\n    def m(self):\n        return sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "d5a0dfe329b3774f246032948f0599d77fe501f951cbb914e563e8587d503d42"
+    },
+    {
+      "id": "TP06",
+      "category": "pep695",
+      "note": "type alias type parameter shadows in RHS",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "type A[sample] = sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "6e176f85f6e53ce0851c8962c6a3e458731bf23bbfff58f90c9dd3ef45b75d78"
+    },
+    {
+      "id": "TP07",
+      "category": "pep695",
+      "note": "function type parameter shadows in annotation",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "def h[sample](x: sample.f(1)): pass\n",
+      "source_hex": null,
+      "source_sha256": "ff9995c4989fbdbb2557bd105a2ef129711e00c95f4e6ab7f6a9765beb157e96"
+    },
+    {
+      "id": "TP08",
+      "category": "pep695",
+      "note": "function type parameter shadows alias in body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample as s\ndef h[s]():\n    s.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "50fc6e1f3c700de7a21f42b605cdfcb851fd0edae0a0b8bd0bd64b03609004c8"
+    },
+    {
+      "id": "TP09",
+      "category": "pep695",
+      "note": "class type parameter shadows alias in body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample as s\nclass C[s]:\n    x = s.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "178ecfd36b5eafdf3433e505025b0e5ead066fbc7420e8dc0ca55eb68b0c87e7"
+    },
+    {
+      "id": "TP10",
+      "category": "pep695",
+      "note": "type alias type parameter shadows alias in RHS",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample as s\ntype A[s] = s.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "109b2908eaed5a8b26a38d5712b9e9ca20e8f69c763764f95a4f591494e10a5a"
+    },
+    {
+      "id": "TP11",
+      "category": "pep695",
+      "note": "control: unrelated function type parameter",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "def h[T]():\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "6149c80dbbb41d8f4e7f76733afba2cc836ac5c96eca966d640115255ab8dba0"
+    },
+    {
+      "id": "TP12",
+      "category": "pep695",
+      "note": "control: unrelated class type parameter",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "class C[T]:\n    x = sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "37ed54dc46cd2ccdb2fe6896796c6f26fab38ead2c69acdcd18a72010553648a"
+    },
+    {
+      "id": "TP13",
+      "category": "pep695",
+      "note": "control: unrelated type alias type parameter",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "type A[T] = sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "4195a886eeb645001fcb3aeb16709c818279182a82152b9da4c82fe877134d65"
+    },
+    {
+      "id": "TP14",
+      "category": "pep695",
+      "note": "control: alias call with unrelated type parameter",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample as s\ntype A[T] = s.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "06728d2d489d67116a75efb2607de92aad0472b9d9a079422dcb28d3de0bbb04"
+    },
+    {
+      "id": "TP15",
+      "category": "pep695",
+      "note": "type parameter scoped to class; top-level call is bound",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nclass C[sample]:\n    pass\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "4323ba3cc3fb9fb6dd4bab4c8db09a632b9f1da5cfd0f489acbbb175f4d9f170"
+    },
+    {
+      "id": "TP16",
+      "category": "pep695",
+      "note": "type parameter scoped to function; top-level call is bound",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef h[sample]():\n    pass\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "2dedee0692897193a5d26c583e6636c45d847e9f8da40490c63adfd3212ee8d0"
+    },
+    {
+      "id": "TP17",
+      "category": "pep695",
+      "note": "alias type parameter scoped to function; top-level call is bound",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample as s\ndef h[s]():\n    pass\ns.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "47dda4a97228b31bf2dfe5b66a808b62e799cabe0dac7204aa8a66c41b1c6824"
+    },
+    {
+      "id": "TP18",
+      "category": "pep695",
+      "note": "type parameter scoped to alias RHS; top-level call is bound",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ntype A[sample] = int\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "01f8a5856e1574b05775dc633c7e0de1e415433378769cd0694ab2aaba5aad38"
+    },
+    {
+      "id": "TP19",
+      "category": "pep695",
+      "note": "inner function type parameter shadows in inner body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "def h[T]():\n    def inner[sample]():\n        sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "bb6723b355ef5cd6ccf6d640c7132bcce40711f7f1d64929fc1ac13ac8f2be79"
+    },
+    {
+      "id": "TP20",
+      "category": "pep695",
+      "note": "method type parameter shadows in method body",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "class C:\n    def m[sample](self):\n        sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "068fd36b4499838fd44f0225edf9c33fe16f73173bf77c586fbec17595a9b1b0"
+    },
+    {
+      "id": "SM01",
+      "category": "submodule_unused_generator",
+      "note": "submodule import binds top-level package",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample.sub\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "f330e85f27cf9c9be676a292cee73c75de4b4e1b7e5885d280badc5d59ce7c29"
+    },
+    {
+      "id": "SM02",
+      "category": "submodule_unused_generator",
+      "note": "submodule import after wildcard restores package",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\nimport sample.sub\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "377f44a9a8be36f0a35679bdb8d34c8d5f7b4e7c9425a259f10775b435ac2eb4"
+    },
+    {
+      "id": "SM03",
+      "category": "submodule_unused_generator",
+      "note": "alias binds submodule, not audited top-level package",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 0
+      },
+      "source": "import sample.sub as sub\nsub.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "2a8a8e4a7b3a0595dcf38f5d4e78f1385bf1c8eb6bf5c4ad928dbdaf77448bef"
+    },
+    {
+      "id": "SM04",
+      "category": "submodule_unused_generator",
+      "note": "alias named sample binds submodule, not package",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample.sub as sample\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "b6e7eca4cca99452fde08cffc7df1e8621039c1d8aa5e593db52c8ad68b30351"
+    },
+    {
+      "id": "SM05",
+      "category": "submodule_unused_generator",
+      "note": "submodule alias named sample does not restore package",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\nimport sample.sub as sample\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "6e6268312011d35f32b71b20593bb950f4ccbb80c2f120cde711af425acb2dc7"
+    },
+    {
+      "id": "SM06",
+      "category": "submodule_unused_generator",
+      "note": "function-local submodule import binds local package name",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "def h():\n    import sample.sub\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "9e61081b905751eb90f7d68c6a36968c1ecdf383c474a55b217ef6694e9a6543"
+    },
+    {
+      "id": "SM07",
+      "category": "submodule_unused_generator",
+      "note": "function-local submodule import restores package over wildcard",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\ndef h():\n    import sample.sub\n    sample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "a099b591b8197f90f140d29c851384a108ab62dda92f69aa4440faf9e34cc9d2"
+    },
+    {
+      "id": "UA01",
+      "category": "submodule_unused_generator",
+      "note": "shadow of unused alias does not block module call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nimport sample as s\ns = other\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "ac0ee165c43f6631c5b78c445a9b68e2251438769da3946f05e927fa45c01056"
+    },
+    {
+      "id": "UA02",
+      "category": "submodule_unused_generator",
+      "note": "argument of unused alias name does not block module call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nimport sample as s\ndef h(s):\n    pass\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "8bd49a9747295ea1331099db0b49c5a1221acad68034eb5fc447ea18e25f45b9"
+    },
+    {
+      "id": "UA03",
+      "category": "submodule_unused_generator",
+      "note": "rebinding unused alias does not block module call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nimport sample as s\nimport other as s\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "7beafb0c4122614b63760e95a724c4c35027c2b32a9ac9d9f615a43ffb689718"
+    },
+    {
+      "id": "UA04",
+      "category": "submodule_unused_generator",
+      "note": "local variable in unrelated function does not shadow top-level alias",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample as s\ndef unrelated():\n    s = 1\ns.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "21bbdcbe00e0edf2cb7cb4969dd07a2f573dcb7938af17db84341c9b0eac6a73"
+    },
+    {
+      "id": "UA05",
+      "category": "submodule_unused_generator",
+      "note": "class attribute named s does not shadow top-level alias",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample as s\nclass C:\n    s = 1\ns.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "27fc83955aa02aee20d25399282ce2f6b367d723a0feb01b5a1d581dfcb04c5a"
+    },
+    {
+      "id": "UA06",
+      "category": "submodule_unused_generator",
+      "note": "call uses local s rebound from alias",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample as s\ndef h():\n    s = 1\n    s.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "06c28922e9d65191318b041ef6acef17720a4c58ca1cf476dae61b322096bad1"
+    },
+    {
+      "id": "GE01",
+      "category": "submodule_unused_generator",
+      "note": "first iterable is eager and runs before later wildcard",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ng = (x for x in sample.f(1))\nfrom other import *\n",
+      "source_hex": null,
+      "source_sha256": "b218c7bbadd3429c0d8364c05fb7f18f6bb26012409d73a614a546d76801430b"
+    },
+    {
+      "id": "GE02",
+      "category": "submodule_unused_generator",
+      "note": "first iterable is eager and runs after restoring import",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\nimport sample\ng = (x for x in sample.f(1))\n",
+      "source_hex": null,
+      "source_sha256": "8462fb638e992374ac166ef0ea4dd450cf5b0cc2db71f7aeb3c9b50ff338794c"
+    },
+    {
+      "id": "GE03",
+      "category": "submodule_unused_generator",
+      "note": "first iterable runs at creation under wildcard before later import",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "from other import *\ng = (x for x in sample.f(1))\nimport sample\n",
+      "source_hex": null,
+      "source_sha256": "2914b7c90e41d057b66530a61fc23302b02bda25d4c934208ce6ca4c4afb8031"
+    },
+    {
+      "id": "GE04",
+      "category": "submodule_unused_generator",
+      "note": "second iterable is deferred and wildcard can shadow before iteration",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample\ng = (x for y in range(1) for x in sample.f(1))\nfrom other import *\n",
+      "source_hex": null,
+      "source_sha256": "167ae0882b5781ac182b34f1f88ad91bb5976d888b7696b9afb04c51a5d62f25"
+    },
+    {
+      "id": "GE05",
+      "category": "submodule_unused_generator",
+      "note": "generator element body is deferred under wildcard",
+      "expected": {
+        "status": "unsupported_source"
+      },
+      "source": "import sample\ng = (sample.f(1) for x in range(1))\nfrom other import *\n",
+      "source_hex": null,
+      "source_sha256": "75f8ed7312da86ec2cf8dcaaca656d2b37628b4c281f277e250eca0160e70ed2"
+    },
+    {
+      "id": "GE06",
+      "category": "submodule_unused_generator",
+      "note": "function-local import before generator first iterable, no wildcard",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "def h():\n    import sample\n    g = (x for x in sample.f(1))\n",
+      "source_hex": null,
+      "source_sha256": "18d51ff543502eb2de2228ed79367b64c413951717f01fc8638a0c1c39d86fe3"
+    },
+    {
+      "id": "GE07",
+      "category": "submodule_unused_generator",
+      "note": "function-local import and eager first iterable are bound when h runs",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "from other import *\ndef h():\n    import sample\n    g = (x for x in sample.f(1))\n",
+      "source_hex": null,
+      "source_sha256": "b8a77046b23948fe073f68f8262d5c18072d507a448c1bfe4c317a46d24ced40"
+    },
+    {
+      "id": "BI01",
+      "category": "bad_input",
+      "note": "invalid UTF-8 byte after valid code",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "696d706f72742073616d706c650aff0a",
+      "source_sha256": "2a5694f28cd564cd6652b1e0bf85886f589c52d25ba7bd51d378694fd86d6cf4"
+    },
+    {
+      "id": "BI02",
+      "category": "bad_input",
+      "note": "invalid UTF-8 byte at start",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "ff0a696d706f72742073616d706c650a",
+      "source_sha256": "dbaab50b5fb3278352b91b86784d2a4abbb39ef12d6e52bb161a7fb46edd869b"
+    },
+    {
+      "id": "BI03",
+      "category": "bad_input",
+      "note": "invalid UTF-8 in comment",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "232062616420ff20636f6d6d656e740a696d706f72742073616d706c650a73616d706c652e662831290a",
+      "source_sha256": "fcb843ff68b42b888c15a84e4c8207a9f657b983f9be65553a6bf1fd186ed84e"
+    },
+    {
+      "id": "BI04",
+      "category": "bad_input",
+      "note": "syntax error in function header",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "64656620283a0a",
+      "source_sha256": "4cd93c46fbeee9afd30887b39226dd3ad1fbab4a6afc40ebe6915364e14fa595"
+    },
+    {
+      "id": "BI05",
+      "category": "bad_input",
+      "note": "unclosed parenthesis",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "73616d706c652e6628310a",
+      "source_sha256": "35c9c2cf00f4fe83b85a7d9e12a2a05805b110ee92677818fd5ca2f6a7aa1b16"
+    },
+    {
+      "id": "BI06",
+      "category": "bad_input",
+      "note": "unexpected indentation",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "202073616d706c652e662831290a",
+      "source_sha256": "f30c2074286f6662c49b9b29f71ee3b25d454681c0e491405328767ac3a27e98"
+    },
+    {
+      "id": "BI07",
+      "category": "bad_input",
+      "note": "deeply nested binary expression chain",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "78203d20312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b312b310a73616d706c652e662831290a",
+      "source_sha256": "13befb791486b01865c260dbd1405089f146548efc92d0122ed4e7478dfd6425"
+    },
+    {
+      "id": "BI08",
+      "category": "bad_input",
+      "note": "deeply nested parentheses",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "78203d20282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828312929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929290a73616d706c652e662831290a",
+      "source_sha256": "f393d0b483eecc7af0a3907bd9f4642c4c47734c3eb915bf4a3716f553f29fdc"
+    },
+    {
+      "id": "BI09",
+      "category": "bad_input",
+      "note": "deeply nested list literals",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "78203d205b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b305d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d0a73616d706c652e662831290a",
+      "source_sha256": "628e989d4abf742ee9f41d00319e1d4197430ff2a486bb19c72eaa72d6105900"
+    },
+    {
+      "id": "BI10",
+      "category": "bad_input",
+      "note": "deeply nested unary minus expressions",
+      "expected": {
+        "exit": 2,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback"
+        ],
+        "stdout_empty": true
+      },
+      "source": null,
+      "source_hex": "78203d202d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d310a73616d706c652e662831290a",
+      "source_sha256": "d09f0bc94e1b5f443a367d36da0f70edab8936d383824c53a59608aafd118ea5"
+    }
+  ]
+}

@@ -52,8 +52,8 @@ jobs:
         run: |
           set -eu
           if ! python3 -c 'import json; assert json.load(open("reasoning-evaluation73.json"))["passed"] is True'; then
-            echo "Live checkpoint retained: capability gate did not pass."
-            exit 0
+            echo "Capability gate did not pass; live checkpoint retained."
+            exit 1
           fi
           python3 -c 'import json,hashlib; r=json.load(open("reasoning-evaluation73.json")); assert r["base_sha256"] == hashlib.sha256(open("seed/best.pt","rb").read()).hexdigest()'
           git fetch origin main

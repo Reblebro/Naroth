@@ -46,6 +46,25 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(e.verify_observations(r,rows)["status"],"unavailable")
         r=transport(["exception"]);r["output"]=r["output"][:-5]
         self.assertEqual(e.verify_observations(r,rows)["status"],"unavailable")
+        for receipt in (dict(suite="other",tests=2,passed=True,observed=["exception"]),
+                        dict(suite="regression",tests=1,passed=True,observed=["exception"]),
+                        dict(suite="regression",tests=2,passed=False,observed=["exception"])):
+            bad=dict(status="passed",receipt=receipt,output="SETH_CHECKS "+json.dumps(receipt)+"\n")
+            self.assertEqual(e.verify_observations(bad,rows)["status"],"unavailable")
+    def test_compare_rejects_missing_or_dropped_evidence(self):
+        def ob(a,b):return {"regression":{"status":"passed"},"public":{"a":{"status":a},"b":{"status":b}},"heldout":{"a":{"status":a},"b":{"status":b}}}
+        before=ob("failed","failed")
+        after={**ob("passed","failed"),"public":{"a":{"status":"passed"}},"heldout":{"a":{"status":"passed"}}}
+        self.assertEqual(e.compare(before,after,"a"),"infrastructure_unavailable")
+        before_pass=ob("failed","passed");dropped=ob("passed","passed");del dropped["public"]["b"];del dropped["heldout"]["b"]
+        self.assertEqual(e.compare(before_pass,dropped,"a"),"infrastructure_unavailable")
+        missing=ob("failed","passed");del missing["regression"]
+        self.assertEqual(e.compare(before_pass,missing,"a"),"infrastructure_unavailable")
+        after=ob("passed","passed")
+        missing_target=dict(after);missing_target["public"]={"b":{"status":"passed"}}
+        self.assertEqual(e.compare(before_pass,missing_target,"a"),"infrastructure_unavailable")
+        with_source=dict(before_pass,source={})
+        self.assertEqual(e.compare(with_source,after,"a"),"verified_candidate")
     def test_generated_discovery_disjoint(self):
         probe=p.BY_ID["python-builtins-errors"]
         a={row[2][1].split(":")[0] for row in probe.public if row[-1]=="exception"}
@@ -62,6 +81,38 @@ class EvolutionTests(unittest.TestCase):
         self.assertFalse(e.valid_observation({"MemTotal":-1}))
     def test_no_controller_edit(self):
         self.assertFalse({"self_evolve97.py","selfdev_policy97.py","release_updater.py","seth_code91.py"}&p.EDITABLE)
+        import types
+        import self_develop96 as d
+        self.assertIn("report_bridge.py",p.VIEW)
+        self.assertNotIn("report_bridge.py",p.EDITABLE)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"repo";root.mkdir()
+            (root/"report_bridge.py").write_text("value = 1\n")
+            d.git(root,"init");d.git(root,"add",".")
+            d.git(root,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","fixture")
+            probe=types.SimpleNamespace(path="report_bridge.py")
+            patch=e.patch_for(root,probe,"value = 2\n")
+            with self.assertRaisesRegex(ValueError,"scope violation"):
+                e.apply(root,probe,patch)
+            self.assertEqual(d.git(root,"diff","--name-only","HEAD","--"),"report_bridge.py")
+            d.git(root,"reset","--hard","HEAD")
+    def test_worker_process_does_not_inherit_environment(self):
+        import os,subprocess
+        from unittest.mock import patch
+        probe=p.BY_ID["meminfo-unit-integrity"]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp)/"run";folder.mkdir()
+            with patch.dict(os.environ,{"GH_TOKEN":"secret","SETH_IOS_TOKEN":"secret"}), \
+                 patch.object(e,"source_file",return_value=(b"","text\n")), \
+                 patch.object(e.d,"make_clone"), \
+                 patch.object(e.subprocess,"run",return_value=subprocess.CompletedProcess([],1)) as run:
+                self.assertEqual(list(e.candidates(Path(tmp)/"repo",probe,"sha256:"+"a"*64,folder,"ollama","model",1,1)),[])
+                run.assert_called_once()
+                env=run.call_args.kwargs.get("env")
+                self.assertIsNotNone(env)
+                self.assertNotIn("GH_TOKEN",env)
+                self.assertNotIn("SETH_IOS_TOKEN",env)
+                self.assertIn("PATH",env)
 
 class CompactLayoutTests(unittest.TestCase):
     def test_source_dir_and_patch_path(self):
@@ -75,6 +126,9 @@ class CompactLayoutTests(unittest.TestCase):
             self.assertEqual(d.repo_path(src,"hardware.py"),"hardware.py")
             with self.assertRaises(ValueError):
                 d.repo_path(root,"../hardware.py")
+            for bad in ("",".","..","..\\hardware.py","a/b"):
+                with self.assertRaises(ValueError):
+                    d.repo_path(root,bad)
             (root/"native.py").write_text("# ambiguous\n")
             with self.assertRaises(ValueError):
                 d.source_dir(root)

@@ -14,16 +14,18 @@ def lock(path):
 @contextlib.contextmanager
 def open_db(path,write=False):
     # Schema migration is additive. Commit DDL before opening a write transaction.
+    if write and waypoints.READONLY.get():raise ValueError('write not allowed in read-only context')
     with topics.dbopen(path) as db:
-        db.executescript('''
-        CREATE TABLE IF NOT EXISTS workflows(id INTEGER PRIMARY KEY,topic INTEGER NOT NULL REFERENCES topics(id),root TEXT NOT NULL,goal TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(topic,root,goal));
-        CREATE TABLE IF NOT EXISTS workflow_events(id INTEGER PRIMARY KEY,workflow INTEGER NOT NULL REFERENCES workflows(id),previous INTEGER REFERENCES workflow_events(id),checkpoint INTEGER NOT NULL REFERENCES topic_checkpoints(id),knowledge INTEGER NOT NULL REFERENCES knowledge(id),manifest TEXT NOT NULL REFERENCES blobs(digest),created TEXT DEFAULT CURRENT_TIMESTAMP);
-        CREATE INDEX IF NOT EXISTS workflow_events_by_id ON workflow_events(workflow,id);
-        CREATE TABLE IF NOT EXISTS diagnostic_cache_v09(digest TEXT NOT NULL REFERENCES blobs(digest),language TEXT NOT NULL,engine TEXT NOT NULL,result TEXT NOT NULL,PRIMARY KEY(digest,language,engine));
-        ''')
-        development.schema(db)
-        import behavior
-        behavior.schema(db)
+        if write or not waypoints.READONLY.get():
+            db.executescript('''
+            CREATE TABLE IF NOT EXISTS workflows(id INTEGER PRIMARY KEY,topic INTEGER NOT NULL REFERENCES topics(id),root TEXT NOT NULL,goal TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(topic,root,goal));
+            CREATE TABLE IF NOT EXISTS workflow_events(id INTEGER PRIMARY KEY,workflow INTEGER NOT NULL REFERENCES workflows(id),previous INTEGER REFERENCES workflow_events(id),checkpoint INTEGER NOT NULL REFERENCES topic_checkpoints(id),knowledge INTEGER NOT NULL REFERENCES knowledge(id),manifest TEXT NOT NULL REFERENCES blobs(digest),created TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE INDEX IF NOT EXISTS workflow_events_by_id ON workflow_events(workflow,id);
+            CREATE TABLE IF NOT EXISTS diagnostic_cache_v09(digest TEXT NOT NULL REFERENCES blobs(digest),language TEXT NOT NULL,engine TEXT NOT NULL,result TEXT NOT NULL,PRIMARY KEY(digest,language,engine));
+            ''')
+            development.schema(db)
+            import behavior
+            behavior.schema(db)
         if write:db.execute('BEGIN IMMEDIATE')
         yield db
 
@@ -122,7 +124,9 @@ def show(path,wid):
     return dict(workflow=w,latest=last,events=events)
 
 def list_workflows(path):
-    with open_db(path) as db:return [get(db,r[0]) for r in db.execute('SELECT id FROM workflows ORDER BY id')]
+    with open_db(path) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflows'").fetchone():return []
+        return [get(db,r[0]) for r in db.execute('SELECT id FROM workflows ORDER BY id')]
 
 def watch(path,wid,interval=30,cycles=0,emit=None):
     if interval<5 or cycles<0:raise ValueError('Interval must be at least 5 seconds; cycles nonnegative')

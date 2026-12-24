@@ -1,7 +1,10 @@
+import base64
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 import collaboration_mailbox as m
 
 
@@ -16,6 +19,12 @@ class MailboxTests(unittest.TestCase):
 
     def test_canonical_repository(self):
         self.assertEqual(m.ENDPOINT, 'repos/Reblebro/Naroth/contents/collaboration/inbox-v51.json?ref=main')
+        content = self.request({'id': 'one', 'action': 'ping'})
+        response = json.dumps({'encoding': 'base64', 'type': 'file',
+                               'content': base64.b64encode(content).decode()}).encode()
+        with patch.object(m.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout=response)) as run:
+            self.assertEqual(m.fetch(), content)
+        self.assertIn(m.ENDPOINT, run.call_args.args[0])
 
     def test_ping(self):
         r = m.respond(self.request({'id': 'first', 'action': 'ping'}), self.dest)

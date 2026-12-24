@@ -21,6 +21,11 @@ class SupervisorTests(unittest.TestCase):
     def test_corrupted_ledger(self):
         (self.state/"compute-budget.json").write_text('{"date":"garbage"}')
         with self.assertRaises((ValueError,KeyError)):s.reserve(self.state,self.a,1700000000)
+    def test_impossible_calendar_date_is_corruption(self):
+        for value in ("0000-00-00", "2023-02-30", "0000-01-01"):
+            (self.state/"compute-budget.json").write_text(json.dumps(
+                {"date":value,"reserved_seconds":0,"last_start":0}))
+            with self.assertRaises(ValueError,msg=value):s.reserve(self.state,self.a,1700000000)
     def test_config_scope_and_mode(self):
         self.assertEqual(s.config(self.conf),self.a)
         self.conf.chmod(0o644)
@@ -34,8 +39,14 @@ class SupervisorTests(unittest.TestCase):
         self.assertFalse(s.authorized(self.conf,old,self.state));self.assertEqual(s.run(self.conf),0)
     def test_status_redacted(self):
         r=s.publish(self.state,"observing",child_observed=False)
+        self.assertEqual(r["format"],s.FORMAT)
+        self.assertEqual(r["phase"],"observing")
+        self.assertEqual(r["backend"],"mutation")
+        self.assertIs(r["child_observed"],False)
+        self.assertIsInstance(r["observed_at"],int)
         self.assertFalse(r["production_activated"]);self.assertFalse(r["live_inference"])
         self.assertNotIn(str(self.root),json.dumps(r))
+        self.assertEqual(json.loads((self.state/"supervisor-status.json").read_text()),r)
     def test_partial_success_requires_fresh_matching_receipt(self):
         import self_develop96 as d
         ledger={"last_start":100}
@@ -49,6 +60,20 @@ class SupervisorTests(unittest.TestCase):
         last["finished_at"]=101;last["candidate_commit"]="b"*40;d.atomic(self.state/"last.json",last)
         self.assertEqual(s.session_outcome(self.state,ledger,2,"child_exit")[0],"blocked")
         self.assertEqual(s.session_outcome(self.state,ledger,2,"authorization_or_pause")[0],"paused")
+    def test_completed_requires_valid_fresh_passing_summary(self):
+        import self_develop96 as d
+        ledger={"last_start":100}
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"blocked")
+        summary=dict(format="seth-development-status-v2",all_probes_passed=False,verified=0)
+        d.atomic(self.state/"summary.json",summary)
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"blocked")
+        (self.state/"summary.json").write_text("{not json")
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"blocked")
+        summary["all_probes_passed"]=True;summary["verified"]=1
+        d.atomic(self.state/"summary.json",summary)
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"completed")
+        os.utime(self.state/"summary.json",(50,50))
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"blocked")
     def test_state_symlink(self):
         (self.state/"link").symlink_to(self.conf)
         with self.assertRaises(ValueError):s.usage(self.state)

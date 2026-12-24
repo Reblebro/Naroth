@@ -1,0 +1,98 @@
+{
+  "total": 20,
+  "passed": 18,
+  "failed": 2,
+  "by_category": {
+    "refuse-indirect": {
+      "passed": 6,
+      "total": 8
+    },
+    "clean": {
+      "passed": 8,
+      "total": 8
+    },
+    "bad-input": {
+      "passed": 4,
+      "total": 4
+    }
+  },
+  "failed_rows": [
+    {
+      "id": "N05",
+      "category": "refuse-indirect",
+      "note": "exec of a rebinding string plus subscript call",
+      "failure": "status 'checked' != 'unsupported_source'; reason None != 'module name may be rebound through an indirect call'",
+      "source": "import sample\nimport other\nhandlers = {\"go\": lambda: 1}\nhandlers[\"go\"]()\nexec(\"sample = other\")\nsample.f(5)\n"
+    },
+    {
+      "id": "N07",
+      "category": "refuse-indirect",
+      "note": "class attribute holding a function called directly plus global rebind",
+      "failure": "status 'checked' != 'unsupported_source'; reason None != 'module name may be rebound through an indirect call'",
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\nclass Box:\n    action = swap\nBox.action()\nsample.f(7)\n"
+    }
+  ],
+  "exact_R10_O03_O05": [
+    {
+      "id": "O03",
+      "passed": true,
+      "failure": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 1
+    },
+    {
+      "id": "O05",
+      "passed": true,
+      "failure": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 1
+    },
+    {
+      "id": "R10",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call",
+      "matched_calls": null
+    }
+  ],
+  "b06_to_b10": [
+    {
+      "id": "B06",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B07",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B08",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B09",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B10",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    }
+  ]
+}

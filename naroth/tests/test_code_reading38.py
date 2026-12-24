@@ -16,7 +16,9 @@ class CodeReading(unittest.TestCase):
         self.assertEqual([sum(k==name for _,_,k in rows) for name in ('operation','input','helper')],[30,30,30])
     def test_labels_independent_ast(self):
         names={ast.Add:'add',ast.Sub:'subtract',ast.Mult:'multiply',ast.FloorDiv:'floor divide'}
-        for p,label,k in c.examples(360,3803,'test'):
+        rows=c.examples(360,3803,'test')
+        self.assertEqual(len(rows),360)
+        for p,label,k in rows:
             lines=p.splitlines(); fn=ast.parse('\n'.join(lines[:4])).body[0]; expr=next(s.value for s in fn.body if isinstance(s,ast.Assign) and s.targets[0].id==fn.body[-1].value.id)
             expected=names[type(expr.op)] if k=='operation' else expr.id if k=='input' else expr.func.id
             choices=lines[-2]

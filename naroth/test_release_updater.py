@@ -39,6 +39,11 @@ class UpdateTests(unittest.TestCase):
     def test_canonical_repository(self):
         self.assertEqual(u.REPO, 'repos/Reblebro/Naroth')
         self.assertEqual(u.CHANNEL, u.REPO + '/contents/collaboration/update-channel.json?ref=main')
+        with patch.object(u, 'gh_json', side_effect=[envelope(), release(self.raw)]) as gh, \
+             patch.object(u.subprocess, 'run', side_effect=self.fake_transfer):
+            self.assertEqual(u.poll(self.root, 56), 0)
+        self.assertEqual(gh.call_args_list[0].args[0], u.CHANNEL)
+        self.assertEqual(gh.call_args_list[1].args[0], u.REPO + '/releases/latest')
 
     def test_version(self):
         self.assertGreater(u.version('v0.100'), u.version('v0.99'))
@@ -170,6 +175,8 @@ class UpdateTests(unittest.TestCase):
         receipt = json.loads(target.with_name(target.name + '.verified.json').read_text())
         self.assertEqual(receipt, {'commit': 'a'*40, 'size': len(self.raw),
                                    'sha256': hashlib.sha256(self.raw).hexdigest()})
+        self.assertEqual(target.stat().st_mode & 0o077, 0)
+        self.assertEqual(target.with_name(target.name + '.verified.json').stat().st_mode & 0o077, 0)
 
     def test_source_reject_bad_id(self):
         with self.assertRaises(ValueError):
@@ -179,6 +186,70 @@ class UpdateTests(unittest.TestCase):
         with patch.object(u, 'gh_json', side_effect=[envelope(), release(self.raw)]), patch.object(u.subprocess, 'run', side_effect=self.fake_transfer):
             self.assertEqual(u.poll(self.root, 56), 0)
         self.assertEqual(json.loads((self.root / 'status.json').read_text())['state'], 'package staged')
+
+    def test_unannounced_release_version_not_staged(self):
+        newer = release(self.raw)
+        newer['tag_name'] = 'v0.99'
+        newer['assets'][0].update(name='Seth-Native-v0.99.zip', id=99)
+        staged = []
+        def source(commit, target):
+            staged.append(commit); target.write_bytes(self.raw); return 'downloaded via Git'
+        with patch.object(u, 'gh_json', side_effect=[envelope(), newer]), \
+             patch.object(u, 'stage_source', side_effect=source), \
+             patch.object(u.subprocess, 'run', side_effect=self.fake_transfer) as run:
+            self.assertEqual(u.poll(self.root, 56), 0)
+        status = json.loads((self.root / 'status.json').read_text())
+        self.assertEqual(status['state'], 'source staged')
+        self.assertEqual(status['version'], 'v0.57')
+        self.assertEqual(staged, ['a'*40])
+        self.assertFalse((self.root / 'Seth-Native-v0.99.zip').exists())
+        run.assert_not_called()
+
+    def test_reject_unsafe_api_endpoint(self):
+        bad = ('-', '--hostname', '-H', '', 'fixed\n--hostname', 'a b',
+               '/repos/x', 'repos//x', 'repos/../user', 'repos/./x')
+        with patch.object(u.subprocess, 'run') as run:
+            for endpoint in bad:
+                with self.subTest(endpoint=endpoint), self.assertRaises(ValueError):
+                    u.gh_json(endpoint)
+            run.assert_not_called()
+        target = self.root / 'package.zip'
+        sha = hashlib.sha256(self.raw).hexdigest()
+        with patch.object(u.subprocess, 'run') as run:
+            for endpoint in ('--hostname', '-H', 'fixed\n'):
+                with self.subTest(endpoint=endpoint), self.assertRaises(ValueError):
+                    u.download(endpoint, target, sha, len(self.raw))
+            run.assert_not_called()
+        self.assertFalse(target.exists())
+        self.assertEqual(list(self.root.glob('.download-*')), [])
+
+    def test_source_git_fetch_restricts_redirects_and_tls(self):
+        target = self.root / 'source.zip'
+        def fake_git(args, **kwargs):
+            if 'rev-parse' in args:
+                return subprocess.CompletedProcess(args, 0, stdout='a'*40)
+            if 'archive' in args:
+                kwargs['stdout'].write(self.raw)
+            return subprocess.CompletedProcess(args, 0)
+        with patch.object(u.subprocess, 'run', side_effect=fake_git) as run:
+            self.assertEqual(u.stage_source('a'*40, target), 'downloaded via Git')
+            for call in run.call_args_list:
+                args = call.args[0]
+                self.assertIn('http.followRedirects=false', args)
+                self.assertIn('http.sslVerify=true', args)
+                self.assertEqual(call.kwargs['env'].get('GIT_ALLOW_PROTOCOL'), 'https')
+
+    def test_download_requires_digest_and_size(self):
+        target = self.root / 'package.zip'
+        sha = hashlib.sha256(self.raw).hexdigest()
+        with patch.object(u.subprocess, 'run', side_effect=self.fake_transfer) as run:
+            for args in (('fixed', target), ('fixed', target, sha),
+                         ('fixed', target, sha, None), ('fixed', target, sha, True),
+                         ('fixed', target, '', len(self.raw)), ('fixed', target, '0'*63, len(self.raw))):
+                with self.subTest(args=args), self.assertRaises(ValueError):
+                    u.download(*args)
+            run.assert_not_called()
+        self.assertFalse(target.exists())
 
     def test_failure_status(self):
         with patch.object(u, 'gh_json', side_effect=OSError):
@@ -190,6 +261,21 @@ class UpdateTests(unittest.TestCase):
         target.symlink_to(self.root / 'secret')
         with self.assertRaises(ValueError):
             u.download('fixed', target)
+
+    def test_update_root_must_be_private(self):
+        loose = self.root / 'loose'; loose.mkdir(mode=0o755)
+        with patch.object(u, 'gh_json') as gh:
+            with self.assertRaises(ValueError): u.poll(loose, 56)
+            gh.assert_not_called()
+        link = self.root / 'linked'; link.symlink_to(loose, target_is_directory=True)
+        with patch.object(u, 'gh_json') as gh:
+            with self.assertRaises(ValueError): u.poll(link, 56)
+            gh.assert_not_called()
+        fresh = self.root / 'fresh'
+        with patch.object(u, 'gh_json', side_effect=OSError):
+            self.assertEqual(u.poll(fresh, 56), 1)
+        self.assertEqual(fresh.stat().st_mode & 0o077, 0)
+        self.assertEqual((fresh / 'status.json').stat().st_mode & 0o077, 0)
 
 
 if __name__ == '__main__':

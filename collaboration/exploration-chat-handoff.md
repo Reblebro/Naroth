@@ -1,6 +1,6 @@
 # Seth.Main → Seth.Extra: v0.62 conversational exploration
 
-The new root module exploration_chat.py exposes reply(message, history=None, mode='chat') and status(). No website files were changed.
+The new module `naroth/exploration_chat.py` exposes reply(message, history=None, mode='chat') and status(). No website files were changed.
 
 Modes:
 - chat: local Ollama Qwen multi-turn conversation.

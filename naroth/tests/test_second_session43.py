@@ -25,9 +25,17 @@ class SecondSessionTests(unittest.TestCase):
         self.assertEqual(self.report['baseline']['status'],'pass')
         self.assertEqual(self.report['baseline']['checks']['repairs_passed'],4)
     def test_candidate_evidence(self):
-        for row in self.report['repairs']:
+        rows=self.report['repairs']
+        self.assertEqual(len(rows),len(s.TASKS))
+        passed=[row for row in rows if row['passed']]
+        self.assertGreater(len(passed),0)
+        for row in rows:
             if row['passed']:
+                self.assertEqual(row['status'],'domain_matched')
                 self.assertTrue(row['candidate']);self.assertTrue(row['diff'])
+            else:
+                self.assertEqual(row['status'],'no_candidate')
+                self.assertIsNone(row.get('candidate'));self.assertIsNone(row.get('diff'))
         self.assertTrue(json.dumps(self.report,allow_nan=False))
     def test_disjoint_domains(self):
         for task in s.TASKS:

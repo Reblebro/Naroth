@@ -5,6 +5,7 @@ from collections import defaultdict, deque
 import json
 from pathlib import Path
 import atlas
+import self_dossier as sd
 import self_plan as sp
 import settings
 
@@ -99,8 +100,38 @@ def load_plan(db, kid):
     if not row or sp.digest(row[1]) != row[0]:
         raise ValueError('Unknown or corrupted maintenance plan')
     plan = json.loads(row[1]); bodies = {}
-    names = plan['source_scope'] + plan['test_scope'] + plan['helper_scope']
-    if len(names) != len(set(names)) or any(Path(n).name != n for n in names):
+    if type(plan) is not dict:
+        raise ValueError('Invalid plan scope')
+    try:
+        source, tests, helpers = plan['source_scope'], plan['test_scope'], plan['helper_scope']
+    except (KeyError, TypeError):
+        raise ValueError('Invalid plan scope')
+    try:
+        allowed_scope = (type(source) is list and type(tests) is list and type(helpers) is list
+                         and plan.get('target') in sd.MODULES
+                         and set(source) <= set(sd.MODULES) and set(tests) <= set(sp.TESTS)
+                         and set(helpers) <= set(sp.HELPERS))
+    except TypeError:
+        allowed_scope = False
+    if not allowed_scope:
+        raise ValueError('Invalid plan scope')
+    names = source + tests + helpers
+    if len(names) != len(set(names)) or any(type(n) is not str or Path(n).name != n for n in names):
+        raise ValueError('Invalid plan scope')
+    allowed = set(names)
+    fixed = set(sd.MODULES + sp.TESTS + sp.HELPERS)
+    if (type(plan.get('unavailable', {})) is not dict or not set(plan.get('unavailable', {})) <= fixed
+            or type(plan.get('parse_errors', [])) is not list or not set(plan.get('parse_errors', [])) <= fixed):
+        raise ValueError('Invalid plan scope')
+    for key, test_names in (('selected_tests', set(sp.TESTS)), ('impacted_modules', set(sd.MODULES))):
+        entries = plan.get(key, [])
+        if type(entries) is not list:
+            raise ValueError('Invalid plan scope')
+        for entry in entries:
+            if (type(entry) is not dict or entry.get('test' if key == 'selected_tests' else 'module') not in test_names
+                    or type(entry.get('path')) is not list or any(p not in fixed for p in entry['path'])):
+                raise ValueError('Invalid plan scope')
+    if type(plan.get('evidence')) is not dict:
         raise ValueError('Invalid plan scope')
     for name, evidence in plan['evidence'].items():
         if name not in names:

@@ -18,7 +18,9 @@ class Transfer(unittest.TestCase):
     def test_holdout(self):
         d,t=datasets();blocked={p for _,p,_ in d+t}
         self.assertEqual(len(blocked),288)
-        for r,s in batch_new(random.Random(3),100,384,blocked,.8):
+        rows=list(batch_new(random.Random(3),100,384,blocked,.8))
+        self.assertEqual(len(rows),100)
+        for r,s in rows:
             self.assertNotIn(native.decode(r[1:s+1]),blocked)
     def test_deeper_identity(self):
         m=native.Seth(context=384,dim=32,heads=4,layers=4)

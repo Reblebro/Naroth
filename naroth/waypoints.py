@@ -1,13 +1,38 @@
 """Read-only source indexing, content-addressed history, and explicit retrieval."""
-import argparse, contextlib, hashlib, json, os, re, sqlite3
+import argparse, contextlib, contextvars, hashlib, json, os, re, sqlite3, stat
 from pathlib import Path
 import settings
+
+READONLY=contextvars.ContextVar('waypoints_readonly',default=False)
+
+@contextlib.contextmanager
+def readonly():
+    token=READONLY.set(True)
+    try:yield
+    finally:READONLY.reset(token)
 EXT={'.py','.rs','.c','.h','.cpp','.hpp','.toml','.md','.txt','.json','.sh','.go','.js','.ts','.java','.kt','.kts','.gradle','.xml','.cmake','.ps1'}
 EXACT={'Makefile','GNUmakefile','Dockerfile','CMakeLists.txt'}
 SKIP={'.git','target','build','node_modules','.venv','venv','__pycache__','dist'}
 
 def connect(path):
-    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True); db=sqlite3.connect(path,timeout=30);db.execute('PRAGMA foreign_keys=ON');db.execute('PRAGMA journal_mode=WAL');db.executescript('''
+    path=Path(path)
+    if path.is_symlink():raise ValueError('unexpected symlink database')
+    if READONLY.get():
+        info=path.stat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077):
+            raise ValueError('database must be owner-only')
+        uri=path.resolve(strict=True).as_uri()+'?mode=ro'
+        db=sqlite3.connect(uri,uri=True,timeout=30)
+        db.execute('PRAGMA query_only=ON');db.execute('PRAGMA foreign_keys=ON')
+        return db
+    path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    if path.exists():
+        info=path.stat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077):
+            raise ValueError('database must be owner-only')
+    else:
+        fd=os.open(path,os.O_RDWR|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600);os.close(fd)
+    db=sqlite3.connect(path,timeout=30);os.chmod(path,0o600);db.execute('PRAGMA foreign_keys=ON');db.execute('PRAGMA journal_mode=WAL');db.executescript('''
     CREATE TABLE IF NOT EXISTS blobs (digest TEXT PRIMARY KEY, body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS revisions (id INTEGER PRIMARY KEY, root TEXT NOT NULL, path TEXT NOT NULL, digest TEXT REFERENCES blobs(digest), observed TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS current (root TEXT NOT NULL, path TEXT NOT NULL, revision INTEGER NOT NULL REFERENCES revisions(id), PRIMARY KEY(root,path));

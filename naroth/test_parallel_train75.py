@@ -11,7 +11,8 @@ class Training(unittest.TestCase):
             self.assertEqual(sum(x[0]==level for x in b),48)
     def test_curriculum(self):
         dev,test=split();blocked={p for _,p,_ in dev+test}
-        rows=batch_reasoning(random.Random(7),100,384,blocked,"curriculum",1,12000)
+        rows=list(batch_reasoning(random.Random(7),100,384,blocked,"curriculum",1,12000))
+        self.assertEqual(len(rows),100)
         for r,s in rows:
             p=native.decode(r[1:s+1])
             self.assertNotIn(p,blocked)

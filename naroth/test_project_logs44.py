@@ -94,6 +94,9 @@ class ProjectLogsTests(unittest.TestCase):
     def test_no_paths_or_writes(self):
         p=self.write('privatefilename.log','error: one\n')
         before=p.read_bytes(); r=pl.report(p)
+        self.assertEqual(r['format'],pl.FORMAT)
+        self.assertEqual(r['current']['matched_lines'],1)
+        self.assertEqual(r['current']['groups'][0]['kind'],'error')
         self.assertNotIn(str(p),str(r)); self.assertNotIn(p.name,str(r)); self.assertEqual(p.read_bytes(),before)
 
     def test_unicode_replacement_and_timestamps(self):

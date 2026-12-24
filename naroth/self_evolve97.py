@@ -39,8 +39,9 @@ def valid_observation(v):
 def verify_observations(transport,rows):
     # No expected values or pass/fail criteria enter the observation container.
     r=dict(transport);receipt=r.get("receipt");observed=receipt.get("observed") if isinstance(receipt,dict) else None
-    lines=r.get("output","").splitlines()
+    output=r.get("output");lines=output.splitlines() if type(output) is str else []
     if (r.get("status")!="passed" or type(receipt) is not dict or set(receipt)!={"suite","tests","passed","observed"}
+        or receipt.get("suite")!="regression" or receipt.get("tests")!=d.EXPECTED_COUNTS["regression"] or receipt.get("passed") is not True
         or len(lines)!=1 or not lines[0].startswith("SETH_CHECKS ") or type(observed) is not list
         or len(observed)!=len(rows) or any(not valid_observation(v) for v in observed)):
         r["status"]="unavailable" if r.get("status") not in ("timeout","budget_exhausted") else r["status"]
@@ -227,7 +228,15 @@ def apply(root,p,patch):
     raw,_=source_file(root,p.path);compile(raw,p.path,"exec",dont_inherit=True)
 
 def compare(before,after,target):
-    if any(r["status"] not in ("passed","failed") for r in all_results(before)+all_results(after)):return "infrastructure_unavailable"
+    def shape(o):
+        return (type(o) is dict and {"regression","public","heldout"}<=set(o)<={"regression","public","heldout","source"}
+                and type(o["regression"]) is dict and type(o["public"]) is dict and type(o["heldout"]) is dict
+                and (not "source" in o or type(o["source"]) is dict))
+    if not shape(before) or not shape(after):return "infrastructure_unavailable"
+    if set(before["public"])!=set(after["public"]) or set(before["heldout"])!=set(after["heldout"]):return "infrastructure_unavailable"
+    if target not in before["public"] or target not in after["public"]:return "infrastructure_unavailable"
+    results=all_results(before)+all_results(after)
+    if any(type(r) is not dict or r.get("status") not in ("passed","failed") for r in results):return "infrastructure_unavailable"
     if after["regression"]["status"]!="passed":return "regression"
     for partition in ("public","heldout"):
         if after[partition][target]["status"]!="passed":return "target_unfixed"
@@ -273,8 +282,9 @@ def candidates(base,p,image,folder,engine,model,seconds,rounds):
         with tempfile.TemporaryDirectory(prefix="seth-agent97-") as tmp:
             work=Path(tmp)/"work";d.make_clone(base,work)
             cmd=[sys.executable,str(Path(__file__).resolve()),"worker","--repo",str(work),"--state",str(folder),"--target",p.id,"--image",image,"--model",model,"--rounds",str(rounds)]
+            env={**code.git_env(),"PATH":os.environ.get("PATH",os.defpath)}
             try:
-                proc=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=seconds)
+                proc=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=seconds,env=env)
                 if proc.returncode==0 and (folder/"model.patch").is_file():
                     patch=(folder/"model.patch").read_bytes()
                     if patch:yield "external-model",patch

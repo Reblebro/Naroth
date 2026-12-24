@@ -1,0 +1,38 @@
+{
+  "fixture_files": {
+    "README.md": {
+      "bytes": 116,
+      "sha256": "8b48644a3f2783fea6b629ad8868add0b154e6accc766aaa0eb26124da5b5893"
+    },
+    "config.json": {
+      "bytes": 59,
+      "sha256": "64ad89648e3a3dc5e72dea91046b91268fb64d8dd69c9863607a3fb798a98787"
+    },
+    "empty.txt": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "long_line.txt": {
+      "bytes": 275,
+      "sha256": "52618602a82c6bc0d10f40b4cc6963c5a90ecaf0d0ea12903bbb357fffb9177b"
+    },
+    "maths.py": {
+      "bytes": 111,
+      "sha256": "de7198cc3fa3a744c3f56a4532a7bead6726c9a2de47a83d3adfac473e7f74c3"
+    },
+    "names.py": {
+      "bytes": 88,
+      "sha256": "14d65b8bd7d324bc58b4e1aec8ce2dedd2e5e3eeb58e9e30bccb034f32bbeb99"
+    },
+    "scopes.py": {
+      "bytes": 126,
+      "sha256": "6913df207de7321ca82111855b398f0d43d01ab6abc6e9b6507f15da84a89d38"
+    },
+    "unicode.txt": {
+      "bytes": 22,
+      "sha256": "211dc0c77a8079d5d5166e0ca5158d2d19d85ed65c224932f6feb82be19c9856"
+    }
+  },
+  "long_line_chars_without_newline": 274,
+  "question_count": 20
+}

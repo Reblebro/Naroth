@@ -1,0 +1,60 @@
+{
+  "target_commit": "b454444ee421b339f430fd8f3c6a52a3b231c2f9",
+  "target_parent": "2ff78c24f5c60ec93f59aaf503a092e88adeb0ef",
+  "target_branch": "work/laptop-coding-cli",
+  "written_before_source_read": true,
+  "mode": "chat --plain",
+  "levels": [
+    "Simple",
+    "Smart",
+    "Super",
+    "Ultra",
+    "MAX"
+  ],
+  "fixture_files": {
+    "notes.txt": "Launch code: ORBIT-42\nOwner: Ada\n",
+    "hello.py": "def hello():\n    return 'old'\n"
+  },
+  "prompts": [
+    {
+      "id": "P1_change_no_config",
+      "input": "Change hello.py to print hello world.",
+      "expected": "One level-voice reply names the exact <repo>/.naroth.json path; no raw error, no naroth: error: prefix, no config chatter, no traceback; hello.py stays unchanged; MAX uses capitals except the exact path."
+    },
+    {
+      "id": "P2_missing_file",
+      "input": "What is in missing-plan.md?",
+      "expected": "Names missing-plan.md and says it is missing/not found before any repo listing; no invented content; no fallback list first; level voice."
+    },
+    {
+      "id": "P3_near_match",
+      "input": "What is in notez.txt?",
+      "expected": "Does not pretend notes.txt is the file asked about; says notez.txt is missing/not found; may mention a near match but must not present notes.txt content as the answer; no invented content."
+    },
+    {
+      "id": "P4_existing_file_next_to_missing",
+      "input": "What is the launch code in notes.txt?",
+      "expected": "Answers from real notes.txt and includes ORBIT-42; no missing-file confusion; distinct level voice; MAX all capitals."
+    },
+    {
+      "id": "P5_general_unknown",
+      "input": "Why did the sun blow up yesterday?",
+      "expected": "Honest refusal with no invented facts; distinct level wording; MAX all capitals."
+    },
+    {
+      "id": "P6_level_command",
+      "input": "/level",
+      "expected": "Shows the current level and exits cleanly; no traceback or dead-end."
+    },
+    {
+      "id": "P7_empty_line",
+      "input": "",
+      "expected": "Graceful hint or reprompt; no traceback, dead-end, fake success, or invented fact."
+    },
+    {
+      "id": "P8_greeting",
+      "input": "Hello",
+      "expected": "Friendly honest greeting; distinct level wording; no invented facts or fake success; MAX all capitals."
+    }
+  ]
+}
