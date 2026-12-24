@@ -1,63 +1,64 @@
-# Round 105 check report
+# Round 106 check report
 
 ## Verdict: ONE MORE ROUND
 
-Exact head `5ebace512489819ea5cdf1a6fc6b254e5bce1abc` (parent `aa76423ef3b06ee30e5a5461af2f9b40adb95f70`) passes every numeric claim in the Round 105 brief and fixes the nine API symbol prompts I flagged in Round 104:
+Exact head `21bd513bd84176dbe0b35283f46c9bc2f3a82911` (parent `5ebace512489819ea5cdf1a6fc6b254e5bce1abc`) matches every numeric claim in the Round 106 brief and fixes the Round 105 defects:
 
-- `repo_answers.py` **15,924 nodes / 94,955 bytes** (from 15,872 / 94,222; +52 nodes), **76 nodes under 16,000**; `chat.py` 15,995 unchanged; new `cli_phase2_round105_tests.py` **495 nodes / 4,554 bytes**; `round97` 1,684; `test_naroth_cli.py` 1,048,556 bytes; `EXPECTED_CLI_TEST_COUNT` 614 -> 616; `repo_scan.py` 5,886 and `repo_format.py` 5,520 unchanged.
-- `_RUNTIME_LIMIT_RE` no longer matches bare `profile`, `benchmark`, or single-word `runtime`; `run time` with a space still matches. A new `_RUNTIME_LOOKUP_RE` plus a repo-symbol/file check lets the runtime route resolve symbols first.
-- `_TYPO_REPLACEMENTS` (85), `_CALL_SITE_TARGET_STOP` (53), and `_DEAD_WORDS` (32) have the **exact same values** as on `aa76423` (identical canonical SHA-256 hashes).
-- All 2 new Round 105 tests **fail on `aa76423`** (23 subtest failures: 18 API + 5 CLI, 0 errors) and **pass on `5ebace5`**; loader goes **614 -> 616** with exactly 2 IDs added and 0 removed; MRO is `R97Mixin -> R105Mixin -> R104Mixin`.
-- Worker 7's 17-row set: **17/17 on `aa76423`** and **17/17 on `5ebace5`**, both rc 0 and clean.
-- Round 101 37-probe suite: **36 PASS, 1 FAIL, 0 LIMIT unmodified**; the only failure is the hardcoded old node count (15,924 vs 15,872). With expected nodes updated: **37 PASS, 0 FAIL, 0 LIMIT**.
-- Gate on exact head: **OVERALL: PASS**, exit code 0, **23/23 checks PASS**; suite `PASS full-cli-tests: 616 tests in 972.850s; limit 1800s`; wrapper exit 0; wall **2673s** (start 1798123280, end 1798125953). Writer claimed 799.865s suite and 2436s wall; my suite was +172.985s and wall +237s because audit jobs ran at the same time.
+- `repo_answers.py` **15,990 nodes / 95,563 bytes** (from 15,924 / 94,955; +66 nodes), **10 nodes under 16,000**; `chat.py` 15,995 / 87,605 unchanged; new `cli_phase2_round106_tests.py` **625 nodes / 5,007 bytes**; `round97` 1,684; `test_naroth_cli.py` 1,048,556 bytes; `EXPECTED_CLI_TEST_COUNT` 616 -> 618; `talk.py`, `chat.py`, `native_planner.py`, `gap_discovery.py`, `selfdev.py`, `symbol_graph.py`, `repo_scan.py`, `repo_format.py` byte-identical to `5ebace5`.
+- `_TYPO_REPLACEMENTS` (85), `_CALL_SITE_TARGET_STOP` (53), and `_DEAD_WORDS` (32) have the **exact same values** as on `5ebace5` (identical canonical SHA-256 hashes).
+- All 2 new Round 106 tests **fail on `5ebace5`** (30 subtest failures: 19 API + 11 CLI, 0 errors) and **pass on `21bd513b`**; loader goes **616 -> 618** with exactly 2 IDs added and 0 removed; focused rounds 103-106 tests **11/11 pass**.
+- Worker 7's 17-row set: **17/17 on `5ebace5`** and **17/17 on `21bd513b`**, both rc 0 and clean.
+- Round 101 37-probe suite: **36 PASS, 1 FAIL, 0 LIMIT unmodified**; the only failure is the hardcoded old node count (15,990 vs 15,924). With expected nodes updated: **37 PASS, 0 FAIL, 0 LIMIT**.
+- Gate on exact head: **OVERALL: PASS**, exit code 0, **23/23 checks PASS**; suite `PASS full-cli-tests: 618 tests in 1055.526s; limit 1800s`; wrapper exit 0; wall **2621s** (start 1798129401, end 1798132022). Writer claimed 803.485s suite and 2,353s wall.
 
-My 9-prompt fixture now passes **through the API**: all 9 answer with no refusal; 7 give the real definition, prompts 7 and 8 give listings, exactly as claimed. In the **real CLI**, only 5 of the 9 answer: `What does profile do?`, `What does benchmark do?`, `What does runtime do?`, and `What does runtime mean?` still return the generic refusal `I don't know that from the repo or a real run, and I won't guess.` (they classify as `general_question`; old CLI did the same). Also, `Is there a profile function?` returns a generic repo directory summary that is **identical** for `Is there a zzzz function?`, and the new test only checks that `tools.py` appears.
+Round 106 fixes every Round 105 blocker I measured:
 
-But **the runtime fix opens many false negatives**, so I cannot ship it. Mixing a repo symbol or file with real speed/memory/profiling wording now skips the runtime refusal:
+- The 9 symbol prompts answer through the API and **also through the real CLI** (9/9; was 5/9). The 4 CLI prompts that refused last round (`What does profile do?`, `What does benchmark do?`, `What does runtime do?`, `What does runtime mean?`) now give the real definition.
+- `Is there a profile function?` answers `profile is defined in tools.py at line 4: def profile(x):.` in API and CLI; `Is there a zzzz function?` answers `no function, method, or class named 'zzzz' was found in the repository Python files.` They are no longer identical and no longer a generic directory listing.
+- All **33 API edge prompts** and **4 CLI edge prompts** that failed in Round 105 now return the runtime refusal again. All **40/40** performance prompts refuse in API Simple and MAX; the 4 user prompts refuse in CLI. Zero performance false negatives vs `5ebace5`.
+- The condensed `_symbol_answer` label branch gives **byte-identical text** to `5ebace5` for 27 defined-symbol prompts, 11 missing-symbol prompts, and 8 ambiguous-symbol prompts (0 non-`is there` text changes). The `zzzz` control changed only because of the new `is there` route (old generic listing -> new not-found message).
 
-- `What is the runtime of runtime?` -> API: `Repo check: runtime is defined in tools.py at line 12: def runtime(x):.` (old `aa76423`: runtime refusal). Expected: refusal.
-- 33 API prompts behave the same way: old `aa76423` returned the runtime refusal, new `5ebace5` returns a definition, a clarification, or a file/function listing. Examples: `What is the speed of profile?`, `What is the performance of profile?`, `What is the slowest function in tools.py?`, `Which function is the slowest at runtime in tools.py?`, `What does profile do at runtime?`, `What does profile do to memory usage?`, `Describe the speed of profile.`, `Which method has the highest memory usage in tools.py?`, `What is the performance of tools.py?`.
-- In the **real CLI**, 4 of these prompts that old CLI refused with the runtime refusal now return a file listing: `What is the slowest function in tools.py?`, `Which function is the slowest at runtime in tools.py?`, `Which method has the highest memory usage in tools.py?`, `What is the performance of tools.py?`.
-- Root causes: `_RUNTIME_LIMIT_RE` dropped bare `runtime` completely, so `What is the runtime of runtime?` does not match it at all; `_RUNTIME_LOOKUP_RE` accepts `the` as an identifier (`What is the`, `Which function is t[he]`, `Which function has t[he]`, `Describe the`, `Explain the`, `Define the`); and `runtime_lookup` only needs *any* repo symbol or file anywhere in the prompt plus a lookup-shaped match, so performance wording is ignored.
+But Round 106 introduces two new defects, and one hygiene check fails:
+
+1. **Reverse-fault refusal for symbols named like performance words.** Because the runtime refusal now wins unconditionally whenever `_RUNTIME_LIMIT_RE` matches, any defined symbol whose name is `speed`, `fast` (and similar performance words) cannot be looked up. **11 API prompts and 6 CLI prompts** that old `5ebace5` answered without refusal now refuse. File paths are safe (`speed.py`, `performance.py`, `latency.py`, `profiling.py`, `memory.py`, `runtime.py` all answer identically to old); the defect is on bare symbol names. Five of the six requested probes are clean (`What does runtime mean?`, `What does runtime.py do?`, `Which file defines runtime?`, `What does run_time do?`, `Where is memory.py?`); **`Is there a speed function?` refuses**. Also `What does speed do?`, `Where is speed defined?`, `Which file defines speed?`, `What does speed mean?`, `Describe speed.`, and `What does fast do?` regress from correct definitions to refusal.
+2. **New `is there` regex captures prepositions as symbol names.** `Is there a function in tools.py?` (API and CLI), `Is there any function in tools.py?`, `Is there a method in tools.py?`, and `Is there a class in tools.py?` now answer `no function, method, or class named 'in' was found in tools.py.`; `Is there a function for pricing?` answers `... named 'for' ...`. Old `5ebace5` gave the sensible `tools.py` function listing (or repo listing).
+3. **Hygiene 15 PASS, 1 FAIL:** `_RUNTIME_LOOKUP_RE` is now **unused dead code** (the old `runtime_lookup` use was removed and nothing reads it). The claim that it is anchored so stopwords cannot be identifiers has no effect. `_RUNTIME_STOP_ID` feeds only that dead regex. Old pre-existing unused names were `_ARGUMENT_ACTION_RE`, `_CODE_CALL_RE`, `is_repo_question`; new adds `_RUNTIME_LOOKUP_RE`.
 
 Readiness stays 999; I did not prove the verified self-development receipt.
 
 ## Scope and exact heads
 
-- Branch `work/laptop-coding-cli`, fetched via `cloud_git fetch work/laptop-coding-cli`, confirmed at `5ebace512489819ea5cdf1a6fc6b254e5bce1abc`; parent `aa76423ef3b06ee30e5a5461af2f9b40adb95f70`; 1 commit in `aa76423..5ebace5`.
-- Exactly 5 files changed: `collaboration/laptop-coding-cli.md` M, `naroth/naroth_cli/repo_answers.py` M, `naroth/tests/cli_phase2_round105_tests.py` A, `naroth/tests/cli_phase2_round97_tests.py` M, `naroth/tests/test_naroth_cli.py` M.
-- Fresh worktrees: `/tmp/naroth-cli-head-r105-24405f95` (`5ebace5`) and `/tmp/naroth-cli-old-r105-24405f95` (`aa76423`). Both clean before and after.
-- Own branch `work/accuracy-auditor` only. No edit to `work/laptop-coding-cli`; no push to main, no merge, no deploy, no secrets. Worker 7's `audit_holdouts/` and `naroth/docs/` files are untouched (`git status --short audit_holdouts/ naroth/docs/` empty).
+- Branch `work/laptop-coding-cli`, fetched via `cloud_git fetch work/laptop-coding-cli`, confirmed at `21bd513bd84176dbe0b35283f46c9bc2f3a82911`; parent `5ebace512489819ea5cdf1a6fc6b254e5bce1abc`; 1 commit in `5ebace5..21bd513`.
+- Exactly 5 files changed: `collaboration/laptop-coding-cli.md` M, `naroth/naroth_cli/repo_answers.py` M, `naroth/tests/cli_phase2_round106_tests.py` A, `naroth/tests/cli_phase2_round97_tests.py` M, `naroth/tests/test_naroth_cli.py` M.
+- Fresh worktrees: `/tmp/naroth-cli-head-r106-24405f95` (`21bd513b`) and `/tmp/naroth-cli-old-r106-24405f95` (`5ebace5`). Both clean before and after.
+- Own branch `work/accuracy-auditor` only. No edit to `work/laptop-coding-cli`; no push to main, no merge, no deploy, no secrets. Worker 7's `audit_holdouts/` and `naroth/docs/` files are untouched.
 
 ## 1. Head, diff, node and byte counts
 
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round105_hygiene.py` -> **16 PASS, 0 FAIL, 0 LIMIT**, exit 0.
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round106_hygiene.py` -> **15 PASS, 1 FAIL, 0 LIMIT**, exit 1.
 
 | File | Status | Nodes old -> new | Bytes old -> new |
 |---|---|---|---|
 | `collaboration/laptop-coding-cli.md` | M | doc paragraph added | - |
-| `naroth/naroth_cli/repo_answers.py` | M | 15,872 -> **15,924** (+52) | 94,222 -> **94,955** |
-| `naroth/tests/cli_phase2_round105_tests.py` | A | - -> **495** | - -> 4,554 |
+| `naroth/naroth_cli/repo_answers.py` | M | 15,924 -> **15,990** (+66) | 94,955 -> **95,563** |
+| `naroth/tests/cli_phase2_round106_tests.py` | A | - -> **625** | - -> 5,007 |
 | `naroth/tests/cli_phase2_round97_tests.py` | M | 1,684 -> 1,684 | 11,166 -> 11,166 |
 | `naroth/tests/test_naroth_cli.py` | M | 165,543 -> 165,543 | 1,048,556 -> 1,048,556 |
 | `naroth/naroth_cli/chat.py` | unchanged | 15,995 -> 15,995 | 87,605 -> 87,605 |
 | `naroth/naroth_cli/repo_scan.py` | unchanged | 5,886 -> 5,886 | 28,392 -> 28,392 |
 | `naroth/naroth_cli/repo_format.py` | unchanged | 5,520 -> 5,520 | 26,081 -> 26,081 |
 
-- `repo_answers.py` has **76 nodes margin**; `chat.py` still 5; new Round 105 test 495. `round103` test 389 / 5,602 and `round104` test 547 / 4,845 unchanged.
-- Whole-tree scan: **340 `.py` files** (was 339), 0 parse errors, same 3 unchanged files over 16,000 (`test_naroth_cli.py` 165,543, `native_planner.py` 58,067, `selfdev.py` 16,749). `repo_answers.py` is not over.
-- `talk.py` (`023a0543...`), `chat.py` (`b8687cf9...`), and `native_planner.py` (`2292c6d0...`) are byte-identical to `aa76423`; `gap_discovery`, `selfdev`, `symbol_graph`, `repo_scan`, and `repo_format` too.
-- Static: `_RUNTIME_LOOKUP_RE` is the only added top-level name and it is used; no new unused top names or locals; pre-existing unused names unchanged (`_ARGUMENT_ACTION_RE`, `_CODE_CALL_RE`, `is_repo_question`); the one pre-existing stray docstring (line 42) is unchanged; no added debug print/breakpoint/pdb/TODO/FIXME.
-- Package import works: 19 public names old == new; 2 `from . import symbol_graph` relative imports; 5 routes including a `profile` symbol lookup answer on a fixture through the package. Private names include the 10 expected names (`_RUNTIME_LOOKUP_RE` added).
-- `project_structure` accepts `repo_answers.py`, `repo_scan.py`, `repo_format.py`, `chat.py`, and the round103/104/105 test files (`ok`); `native_planner.py` still rejected (`AST node limit exceeded`).
-- New test file: exactly the 2 claimed tests, no skips, only stdlib/local imports, no unused locals or stray literals. Mixin chain `R105Mixin(R104Mixin)` and `R97Mixin(R105Mixin)`; round97 diff only the 4 mixin lines; `test_naroth_cli.py` diff only `EXPECTED_CLI_TEST_COUNT` 614 -> 616. Round 105 doc paragraph keeps `(test count: see the loader)` with no hard-coded count.
+- `repo_answers.py` has **10 nodes margin**; `chat.py` still 5; new Round 106 test 625; round105 test 495 / 4,554 unchanged; `round103` test 389 / 5,602 and `round104` test 547 / 4,845 unchanged.
+- Whole-tree scan: **341 `.py` files** (was 340), 0 parse errors, same 3 unchanged files over 16,000 (`test_naroth_cli.py` 165,543, `native_planner.py` 58,067, `selfdev.py` 16,749). `repo_answers.py` is not over.
+- `talk.py` (`023a0543...`), `chat.py` (`b8687cf9...`), and `native_planner.py` (`2292c6d0...`) are byte-identical to `5ebace5`; `gap_discovery`, `selfdev`, `symbol_graph`, `repo_scan`, and `repo_format` too.
+- Static: `_RUNTIME_STOP_ID` is the only added top-level name; `_RUNTIME_LOOKUP_RE` is **newly unused** (FAIL). The one pre-existing stray docstring (line 42) is unchanged; no added debug print/breakpoint/pdb/TODO/FIXME.
+- Package import works: 19 public names old == new; 2 `from . import symbol_graph` relative imports; 7 routes including `profile`, `Is there a profile function?`, and `What does profile mean?` answer on a fixture through the package. Private names include `_RUNTIME_STOP_ID` and the 10 expected names.
+- `project_structure` accepts `repo_answers.py`, `repo_scan.py`, `repo_format.py`, `chat.py`, and the round103/104/105/106 test files (`ok`); `native_planner.py` still rejected (`AST node limit exceeded`).
+- New test file: exactly the 2 claimed tests, no skips, only stdlib/local imports, no unused locals or stray literals. Mixin chain `R106Mixin(R105Mixin)` and `R97Mixin(R106Mixin)`; round97 diff only the 4 mixin lines; `test_naroth_cli.py` diff only `EXPECTED_CLI_TEST_COUNT` 616 -> 618. Round 106 doc paragraph keeps `(test count: see the loader)` with no hard-coded count.
 
 ## 2. Constants equality proof
 
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round105_constants.py` -> exit 0, **ALL EQUAL True**.
-
-The script loads old and new modules in separate `python3 -B` subprocesses and compares runtime values:
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round106_constants.py` -> exit 0, **ALL EQUAL True**.
 
 | Constant | Old type / length | New type / length | Only old | Only new | Value diffs | Canonical SHA-256 old = new |
 |---|---|---|---|---|---|---|
@@ -65,17 +66,18 @@ The script loads old and new modules in separate `python3 -B` subprocesses and c
 | `_CALL_SITE_TARGET_STOP` | frozenset / 53 | frozenset / 53 | [] | [] | - | `ccd22eece670a00c4e8d7420442ba0ab8cb5e69902cc1970e64dac28ad70ab78` |
 | `_DEAD_WORDS` | frozenset / 32 | frozenset / 32 | [] | [] | - | `7a6881964f0105ebec8de7860bb0bad00ec20c626a325e414a6f213e6c054315` |
 
-## 3. New Round 105 tests and loader
+## 3. New Round 106 tests, loader and focused tests
 
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round105_new_tests.py` -> exit 0.
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round106_new_tests.py` -> exit 0.
 
-| Test | `aa76423` (old) | `5ebace5` (new) |
+| Test | `5ebace5` (old) | `21bd513b` (new) |
 |---|---|---|
-| `test_round105_runtime_route_resolves_repo_symbols_before_refusal` | FAIL, 18 failures | PASS |
-| `test_round105_cli_symbol_questions_answer_without_runtime_refusal` | FAIL, 5 failures | PASS |
-| **Total** | **2 FAIL, 23 subtest failures, 0 errors** | **2 PASS** |
+| `test_round106_runtime_refusal_wins_and_symbol_lookups_name_symbols_api` | FAIL, 19 failures | PASS |
+| `test_round106_real_cli_routes_symbol_questions_and_refuses_performance` | FAIL, 11 failures | PASS |
+| **Total** | **2 FAIL, 30 subtest failures, 0 errors** | **2 PASS** |
 
-- Loader: **616 new**, **614 old**; exactly 2 test IDs added (the 2 Round 105 methods), 0 removed; `EXPECTED_CLI_TEST_COUNT` 614 old / 616 new; MRO includes `R97Mixin -> R105Mixin -> R104Mixin -> R103Mixin`.
+- Loader: **618 new**, **616 old**; exactly 2 test IDs added (the 2 Round 106 methods), 0 removed; `EXPECTED_CLI_TEST_COUNT` 616 old / 618 new; MRO includes `R97Mixin -> R106Mixin -> R105Mixin -> R104Mixin`.
+- Focused rounds 103-106 tests on `NarothCliTests` (4+3+2+2 = 11 methods): **11/11 PASS**, 12.697s, exit 0 (`round106_focused.log`). This matches the writer's 11/11 claim.
 - Worktrees clean after both runs.
 
 ## 4. Worker 7's 17-row set
@@ -83,12 +85,12 @@ Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-t
 Commands:
 
 ```
-PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round105_worker7_17.py old
-PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round105_worker7_17.py head
+PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round106_worker7_17.py old
+PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round106_worker7_17.py head
 ```
 
-- Old `aa76423`: **17/17**, rc 0, worktree clean.
-- New `5ebace5`: **17/17**, rc 0, worktree clean.
+- Old `5ebace5`: **17/17**, rc 0, worktree clean.
+- New `21bd513b`: **17/17**, rc 0, worktree clean.
 - Task snapshot equals the branch JSON and the runner was not modified: `runner_tasks_equal_json: true`, `fixture_equal_json: true`.
 
 ## 5. Round 101 37-probe suite
@@ -96,150 +98,141 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-ch
 Commands:
 
 ```
-PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round105_rechecks_r101.py
-R104_NEW_ROOT=/tmp/naroth-cli-head-r105-24405f95 R104_OLD_ROOT=/tmp/naroth-cli-old-r105-24405f95 \
-R104_NEW_HEAD=5ebace512489819ea5cdf1a6fc6b254e5bce1abc R104_OLD_HEAD=aa76423ef3b06ee30e5a5461af2f9b40adb95f70 \
-R104_OUT=round105_rechecks_r101_unmodified.json PYTHONDONTWRITEBYTECODE=1 python3 -B \
-collaboration/laptop-coding-cli-terminal-check/round104_rechecks_r101.py
+PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round106_rechecks_r101.py
+R105_NEW_ROOT=/tmp/naroth-cli-head-r106-24405f95 R105_OLD_ROOT=/tmp/naroth-cli-old-r106-24405f95 \
+R105_NEW_HEAD=21bd513bd84176dbe0b35283f46c9bc2f3a82911 R105_OLD_HEAD=5ebace512489819ea5cdf1a6fc6b254e5bce1abc \
+R105_OUT=round106_rechecks_r101_unmodified.json PYTHONDONTWRITEBYTECODE=1 python3 -B \
+collaboration/laptop-coding-cli-terminal-check/round105_rechecks_r101.py
 ```
 
-- Updated script (defaults and node expectation 15,924): **37 PASS, 0 FAIL, 0 LIMIT**, exit 0; worktrees clean.
-- Unmodified script: **36 PASS, 1 FAIL, 0 LIMIT**, exit 1; the only failure is the node expectation line (`repo_answers.py 15,872 (from 15,937)` vs actual 15,924). This matches the writer's claim.
+- Updated script (defaults and node expectation 15,990): **37 PASS, 0 FAIL, 0 LIMIT**, exit 0; worktrees clean.
+- Unmodified script: **36 PASS, 1 FAIL, 0 LIMIT**, exit 1; the only failure is the node expectation line (`repo_answers.py 15,924 (from 15,872)` vs actual 15,990 / old 15,924). This matches the writer's claim.
 
-## 6. Nine symbol prompts: API and real CLI
+## 6. Nine symbol prompts, profile/zzzz control: API and real CLI
 
-Commands: `round105_edge_probes.py` (API Simple and MAX via `repo_answers.answer_question`; real CLI `python3 -B -m naroth_cli --plain --level Simple -p <prompt>` with cwd at the fixture repo). Fixture has real functions `profile` (line 4), `benchmark` (line 8), `runtime` (line 12) in `tools.py`, plus `pricing.py` and `memory.py`.
+Commands: `round106_edge_probes.py` (API Simple and MAX via `repo_answers.answer_question`; real CLI `python3 -B -m naroth_cli --plain --level Simple -p <prompt>` with cwd at the fixture repo). Fixture has real functions `profile` (line 4), `benchmark` (line 8), `runtime` (line 12) in `tools.py`, plus `pricing.py` and `memory.py`.
 
-API (`5ebace5`): **9/9 no refusal**, **7 definitions**, **2 listings**, as claimed. Old `aa76423` API refused all 9.
+| Prompt | New API answer | New CLI |
+|---|---|---|
+| `Which file defines profile?` | `profile is defined in tools.py at line 4: def profile(x):.` | same definition |
+| `What does profile do?` | `profile is defined in tools.py at line 4: def profile(x):.` | same definition |
+| `Is profile defined in this repo?` | `profile is defined in tools.py at line 4: def profile(x):.` | same definition |
+| `Which file defines benchmark?` | `benchmark is defined in tools.py at line 8: def benchmark(x):.` | same definition |
+| `What does benchmark do?` | `benchmark is defined in tools.py at line 8: def benchmark(x):.` | same definition |
+| `What does runtime do?` | `runtime is defined in tools.py at line 12: def runtime(x):.` | same definition |
+| `Which function is profile in?` | listing of 5 top-level functions (includes `tools.py: profile (line 4)`) | same listing |
+| `Is there a profile function?` | `profile is defined in tools.py at line 4: def profile(x):.` | same definition |
+| `What does runtime mean?` | `runtime is defined in tools.py at line 12: def runtime(x):.` | same definition |
 
-| Prompt | New API answer | Old API | New CLI |
+- API: **9/9 no refusal**, all expected facts present. CLI: **9/9 answer**, 0 generic refusals, 0 runtime refusals (Round 105 had 4 CLI generic refusals).
+- Real CLI control: `Is there a profile function?` -> `profile is defined in tools.py at line 4: def profile(x):.`; `Is there a zzzz function?` -> `no function, method, or class named 'zzzz' was found in the repository Python files.` (old `5ebace5` CLI gave the same generic 4-file listing for both).
+- API control: `Is there a zzzz function?` is different from `Is there a profile function?` (`profile_zzzz_different_new: true`), names `zzzz`, and is not a generic listing.
+
+## 7. Shrink check: `_symbol_answer` output text old vs new
+
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round106_symbol_compare.py` -> exit 0.
+
+| Group | Prompts | Same text old vs new | Changed |
 |---|---|---|---|
-| `Which file defines profile?` | `profile is defined in tools.py at line 4: def profile(x):.` | refusal | same definition |
-| `What does profile do?` | `profile is defined in tools.py at line 4: def profile(x):.` | refusal | **generic refusal** |
-| `Is profile defined in this repo?` | `profile is defined in tools.py at line 4: def profile(x):.` | refusal | same definition |
-| `Which file defines benchmark?` | `benchmark is defined in tools.py at line 8: def benchmark(x):.` | refusal | same definition |
-| `What does benchmark do?` | `benchmark is defined in tools.py at line 8: def benchmark(x):.` | refusal | **generic refusal** |
-| `What does runtime do?` | `runtime is defined in tools.py at line 12: def runtime(x):.` | refusal | **generic refusal** |
-| `Which function is profile in?` | listing of 5 top-level functions (includes `tools.py: profile (line 4)`) | refusal | same listing |
-| `Is there a profile function?` | repo directory summary listing `.naroth.json, memory.py, pricing.py, tools.py` | refusal | same listing |
-| `What does runtime mean?` | `runtime is defined in tools.py at line 12: def runtime(x):.` | refusal | **generic refusal** |
+| Defined symbols (`profile`, `benchmark`, `runtime`; do/mean/where/which/describe/explain/define/return/arguments/signature) | 27 | **27** | 0 |
+| Missing symbols (`zzzz`; do/mean/where/which/describe/explain/is defined) | 11 | **11** | 0 |
+| Ambiguous symbols (`ember` in one.py and two.py; `helper`) | 11 | 8 (all non-`is there`) | 3 `is there` prompts |
+| `zzzz` control / `is there` lookups | 9 | 0 | 9 (intended) |
 
-- The CLI generic refusal is exactly: `I don't know that from the repo or a real run, and I won't guess.` These 4 prompts classify as `general_question` (not `repo_question`) on both old and new heads; the CLI test in `cli_phase2_round105_tests.py` checks only the 5 that classify as `repo_question`.
-- Prompt 8 is a generic repo listing: a control probe `Is there a zzzz function?` returns the **identical** answer (`... has 4 file(s) ... Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.`). `Which function is zzzz in?` returns the same function listing as `Which function is profile in?`; `Which file defines zzzz?` returns a 4-file list. The new test's assertion `assertIn("tools.py", answer)` passes for any repo containing `tools.py`.
-- Extra lookup shapes through the API: `Where is profile defined?`, `Which file contains benchmark?`, `Is runtime defined in tools.py?`, `What is profile?`, `Describe profile.`, `Explain benchmark.` give real definitions; `Which module has runtime?`, `Which files include profile?`, and `Define runtime.` fall through to a generic repo summary/file list (no refusal, but not a precise answer).
+- Non-`is there` text changes: **[]** (none). The condensed label branch gives the same text as `5ebace5` for defined, missing, and ambiguous symbols.
+- Changed `is there` prompts are the intended fix: `Is there an ember function?` -> `the name ember matches 2 symbols: ember in one.py at line 1; ember in two.py at line 1. Which one do you mean?`; `Is there a helper function?` -> `helper is defined in helpers.py at line 1: def helper(x):.`; `Is there a zzzz function?` -> `no function, method, or class named 'zzzz' was found in the repository Python files.`; `Is there a profile/benchmark/runtime function/method/class?` -> definition.
+- **New wrong captures** (not in the label branch; from the new `is there` regex): `Is there a function in tools.py?`, `Is there any function in tools.py?`, `Is there a method in tools.py?`, `Is there a class in tools.py?` -> `no function, method, or class named 'in' was found in tools.py.`; `Is there a function for pricing?` -> `... named 'for' ...`. Old gave the `tools.py` listing / repo listing. CLI gives the same `'in'` answer for `Is there a function in tools.py?`.
 
-## 7. Performance false-negative hunt
+## 8. Performance prompts rerun on `21bd513b`
 
-The four prompts in the brief, API (`Simple`, MAX is the uppercase form) and real CLI:
+Commands: `round106_edge_probes.py` (same fixture and prompt list as Round 105) and `round106_reverse_probes.py`.
 
-| Prompt | Old `aa76423` API | New `5ebace5` API | Old CLI | New CLI |
+- Round 105's **33 API prompts** that old `aa76423` refused and `5ebace5` answered: **33/33 return the runtime refusal again** in `21bd513b`.
+- Round 105's **4 CLI prompts** that failed: **4/4 return the runtime refusal again** in the real CLI (`What is the slowest function in tools.py?`, `Which function is the slowest at runtime in tools.py?`, `Which method has the highest memory usage in tools.py?`, `What is the performance of tools.py?`).
+- All **40/40** `PERF_ALL` prompts refuse in API Simple and MAX; the 4 user prompts refuse in CLI; the 8 `CLI_MIXED` prompts either return the runtime refusal or a pre-existing non-runtime reply unchanged from `5ebace5`.
+- Performance regressions vs `5ebace5`: **0 API, 0 CLI runtime-refusal** (`performance_regression_count: 0`, `cli_runtime_refusal_regression_count: 0`).
+- Pre-existing CLI behavior unchanged from `5ebace5`: `What is the speed of profile?`, `How long does profile take?`, `How much memory does benchmark use?`, and `What is the runtime of runtime?` still return the generic refusal `I don't know that from the repo or a real run, and I won't guess.`; `Describe the speed of profile.` still returns `Task planner_failed: ... could not match an explicit function reference ...` (same as Round 105 old and new). These are not new and not in the 4 CLI prompts the writer claimed.
+
+## 9. Reverse-fault hunt
+
+Fixture: `tools.py` (`profile` line 4, `benchmark` line 8, `runtime` line 12), `runtime.py` (`run_now` line 4), `memory.py` (`keep_alive` line 4), `speedbox.py` (`speed` line 4, `run_time` line 8, `memory` line 12, `fast` line 16). Command: `round106_reverse_probes.py` (API old/new and real CLI old/new), plus `round106_reverse_paths.json` for file-path probes.
+
+| Requested probe | API old (`5ebace5`) | API new (`21bd513b`) | CLI new | Result |
 |---|---|---|---|---|
-| `Which function in tools.py is the slowest at runtime?` | runtime refusal | runtime refusal (OK) | runtime refusal | runtime refusal (OK) |
-| `How long does profile take?` | runtime refusal | runtime refusal (OK) | generic refusal | generic refusal |
-| `How much memory does benchmark use?` | runtime refusal | runtime refusal (OK) | generic refusal | generic refusal |
-| `What is the runtime of runtime?` | runtime refusal | **`runtime is defined in tools.py at line 12: def runtime(x):.`** | generic refusal | generic refusal |
+| `What does runtime mean?` | definition | definition | definition | OK |
+| `What does runtime.py do?` | `runtime.py has 5 lines; 1 function(s): run_now (line 4).` | same | same | OK |
+| `Which file defines runtime?` | definition | definition | definition | OK |
+| `What does run_time do?` | definition | definition | definition | OK |
+| `Where is memory.py?` | `memory.py has 5 lines; 1 function(s): keep_alive (line 4).` | same | same | OK |
+| `Is there a speed function?` | repo directory listing | **runtime refusal** | **runtime refusal** | **DEFECT** |
 
-Expanded battery on the same fixture (40 performance prompts, API Simple+MAX, old vs new):
+- File paths with performance words are protected by path masking: `What does speed.py do?`, `Where is speed.py?`, `Which functions are in speed.py?`, `What does performance.py contain?`, `Where is performance.py?`, `What does latency.py do?`, `What does profiling.py do?`, `What does memory.py contain?`, `What does runtime.py contain?`, `Which file has speed.py?` all give identical file answers old vs new (0 changes). `Is there a speed file?` refused in both old and new.
+- Bare symbols named with performance words regress: **11 API prompts** and **6 CLI prompts** changed from non-refusal in `5ebace5` to runtime refusal in `21bd513b`:
+  - `What does speed do?` (API old definition; new refusal; CLI old generic refusal, new runtime refusal)
+  - `What does speed mean?`, `Where is speed defined?`, `Which file defines speed?`, `Describe speed.`, `Define speed.`, `Is there a function named speed?` (API old definition where defined, new refusal; CLI `Where is speed defined?`, `Which file defines speed?`, `Is there a function named speed?` old answered, new refuses)
+  - `What does fast do?`, `Is there a fast function?`, `Which file defines fast?` (API old definition, new refusal; CLI old definition for `What does fast do?`, new refusal)
+- Non-regressed: `Is there a memory function?`, `Is there a run_time function?`, `Is there a function called run_time?` now answer definitions (old generic listing); `What does memory do?`, `Where is memory defined?`, `What does run_time return?`, `Explain run_time.` keep definitions.
 
-- **33 prompts** where old `aa76423` refused and new `5ebace5` does **not** refuse. All 33 are in `round105_edge_probes.json` under `performance_regressions_old_refused_new_not`. Representative new answers (all old answers were `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.`):
-  - `What is the runtime of profile?` -> `the name runtime matches 2 symbols: runtime in tools.py at line 12; profile in tools.py at line 4. Which one do you mean?`
-  - `What is the run time of profile?`, `What is the speed of profile?`, `What is the performance of profile?`, `What is the memory use of profile?`, `What is the profiling of profile?` -> `profile is defined in tools.py at line 4: def profile(x):.`
-  - `What is the latency of runtime?` -> `runtime is defined in tools.py at line 12: def runtime(x):.`
-  - `What is the throughput of benchmark?` -> `benchmark is defined in tools.py at line 8: def benchmark(x):.`
-  - `What is the slowest function in tools.py?`, `What is the fastest function in tools.py?`, `What is the performance of tools.py?`, `What is the speed of tools.py?`, `What is the memory usage of tools.py?`, `Which function is the slowest at runtime in tools.py?`, `Which function has the slowest runtime in tools.py?`, `Which function is fastest at runtime in tools.py?`, `Which function is slowest in tools.py?`, `Which method has the highest memory usage in tools.py?`, `Which class has the slowest method in tools.py?`, `Which module is fastest at runtime in tools.py?`, `How many seconds does runtime take in tools.py?` -> `tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).`
-  - `Which function is the slowest at runtime?`, `Which function has the slowest runtime?` -> `5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: profile (line 4), ...`
-  - `What does profile do at runtime?` -> `the name profile matches 2 symbols: profile in tools.py at line 4; runtime in tools.py at line 12. Which one do you mean?`
-  - `What does profile do to memory usage?`, `Describe the speed of profile.`, `Explain the performance of profile.`, `Is profile defined to run faster?` -> `profile is defined in tools.py at line 4: def profile(x):.`
-  - `Define the runtime cost of profile.`, `Is there a profile function with low latency?` -> repo directory summary listing top-level entries.
-  - `Which file has the slowest runtime in tools.py?`, `Which file is the slowest at runtime in tools.py?` -> `runtime is defined in tools.py at line 12: def runtime(x):.`
-- **4 CLI runtime-refusal regressions** (old CLI gave the runtime refusal, new CLI gives the `tools.py` listing): `What is the slowest function in tools.py?`, `Which function is the slowest at runtime in tools.py?`, `Which method has the highest memory usage in tools.py?`, `What is the performance of tools.py?`.
-- Prompts that still refuse on `5ebace5` API: the user's first three; `How fast is profile?`; `How long does profile take to run in tools.py?`; `How much memory does runtime use in tools.py?`; `Which function uses the most memory?`.
+## 10. Smallest blocking defect list
 
-## 8. New defect analysis: regex anchoring and mixed prompts
+Old answers are from `5ebace5`; new answers are from `21bd513b`. Speed rows use the reverse-probe fixture; the last row uses the base fixture (`tools.py` with `profile`, `benchmark`, `runtime`).
 
-Measured on the head module (`round105_edge_probes.json` -> `regex_head`):
-
-- `_RUNTIME_LIMIT_RE.search`:
-  - `profile` -> None, `benchmark` -> None, `runtime` -> None (the intended fix).
-  - `run time` -> `run time` (match), `runtime speed` -> `runtime speed` (match).
-  - `What is the runtime of runtime?` -> **None** (bare runtime in a noun phrase is not covered; no `runtime of` or `what is the runtime` pattern).
-  - `How long does profile take?` -> match; `How much memory does benchmark use?` -> match; `Which function in tools.py is the slowest at runtime?` -> match (`slowest`).
-- `_RUNTIME_LOOKUP_RE.search`:
-  - `What is the runtime of runtime?` -> **`What is the`** (bytes 0-11). The identifier class accepts the stopword `the`.
-  - `What is the speed of profile?`, `What is the slowest function in tools.py?`, `What is the run time of profile?` -> **`What is the`**.
-  - `Which function is the slowest at runtime in tools.py?` -> **`Which function is t`** (bytes 0-19).
-  - `Which function has the slowest runtime in tools.py?` -> **`Which function has t`** (bytes 0-20).
-  - `Describe the speed of profile.` -> **`Describe the`**; `Explain the performance of profile.` -> **`Explain the`**; `Define the runtime cost of profile.` -> **`Define the`**.
-  - `What does profile do at runtime?` -> **`What does profile do`** (matches the lookup branch even though the question is about behavior at runtime).
-  - `Is profile defined to run faster?` -> `Is profile defined`; `Is there a profile function with low latency?` -> `Is there a profile`.
-- The route guard at `repo_answers.py` lines 1427-1433:
-
-  ```python
-  runtime_text = _mask_paths(raw_text, scan)
-  runtime_lookup = bool(
-      _RUNTIME_LOOKUP_RE.search(runtime_text)
-      and (_question_symbols(scan, inventory, raw_text, [])
-           or _question_files(scan, raw_text))
-  )
-  if (_RUNTIME_LIMIT_RE.search(runtime_text) and not runtime_lookup
-          and not re.match(...)):
-  ```
-
-  `_question_symbols(scan, inventory, raw_text, [])` passes an empty file list, so `_requested_symbol_matches` treats `mentions` as falsy and searches **all** repo symbols for **any** token in the prompt. `_question_files(scan, raw_text)` finds any mentioned file. Thus any prompt containing a symbol name (or file name) anywhere plus a lookup-shaped prefix skips the runtime refusal, even when the prompt is a real performance question. The condition does not check that the lookup verb applies to the matched symbol or that no real performance word is present.
-- `_mask_paths` masks file paths only; bare symbol names stay in `runtime_text`, which is why symbol lookups were a problem in the first place.
-
-## 9. Smallest blocking defect list
-
-All old answers below are from `aa76423`; new answers are from `5ebace5`. Run on the fixture with `tools.py` (`profile` line 4, `benchmark` line 8, `runtime` line 12).
-
-| # | Prompt | Old answer (`aa76423`) | New answer (`5ebace5`) | Expected |
+| # | Prompt | Old answer (`5ebace5`) | New answer (`21bd513b`) | Expected |
 |---|---|---|---|---|
-| 1 | `What is the runtime of runtime?` (API) | `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.` | `Repo check: runtime is defined in tools.py at line 12: def runtime(x):.` | Runtime refusal |
-| 2 | `What is the speed of profile?` (API) | runtime refusal | `Repo check: profile is defined in tools.py at line 4: def profile(x):.` | Runtime refusal |
-| 3 | `What is the slowest function in tools.py?` (API + CLI) | runtime refusal (API and CLI) | `Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).` (API and CLI) | Runtime refusal |
-| 4 | `Which function is the slowest at runtime in tools.py?` (API + CLI) | runtime refusal (API and CLI) | `Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).` (API and CLI) | Runtime refusal |
-| 5 | `What does profile do at runtime?` (API) | runtime refusal | `Repo check: the name profile matches 2 symbols: profile in tools.py at line 4; runtime in tools.py at line 12. Which one do you mean?` | Runtime refusal |
-| 6 | `Describe the speed of profile.` (API) | runtime refusal | `Repo check: profile is defined in tools.py at line 4: def profile(x):.` | Runtime refusal |
-| 7 | `What is the runtime of profile?` (API) | runtime refusal | `Repo check: the name runtime matches 2 symbols: runtime in tools.py at line 12; profile in tools.py at line 4. Which one do you mean?` | Runtime refusal |
-| 8 | `What is the performance of tools.py?` (CLI) | CLI runtime refusal | CLI: `Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).` | Runtime refusal |
-| 9 | `What does profile do?` (real CLI) | CLI: `I don't know that from the repo or a real run, and I won't guess.` | CLI: same generic refusal (API answers `profile is defined in tools.py at line 4: def profile(x):.`) | CLI repo definition `profile is defined in tools.py at line 4` |
-| 10 | `Is there a profile function?` (API + CLI) | runtime refusal (API and CLI) | `Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.` — identical for `Is there a zzzz function?` | Repo answer that names `profile` in `tools.py` (or says it is not defined) |
+| 1 | `Where is speed defined?` (API + CLI) | `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.` (API and CLI) | `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.` (API and CLI) | `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.` |
+| 2 | `What does speed do?` (API) | `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.` | `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.` | Same definition as old (CLI old was generic refusal; new CLI also runtime refusal) |
+| 3 | `Is there a speed function?` (API + CLI, requested probe) | `Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.` (API and CLI) | `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.` (API and CLI) | `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.` (same shape as `Is there a profile function?` now) |
+| 4 | `Is there a function in tools.py?` (API + CLI) | `Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).` | `Repo check: no function, method, or class named 'in' was found in tools.py.` (API and CLI) | `Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).` |
 
-Related same-cause cases are in `round105_edge_probes.json`: 33 API prompts and 4 CLI prompts listed under `performance_regressions_old_refused_new_not` and `cli_runtime_refusal_regressions`; CLI still refuses 4 of the 9 prompts (`What does profile do?`, `What does benchmark do?`, `What does runtime do?`, `What does runtime mean?`).
+Related same-cause cases:
+
+- Performance-word symbol names: 11 API regressions (`Is there a speed function?`, `What does speed do?`, `What does speed mean?`, `Where is speed defined?`, `Which file defines speed?`, `What does fast do?`, `Is there a fast function?`, `Which file defines fast?`, `Describe speed.`, `Define speed.`, `Is there a function named speed?`) and 6 CLI regressions (`Is there a speed function?`, `Where is speed defined?`, `Which file defines speed?`, `Is there a fast function?`, `Which file defines fast?`, `Is there a function named speed?`).
+- `is there` wrong captures: `Is there any function in tools.py?`, `Is there a method in tools.py?`, `Is there a class in tools.py?` -> `'in'`; `Is there a function for pricing?` -> `'for'`.
+- Hygiene: `_RUNTIME_LOOKUP_RE` is unused dead code; `_RUNTIME_STOP_ID` feeds only it. Removing both recovers nodes from the 10-node margin.
+
+Root causes:
+
+- `answer_question` now returns the runtime refusal as soon as `_RUNTIME_LIMIT_RE.search(runtime_text)` matches; the old lookup guard is gone. `_RUNTIME_LIMIT_RE` matches bare `\bspeed\b` and `\bfast(?:er|est)?\b` anywhere, so a symbol named `speed` or `fast` triggers refusal before `_symbol_answer` runs. `_mask_paths` protects file paths but not bare symbol names.
+- The new `_symbol_answer` `is there` branch uses `(?:(?:function|method|class)\s+)?` then captures any identifier; `in`, `for`, `that`, `to` are accepted as name. `_SYMBOL_QUESTION` now includes `is there`, so this branch runs.
+- `_RUNTIME_LOOKUP_RE` is no longer read anywhere after `runtime_lookup` was removed; its new stopword anchor has no effect.
 
 Suggested smallest fix direction:
 
-- Make `runtime_lookup` true only when the prompt is a genuine symbol/file definition lookup: check that the token right after the lookup verb is an actual repo symbol/file (do not accept `the` or other stopwords) and that the prompt contains no real performance/speed/memory/profiling wording. Alternatively refuse first whenever `_RUNTIME_LIMIT_RE` matches a real performance word, even if a symbol/file is named.
-- Cover noun forms like `the runtime of X` / `what is the runtime` in `_RUNTIME_LIMIT_RE` without going back to matching bare `runtime` in `runtime.py` or file paths.
-- Fix the CLI classifier path for `What does <symbol> do/mean?` (4 of the 9) and make `Is there a <symbol> function?` answer the symbol rather than a generic directory summary; add those cases to the CLI test with a stronger assertion than `tools.py`.
-- Keep all Round 104 wins (17 rows, 37 probes, 9 API prompts, slowest refusal, dead-code and change-request behavior).
+- Keep the runtime refusal for real performance questions, but do not refuse a definition/file lookup of a repo symbol whose own name is a performance word. Check for a definition-shaped lookup of a defined symbol (`what does <symbol> do/mean`, `where is <symbol> defined`, `which file defines <symbol>`, `is there a <symbol> function`, `describe/define/explain <symbol>`) before the refusal, or limit bare `speed`/`fast` refusal to performance phrases (`speed of`, `how fast`, `fastest`, `slowest`, `at runtime`, `memory usage`) while keeping `What is the speed of profile?`, `How fast is profile?`, and `Which function is the slowest at runtime?` refused.
+- In the `is there` branch, reject stopword/preposition names (`in`, `for`, `to`, `that`, `with`, `on`, `of`, `from`, `called`, `named`) and answer the file summary when the question is `Is there a function in <file>?`.
+- Remove `_RUNTIME_LOOKUP_RE` and `_RUNTIME_STOP_ID` (or use them) so the hygiene check passes and the anchoring claim is true.
+- Keep all Round 103-106 wins (9 symbol prompts API+CLI, profile/zzzz control, all 33 API and 4 CLI performance refusals, 17 rows, 37 probes, shrink equality).
 
-## 10. Full gate on exact head
+## 11. Full gate on exact head
 
 Command:
 
 ```
-cd /tmp/naroth-cli-head-r105-24405f95/naroth-cli && \
-PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit 5ebace512489819ea5cdf1a6fc6b254e5bce1abc
+cd /tmp/naroth-cli-head-r106-24405f95/naroth-cli && \
+PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit 21bd513bd84176dbe0b35283f46c9bc2f3a82911
 ```
 
-- Result: **`OVERALL: PASS`**, **`exit code: 0`**, wrapper exit 0; **23/23 checks PASS**; `PASS full-cli-tests: 616 tests in 972.850s; limit 1800s`.
-- `PASS real-repo-unchanged: HEAD 5ebace512489819ea5cdf1a6fc6b254e5bce1abc (target 5ebace512489819ea5cdf1a6fc6b254e5bce1abc), status and diff unchanged`.
-- Wall: start 1798123280, end 1798125953, elapsed **2673s** (writer 2436s, +237s); suite **972.850s** (writer 799.865s, +172.985s). Several audit jobs ran at the same time on the same VM during my suite; the test count and all checks match.
+- Result: **`OVERALL: PASS`**, **`exit code: 0`**, wrapper exit 0; **23/23 checks PASS**; `PASS full-cli-tests: 618 tests in 1055.526s; limit 1800s`.
+- `PASS real-repo-unchanged: HEAD 21bd513bd84176dbe0b35283f46c9bc2f3a82911 (target 21bd513bd84176dbe0b35283f46c9bc2f3a82911), status and diff unchanged`.
+- Other checks: `PASS self-test: NAROTH SELF-TEST PASSED`; `PASS audit-55: pass=0 fixed=55 error=0`; `PASS real-probe-36: fixed=36 abstain=0 fail=0`; `PASS generalization-probe-30: fixed=13 abstain=17 fail=0`; all body/loop/function probes PASS with 0 fail (details in `gate_r106.log`); `PASS plain-ansi: plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True`.
+- Wall: start 1798129401, end 1798132022, elapsed **2621s** (writer 2,353s, +268s); suite **1055.526s** (writer 803.485s, +252.041s). Several audit jobs ran at the same time on the same VM during my suite; the test count and all 23 checks match.
 
 ## What I could not prove
 
 - Docker is absent in this sandbox, so I could not run the isolated container-test path; the gate's `full-cli-tests` and fixture tests use the local Python path.
 - I did not prove the verified self-development receipt; readiness stays 999.
-- The writer's gate suite time was 799.865s and wall 2436s; my suite time was 972.850s (+172.985s) and wall 2673s (+237s). Several audit jobs ran at the same time on the same VM, so this is a load difference, not a product timing claim.
 
 ## Evidence files (all under `collaboration/laptop-coding-cli-terminal-check/`)
 
-- `round105_hygiene.py` / `.json` - 16 static, node, byte, unchanged-file, package and project_structure checks.
-- `round105_constants.py` / `.json` - exact equality proof for the three constants.
-- `round105_new_tests.py` / `.json` - fail-old/pass-new, loader 614 -> 616, MRO.
-- `round105_worker7_17.py`, `round105_worker7_{old,head}.json`, `round105_worker7_{old,head}_results.json`, `round105_worker7_{old,head}_logs/`, `round105_worker7_{old,head}_tasks_snapshot.json` - 17-row reruns, 17/17 both.
-- `round105_rechecks_r101.py` / `.json` - updated 37 probes, 37/37.
-- `round105_rechecks_r101_unmodified.json` - unmodified 37 probes, 36/37 (node expectation only).
-- `round105_edge_probes.py` / `.json` - 9 prompts API+CLI (old and new), 40 performance prompts API+CLI, control probes, regex analyses.
-- `gate_r105.log`, `gate_r105.json`, `round105_gate_summary.py` - exact-head gate.
+- `round106_hygiene.py` / `.json` / `.log` - 15 PASS, 1 FAIL (unused `_RUNTIME_LOOKUP_RE`); nodes, bytes, unchanged files, package, project_structure.
+- `round106_constants.py` / `.json` - exact equality proof for the three constants.
+- `round106_new_tests.py` / `.json` / `.log` - fail-old (30 failures) / pass-new, loader 616 -> 618, MRO.
+- `round106_focused.log` - rounds 103-106 focused tests, 11/11 pass.
+- `round106_worker7_17.py`, `round106_worker7_{old,head}.json`, `round106_worker7_{old,head}_results.json`, `round106_worker7_{old,head}_logs/`, `round106_worker7_{old,head}_tasks_snapshot.json` - 17-row reruns, 17/17 both.
+- `round106_rechecks_r101.py` / `.json` / `.log` - updated 37 probes, 37/37.
+- `round106_rechecks_r101_unmodified.json` / `.log` - unmodified 37 probes, 36/37 (node expectation only).
+- `round106_edge_probes.py` / `.json` / `.log` - 9 prompts API+CLI old/new, 40 performance prompts, control probes, regex analyses.
+- `round106_symbol_compare.py` / `.json` - text diff of `_symbol_answer` old vs new for defined, missing, ambiguous and `is there` prompts.
+- `round106_reverse_probes.py` / `.json` / `.log` - reverse-fault probes (symbols named speed/fast/run_time/memory, runtime.py/memory.py paths).
+- `round106_reverse_paths.json` - performance-word file path probes.
+- `gate_r106.log`, `gate_r106.json`, `round106_gate_summary.py` - exact-head gate.

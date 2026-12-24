@@ -1,0 +1,1635 @@
+{
+  "old_head": "5ebace512489819ea5cdf1a6fc6b254e5bce1abc",
+  "new_head": "21bd513bd84176dbe0b35283f46c9bc2f3a82911",
+  "fixture_files": [
+    ".naroth.json",
+    "tools.py",
+    "runtime.py",
+    "memory.py",
+    "speedbox.py"
+  ],
+  "request_prompts": [
+    "What does runtime mean?",
+    "What does runtime.py do?",
+    "Which file defines runtime?",
+    "What does run_time do?",
+    "Where is memory.py?",
+    "Is there a speed function?"
+  ],
+  "extra_prompts": [
+    "What does speed do?",
+    "What does speed mean?",
+    "Where is speed defined?",
+    "Which file defines speed?",
+    "Is there a memory function?",
+    "What does memory do?",
+    "What does run_time mean?",
+    "Where is run_time defined?",
+    "Is there a run_time function?",
+    "What does fast do?",
+    "Is there a fast function?",
+    "Which file defines fast?",
+    "What does runtime.py contain?",
+    "Which functions are in runtime.py?",
+    "How many lines are in runtime.py?",
+    "Where is runtime defined?",
+    "Is runtime defined in tools.py?",
+    "Explain run_time.",
+    "Describe speed.",
+    "Define speed.",
+    "What does run_time return?",
+    "Is there a function named speed?",
+    "Is there a function called run_time?",
+    "Is there a function in tools.py?",
+    "What does memory.py do?",
+    "Where is memory defined?"
+  ],
+  "api": {
+    "What does runtime mean?": {
+      "old_simple": {
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "intent": "general_question",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    },
+    "What does runtime.py do?": {
+      "old_simple": {
+        "answer": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUNTIME.PY HAS 5 LINES; 1 FUNCTION(S): RUN_NOW (LINE 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": false
+    },
+    "Which file defines runtime?": {
+      "old_simple": {
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    },
+    "What does run_time do?": {
+      "old_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "general_question",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUN_TIME IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF RUN_TIME(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    },
+    "Where is memory.py?": {
+      "old_simple": {
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": false
+    },
+    "Is there a speed function?": {
+      "old_simple": {
+        "answer": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "What does speed do?": {
+      "old_simple": {
+        "answer": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "intent": "general_question",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "What does speed mean?": {
+      "old_simple": {
+        "answer": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "intent": "general_question",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "Where is speed defined?": {
+      "old_simple": {
+        "answer": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "Which file defines speed?": {
+      "old_simple": {
+        "answer": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "Is there a memory function?": {
+      "old_simple": {
+        "answer": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: memory is defined in speedbox.py at line 12: def memory(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: MEMORY IS DEFINED IN SPEEDBOX.PY AT LINE 12: DEF MEMORY(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": true
+    },
+    "What does memory do?": {
+      "old_simple": {
+        "answer": "Repo check: memory is defined in speedbox.py at line 12: def memory(x):.",
+        "intent": "general_question",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: memory is defined in speedbox.py at line 12: def memory(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: MEMORY IS DEFINED IN SPEEDBOX.PY AT LINE 12: DEF MEMORY(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    },
+    "What does run_time mean?": {
+      "old_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "general_question",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUN_TIME IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF RUN_TIME(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    },
+    "Where is run_time defined?": {
+      "old_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUN_TIME IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF RUN_TIME(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    },
+    "Is there a run_time function?": {
+      "old_simple": {
+        "answer": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUN_TIME IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF RUN_TIME(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": true
+    },
+    "What does fast do?": {
+      "old_simple": {
+        "answer": "Repo check: fast is defined in speedbox.py at line 16: def fast(x):.",
+        "intent": "general_question",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "Is there a fast function?": {
+      "old_simple": {
+        "answer": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "Which file defines fast?": {
+      "old_simple": {
+        "answer": "Repo check: fast is defined in speedbox.py at line 16: def fast(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "What does runtime.py contain?": {
+      "old_simple": {
+        "answer": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUNTIME.PY HAS 5 LINES; 1 FUNCTION(S): RUN_NOW (LINE 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": false
+    },
+    "Which functions are in runtime.py?": {
+      "old_simple": {
+        "answer": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUNTIME.PY HAS 5 LINES; 1 FUNCTION(S): RUN_NOW (LINE 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": false
+    },
+    "How many lines are in runtime.py?": {
+      "old_simple": {
+        "answer": "Repo check: runtime.py has 5 lines.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: runtime.py has 5 lines.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUNTIME.PY HAS 5 LINES.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": false
+    },
+    "Where is runtime defined?": {
+      "old_simple": {
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    },
+    "Is runtime defined in tools.py?": {
+      "old_simple": {
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    },
+    "Explain run_time.": {
+      "old_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "unclear",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "unclear",
+        "is_repo_question": false
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUN_TIME IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF RUN_TIME(X):.",
+        "intent": "unclear",
+        "is_repo_question": false
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    },
+    "Describe speed.": {
+      "old_simple": {
+        "answer": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "intent": "unclear",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "unclear",
+        "is_repo_question": false
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "unclear",
+        "is_repo_question": false
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "Define speed.": {
+      "old_simple": {
+        "answer": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+        "intent": "unclear",
+        "is_repo_question": false
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "unclear",
+        "is_repo_question": false
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "unclear",
+        "is_repo_question": false
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "What does run_time return?": {
+      "old_simple": {
+        "answer": "Repo check: run_time in speedbox.py at line 8 returns x.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: run_time in speedbox.py at line 8 returns x.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUN_TIME IN SPEEDBOX.PY AT LINE 8 RETURNS X.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": false
+    },
+    "Is there a function named speed?": {
+      "old_simple": {
+        "answer": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": true,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "Is there a function called run_time?": {
+      "old_simple": {
+        "answer": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: RUN_TIME IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF RUN_TIME(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": true
+    },
+    "Is there a function in tools.py?": {
+      "old_simple": {
+        "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: no function, method, or class named 'in' was found in tools.py.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'IN' WAS FOUND IN TOOLS.PY.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": true
+    },
+    "What does memory.py do?": {
+      "old_simple": {
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4).",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": false,
+      "changed": false
+    },
+    "Where is memory defined?": {
+      "old_simple": {
+        "answer": "Repo check: memory is defined in speedbox.py at line 12: def memory(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_simple": {
+        "answer": "Repo check: memory is defined in speedbox.py at line 12: def memory(x):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_max": {
+        "answer": "MAX INSPECTED THE REPO: MEMORY IS DEFINED IN SPEEDBOX.PY AT LINE 12: DEF MEMORY(X):.",
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "old_runtime_refusal": false,
+      "new_runtime_refusal": false,
+      "old_generic_refusal": false,
+      "new_generic_refusal": false,
+      "new_definition": true,
+      "changed": false
+    }
+  },
+  "cli_new": {
+    "What does runtime mean?": {
+      "prompt": "What does runtime mean?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "What does runtime.py do?": {
+      "prompt": "What does runtime.py do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Which file defines runtime?": {
+      "prompt": "Which file defines runtime?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "What does run_time do?": {
+      "prompt": "What does run_time do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Where is memory.py?": {
+      "prompt": "Where is memory.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Is there a speed function?": {
+      "prompt": "Is there a speed function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false
+    },
+    "What does speed do?": {
+      "prompt": "What does speed do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false
+    },
+    "What does speed mean?": {
+      "prompt": "What does speed mean?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Where is speed defined?": {
+      "prompt": "Where is speed defined?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Which file defines speed?": {
+      "prompt": "Which file defines speed?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Is there a memory function?": {
+      "prompt": "Is there a memory function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: memory is defined in speedbox.py at line 12: def memory(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "What does memory do?": {
+      "prompt": "What does memory do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: memory is defined in speedbox.py at line 12: def memory(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "What does run_time mean?": {
+      "prompt": "What does run_time mean?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Where is run_time defined?": {
+      "prompt": "Where is run_time defined?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Is there a run_time function?": {
+      "prompt": "Is there a run_time function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "What does fast do?": {
+      "prompt": "What does fast do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Is there a fast function?": {
+      "prompt": "Is there a fast function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Which file defines fast?": {
+      "prompt": "Which file defines fast?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false
+    },
+    "What does runtime.py contain?": {
+      "prompt": "What does runtime.py contain?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Which functions are in runtime.py?": {
+      "prompt": "Which functions are in runtime.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "How many lines are in runtime.py?": {
+      "prompt": "How many lines are in runtime.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime.py has 5 lines.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Where is runtime defined?": {
+      "prompt": "Where is runtime defined?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Is runtime defined in tools.py?": {
+      "prompt": "Is runtime defined in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Explain run_time.": {
+      "prompt": "Explain run_time.",
+      "returncode": 1,
+      "traceback": false,
+      "stdout_flat": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+      "stderr": "naroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\nnaroth: error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.\n",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Describe speed.": {
+      "prompt": "Describe speed.",
+      "returncode": 1,
+      "traceback": false,
+      "stdout_flat": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+      "stderr": "naroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\nnaroth: error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.\n",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Define speed.": {
+      "prompt": "Define speed.",
+      "returncode": 1,
+      "traceback": false,
+      "stdout_flat": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+      "stderr": "naroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\nnaroth: error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.\n",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "What does run_time return?": {
+      "prompt": "What does run_time return?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: run_time in speedbox.py at line 8 returns x.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Is there a function named speed?": {
+      "prompt": "Is there a function named speed?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Is there a function called run_time?": {
+      "prompt": "Is there a function called run_time?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Is there a function in tools.py?": {
+      "prompt": "Is there a function in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: no function, method, or class named 'in' was found in tools.py.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "What does memory.py do?": {
+      "prompt": "What does memory.py do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Where is memory defined?": {
+      "prompt": "Where is memory defined?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: memory is defined in speedbox.py at line 12: def memory(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    }
+  },
+  "cli_old": {
+    "What does runtime mean?": {
+      "prompt": "What does runtime mean?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false
+    },
+    "What does runtime.py do?": {
+      "prompt": "What does runtime.py do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Which file defines runtime?": {
+      "prompt": "Which file defines runtime?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "What does run_time do?": {
+      "prompt": "What does run_time do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Where is memory.py?": {
+      "prompt": "Where is memory.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Is there a speed function?": {
+      "prompt": "Is there a speed function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "What does speed do?": {
+      "prompt": "What does speed do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false
+    },
+    "What does speed mean?": {
+      "prompt": "What does speed mean?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Where is speed defined?": {
+      "prompt": "Where is speed defined?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Which file defines speed?": {
+      "prompt": "Which file defines speed?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Is there a memory function?": {
+      "prompt": "Is there a memory function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "What does memory do?": {
+      "prompt": "What does memory do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false
+    },
+    "What does run_time mean?": {
+      "prompt": "What does run_time mean?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Where is run_time defined?": {
+      "prompt": "Where is run_time defined?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Is there a run_time function?": {
+      "prompt": "Is there a run_time function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "What does fast do?": {
+      "prompt": "What does fast do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false
+    },
+    "Is there a fast function?": {
+      "prompt": "Is there a fast function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Which file defines fast?": {
+      "prompt": "Which file defines fast?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: fast is defined in speedbox.py at line 16: def fast(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "What does runtime.py contain?": {
+      "prompt": "What does runtime.py contain?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Which functions are in runtime.py?": {
+      "prompt": "Which functions are in runtime.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "How many lines are in runtime.py?": {
+      "prompt": "How many lines are in runtime.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime.py has 5 lines.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Where is runtime defined?": {
+      "prompt": "Where is runtime defined?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Is runtime defined in tools.py?": {
+      "prompt": "Is runtime defined in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    },
+    "Explain run_time.": {
+      "prompt": "Explain run_time.",
+      "returncode": 1,
+      "traceback": false,
+      "stdout_flat": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+      "stderr": "naroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\nnaroth: error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.\n",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Describe speed.": {
+      "prompt": "Describe speed.",
+      "returncode": 1,
+      "traceback": false,
+      "stdout_flat": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+      "stderr": "naroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\nnaroth: error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.\n",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Define speed.": {
+      "prompt": "Define speed.",
+      "returncode": 1,
+      "traceback": false,
+      "stdout_flat": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+      "stderr": "naroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\nnaroth: error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.\n",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "What does run_time return?": {
+      "prompt": "What does run_time return?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: run_time in speedbox.py at line 8 returns x.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Is there a function named speed?": {
+      "prompt": "Is there a function named speed?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Is there a function called run_time?": {
+      "prompt": "Is there a function called run_time?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Is there a function in tools.py?": {
+      "prompt": "Is there a function in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "What does memory.py do?": {
+      "prompt": "What does memory.py do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false
+    },
+    "Where is memory defined?": {
+      "prompt": "Where is memory defined?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: memory is defined in speedbox.py at line 12: def memory(x):.",
+      "stderr": "",
+      "checkout_clean": true,
+      "runtime_refusal": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": true
+    }
+  },
+  "summary": {
+    "api_old_refused": [],
+    "api_new_refused": [
+      "Is there a speed function?",
+      "What does speed do?",
+      "What does speed mean?",
+      "Where is speed defined?",
+      "Which file defines speed?",
+      "What does fast do?",
+      "Is there a fast function?",
+      "Which file defines fast?",
+      "Describe speed.",
+      "Define speed.",
+      "Is there a function named speed?"
+    ],
+    "cli_new_refused": [
+      "Is there a speed function?",
+      "What does speed do?",
+      "What does speed mean?",
+      "Where is speed defined?",
+      "Which file defines speed?",
+      "What does fast do?",
+      "Is there a fast function?",
+      "Which file defines fast?",
+      "Is there a function named speed?"
+    ],
+    "cli_old_refused": [
+      "What does runtime mean?",
+      "What does run_time do?",
+      "What does speed do?",
+      "What does speed mean?",
+      "What does memory do?",
+      "What does run_time mean?",
+      "What does fast do?"
+    ],
+    "api_new_vs_old_changed": [
+      "Is there a speed function?",
+      "What does speed do?",
+      "What does speed mean?",
+      "Where is speed defined?",
+      "Which file defines speed?",
+      "Is there a memory function?",
+      "Is there a run_time function?",
+      "What does fast do?",
+      "Is there a fast function?",
+      "Which file defines fast?",
+      "Describe speed.",
+      "Define speed.",
+      "Is there a function named speed?",
+      "Is there a function called run_time?",
+      "Is there a function in tools.py?"
+    ],
+    "api_regressions_old_not_refused_new_refused": [
+      "Is there a speed function?",
+      "What does speed do?",
+      "What does speed mean?",
+      "Where is speed defined?",
+      "Which file defines speed?",
+      "What does fast do?",
+      "Is there a fast function?",
+      "Which file defines fast?",
+      "Describe speed.",
+      "Define speed.",
+      "Is there a function named speed?"
+    ],
+    "cli_regressions_old_not_refused_new_refused": [
+      "Is there a speed function?",
+      "Where is speed defined?",
+      "Which file defines speed?",
+      "Is there a fast function?",
+      "Which file defines fast?",
+      "Is there a function named speed?"
+    ]
+  },
+  "worktrees_clean_after": {
+    "old": true,
+    "new": true
+  }
+}

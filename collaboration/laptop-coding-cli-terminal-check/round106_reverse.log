@@ -1,0 +1,182 @@
+=== REQUEST PROMPTS ===
+PROMPT: What does runtime mean?
+  API old: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  API new: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  API new refused=False/False
+  CLI old: ref=True | I don't know that from the repo or a real run, and I won't guess.
+  CLI new: ref=False | Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+PROMPT: What does runtime.py do?
+  API old: Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).
+  API new: Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).
+  API new refused=False/False
+  CLI old: ref=False | Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).
+  CLI new: ref=False | Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).
+PROMPT: Which file defines runtime?
+  API old: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  API new: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  API new refused=False/False
+  CLI old: ref=False | Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  CLI new: ref=False | Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+PROMPT: What does run_time do?
+  API old: Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.
+  API new: Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.
+  API new refused=False/False
+  CLI old: ref=True | I don't know that from the repo or a real run, and I won't guess.
+  CLI new: ref=False | Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.
+PROMPT: Where is memory.py?
+  API old: Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).
+  API new: Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).
+  API new refused=False/False
+  CLI old: ref=False | Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).
+  CLI new: ref=False | Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).
+PROMPT: Is there a speed function?
+  API old: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.
+  API new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  API new refused=True/False
+  CLI old: ref=False | Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.
+  CLI new: ref=True | Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+=== SUMMARY ===
+{
+ "api_old_refused": [],
+ "api_new_refused": [
+  "Is there a speed function?",
+  "What does speed do?",
+  "What does speed mean?",
+  "Where is speed defined?",
+  "Which file defines speed?",
+  "What does fast do?",
+  "Is there a fast function?",
+  "Which file defines fast?",
+  "Describe speed.",
+  "Define speed.",
+  "Is there a function named speed?"
+ ],
+ "cli_new_refused": [
+  "Is there a speed function?",
+  "What does speed do?",
+  "What does speed mean?",
+  "Where is speed defined?",
+  "Which file defines speed?",
+  "What does fast do?",
+  "Is there a fast function?",
+  "Which file defines fast?",
+  "Is there a function named speed?"
+ ],
+ "cli_old_refused": [
+  "What does runtime mean?",
+  "What does run_time do?",
+  "What does speed do?",
+  "What does speed mean?",
+  "What does memory do?",
+  "What does run_time mean?",
+  "What does fast do?"
+ ],
+ "api_new_vs_old_changed": [
+  "Is there a speed function?",
+  "What does speed do?",
+  "What does speed mean?",
+  "Where is speed defined?",
+  "Which file defines speed?",
+  "Is there a memory function?",
+  "Is there a run_time function?",
+  "What does fast do?",
+  "Is there a fast function?",
+  "Which file defines fast?",
+  "Describe speed.",
+  "Define speed.",
+  "Is there a function named speed?",
+  "Is there a function called run_time?",
+  "Is there a function in tools.py?"
+ ],
+ "api_regressions_old_not_refused_new_refused": [
+  "Is there a speed function?",
+  "What does speed do?",
+  "What does speed mean?",
+  "Where is speed defined?",
+  "Which file defines speed?",
+  "What does fast do?",
+  "Is there a fast function?",
+  "Which file defines fast?",
+  "Describe speed.",
+  "Define speed.",
+  "Is there a function named speed?"
+ ],
+ "cli_regressions_old_not_refused_new_refused": [
+  "Is there a speed function?",
+  "Where is speed defined?",
+  "Which file defines speed?",
+  "Is there a fast function?",
+  "Which file defines fast?",
+  "Is there a function named speed?"
+ ]
+}
+=== REFUSED NEW (API) ===
+  Is there a speed function? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does speed do? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does speed mean? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Where is speed defined? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Which file defines speed? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does fast do? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Is there a fast function? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Which file defines fast? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Describe speed. | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Define speed. | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Is there a function named speed? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+=== REFUSED NEW (CLI) ===
+  Is there a speed function? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does speed do? | old_ref=True | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does speed mean? | old_ref=True | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Where is speed defined? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Which file defines speed? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does fast do? | old_ref=True | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Is there a fast function? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Which file defines fast? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Is there a function named speed? | old_ref=False | new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+=== CHANGED API ANSWERS ===
+  Is there a speed function?
+    old: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does speed do?
+    old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does speed mean?
+    old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Where is speed defined?
+    old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Which file defines speed?
+    old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Is there a memory function?
+    old: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.
+    new: Repo check: memory is defined in speedbox.py at line 12: def memory(x):.
+  Is there a run_time function?
+    old: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.
+    new: Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.
+  What does fast do?
+    old: Repo check: fast is defined in speedbox.py at line 16: def fast(x):.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Is there a fast function?
+    old: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Which file defines fast?
+    old: Repo check: fast is defined in speedbox.py at line 16: def fast(x):.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Describe speed.
+    old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Define speed.
+    old: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Is there a function named speed?
+    old: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Is there a function called run_time?
+    old: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, runtime.py, speedbox.py, tools.py.
+    new: Repo check: run_time is defined in speedbox.py at line 8: def run_time(x):.
+  Is there a function in tools.py?
+    old: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+    new: Repo check: no function, method, or class named 'in' was found in tools.py.
+WORKTREES {'old': True, 'new': True}
+EXIT 0
