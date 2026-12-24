@@ -2035,7 +2035,7 @@ class ChatSession:
         if name in ("/exit", "/quit"):
             self._out("naroth: goodbye.")
             return True
-        if name == "/help" or name == "/":
+        if name in {"/help", "/"}:
             self._show_help()
             return False
         if name == "/status":
