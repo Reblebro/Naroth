@@ -675,7 +675,24 @@ class _CallSiteScanner:
         try:
             tree = ast.parse(value, filename="<embedded>")
         except (SyntaxError, ValueError, RecursionError):
-            return
+            doctest_lines = []
+            for raw_line in value.splitlines():
+                stripped = raw_line.lstrip()
+                for marker in (">>>", "..."):
+                    if stripped.startswith(marker):
+                        code = stripped[len(marker):]
+                        if code.startswith(" "):
+                            code = code[1:]
+                        doctest_lines.append(code)
+                        break
+            if not doctest_lines:
+                return
+            try:
+                tree = ast.parse(
+                    "\n".join(doctest_lines), filename="<embedded>",
+                )
+            except (SyntaxError, ValueError, RecursionError):
+                return
         embedded = {
             "module_imports": dict(ctx["module_imports"]),
             "function_imports": dict(ctx["function_imports"]),

@@ -509,9 +509,9 @@ def _is_repo_reply(reply: str) -> bool:
 def _symbol_from_reply(reply: str, inventory: dict[str, dict]) -> dict | None:
     body = _strip_voice_prefix(reply)
     patterns = (
-        r"([A-Za-z_][A-Za-z0-9_.]*)\s+is\s+defined\s+in\s+",
-        r"([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?returns?\b",
-        r"([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?takes\b",
+        r"^([A-Za-z_][A-Za-z0-9_.]*)\s+is\s+defined\s+in\s+",
+        r"^([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?returns?\b",
+        r"^([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?takes\b",
     )
     items = _all_symbols(inventory)
     for pattern in patterns:
@@ -670,6 +670,20 @@ def _turn_function_symbols(turn, scan: dict, inventory: dict[str, dict]) -> list
     return _function_symbols(prev.get("symbols") or [])
 
 
+def _turn_scope_matches(turn, context) -> bool:
+    if not isinstance(turn, dict) or not isinstance(context, dict):
+        return False
+    turn_level = str(turn.get("level") or "")
+    context_level = str(context.get("level") or "")
+    if turn_level and context_level and turn_level != context_level:
+        return False
+    turn_repo = str(turn.get("repo") or "")
+    context_repo = str(context.get("repo") or "")
+    if turn_repo and context_repo and turn_repo != context_repo:
+        return False
+    return True
+
+
 def _resolve_pronoun_call_site(context, scan: dict, inventory: dict[str, dict]) -> dict:
     """Resolve a pronoun call-site question to the remembered function or an ask."""
     if not isinstance(context, dict):
@@ -688,13 +702,7 @@ def _resolve_pronoun_call_site(context, scan: dict, inventory: dict[str, dict]) 
         return {"status": "none"}
     if str(last.get("kind") or "chat") != "chat":
         return {"status": "none"}
-    turn_level = str(last.get("level") or "")
-    context_level = str(context.get("level") or "")
-    if turn_level and context_level and turn_level != context_level:
-        return {"status": "none"}
-    turn_repo = str(last.get("repo") or "")
-    context_repo = str(context.get("repo") or "")
-    if turn_repo and context_repo and turn_repo != context_repo:
+    if not _turn_scope_matches(last, context):
         return {"status": "none"}
     reply = str(last.get("reply") or "")
     if not _is_repo_reply(reply):
@@ -730,6 +738,8 @@ def _resolve_pronoun_call_site(context, scan: dict, inventory: dict[str, dict]) 
             break
         if str(older.get("kind") or "chat") != "chat":
             break
+        if not _turn_scope_matches(older, context):
+            continue
         older_reply = str(older.get("reply") or "")
         if not _is_repo_reply(older_reply):
             break
@@ -2040,7 +2050,8 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
             return True
     if _looks_like_contextual_question(raw):
         return True
-    looks_question = raw.endswith("?") or bool(_QUESTION_START.match(value))
+    looks_question = (raw.endswith("?") or bool(_QUESTION_START.match(value))
+                      or _call_site_question(raw) is not None)
     if not looks_question:
         return False
     if _TASK_START.match(value) and not _QUESTION_START.match(value):
