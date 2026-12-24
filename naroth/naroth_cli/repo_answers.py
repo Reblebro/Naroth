@@ -185,6 +185,22 @@ _CALL_SITE_PRONOUN_PATTERNS = (
     ),
     re.compile(r"\b(?:its|their)\s+(?:callers?|call\s+sites?)\b", re.I),
 )
+_DEAD_CODE_RE = re.compile(
+    r"(?:\b(?:dead\s+code|never\s+(?:called|used)|not\s+(?:called|used)|"
+    r"uncalled|(?:zero|no)\s+callers?|unused\s+(?:function|functions|method|"
+    r"methods|code))\b|\bfunctions?\b[^?]*\bunused\b)",
+    re.I,
+)
+_TEST_COVERAGE_RE = re.compile(
+    r"\b(?:have\s+(?:no\s+)?tests?|has\s+(?:no\s+)?tests?|tested|"
+    r"untested|test\s+coverage|coverage|covered\s+by\s+tests?|no\s+tests?)\b",
+    re.I,
+)
+_RUNTIME_LIMIT_RE = re.compile(
+    r"\b(?:slowest|fastest|runtime|run\s+time|how\s+long|memory|"
+    r"profiling|profile|benchmark)\b",
+    re.I,
+)
 _TYPO_REPLACEMENTS = {
     "hwo": "how", "hw": "how", "howw": "how", "meny": "many",
     "manyy": "many",
@@ -1018,7 +1034,25 @@ def _call_site_question(raw_text: str, scan=None) -> dict | None:
             if candidate.casefold() in _CALL_SITE_TARGET_STOP:
                 continue
             if _FILE_MENTION_RE.search(candidate):
-                continue
+                if isinstance(scan, dict):
+                    files_for_target = _question_files(scan, raw_text)
+                    rel_target = _match_repo_file(scan, candidate)
+                    if rel_target is None and len(files_for_target) == 1:
+                        rel_target = files_for_target[0]
+                    if rel_target:
+                        return {
+                            "file_target": rel_target,
+                            "function": rel_target,
+                            "simple": rel_target,
+                            "files": [],
+                        }
+                    continue
+                return {
+                    "file_target": candidate,
+                    "function": candidate,
+                    "simple": candidate,
+                    "files": [],
+                }
             target = candidate
             break
     if target is None:
@@ -1030,6 +1064,205 @@ def _call_site_question(raw_text: str, scan=None) -> dict | None:
     if isinstance(scan, dict) and not files and _FILE_MENTION_RE.search(raw_text):
         return None
     return {"function": target, "simple": simple, "files": files}
+def _files_for_scope(inventory: dict[str, dict], files_current,
+                     current_dir) -> list[str]:
+    if files_current:
+        return list(files_current)
+    if current_dir:
+        prefix = str(current_dir).rstrip("/") + "/"
+        return [rel for rel in inventory if rel.startswith(prefix)]
+    return list(inventory)
+
+def _callers_for_function(root: Path, scan: dict, item: dict) -> list[dict]:
+    from . import symbol_graph
+    qual = str(item.get("qualname") or item.get("name") or "")
+    if not qual:
+        return []
+    rel = str(item.get("rel") or "")
+    result = symbol_graph.repo_call_sites(
+        root, qual, files=scan.get("files") or [],
+        scope_files=[rel] if rel else None,
+    )
+    return list(result.get("callers") or [])
+
+def _file_call_site_answer(level: str, root: Path, scan: dict,
+                           inventory: dict[str, dict], rel: str) -> str:
+    from . import symbol_graph
+    info = inventory.get(rel)
+    if info is None:
+        text = _safe_text(root / rel)
+        if text is None:
+            return _format_voice(
+                level,
+                f"{rel} is binary or too large to read as text, so I cannot "
+                f"report callers of its functions.",
+            )
+        info = _extract_python(rel, text)
+    functions = list(info.get("functions") or [])
+    if not functions:
+        return _format_voice(
+            level, f"no functions are defined in {rel}, so no file calls a function in it."
+        )
+    entries = []
+    seen = set()
+    for item in functions:
+        name = str(item.get("name") or "")
+        qual = str(item.get("qualname") or name)
+        if not name:
+            continue
+        result = symbol_graph.repo_call_sites(
+            root, qual, files=scan.get("files") or [], scope_files=[rel],
+        )
+        for caller in result.get("callers") or []:
+            key = (
+                str(caller.get("file") or ""), int(caller.get("line") or 0),
+                str(caller.get("caller") or ""), str(caller.get("kind") or ""), name,
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            entries.append((name, caller))
+    if not entries:
+        return _format_voice(
+            level, f"no files call any function defined in {rel}."
+        )
+    entries.sort(key=lambda pair: (
+        str(pair[1].get("file") or ""), int(pair[1].get("line") or 0),
+        str(pair[1].get("caller") or ""), pair[0],
+    ))
+    module_label = Path(rel).stem
+    parts = []
+    for name, caller in entries:
+        file_name = caller.get("file")
+        line = caller.get("line")
+        caller_name = caller.get("caller")
+        kind = caller.get("kind")
+        target_label = f"{module_label}.{name}"
+        if kind == "direct call":
+            action = f"calls {target_label}"
+        elif kind == "reference-only use":
+            action = f"uses {target_label} as a reference only"
+        elif kind == "string-only use":
+            action = f"uses {target_label} inside a string"
+        else:
+            action = f"has a {kind} of {target_label}"
+        parts.append(
+            f"{file_name} line {line} in {caller_name} {action} ({kind})"
+        )
+    shown = "; ".join(parts[:MAX_LIST])
+    body = f"files that call {rel}: {shown}."
+    if len(parts) > MAX_LIST:
+        body += f" +{len(parts) - MAX_LIST} more."
+    return _format_voice(level, body)
+
+def _dead_code_answer(level: str, root: Path, scan: dict,
+                      inventory: dict[str, dict], raw_text: str,
+                      files_current, current_dir) -> str:
+    scope_rels = _files_for_scope(inventory, files_current, current_dir)
+    masked = _mask_paths(raw_text, scan)
+    requested = [
+        item for item in _requested_symbol_matches(
+            inventory, masked,
+            scope_rels if (files_current or current_dir) else None,
+        )
+        if str(item.get("kind") or "") in _FUNCTION_SYMBOL_KINDS
+    ]
+    if requested:
+        parts = []
+        for item in requested[:MAX_LIST]:
+            name = item.get("name") or "function"
+            rel = item.get("rel") or "the repository"
+            callers = _callers_for_function(root, scan, item)
+            if callers:
+                parts.append(
+                    f"{name} in {rel} has {len(callers)} caller(s), so it is not dead code"
+                )
+            else:
+                parts.append(
+                    f"{name} in {rel} has zero callers and is never called, so it is dead code"
+                )
+        return _format_voice(level, "; ".join(parts) + ".")
+    functions = []
+    for rel in scope_rels:
+        info = inventory.get(rel)
+        if info:
+            functions.extend(info.get("functions") or [])
+    label = (scope_rels[0] if len(scope_rels) == 1 else
+             current_dir or "the repository Python files")
+    if not functions:
+        return _format_voice(level, f"no functions were found in {label}.")
+    zero = [item for item in functions
+            if not _callers_for_function(root, scan, item)]
+    if not zero:
+        return _format_voice(
+            level, f"no function in {label} has zero callers; every function is called."
+        )
+    if len(zero) == 1:
+        item = zero[0]
+        return _format_voice(
+            level,
+            f"{item.get('name')} in {item.get('rel')} has zero callers and is never called.",
+        )
+    names = ", ".join(
+        f"{item.get('name')} in {item.get('rel')}" for item in zero[:MAX_LIST]
+    )
+    return _format_voice(
+        level, f"functions with zero callers: {names}. They are never called."
+    )
+
+def _test_coverage_answer(level: str, root: Path, scan: dict,
+                          inventory: dict[str, dict], value: str,
+                          files_current, current_dir) -> str:
+    scope_rels = _files_for_scope(inventory, files_current, current_dir)
+    negative = bool(re.search(
+        r"\b(?:no\s+tests?|untested|not\s+tested|without\s+tests?|"
+        r"never\s+tested|uncovered)\b", value,
+    ))
+    tested = []
+    untested = []
+    any_functions = False
+    for rel in scope_rels:
+        info = inventory.get(rel)
+        if not info:
+            continue
+        for item in info.get("functions") or []:
+            any_functions = True
+            callers = _callers_for_function(root, scan, item)
+            tested_here = any(
+                _TEST_FILE_RE.search(str(caller.get("file") or ""))
+                for caller in callers
+            )
+            (tested if tested_here else untested).append((rel, item))
+    label = (scope_rels[0] if len(scope_rels) == 1 else
+             current_dir or "the repository Python files")
+    if not any_functions:
+        return _format_voice(level, f"no functions were found in {label}.")
+
+    def entry_names(entries):
+        if len({rel for rel, _item in entries}) == 1:
+            return ", ".join(
+                str(item.get("name") or "") for _rel, item in entries[:MAX_LIST]
+            )
+        return ", ".join(
+            f"{item.get('name')} in {rel}" for rel, item in entries[:MAX_LIST]
+        )
+
+    if negative:
+        if not untested:
+            return _format_voice(level, f"all functions in {label} have tests.")
+        return _format_voice(
+            level, f"functions in {label} with no tests: {entry_names(untested)}."
+        )
+    if tested:
+        return _format_voice(
+            level, f"functions in {label} with tests: {entry_names(tested)}."
+        )
+    return _format_voice(
+        level,
+        f"none of the functions in {label} have tests; "
+        f"{entry_names(untested)} are not tested.",
+    )
+
 def _looks_like_pending_reply(text: str) -> bool:
     raw = normalize_question_text(text).strip()
     if not raw:
@@ -1072,6 +1305,8 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
                 and not _TASK_ACTION_RE.search(remainder)):
             return True
     if _looks_like_contextual_question(raw):
+        return True
+    if _DEAD_CODE_RE.search(value):
         return True
     looks_question = (raw.endswith("?") or bool(_QUESTION_START.match(value))
                       or _call_site_question(raw) is not None)
@@ -1175,6 +1410,14 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
             context["resolved_question"] = None
         from . import voice as voice_mod
         return voice_mod.task_path_outside_reply(level, outside_tokens[0])
+
+    if _RUNTIME_LIMIT_RE.search(value):
+        if context is not None:
+            context["resolved_question"] = raw_text
+        return _format_voice(
+            level,
+            "I cannot tell runtime speed or memory use without running or profiling the code.",
+        )
 
     pending = context.get("pending_choice") if context is not None else None
     if isinstance(pending, dict) and pending.get("matches"):
@@ -1322,7 +1565,24 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
 
     call_site = _call_site_question(raw_text, scan)
     if call_site is not None:
-        answer = _call_site_answer(level, root, scan, call_site)
+        if call_site.get("file_target"):
+            answer = _file_call_site_answer(
+                level, root, scan, inventory, str(call_site["file_target"]),
+            )
+        else:
+            answer = _call_site_answer(level, root, scan, call_site)
+        return set_context_answer(answer, raw_text)
+
+    if _DEAD_CODE_RE.search(value):
+        answer = _dead_code_answer(
+            level, root, scan, inventory, raw_text, files_current, current_dir,
+        )
+        return set_context_answer(answer, raw_text)
+
+    if _TEST_COVERAGE_RE.search(value):
+        answer = _test_coverage_answer(
+            level, root, scan, inventory, value, files_current, current_dir,
+        )
         return set_context_answer(answer, raw_text)
 
     if _is_argument_question(value):
