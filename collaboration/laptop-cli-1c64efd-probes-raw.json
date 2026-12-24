@@ -1,0 +1,563 @@
+{
+  "new_commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+  "old_commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+  "cases_commit": "7cce7bec9cc993dd5848023ca9fa30a5b2af6684",
+  "verdicts": {
+    "probe1_no_topic_fresh": "PASS",
+    "probe2_class_topic": "PASS",
+    "probe3_newer_function": "PASS",
+    "probe4_level_change": "PASS"
+  },
+  "runs": {
+    "probe1_no_topic_fresh": [
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Where is it called?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "I don't know that from the repo or a real run, and I won't guess."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "I don't know that from the repo or a real run, and I won't guess."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "I don't know that from the repo or a real run, and I won't guess."
+        ],
+        "reply_text": "I don't know that from the repo or a real run, and I won't guess.",
+        "probe": "probe1_no_topic_fresh",
+        "commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+        "level": "Simple",
+        "inputs": [
+          "Where is it called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Where is it called?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS."
+        ],
+        "reply_text": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+        "probe": "probe1_no_topic_fresh",
+        "commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+        "level": "MAX",
+        "inputs": [
+          "Where is it called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      }
+    ],
+    "probe2_class_topic": [
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Which file defines class Alpha?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+              }
+            ]
+          },
+          {
+            "input": "Where is it called?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "I don't know that from the repo or a real run, and I won't guess."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "I don't know that from the repo or a real run, and I won't guess."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:.",
+          "I don't know that from the repo or a real run, and I won't guess."
+        ],
+        "reply_text": "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:. / I don't know that from the repo or a real run, and I won't guess.",
+        "probe": "probe2_class_topic",
+        "commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+        "level": "Simple",
+        "inputs": [
+          "Which file defines class Alpha?",
+          "Where is it called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Which file defines class Alpha?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+              }
+            ]
+          },
+          {
+            "input": "Where is it called?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:.",
+          "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:. / MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+        "probe": "probe2_class_topic",
+        "commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+        "level": "MAX",
+        "inputs": [
+          "Which file defines class Alpha?",
+          "Where is it called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Which file defines class Alpha?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+              }
+            ]
+          },
+          {
+            "input": "Where is it called?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "I don't know that from the repo or a real run, and I won't guess."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "I don't know that from the repo or a real run, and I won't guess."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:.",
+          "I don't know that from the repo or a real run, and I won't guess."
+        ],
+        "reply_text": "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:. / I don't know that from the repo or a real run, and I won't guess.",
+        "probe": "probe2_class_topic",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "Simple",
+        "inputs": [
+          "Which file defines class Alpha?",
+          "Where is it called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Which file defines class Alpha?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+              }
+            ]
+          },
+          {
+            "input": "Where is it called?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:.",
+          "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:. / MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+        "probe": "probe2_class_topic",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "MAX",
+        "inputs": [
+          "Which file defines class Alpha?",
+          "Where is it called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      }
+    ],
+    "probe3_newer_function": [
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls load?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: call sites for load: use_names.py line 5 in show calls load (direct call)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: call sites for load: use_names.py line 5 in show calls load (direct call)."
+              }
+            ]
+          },
+          {
+            "input": "What does add return?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: add in maths.py at line 1 returns a + b."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: add in maths.py at line 1 returns a + b."
+              }
+            ]
+          },
+          {
+            "input": "Where is that called?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: call sites for add: use_maths.py line 5 in total calls add (direct call)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: call sites for add: use_maths.py line 5 in total calls add (direct call)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: call sites for load: use_names.py line 5 in show calls load (direct call).",
+          "Repo check: add in maths.py at line 1 returns a + b.",
+          "Repo check: call sites for add: use_maths.py line 5 in total calls add (direct call)."
+        ],
+        "reply_text": "Repo check: call sites for load: use_names.py line 5 in show calls load (direct call). / Repo check: add in maths.py at line 1 returns a + b. / Repo check: call sites for add: use_maths.py line 5 in total calls add (direct call).",
+        "probe": "probe3_newer_function",
+        "commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+        "level": "Simple",
+        "inputs": [
+          "Who calls load?",
+          "What does add return?",
+          "Where is that called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls load?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: CALL SITES FOR LOAD: USE_NAMES.PY LINE 5 IN SHOW CALLS LOAD (DIRECT CALL)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: CALL SITES FOR LOAD: USE_NAMES.PY LINE 5 IN SHOW CALLS LOAD (DIRECT CALL)."
+              }
+            ]
+          },
+          {
+            "input": "What does add return?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: ADD IN MATHS.PY AT LINE 1 RETURNS A + B."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: ADD IN MATHS.PY AT LINE 1 RETURNS A + B."
+              }
+            ]
+          },
+          {
+            "input": "Where is that called?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: CALL SITES FOR ADD: USE_MATHS.PY LINE 5 IN TOTAL CALLS ADD (DIRECT CALL)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: CALL SITES FOR ADD: USE_MATHS.PY LINE 5 IN TOTAL CALLS ADD (DIRECT CALL)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: CALL SITES FOR LOAD: USE_NAMES.PY LINE 5 IN SHOW CALLS LOAD (DIRECT CALL).",
+          "MAX INSPECTED THE REPO: ADD IN MATHS.PY AT LINE 1 RETURNS A + B.",
+          "MAX INSPECTED THE REPO: CALL SITES FOR ADD: USE_MATHS.PY LINE 5 IN TOTAL CALLS ADD (DIRECT CALL)."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: CALL SITES FOR LOAD: USE_NAMES.PY LINE 5 IN SHOW CALLS LOAD (DIRECT CALL). / MAX INSPECTED THE REPO: ADD IN MATHS.PY AT LINE 1 RETURNS A + B. / MAX INSPECTED THE REPO: CALL SITES FOR ADD: USE_MATHS.PY LINE 5 IN TOTAL CALLS ADD (DIRECT CALL).",
+        "probe": "probe3_newer_function",
+        "commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+        "level": "MAX",
+        "inputs": [
+          "Who calls load?",
+          "What does add return?",
+          "Where is that called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      }
+    ],
+    "probe4_level_change": [
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "What does load return?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: load in names.py at line 1 returns 'alice'."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: load in names.py at line 1 returns 'alice'."
+              }
+            ]
+          },
+          {
+            "input": "/level Super",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Super",
+            "level_line": "level: Super",
+            "replies": [
+              "level: Super"
+            ],
+            "panels": [
+              {
+                "title": "OMNIVARETH // LEVEL Super",
+                "text": ".          *          . .-''''''''''''''''''-. .-'    .-'''''''''-.    '-.          * /      /   .-~~~~~~~-.   \\      \\ |      |   (   ( o )   )   |      |    . \\      \\   `-~~~~~~~-'   /      / '-.    '-...........-'    .-'        * '-'''''''''''''''''-' OMNIVARETH // local coding eclipse local coding CLI v1.0.0 ----------------------------------------"
+              },
+              {
+                "title": "NAROTH // Super",
+                "text": "No .naroth.json in repo yet. Ask about the repo now; add one when you want tests."
+              }
+            ]
+          },
+          {
+            "input": "Where is it called?",
+            "prompt_level": "Super",
+            "next_prompt_level": "Super",
+            "level_line": null,
+            "replies": [
+              "No repo fact or real run backs that up, so I won't guess."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Super",
+                "text": "No repo fact or real run backs that up, so I won't guess."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: load in names.py at line 1 returns 'alice'.",
+          "level: Super",
+          "No repo fact or real run backs that up, so I won't guess."
+        ],
+        "reply_text": "Repo check: load in names.py at line 1 returns 'alice'. / level: Super / No repo fact or real run backs that up, so I won't guess.",
+        "probe": "probe4_level_change",
+        "commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+        "level": "Simple",
+        "inputs": [
+          "What does load return?",
+          "/level Super",
+          "Where is it called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "What does load return?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: LOAD IN NAMES.PY AT LINE 1 RETURNS 'ALICE'."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: LOAD IN NAMES.PY AT LINE 1 RETURNS 'ALICE'."
+              }
+            ]
+          },
+          {
+            "input": "/level Super",
+            "prompt_level": "MAX",
+            "next_prompt_level": "Super",
+            "level_line": "level: Super",
+            "replies": [
+              "level: Super"
+            ],
+            "panels": [
+              {
+                "title": "OMNIVARETH // LEVEL Super",
+                "text": ".          *          . .-''''''''''''''''''-. .-'    .-'''''''''-.    '-.          * /      /   .-~~~~~~~-.   \\      \\ |      |   (   ( o )   )   |      |    . \\      \\   `-~~~~~~~-'   /      / '-.    '-...........-'    .-'        * '-'''''''''''''''''-' OMNIVARETH // local coding eclipse local coding CLI v1.0.0 ----------------------------------------"
+              },
+              {
+                "title": "NAROTH // Super",
+                "text": "No .naroth.json in repo yet. Ask about the repo now; add one when you want tests."
+              }
+            ]
+          },
+          {
+            "input": "Where is it called?",
+            "prompt_level": "Super",
+            "next_prompt_level": "Super",
+            "level_line": null,
+            "replies": [
+              "No repo fact or real run backs that up, so I won't guess."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Super",
+                "text": "No repo fact or real run backs that up, so I won't guess."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: LOAD IN NAMES.PY AT LINE 1 RETURNS 'ALICE'.",
+          "level: Super",
+          "No repo fact or real run backs that up, so I won't guess."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: LOAD IN NAMES.PY AT LINE 1 RETURNS 'ALICE'. / level: Super / No repo fact or real run backs that up, so I won't guess.",
+        "probe": "probe4_level_change",
+        "commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+        "level": "MAX",
+        "inputs": [
+          "What does load return?",
+          "/level Super",
+          "Where is it called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      }
+    ]
+  }
+}
