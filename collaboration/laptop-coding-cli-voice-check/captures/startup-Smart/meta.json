@@ -1,0 +1,26 @@
+{
+  "name": "startup-Smart",
+  "baseline": "c601b27138b138b29cfcb025de718acfe0d4bffe",
+  "level": "Smart",
+  "columns": "120",
+  "stdin_mode": "pipe",
+  "fresh_home": true,
+  "fresh_repo": true,
+  "repo_path": "/tmp/naroth-voice-w7-24405f95/runs/startup-Smart/repo",
+  "home_path": "/tmp/naroth-voice-w7-24405f95/runs/startup-Smart/home",
+  "command": [
+    "/tmp/naroth-voice-w7-24405f95/target/bin/naroth",
+    "chat",
+    "--plain",
+    "--repo",
+    "/tmp/naroth-voice-w7-24405f95/runs/startup-Smart/repo",
+    "--level",
+    "Smart"
+  ],
+  "inputs": [
+    "/exit"
+  ],
+  "exit_code": 0,
+  "stdout_bytes": 3090,
+  "stderr_bytes": 0
+}

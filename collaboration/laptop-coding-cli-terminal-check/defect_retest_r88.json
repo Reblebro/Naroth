@@ -1,0 +1,54 @@
+{
+  "checked_head": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+  "expected_head": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+  "old_head": "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
+  "fixture_test_after": "import unittest\nfrom naroth_cli.samplemod import add_numbers\n\nclass T(unittest.TestCase):\n    def test_mentions_name_only(self):\n        \"\"\"add_numbers is named in a docstring, not called.\"\"\"\n        # add_numbers(2, 3) would fail here.\n        note = 'add_numbers is only a string'\n        self.assertEqual(note, 'add_numbers is only a string')\n        self.assertTrue(callable(add_numbers))\n",
+  "before": {
+    "head": "e7cf3d422a6c0cd50c225d7da0e3cdf25043a81e",
+    "target": "/tmp/naroth-cli-head-r87-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r87-24405f95/naroth/naroth_cli/__init__.py",
+    "gap_present_before": true,
+    "gap_id": "untested:samplemod:add_numbers",
+    "probe_before": [
+      true,
+      "own test file does not name add_numbers"
+    ],
+    "probe_after": [
+      false,
+      "add_numbers is named in the own test file and its test passes"
+    ],
+    "inspect_untested_before": [
+      "samplemod.py.add_numbers"
+    ],
+    "inspect_untested_after": [],
+    "direct_call_returncode": 1,
+    "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+    "false_close_after_mention": true
+  },
+  "after": {
+    "head": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+    "target": "/tmp/naroth-cli-head-r88-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r88-24405f95/naroth/naroth_cli/__init__.py",
+    "gap_present_before": true,
+    "gap_id": "untested:samplemod:add_numbers",
+    "probe_before": [
+      true,
+      "own test file does not name add_numbers in a test call"
+    ],
+    "probe_after": [
+      true,
+      "own test file does not name add_numbers in a test call"
+    ],
+    "inspect_untested_before": [
+      "samplemod.py.add_numbers"
+    ],
+    "inspect_untested_after": [
+      "samplemod.py.add_numbers"
+    ],
+    "direct_call_returncode": 1,
+    "direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+    "false_close_after_mention": false
+  },
+  "fixed": true,
+  "evidence": "Before at e7cf3d42: probe before=[True, 'own test file does not name add_numbers']; after comment/string/docstring mention test probe=[False, 'add_numbers is named in the own test file and its test passes']; untested after=[]; direct call fails=True. Now at 2ec9b0f7: probe before=[True, 'own test file does not name add_numbers in a test call']; after same mention test probe=[True, 'own test file does not name add_numbers in a test call']; untested after=['samplemod.py.add_numbers']; direct call fails=True."
+}

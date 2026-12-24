@@ -1,0 +1,67 @@
+Case: case8c - SIGINT during a slow task, then /exit
+Level: Simple
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level Simple --allow-tests
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+Fix add() so 2 + 3 = 5.\n<~1s later SIGINT>\n/exit\n
+
+Exit code: 0
+Traceback present: no
+Duration seconds: 2.03
+
+--- STDOUT ---
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/naroth-unusual/run1/case8c-Simple/repo                                  │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/naroth-unusual/run1/case8c-Simple/repo                                  │
+│ repo name: repo | repo path: /tmp/naroth-unusual/run1/case8c-Simple/repo     │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-unusual/run1/case8c-Simple/repo | STATE    │
+│ ready                                                                        │
+$ repo /tmp/naroth-unusual/run1/case8c-Simple/repo │ OMNIVARETH [Simple] > naroth: running task at level Simple in /tmp/naroth-unusual/run1/case8c-Simple/repo
+naroth: thinking at level Simple
+naroth: reading repository at level Simple
+naroth: running tests at level Simple
+
+naroth: task interrupted; chat is still open.
+$ repo /tmp/naroth-unusual/run1/case8c-Simple/repo │ OMNIVARETH [Simple] > naroth: goodbye.
+
+--- STDERR ---
+naroth planner round 1 planned tool=native_planner path=calc.py reason=example-repair
+WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -c 'import time; time.sleep(4)'. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "ce6ae0a30834ec9e85a2034b1c39442ceaba0ee0",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": false,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "notes.txt",
+      "test_calc.py"
+    ]
+  },
+  "home_files": [
+    ".naroth/state.json",
+    "Naroth/.naroth-sessions.json",
+    "Naroth/sessions/session-1.json"
+  ]
+}

@@ -1,0 +1,47 @@
+Case: case8e - Real Ctrl-C (0x03) on a pty during startup
+Level: MAX
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level MAX --plain
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+<~0.2s after launch ^C>
+
+Exit code: -2
+Traceback present: yes
+Duration seconds: 0.22
+
+--- STDOUT ---
+^CTraceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/tmp/naroth-cli-target/naroth/naroth_cli/__main__.py", line 11, in <module>
+    from pathlib import Path
+  File "/usr/lib/python3.12/pathlib.py", line 19, in <module>
+    from urllib.parse import quote_from_bytes as urlquote_from_bytes
+  File "/usr/lib/python3.12/urllib/parse.py", line 40, in <module>
+    import ipaddress
+KeyboardInterrupt
+
+--- STDERR ---
+(merged into stdout by the pty)
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "b24a95cfbaafee4ed9ae6f7d15acc35ef9709fe1",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": false,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "notes.txt",
+      "test_calc.py"
+    ]
+  },
+  "home_files": []
+}

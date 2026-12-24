@@ -1,0 +1,18 @@
+╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────────────────────────────────────────────╮
+│    .-~~~-.                                                                                                           │
+│   (  (o)  )                                                                                                          │
+│    `-...-'                                                                                                           │
+│ OMNIVARETH                                                                                                           │
+│ local coding CLI v1.0.0                                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Smart | repo: /tmp/naroth-voice-w7-24405f95/runs/startup-Smart/repo                         │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level Smart // repo /tmp/naroth-voice-w7-24405f95/runs/startup-Smart/repo                    │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/startup-Smart/repo                                   │
+│ git: on branch master | working tree clean                                                                           │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: type a task, or use /repos, /level, /help for commands.                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ › LEVEL Smart · REPO /tmp/naroth-voice-w7-24405f95/runs/startup-Smart/repo · STATE ready                             │
+› repo /tmp/naroth-voice-w7-24405f95/runs/startup-Smart/repo │ OMNIVARETH [Smart] > naroth: goodbye.

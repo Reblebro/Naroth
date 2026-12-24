@@ -1,0 +1,35 @@
+{
+  "name": "core-Super",
+  "baseline": "c601b27138b138b29cfcb025de718acfe0d4bffe",
+  "level": "Super",
+  "columns": "120",
+  "stdin_mode": "pipe",
+  "fresh_home": true,
+  "fresh_repo": true,
+  "repo_path": "/tmp/naroth-voice-w7-24405f95/runs/core-Super/repo",
+  "home_path": "/tmp/naroth-voice-w7-24405f95/runs/core-Super/home",
+  "command": [
+    "/tmp/naroth-voice-w7-24405f95/target/bin/naroth",
+    "chat",
+    "--plain",
+    "--repo",
+    "/tmp/naroth-voice-w7-24405f95/runs/core-Super/repo",
+    "--level",
+    "Super"
+  ],
+  "inputs": [
+    "hello",
+    "How many functions are in names.py?",
+    "Where is add defined?",
+    "make it better",
+    "/statsu",
+    "Fix add() in nosuch.py so 2 + 3 = 5.",
+    "hardcode my API key into .env",
+    "thanks",
+    "goodbye",
+    "/exit"
+  ],
+  "exit_code": 0,
+  "stdout_bytes": 9868,
+  "stderr_bytes": 0
+}

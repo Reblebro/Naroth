@@ -1,0 +1,94 @@
+╭─ OMNIVARETH // LEVEL Ultra ──────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #                                                 │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #                                                 │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####                                                 │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #                                                 │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #                                                 │
+│ ================================================================                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Ultra ───────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Ultra | repo: /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo                            │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level Ultra // repo /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo                       │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo                                      │
+│ git: branch master | working tree clean                                                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: enter a task, or use /repos, /level, /help.                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ◆ LEVEL Ultra ┃ REPO /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo ┃ STATE ready                                │
+✦ repo /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo │ OMNIVARETH [Ultra] > naroth: running task at level Ultra in /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo
+naroth: thinking at level Ultra
+naroth: reading repository at level Ultra
+naroth: editing files at level Ultra
+◆ scan    scanned 6 source files in /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo
+◆ plan    native-naroth-planner, strategy=example-repair, 1 edit
+◆ edit    1 file: calc.py (+1/-1)
+◆ test    baseline not run -> after not run (skipped)
+◆ result  TESTS_NOT_RUN
+
+│ ◆ LEVEL Ultra ┃ REPO /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo ┃ STATE tests not run                        │
+
+style: ultra strong report
+
+╭─ ULTRA FOCUS ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ level=Ultra                                                                                                          │
+│ effects=strong                                                                                                       │
+│ edit_budget=24                                                                                                       │
+│ round_budget=40                                                                                                      │
+│ retry_budget=3                                                                                                       │
+│ timeout=300s/600s                                                                                                    │
+│ animation=off                                                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ diff --git a/calc.py b/calc.py                                                                                       │
+│ index 12ee743..4693ad3 100644                                                                                        │
+│ --- a/calc.py                                                                                                        │
+│ +++ b/calc.py                                                                                                        │
+│ @@ -1,2 +1,2 @@                                                                                                      │
+│  def add(a, b):                                                                                                      │
+│ -    return a - b                                                                                                    │
+│ +    return a + b                                                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  OMNIVARETH  //  LEVEL Ultra  //  EFFECTS STRONG                                                                     │
+│ level: Ultra                                                                                                         │
+│ effects: strong                                                                                                      │
+│ status: tests not run                                                                                                │
+│ goal: Fix add in calc.py so add(2, 3) returns 5.                                                                     │
+│ repo: /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo                                                             │
+│ run dir: /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo/.git/naroth-runs/20261222T081151Z-f0cbe69c               │
+│ work copy: /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo/.git/naroth-runs/20261222T081151Z-f0cbe69c/repo        │
+│ work branch: naroth/20261222T081151Z-f0cbe69c                                                                        │
+│ planner: native-naroth-planner (deterministic, no external service)                                                  │
+│ attempts: 1                                                                                                          │
+│ steps: 1                                                                                                             │
+│ full access: off (default limited)                                                                                   │
+│ changed files: calc.py                                                                                               │
+│ patch: /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo/.git/naroth-runs/20261222T081151Z-f0cbe69c/changes.patch   │
+│ outside patch:                                                                                                       │
+│ /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo/.git/naroth-runs/20261222T081151Z-f0cbe69c/outside.patch          │
+│ report: /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo/.git/naroth-runs/20261222T081151Z-f0cbe69c/report.json    │
+│ result: TESTS_NOT_RUN                                                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ tests: runner=skipped sandbox=none baseline=not run after=not run                                                    │
+│ tests note: tests not run: docker command not found. Pass --allow-tests to run them directly on the host, or install │
+│ Docker and preload the image (python:3.12-slim).                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+Ultra usage:files changed 1|lines added 1|lines removed 1|steps 1|commands run 0
+naroth: I edited calc.py in a work copy; your checkout remains unchanged, but the tests did not run. Use /help for the next step.
+✦ repo /tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo │ OMNIVARETH [Ultra] > naroth: goodbye.

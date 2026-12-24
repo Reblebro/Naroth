@@ -1,0 +1,512 @@
+{
+  "checked_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+  "expected_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+  "head_matches": true,
+  "passed": true,
+  "checks": [
+    {
+      "id": "R89-AFTER-RETURN",
+      "name": "Calls after return / return None stay open",
+      "passed": true,
+      "evidence": "after_return=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; after_return_none=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails."
+    },
+    {
+      "id": "R89-AFTER-RAISE",
+      "name": "Call after raise in try/except stays open",
+      "passed": true,
+      "evidence": "after_raise_in_try=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails."
+    },
+    {
+      "id": "R89-AFTER-BREAK",
+      "name": "Call after break in a loop that runs stays open",
+      "passed": true,
+      "evidence": "after_break_for_range3=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; after_break_while_true=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails."
+    },
+    {
+      "id": "R90-AFTER-CONTINUE",
+      "name": "Call after continue stays open",
+      "passed": true,
+      "evidence": "after_continue_for_range1=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails."
+    },
+    {
+      "id": "R89-SHORT-AND",
+      "name": "False and add_numbers(...) call stays open",
+      "passed": true,
+      "evidence": "short_and=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; direct call still fails."
+    },
+    {
+      "id": "R89-SHORT-OR",
+      "name": "True or add_numbers(...) call stays open",
+      "passed": true,
+      "evidence": "short_or=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; direct call still fails."
+    },
+    {
+      "id": "R90-TERNARY",
+      "name": "Unpicked ternary call stays open",
+      "passed": true,
+      "evidence": "ternary_unpicked=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; direct call still fails."
+    },
+    {
+      "id": "R90-COMPREHENSION",
+      "name": "Zero-iteration comprehension call stays open",
+      "passed": true,
+      "evidence": "comprehension_zero=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; direct call still fails."
+    },
+    {
+      "id": "R90-SAME-LINE-DEAD-LIVE",
+      "name": "Dead call and live call on one line stay open",
+      "passed": true,
+      "evidence": "same_line_dead_call_live_other=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; direct call still fails."
+    },
+    {
+      "id": "R90-SHORT-AND-SEMICOLON",
+      "name": "Semicolon dead short-circuit call stays open",
+      "passed": true,
+      "evidence": "short_and_semicolon=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; direct call still fails."
+    },
+    {
+      "id": "R89-TOP-LEVEL-REASSIGN",
+      "name": "Top-level reassignment of imported module name stays open",
+      "passed": true,
+      "evidence": "top_level_reassignment=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails."
+    },
+    {
+      "id": "R89-SELF-MODULE-SHADOW",
+      "name": "Local name shadowing self.<module> stays open",
+      "passed": true,
+      "evidence": "self_mod_from_local_shadow=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; self_samplemod_from_local_shadow=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails."
+    },
+    {
+      "id": "R89-COMPARE-DEAD",
+      "name": "Dead comparison branches if 1 == 2 and if 1 > 2 stay open",
+      "passed": true,
+      "evidence": "if_one_eq_two=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; if_one_gt_two=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails."
+    },
+    {
+      "id": "R89-OTHER-DEAD",
+      "name": "range(0) and if __name__ == '__never__' stay open",
+      "passed": true,
+      "evidence": "for_range_zero=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; if_name_never=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; direct call still fails."
+    },
+    {
+      "id": "R91-NEW-SHAPES-OPEN",
+      "name": "Round 91 candidate shapes (uncalled nested def/lambda, other receiver, string-only, reference-only) stay open",
+      "passed": true,
+      "evidence": "uncalled_nested_def=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; same_named_method_other_receiver=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; uncalled_lambda=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; string_literal_only=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]; dead_live_ref_only=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers'] [call count 0: wrapper saw no call]"
+    },
+    {
+      "id": "R91-REAL-CLOSE",
+      "name": "A real call in a passing test closes with the wrapper and the count is 1",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; counted={'ok': True, 'ran': 1, 'count': 1, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nOK\\n'}; count_error=''."
+    },
+    {
+      "id": "R91-COUNT-FAIL-OPEN",
+      "name": "When the count subprocess cannot run, the gap stays open",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after with count=None=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count check did not confirm the call: no subprocess']."
+    },
+    {
+      "id": "R91-FAIL-NO-COUNT",
+      "name": "A failing test keeps the gap open and does not reach the count step",
+      "passed": true,
+      "evidence": "probe after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass: ERROR: test_x (tests.test_naroth_cli.T.test_x)']; count function called=False."
+    },
+    {
+      "id": "R91-BUILTIN-OPEN",
+      "name": "A C built-in target cannot be wrapped and the gap stays open",
+      "passed": true,
+      "evidence": "probe after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper could not replace the target: target add_numbers is not a Python function (built-in or C function); cannot replace it']."
+    },
+    {
+      "id": "R91-MISSING-OPEN",
+      "name": "A missing module keeps the gap open (static module list loses it)",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call']."
+    },
+    {
+      "id": "R91-IMPORT-ERROR-OPEN",
+      "name": "An import error keeps the gap open",
+      "passed": true,
+      "evidence": "probe after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass: Traceback (most recent call last): File \"<frozen runpy>\", line 198, in _run_module_as_main File \"<frozen runpy>\", line 88, in _run_code File \"/usr/lib/python...']."
+    },
+    {
+      "id": "R91-WRAPPER-VISIBLE-OPEN",
+      "name": "A test that fails only when the wrapper is present keeps the gap open",
+      "passed": true,
+      "evidence": "probe after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass with the call-count wrapper: FAIL: test_x (tests.test_naroth_cli.T.test_x)']."
+    },
+    {
+      "id": "R91-TWO-FUNCTIONS-SAME-LINE",
+      "name": "Two functions on one line are counted separately: dead first stays open, live second closes",
+      "passed": true,
+      "evidence": "first=[True, 'first is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to first']; second=[False, 'second is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']."
+    }
+  ],
+  "detail": {
+    "checked_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+    "expected_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+    "old_head": "b1ff9011f317d91e71be107f2953cca82fcbea9d",
+    "target": "/tmp/naroth-cli-head-r92-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r92-24405f95/naroth/naroth_cli/__init__.py",
+    "linear_probes": {
+      "after_return": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_return_none": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_raise_in_try": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_break_for_range3": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_break_while_true": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_continue_for_range1": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "for_range_zero": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "call count 0: wrapper saw no call"
+      },
+      "if_one_gt_two": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "if_one_eq_two": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "if_name_never": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "call count 0: wrapper saw no call"
+      },
+      "short_and": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "call count 0: wrapper saw no call"
+      },
+      "short_or": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "call count 0: wrapper saw no call"
+      },
+      "ternary_unpicked": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "call count 0: wrapper saw no call"
+      },
+      "comprehension_zero": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "call count 0: wrapper saw no call"
+      },
+      "same_line_dead_call_live_other": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: broken",
+        "mechanism": "call count 0: wrapper saw no call"
+      },
+      "short_and_semicolon": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "call count 0: wrapper saw no call"
+      },
+      "top_level_reassignment": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "self_mod_from_local_shadow": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "self_samplemod_from_local_shadow": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      }
+    },
+    "new_shape_probes": {
+      "uncalled_nested_def": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "mechanism": "call count 0: wrapper saw no call",
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested"
+      },
+      "same_named_method_other_receiver": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "mechanism": "static parser excluded the site",
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested"
+      },
+      "uncalled_lambda": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "mechanism": "call count 0: wrapper saw no call",
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested"
+      },
+      "string_literal_only": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "mechanism": "call count 0: wrapper saw no call",
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested"
+      },
+      "dead_live_ref_only": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers"
+        ],
+        "mechanism": "call count 0: wrapper saw no call",
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested"
+      }
+    }
+  }
+}

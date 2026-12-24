@@ -1,0 +1,105 @@
+Case: case4 - Emoji only, then a single slash
+Level: MAX
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level MAX
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+😀🎉
+/
+
+Input bytes: 11
+Exit code: 0
+Traceback present: no
+Duration seconds: 0.56
+
+--- STDOUT ---
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/naroth-unusual/run1/case4-MAX/repo │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo                                    │
+│ /tmp/naroth-unusual/run1/case4-MAX/repo                                      │
+│ repo name: repo | repo path: /tmp/naroth-unusual/run1/case4-MAX/repo         │
+│ git: branch master | tree clean | MAX IS READY                               │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-unusual/run1/case4-MAX/repo █ STATE ready     │
+█ repo /tmp/naroth-unusual/run1/case4-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮
+│ MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-unusual/run1/case4-MAX/repo │ OMNIVARETH [MAX] > ╭─ MAX COMMANDS ───────────────────────────────────────────────────────────────╮
+│ COMMANDS:                                                                    │
+│ MAX IS READY TO HELP. PICK A COMMAND OR GIVE MAX THE CODE TASK.              │
+│ MAX APPROVAL: OFF (MAX EDIT GATE; USE /APPROVE ON OR /APPROVE OFF)           │
+│   /help, /       SHOW THIS MAX COMMAND BOARD                                 │
+│   /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT               │
+│   /compact       FOLD OLDER TURNS INTO ONE SUMMARY LINE                      │
+│   /new           START A FRESH CONVERSATION AND CLEAR OLD TURNS              │
+│   /clear         CLEAR CHAT CONTEXT AND SHOWN HISTORY; KEEP LEVEL, REPO, AND │
+│ UNDO                                                                         │
+│   /resume         RELOAD THE SAVED SESSION; NAROTH --continue DOES THIS AT   │
+│ LAUNCH                                                                       │
+│   /sessions       LIST SAVED SESSIONS NEWEST FIRST; /sessions <N> RESUMES;   │
+│ /sessions remove <N> FREES ONE                                               │
+│   /init          SCAN THIS REPO AND WRITE NAROTH.md                          │
+│   /undo          TAKE BACK THE LAST EDIT NAROTH MADE                         │
+│   /redo          PUT BACK THE LAST UNDONE EDIT NAROTH MADE                   │
+│   /diff [PATH]  SHOW THE APPLIED DIFF, ONE FILE, OR ONLY THE --stat COUNTS   │
+│   /approve on or /approve off  TURN THE EDIT APPROVAL GATE ON OR OFF         │
+│   /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY                    │
+│   /repos         LIST SCANNED REPOS; PICK ONE WITH /REPO NUMBER              │
+│   /level [NAME]  CHANGE THE VOICE: Simple, Smart, Super, Ultra, MAX          │
+│   /exit, /quit   LEAVE THE CHAT (CTRL+D ALSO LEAVES)                         │
+│ MAX IS LOCAL ONLY. FULL ACCESS, ROOT, APPLY-PATCH, AND ALLOW-TESTS STAY OFF  │
+│ UNLESS SET AT STARTUP.                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-unusual/run1/case4-MAX/repo │ OMNIVARETH [MAX] > 
+naroth: chat closed.
+
+--- STDERR ---
+
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "884bab4bfda18476642da5637ced0a79b0532e01",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": false,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "notes.txt",
+      "test_calc.py"
+    ]
+  },
+  "home_files": [
+    ".naroth/session.json",
+    ".naroth/state.json",
+    "Naroth/.naroth-sessions.json",
+    "Naroth/sessions/session-1.json"
+  ]
+}

@@ -1,0 +1,136 @@
+^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ OMNIVARETH // LEVEL Smart M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;190;24;62m   .-~~~-.   ^[[0m                                                                ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72m  (  (o)  )  ^[[0m                                                                ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;190;24;62m   `-...-'   ^[[0m                                                                ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mOMNIVARETH^[[0m                                                                   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128mlocal coding CLI v1.0.0^[[0m                                                      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ OMNIVARETH CHAT M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Omnivareth chat | level: Smart | repo:                                       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize/repo                 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m naroth coding CLI v1.0.0 | local only | stdlib only                          ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m NAROTH // OMNIVARETH // level Smart // repo                                  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize/repo                 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repo name: repo | repo path:                                                 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize/repo                 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m git: on branch main | working tree clean                                     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m leaves.                                                                      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m hint: type a task, or use /repos, /level, /help for commands.                ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^@M-: LEVEL Smart^[[0m^[[1m^[[38;2;190;24;62m M-BM-7 ^[[0m^[[38;2;255;222;128mREPO^[[0m                                                         ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128m/tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize/repo^[[0m^[[1m^[[38;2;190;24;62m M-BM-7 ^[[0m^[[1m^[[38;2;236;188;72mSTATE ready^[[0m   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+M-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > Fix add() so 2 + 3 = 5.^M^M
+naroth: running task at level Smart in M-bM-^@M-&/runs/rs-smart-task-resize/repo^M
+naroth: thinking at level Smart^M
+naroth: reading repository at level^M
+        Smart^M
+naroth planner round 1 planned^M
+tool=native_planner path=calc.py^M
+reason=example-repair^M
+WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -m unittest -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.^M
+naroth: running tests at level Smart^M
+naroth: editing files at level Smart^M
+naroth: running tests at level Smart^M
+^[[38;2;236;188;72mM-bM-^@M-: scan    scanned 5 source files in^[[0m^M
+^[[38;2;236;188;72m          M-bM-^@M-&/rs-smart-task-resize/repo^[[0m^M
+^[[38;2;236;188;72mM-bM-^@M-: plan    native-naroth-planner,^[[0m^M
+^[[38;2;236;188;72m          strategy=example-repair, 1^[[0m^M
+^[[38;2;236;188;72m          edit^[[0m^M
+^[[38;2;236;188;72mM-bM-^@M-: edit    1 file: calc.py (+1/-1)^[[0m^M
+^[[38;2;236;188;72mM-bM-^@M-: test    baseline failed -> after^[[0m^M
+^[[38;2;236;188;72m          passed, not verified^[[0m^M
+^[[38;2;236;188;72m          (direct-unsandboxed)^[[0m^M
+^[[38;2;104;214;156mM-bM-^@M-: result  PASSED_UNVERIFIED - Tests^[[0m^M
+^[[38;2;104;214;156m          reported success, but this run^[[0m^M
+^[[38;2;104;214;156m          is not verified.^[[0m^M
+^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^@M-: LEVEL Smart^[[0m^[[1m^[[38;2;190;24;62m M-BM-7 ^[[0m^[[38;2;255;222;128mREPO^[[0m                 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128m/tmp/naroth-term-r91-24405f95/runs/r^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128ms-smart-task-resize/repo^[[0m^[[1m^[[38;2;190;24;62m M-BM-7 ^[[0m^[[1m^[[38;2;236;188;72mSTATE^[[0m     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mpassed, not verified^[[0m                 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^M
+^[[38;2;236;188;72mstyle: smart focused report^[[0m^M
+^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ TASK RESULT M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mlevel: Smart^[[0m                         ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72meffects: quiet^[[0m                       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mstatus: passed, not verified^[[0m         ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mgoal: Fix add() so 2 + 3 = 5.^[[0m        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mrepo:^[[0m                                ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m/tmp/naroth-term-r91-24405f95/runs/r^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72ms-smart-task-resize/repo^[[0m             ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mrun dir:^[[0m                             ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m/tmp/naroth-term-r91-24405f95/runs/r^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72ms-smart-task-resize/repo/.git/naroth^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m-runs/20261223T103239Z-bc80dad7^[[0m      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mwork copy:^[[0m                           ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m/tmp/naroth-term-r91-24405f95/runs/r^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72ms-smart-task-resize/repo/.git/naroth^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m-runs/20261223T103239Z-bc80dad7/repo^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mwork branch:^[[0m                         ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mnaroth/20261223T103239Z-bc80dad7^[[0m     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mplanner: native-naroth-planner^[[0m       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m(deterministic, no external service)^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mattempts: 1^[[0m                          ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72msteps: 1^[[0m                             ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mfull access: off (default limited)^[[0m   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72merror: Tests reported success, but^[[0m   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mthis run is not verified.^[[0m            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mchanged files: calc.py^[[0m               ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mpatch:^[[0m                               ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m/tmp/naroth-term-r91-24405f95/runs/r^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72ms-smart-task-resize/repo/.git/naroth^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m-runs/20261223T103239Z-bc80dad7/chan^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mges.patch^[[0m                            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72moutside patch:^[[0m                       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m/tmp/naroth-term-r91-24405f95/runs/r^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72ms-smart-task-resize/repo/.git/naroth^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m-runs/20261223T103239Z-bc80dad7/outs^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mide.patch^[[0m                            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mreport:^[[0m                              ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m/tmp/naroth-term-r91-24405f95/runs/r^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72ms-smart-task-resize/repo/.git/naroth^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m-runs/20261223T103239Z-bc80dad7/repo^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mrt.json^[[0m                              ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;104;214;156mresult: PASSED_UNVERIFIED^[[0m            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
+^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ diff: (+ added, - removed) M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mdiff --git a/calc.py b/calc.py^[[0m       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m index 12ee743..4693ad3 100644        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m--- a/calc.py^[[0m                        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m+++ b/calc.py^[[0m                        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m@@ -1,2 +1,2 @@^[[0m                      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m  def add(a, b):                      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;190;24;62m-    return a - b^[[0m                    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;104;214;156m+    return a + b^[[0m                    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
+^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ TEST SUMMARY M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mtests: runner=direct-unsandboxed^[[0m     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72msandbox=none baseline=failed^[[0m         ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mafter=passed, not verified^[[0m           ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mtests note: Docker unavailable^[[0m       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m(docker command not found);^[[0m          ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m--allow-tests given.^[[0m                 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mwarning: WARNING: running project^[[0m    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mtests directly on the host WITHOUT a^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72msandbox: python3 -m unittest -q.^[[0m     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mThis executes repository code with^[[0m   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72myour user permissions and can read^[[0m   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mor write files outside the working^[[0m   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mcopy. The code is not trusted.^[[0m       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mcommand: python3 -m unittest -q^[[0m      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mexit code: 0^[[0m                         ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mlast lines:^[[0m                          ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m------------------------------------^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72m---------------------------------- |^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;236;188;72mRan 3 tests in 0.000s | OK^[[0m           ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
+^M
+^[[38;2;236;188;72mUsage -> files changed 1|lines added 1^[[0m^M
+^[[38;2;236;188;72m|lines removed 1|steps 1|commands run 2^[[0m^M
+naroth: I edited calc.py in a work copy; your checkout is unchanged. Tests reported success, but this run is not verified. Use /help to see how to apply the change.^M
+M-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > /exit^M^M
+naroth: goodbye.^M

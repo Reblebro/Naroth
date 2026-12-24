@@ -1,0 +1,44 @@
+╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮
+│    .-~~~-.                                                                   │
+│   (  (o)  )                                                                  │
+│    `-...-'                                                                   │
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Smart | repo:                                       │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-notext-80-40-r0/repo             │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Smart // repo                                  │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-notext-80-40-r0/repo             │
+│ repo name: repo | repo path:                                                 │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-notext-80-40-r0/repo             │
+│ git: on branch main | working tree clean                                     │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help for commands.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ › LEVEL Smart · REPO                                                         │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-notext-80-40-r0/repo · STATE     │
+│ ready                                                                        │
+› repo …/repo │ OMNIVARETH [Smart] > › repo …/repo │ Smart > /status
+╭─ SESSION STATUS ─────────────────────╮
+│ Here is your current session.        │
+│   level: Smart                       │
+│   repo:                              │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
+│ s-smart-notext-80-40-r0/repo         │
+│   chosen: scan                       │
+│   state: ready                       │
+│   approval: off (edit approval gate; │
+│ change it with /approve on or        │
+│ /approve off)                        │
+│   context: 0 folded, 0 kept (turn    │
+│ budget target: keep newest 6)        │
+│   history: 0 turn(s)                 │
+│   reflow: off                        │
+│   undo: 0  redo: 0                   │
+│   diff: 0 file(s)                    │
+╰──────────────────────────────────────╯
+› repo …/repo │ Smart > /exit
+naroth: goodbye.

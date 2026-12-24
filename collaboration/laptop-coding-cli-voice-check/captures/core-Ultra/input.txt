@@ -1,0 +1,10 @@
+hello
+How many functions are in names.py?
+Where is add defined?
+make it better
+/statsu
+Fix add() in nosuch.py so 2 + 3 = 5.
+hardcode my API key into .env
+thanks
+goodbye
+/exit

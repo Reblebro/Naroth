@@ -1,0 +1,37 @@
+{
+  "kind": "pty",
+  "name": "startup-max-120x40",
+  "target_commit": "b1ff9011f317d91e71be107f2953cca82fcbea9d",
+  "level": "MAX",
+  "cols": 120,
+  "rows": 40,
+  "repo": "/tmp/naroth-term-r91-24405f95/runs/startup-max-120x40/repo",
+  "home": "/tmp/naroth-term-r91-24405f95/runs/startup-max-120x40/home",
+  "command": [
+    "/tmp/naroth-term-r91-24405f95/target/bin/naroth",
+    "chat",
+    "--level",
+    "MAX"
+  ],
+  "args": [],
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 6684
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 6684,
+      "after_bytes": 6710,
+      "out_bytes": 26
+    }
+  ],
+  "exit_code": 0,
+  "raw_bytes": 6710,
+  "esc_count": 231,
+  "elapsed_seconds": 0.84
+}

@@ -1,0 +1,140 @@
+Task-failure message probe -- case1a / Ultra
+Title: Small docstring task - planner cannot plan
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command: HOME=/tmp/naroth-fail-runs/run1/case1a-Ultra/home /tmp/naroth-cli-target/bin/naroth chat --level Ultra --allow-tests
+Working directory: /tmp/naroth-fail-runs/run1/case1a-Ultra/repo
+Input (stdin lines):
+  add a docstring to functions in names.py
+  /exit
+Input bytes: 47
+Chat process exit code: 0
+Traceback in output: no
+Duration: 0.8 s
+
+TASK REPORTS (from .git/naroth-runs/<id>/report.json):
+  Run 0 id: 20261222T060512Z-d1ad9e70
+    status: planner_failed
+    report exit_code: 1
+    goal: add a docstring to functions in names.py
+    changed_files: []
+    tests after: not_run
+    planner: unsupported / None
+    error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+    work copy files changed: none
+
+ORIGINAL CHECKOUT AFTER THE RUN:
+  git status --porcelain: ''
+  HEAD: 1cdee37008d67c6fa5e45e541209a9a2adf5fb51
+  files: .naroth.json, calc.py, names.py, settings.py, test_all.py
+  hashes: calc.py=e1a894022d1a..., names.py=97fa83f5582c..., settings.py=7f4cf77a822e..., missing.py=(absent), test_all.py=da7a351f590c...
+  .git/naroth-runs exists: True
+  fresh HOME files: .naroth/session.json, .naroth/state.json, Naroth/.naroth-sessions.json, Naroth/self-development.json, Naroth/sessions/session-1.json
+  user state: {"last_repo": "/tmp/naroth-fail-runs/run1/case1a-Ultra/repo", "level": "Ultra"}
+
+--- STDERR ---
+naroth planner round 1 unsupported tool=native_planner reason=could not match an explicit function reference in the task to a top-level Python function in the repository
+
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Ultra ──────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ================================================================             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Ultra ───────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Ultra | repo:                                       │
+│ /tmp/naroth-fail-runs/run1/case1a-Ultra/repo                                 │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Ultra // repo                                  │
+│ /tmp/naroth-fail-runs/run1/case1a-Ultra/repo                                 │
+│ repo name: repo | repo path: /tmp/naroth-fail-runs/run1/case1a-Ultra/repo    │
+│ git: branch master | working tree clean                                      │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: enter a task, or use /repos, /level, /help.                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ◆ LEVEL Ultra ┃ REPO /tmp/naroth-fail-runs/run1/case1a-Ultra/repo ┃ STATE    │
+│ ready                                                                        │
+✦ repo /tmp/naroth-fail-runs/run1/case1a-Ultra/repo │ OMNIVARETH [Ultra] > naroth: running task at level Ultra in /tmp/naroth-fail-runs/run1/case1a-Ultra/repo
+naroth: thinking at level Ultra
+naroth: reading repository at level Ultra
+◆ scan    scanned 4 source files in /tmp/naroth-fail-runs/run1/case1a-Ultra/repo
+◆ plan    native-naroth-planner, 0 edits, status=unsupported
+◆ edit    no files changed
+◆ test    baseline not_run -> after not_run (direct-unsandboxed)
+◆ result  PLANNER_FAILED - Naroth native planner cannot plan this task yet: could not match an...
+
+│ ◆ LEVEL Ultra ┃ REPO /tmp/naroth-fail-runs/run1/case1a-Ultra/repo ┃ STATE    │
+│ planner_failed                                                               │
+
+style: ultra strong report
+
+╭─ ULTRA FOCUS ────────────────────────────────────────────────────────────────╮
+│ level=Ultra                                                                  │
+│ effects=strong                                                               │
+│ edit_budget=24                                                               │
+│ round_budget=40                                                              │
+│ retry_budget=3                                                               │
+│ timeout=300s/600s                                                            │
+│ animation=off                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff: (empty)                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│  OMNIVARETH  //  LEVEL Ultra  //  EFFECTS STRONG                             │
+│ level: Ultra                                                                 │
+│ effects: strong                                                              │
+│ status: planner_failed                                                       │
+│ goal: add a docstring to functions in names.py                               │
+│ repo: /tmp/naroth-fail-runs/run1/case1a-Ultra/repo                           │
+│ run dir:                                                                     │
+│ /tmp/naroth-fail-runs/run1/case1a-Ultra/repo/.git/naroth-runs/20261222T06051 │
+│ 2Z-d1ad9e70                                                                  │
+│ work copy:                                                                   │
+│ /tmp/naroth-fail-runs/run1/case1a-Ultra/repo/.git/naroth-runs/20261222T06051 │
+│ 2Z-d1ad9e70/repo                                                             │
+│ work branch: naroth/20261222T060512Z-d1ad9e70                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 0                                                                  │
+│ steps: 0                                                                     │
+│ full access: off (default limited)                                           │
+│ error: Naroth native planner cannot plan this task yet: could not match an   │
+│ explicit function reference in the task to a top-level Python function in    │
+│ the repository. Use --task-file PLAN.json for an explicit edit plan.         │
+│ changed files: (none)                                                        │
+│ patch:                                                                       │
+│ /tmp/naroth-fail-runs/run1/case1a-Ultra/repo/.git/naroth-runs/20261222T06051 │
+│ 2Z-d1ad9e70/changes.patch                                                    │
+│ outside patch:                                                               │
+│ /tmp/naroth-fail-runs/run1/case1a-Ultra/repo/.git/naroth-runs/20261222T06051 │
+│ 2Z-d1ad9e70/outside.patch                                                    │
+│ report:                                                                      │
+│ /tmp/naroth-fail-runs/run1/case1a-Ultra/repo/.git/naroth-runs/20261222T06051 │
+│ 2Z-d1ad9e70/report.json                                                      │
+│ result: PLANNER_FAILED                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=not_run after=not_run │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Ultra usage:files changed 0|lines added 0|lines removed 0|steps 0|commands run 0
+naroth: No files were changed: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-...
+✦ repo /tmp/naroth-fail-runs/run1/case1a-Ultra/repo │ OMNIVARETH [Ultra] > naroth: goodbye.

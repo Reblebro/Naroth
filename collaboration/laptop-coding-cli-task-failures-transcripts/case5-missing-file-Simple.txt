@@ -1,0 +1,130 @@
+Task-failure message probe -- case5 / Simple
+Title: Task on a file that does not exist
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command: HOME=/tmp/naroth-fail-runs/run1/case5-Simple/home /tmp/naroth-cli-target/bin/naroth chat --level Simple --allow-tests
+Working directory: /tmp/naroth-fail-runs/run1/case5-Simple/repo
+Input (stdin lines):
+  fix add() in missing.py so 2 + 3 = 5.
+  /exit
+Input bytes: 44
+Chat process exit code: 0
+Traceback in output: no
+Duration: 1.7 s
+
+TASK REPORTS (from .git/naroth-runs/<id>/report.json):
+  Run 0 id: 20261222T060556Z-2b52c3d2
+    status: passed_unverified
+    report exit_code: 0
+    goal: fix add() in missing.py so 2 + 3 = 5.
+    changed_files: ['calc.py']
+    tests after: passed_unverified
+    planner: applied / example-repair
+    error: Tests reported success. I cannot prove the test code ran, so no test skill is awarded.
+    work copy files changed: ['calc.py']
+
+ORIGINAL CHECKOUT AFTER THE RUN:
+  git status --porcelain: ''
+  HEAD: e129ff0bdb03e6c451a7b91826cb1ca29f9b4004
+  files: .naroth.json, calc.py, names.py, settings.py, test_all.py
+  hashes: calc.py=e1a894022d1a..., names.py=97fa83f5582c..., settings.py=7f4cf77a822e..., missing.py=(absent), test_all.py=da7a351f590c...
+  .git/naroth-runs exists: True
+  fresh HOME files: .naroth/session.json, .naroth/state.json, Naroth/.naroth-sessions.json, Naroth/self-development.json, Naroth/sessions/session-1.json
+  user state: {"last_repo": "/tmp/naroth-fail-runs/run1/case5-Simple/repo", "level": "Simple"}
+
+--- STDERR ---
+naroth planner round 1 planned tool=native_planner path=calc.py reason=example-repair
+WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -m unittest -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/naroth-fail-runs/run1/case5-Simple/repo                                 │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/naroth-fail-runs/run1/case5-Simple/repo                                 │
+│ repo name: repo | repo path: /tmp/naroth-fail-runs/run1/case5-Simple/repo    │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-fail-runs/run1/case5-Simple/repo | STATE   │
+│ ready                                                                        │
+$ repo /tmp/naroth-fail-runs/run1/case5-Simple/repo │ OMNIVARETH [Simple] > naroth: running task at level Simple in /tmp/naroth-fail-runs/run1/case5-Simple/repo
+naroth: thinking at level Simple
+naroth: reading repository at level Simple
+naroth: running tests at level Simple
+naroth: editing files at level Simple
+naroth: running tests at level Simple
+· scan    scanned 4 source files in /tmp/naroth-fail-runs/run1/case5-Simple/repo
+· plan    native-naroth-planner, strategy=example-repair, 1 edit
+· edit    1 file: calc.py (+1/-1)
+· test    baseline failed -> after passed_unverified (direct-unsandboxed)
+· result  PASSED_UNVERIFIED - Tests reported success. I cannot prove the test code ran, so no t...
+
+│ · LEVEL Simple | REPO /tmp/naroth-fail-runs/run1/case5-Simple/repo | STATE   │
+│ passed_unverified                                                            │
+
+style: simple compact report
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│ level: Simple                                                                │
+│ effects: quiet                                                               │
+│ status: passed_unverified                                                    │
+│ goal: fix add() in missing.py so 2 + 3 = 5.                                  │
+│ repo: /tmp/naroth-fail-runs/run1/case5-Simple/repo                           │
+│ run dir:                                                                     │
+│ /tmp/naroth-fail-runs/run1/case5-Simple/repo/.git/naroth-runs/20261222T06055 │
+│ 6Z-2b52c3d2                                                                  │
+│ work copy:                                                                   │
+│ /tmp/naroth-fail-runs/run1/case5-Simple/repo/.git/naroth-runs/20261222T06055 │
+│ 6Z-2b52c3d2/repo                                                             │
+│ work branch: naroth/20261222T060556Z-2b52c3d2                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 1                                                                  │
+│ steps: 1                                                                     │
+│ full access: off (default limited)                                           │
+│ error: Tests reported success. I cannot prove the test code ran, so no test  │
+│ skill is awarded.                                                            │
+│ changed files: calc.py                                                       │
+│ patch:                                                                       │
+│ /tmp/naroth-fail-runs/run1/case5-Simple/repo/.git/naroth-runs/20261222T06055 │
+│ 6Z-2b52c3d2/changes.patch                                                    │
+│ outside patch:                                                               │
+│ /tmp/naroth-fail-runs/run1/case5-Simple/repo/.git/naroth-runs/20261222T06055 │
+│ 6Z-2b52c3d2/outside.patch                                                    │
+│ report:                                                                      │
+│ /tmp/naroth-fail-runs/run1/case5-Simple/repo/.git/naroth-runs/20261222T06055 │
+│ 6Z-2b52c3d2/report.json                                                      │
+│ result: PASSED_UNVERIFIED                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=failed                │
+│ after=passed_unverified                                                      │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+│ warning: WARNING: running project tests directly on the host WITHOUT a       │
+│ sandbox: python3 -m unittest -q. This executes repository code with your     │
+│ user permissions and can read or write files outside the working copy. The   │
+│ code is not trusted.                                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff --git a/calc.py b/calc.py                                               │
+│ index 12ee743..4693ad3 100644                                                │
+│ --- a/calc.py                                                                │
+│ +++ b/calc.py                                                                │
+│ @@ -1,2 +1,2 @@                                                              │
+│  def add(a, b):                                                              │
+│ -    return a - b                                                            │
+│ +    return a + b                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+usage: files changed 1|lines added 1|lines removed 1|steps 1|commands run 2
+naroth: I changed calc.py. Tests reported success. I cannot prove the test code ran, so no test skill is awarded.
+$ repo /tmp/naroth-fail-runs/run1/case5-Simple/repo │ OMNIVARETH [Simple] > naroth: goodbye.

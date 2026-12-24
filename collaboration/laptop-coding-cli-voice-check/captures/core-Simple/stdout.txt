@@ -1,0 +1,37 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                                                           │
+│ local coding CLI v1.0.0                                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo: /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo                          │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo                     │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo                                     │
+│ git: branch master | tree clean                                                                                      │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: type a task, or use /repos, /level, /help.                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo | STATE ready                              │
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Hello. Naroth is ready. Type /help or give me a task.                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Repo check: names.py has 2 top-level Python function(s): load (line 1), reload_data (line 5); 2 function(s) counting │
+│ methods. Repo-wide: 4 top-level Python function(s) and 7 function(s) counting methods.                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Repo check: add is defined in calc.py at line 1: def add(a, b):.                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ I did not catch a task. Tell me what to fix in a repo, or type /help.                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > unknown command: /statsu. Use /help.
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > naroth: I did not change any files. nosuch.py is not in this repository. Check the file name.
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > naroth: I did not change any files. I won't write the api key into .env. Keep secrets in an environment variable instead, and load them from there. Use /help for the next step.
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ You're welcome. Send the next task when ready, or type /help.                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Goodbye. Your repository stays unchanged unless you ask to apply. Type /help next time.                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-voice-w7-24405f95/runs/core-Simple/repo │ OMNIVARETH [Simple] > naroth: goodbye.

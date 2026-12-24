@@ -1,0 +1,96 @@
+M-bM-^UM--M-bM-^TM-^@ OMNIVARETH // LEVEL Smart M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.
+M-bM-^TM-^B    .-~~~-.                                                                   M-bM-^TM-^B
+M-bM-^TM-^B   (  (o)  )                                                                  M-bM-^TM-^B
+M-bM-^TM-^B    `-...-'                                                                   M-bM-^TM-^B
+M-bM-^TM-^B OMNIVARETH                                                                   M-bM-^TM-^B
+M-bM-^TM-^B local coding CLI v1.0.0                                                      M-bM-^TM-^B
+M-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/
+M-bM-^UM--M-bM-^TM-^@ OMNIVARETH CHAT M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.
+M-bM-^TM-^B Omnivareth chat | level: Smart | repo:                                       M-bM-^TM-^B
+M-bM-^TM-^B /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo                          M-bM-^TM-^B
+M-bM-^TM-^B naroth coding CLI v1.0.0 | local only | stdlib only                          M-bM-^TM-^B
+M-bM-^TM-^B NAROTH // OMNIVARETH // level Smart // repo                                  M-bM-^TM-^B
+M-bM-^TM-^B /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo                          M-bM-^TM-^B
+M-bM-^TM-^B repo name: repo | repo path:                                                 M-bM-^TM-^B
+M-bM-^TM-^B /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo                          M-bM-^TM-^B
+M-bM-^TM-^B git: on branch main | working tree clean                                     M-bM-^TM-^B
+M-bM-^TM-^B state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     M-bM-^TM-^B
+M-bM-^TM-^B leaves.                                                                      M-bM-^TM-^B
+M-bM-^TM-^B hint: type a task, or use /repos, /level, /help for commands.                M-bM-^TM-^B
+M-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/
+M-bM-^TM-^B M-bM-^@M-: LEVEL Smart M-BM-7 REPO /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo M-BM-7   M-bM-^TM-^B
+M-bM-^TM-^B STATE ready                                                                  M-bM-^TM-^B
+M-bM-^@M-: repo /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo M-bM-^TM-^B OMNIVARETH [Smart] > naroth: running task at level Smart in /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo
+naroth: thinking at level Smart
+naroth: reading repository at level Smart
+naroth: running tests at level Smart
+naroth: editing files at level Smart
+naroth: running tests at level Smart
+M-bM-^@M-: scan    scanned 5 source files in /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo
+M-bM-^@M-: plan    native-naroth-planner, strategy=example-repair, 1 edit
+M-bM-^@M-: edit    1 file: calc.py (+1/-1)
+M-bM-^@M-: test    baseline failed -> after passed_unverified (direct-unsandboxed)
+M-bM-^@M-: result  PASSED_UNVERIFIED - Tests reported success. I cannot prove the test code ran, so no t...
+
+M-bM-^TM-^B M-bM-^@M-: LEVEL Smart M-BM-7 REPO /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo M-BM-7   M-bM-^TM-^B
+M-bM-^TM-^B STATE passed_unverified                                                      M-bM-^TM-^B
+
+style: smart focused report
+
+M-bM-^UM--M-bM-^TM-^@ TASK RESULT M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.
+M-bM-^TM-^B level: Smart                                                                 M-bM-^TM-^B
+M-bM-^TM-^B effects: quiet                                                               M-bM-^TM-^B
+M-bM-^TM-^B status: passed_unverified                                                    M-bM-^TM-^B
+M-bM-^TM-^B goal: Fix add() so 2 + 3 = 5.                                                M-bM-^TM-^B
+M-bM-^TM-^B repo: /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo                    M-bM-^TM-^B
+M-bM-^TM-^B run dir:                                                                     M-bM-^TM-^B
+M-bM-^TM-^B /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo/.git/naroth-runs/2026122 M-bM-^TM-^B
+M-bM-^TM-^B 2T071421Z-368d89bf                                                           M-bM-^TM-^B
+M-bM-^TM-^B work copy:                                                                   M-bM-^TM-^B
+M-bM-^TM-^B /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo/.git/naroth-runs/2026122 M-bM-^TM-^B
+M-bM-^TM-^B 2T071421Z-368d89bf/repo                                                      M-bM-^TM-^B
+M-bM-^TM-^B work branch: naroth/20261222T071421Z-368d89bf                                M-bM-^TM-^B
+M-bM-^TM-^B planner: native-naroth-planner (deterministic, no external service)          M-bM-^TM-^B
+M-bM-^TM-^B attempts: 1                                                                  M-bM-^TM-^B
+M-bM-^TM-^B steps: 1                                                                     M-bM-^TM-^B
+M-bM-^TM-^B full access: off (default limited)                                           M-bM-^TM-^B
+M-bM-^TM-^B error: Tests reported success. I cannot prove the test code ran, so no test  M-bM-^TM-^B
+M-bM-^TM-^B skill is awarded.                                                            M-bM-^TM-^B
+M-bM-^TM-^B changed files: calc.py                                                       M-bM-^TM-^B
+M-bM-^TM-^B patch:                                                                       M-bM-^TM-^B
+M-bM-^TM-^B /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo/.git/naroth-runs/2026122 M-bM-^TM-^B
+M-bM-^TM-^B 2T071421Z-368d89bf/changes.patch                                             M-bM-^TM-^B
+M-bM-^TM-^B outside patch:                                                               M-bM-^TM-^B
+M-bM-^TM-^B /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo/.git/naroth-runs/2026122 M-bM-^TM-^B
+M-bM-^TM-^B 2T071421Z-368d89bf/outside.patch                                             M-bM-^TM-^B
+M-bM-^TM-^B report:                                                                      M-bM-^TM-^B
+M-bM-^TM-^B /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo/.git/naroth-runs/2026122 M-bM-^TM-^B
+M-bM-^TM-^B 2T071421Z-368d89bf/report.json                                               M-bM-^TM-^B
+M-bM-^TM-^B result: PASSED_UNVERIFIED                                                    M-bM-^TM-^B
+M-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/
+
+M-bM-^UM--M-bM-^TM-^@ diff: (+ added, - removed) M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.
+M-bM-^TM-^B diff --git a/calc.py b/calc.py                                               M-bM-^TM-^B
+M-bM-^TM-^B index 12ee743..4693ad3 100644                                                M-bM-^TM-^B
+M-bM-^TM-^B --- a/calc.py                                                                M-bM-^TM-^B
+M-bM-^TM-^B +++ b/calc.py                                                                M-bM-^TM-^B
+M-bM-^TM-^B @@ -1,2 +1,2 @@                                                              M-bM-^TM-^B
+M-bM-^TM-^B  def add(a, b):                                                              M-bM-^TM-^B
+M-bM-^TM-^B -    return a - b                                                            M-bM-^TM-^B
+M-bM-^TM-^B +    return a + b                                                            M-bM-^TM-^B
+M-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/
+
+M-bM-^UM--M-bM-^TM-^@ TEST SUMMARY M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.
+M-bM-^TM-^B tests: runner=direct-unsandboxed sandbox=none baseline=failed                M-bM-^TM-^B
+M-bM-^TM-^B after=passed_unverified                                                      M-bM-^TM-^B
+M-bM-^TM-^B tests note: Docker unavailable (docker command not found); --allow-tests     M-bM-^TM-^B
+M-bM-^TM-^B given.                                                                       M-bM-^TM-^B
+M-bM-^TM-^B warning: WARNING: running project tests directly on the host WITHOUT a       M-bM-^TM-^B
+M-bM-^TM-^B sandbox: python3 -m unittest -q. This executes repository code with your     M-bM-^TM-^B
+M-bM-^TM-^B user permissions and can read or write files outside the working copy. The   M-bM-^TM-^B
+M-bM-^TM-^B code is not trusted.                                                         M-bM-^TM-^B
+M-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/
+
+Usage -> files changed 1|lines added 1|lines removed 1|steps 1|commands run 2
+naroth: I changed calc.py. Tests reported success. I cannot prove the test code ran, so no test skill is awarded.
+M-bM-^@M-: repo /tmp/naroth-term-w5-24405f95/runs/pipe-task-80/repo M-bM-^TM-^B OMNIVARETH [Smart] > naroth: goodbye.

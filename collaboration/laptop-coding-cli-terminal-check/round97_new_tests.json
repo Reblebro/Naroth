@@ -1,0 +1,179 @@
+{
+  "new_head": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+  "expected_new_head": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+  "old_head": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "expected_old_head": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "new_worktree_clean": true,
+  "old_worktree_clean": true,
+  "test_file": "/tmp/naroth-cli-head-r97-24405f95/naroth/tests/cli_phase2_round97_tests.py",
+  "methods": {
+    "test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan": {
+      "new": {
+        "method": "test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan",
+        "target": "/tmp/naroth-cli-head-r97-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 4.13,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan (tests.test_naroth_cli.NarothCliTests.test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.023s\n\nOK"
+      },
+      "old": {
+        "method": "test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 3.82,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan (__main__.OldHeadR97.test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan) ... FAIL\n\n======================================================================\nFAIL: test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan (__main__.OldHeadR97.test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r97-24405f95/naroth/tests/cli_phase2_round97_tests.py\", line 81, in test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan\n    self.assertEqual(len(entries), 1)\nAssertionError: 0 != 1\n\n----------------------------------------------------------------------\nRan 1 test in 0.015s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round97_symbol_graph_retargeted_symlink_drops_old_external_key": {
+      "new": {
+        "method": "test_round97_symbol_graph_retargeted_symlink_drops_old_external_key",
+        "target": "/tmp/naroth-cli-head-r97-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 3.1,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round97_symbol_graph_retargeted_symlink_drops_old_external_key (tests.test_naroth_cli.NarothCliTests.test_round97_symbol_graph_retargeted_symlink_drops_old_external_key) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.013s\n\nOK"
+      },
+      "old": {
+        "method": "test_round97_symbol_graph_retargeted_symlink_drops_old_external_key",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 3.26,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round97_symbol_graph_retargeted_symlink_drops_old_external_key (__main__.OldHeadR97.test_round97_symbol_graph_retargeted_symlink_drops_old_external_key) ... FAIL\n\n======================================================================\nFAIL: test_round97_symbol_graph_retargeted_symlink_drops_old_external_key (__main__.OldHeadR97.test_round97_symbol_graph_retargeted_symlink_drops_old_external_key)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r97-24405f95/naroth/tests/cli_phase2_round97_tests.py\", line 127, in test_round97_symbol_graph_retargeted_symlink_drops_old_external_key\n    self.assertEqual(_r97_cache_entries(external_a), [])\nAssertionError: Lists differ: [('/tmp/tmpy7aeqvym/r97-symlink-retarget/e[55 chars]',))] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n('/tmp/tmpy7aeqvym/r97-symlink-retarget/external-a/test_a.py', 1798068137197045576, 139, ('alpha',))\n\n+ []\n- [('/tmp/tmpy7aeqvym/r97-symlink-retarget/external-a/test_a.py',\n-   1798068137197045576,\n-   139,\n-   ('alpha',))]\n\n----------------------------------------------------------------------\nRan 1 test in 0.013s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round97_call_count_gate_runs_every_caller_and_names_all": {
+      "new": {
+        "method": "test_round97_call_count_gate_runs_every_caller_and_names_all",
+        "target": "/tmp/naroth-cli-head-r97-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 7.8,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round97_call_count_gate_runs_every_caller_and_names_all (tests.test_naroth_cli.NarothCliTests.test_round97_call_count_gate_runs_every_caller_and_names_all) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 4.739s\n\nOK"
+      },
+      "old": {
+        "method": "test_round97_call_count_gate_runs_every_caller_and_names_all",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 4.58,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round97_call_count_gate_runs_every_caller_and_names_all (__main__.OldHeadR97.test_round97_call_count_gate_runs_every_caller_and_names_all) ... FAIL\n\n======================================================================\nFAIL: test_round97_call_count_gate_runs_every_caller_and_names_all (__main__.OldHeadR97.test_round97_call_count_gate_runs_every_caller_and_names_all)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r97-24405f95/naroth/tests/cli_phase2_round97_tests.py\", line 185, in test_round97_call_count_gate_runs_every_caller_and_names_all\n    self.assertEqual(seen, [[first], [failing], [no_call], [second]])\nAssertionError: Lists differ: [['te[22 chars]one']] != [['te[22 chars]one'], ['tests.test_fail.T.test_fail'], ['test[64 chars]nd']]\n\nSecond list contains 3 additional elements.\nFirst extra element 1:\n['tests.test_fail.T.test_fail']\n\n- [['tests.test_first.T.test_one']]\n?                                 ^\n\n+ [['tests.test_first.T.test_one'],\n?                                 ^\n\n+  ['tests.test_fail.T.test_fail'],\n+  ['tests.test_no_call.T.test_no_call'],\n+  ['tests.test_second.T.test_second']]\n\n----------------------------------------------------------------------\nRan 1 test in 1.346s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round97_call_count_gate_names_not_reached_after_hard_error": {
+      "new": {
+        "method": "test_round97_call_count_gate_names_not_reached_after_hard_error",
+        "target": "/tmp/naroth-cli-head-r97-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 2.76,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round97_call_count_gate_names_not_reached_after_hard_error (tests.test_naroth_cli.NarothCliTests.test_round97_call_count_gate_names_not_reached_after_hard_error) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nOK"
+      },
+      "old": {
+        "method": "test_round97_call_count_gate_names_not_reached_after_hard_error",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 1.66,
+        "ran": 1,
+        "failures": 0,
+        "errors": 1,
+        "result_line": "RESULT 1 0 1 False",
+        "tail": "RESULT 1 0 1 False\ntest_round97_call_count_gate_names_not_reached_after_hard_error (__main__.OldHeadR97.test_round97_call_count_gate_names_not_reached_after_hard_error) ... ERROR\n\n======================================================================\nERROR: test_round97_call_count_gate_names_not_reached_after_hard_error (__main__.OldHeadR97.test_round97_call_count_gate_names_not_reached_after_hard_error)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r97-24405f95/naroth/tests/cli_phase2_round97_tests.py\", line 207, in test_round97_call_count_gate_names_not_reached_after_hard_error\n    still_open, detail = selfdev._call_count_gate(\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-cli-head-r96-24405f95/naroth/naroth_cli/selfdev.py\", line 1616, in _call_count_gate\n    passed, output = gap_discovery._run_unittest_targets(base, [caller])\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/unittest/mock.py\", line 1134, in __call__\n    return self._mock_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/unittest/mock.py\", line 1138, in _mock_call\n    return self._execute_mock_call(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/unittest/mock.py\", line 1193, in _execute_mock_call\n    raise effect\nRuntimeError: hard boom\n\n----------------------------------------------------------------------\nRan 1 test in 0.003s\n\nFAILED (errors=1)"
+      }
+    },
+    "test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass": {
+      "new": {
+        "method": "test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass",
+        "target": "/tmp/naroth-cli-head-r97-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 3.74,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass (tests.test_naroth_cli.NarothCliTests.test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 2.250s\n\nOK"
+      },
+      "old": {
+        "method": "test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 3.12,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass (__main__.OldHeadR97.test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass) ... FAIL\n\n======================================================================\nFAIL: test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass (__main__.OldHeadR97.test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r97-24405f95/naroth/tests/cli_phase2_round97_tests.py\", line 253, in test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass\n    self.assertIn(no_call, detail)\nAssertionError: 'tests.test_no_call.T.test_no_call' not found in 'one is called by tests.test_pass.T.test_one and the test passes with 1 counted call'\n\n----------------------------------------------------------------------\nRan 1 test in 1.571s\n\nFAILED (failures=1)"
+      }
+    },
+    "test_round97_symbol_graph_docstring_names_prune_rules_and_limit": {
+      "new": {
+        "method": "test_round97_symbol_graph_docstring_names_prune_rules_and_limit",
+        "target": "/tmp/naroth-cli-head-r97-24405f95",
+        "exit_code": 0,
+        "passed": true,
+        "seconds": 1.39,
+        "ran": 1,
+        "failures": 0,
+        "errors": 0,
+        "result_line": "RESULT 1 0 0 True",
+        "tail": "RESULT 1 0 0 True\ntest_round97_symbol_graph_docstring_names_prune_rules_and_limit (tests.test_naroth_cli.NarothCliTests.test_round97_symbol_graph_docstring_names_prune_rules_and_limit) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nOK"
+      },
+      "old": {
+        "method": "test_round97_symbol_graph_docstring_names_prune_rules_and_limit",
+        "target": "/tmp/naroth-cli-head-r96-24405f95",
+        "exit_code": 1,
+        "passed": false,
+        "seconds": 1.32,
+        "ran": 1,
+        "failures": 1,
+        "errors": 0,
+        "result_line": "RESULT 1 1 0 False",
+        "tail": "RESULT 1 1 0 False\ntest_round97_symbol_graph_docstring_names_prune_rules_and_limit (__main__.OldHeadR97.test_round97_symbol_graph_docstring_names_prune_rules_and_limit) ... FAIL\n\n======================================================================\nFAIL: test_round97_symbol_graph_docstring_names_prune_rules_and_limit (__main__.OldHeadR97.test_round97_symbol_graph_docstring_names_prune_rules_and_limit)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-cli-head-r97-24405f95/naroth/tests/cli_phase2_round97_tests.py\", line 272, in test_round97_symbol_graph_docstring_names_prune_rules_and_limit\n    self.assertIn(token, doc)\nAssertionError: 'direct-child ownership' not found in 'Reader for call relationships already found by the gap probe.\\n\\nThe graph joins data the gap probe already defines:\\n\\n- ``called_functions`` names the ``(module, function)`` pairs called in test\\n  method bodies.\\n- ``test_call_sites`` names candidate callers with their unittest ids.\\n\\nThe default ``build`` uses an in-memory per-run cache of that probe data.  Each\\ncache entry is keyed by the test file path, ``mtime_ns``, ``size`` and the\\nsorted tuple of local ``naroth_cli`` module names.  A cache hit does not read or\\nparse the test file.  The cache has no entry cap, so a warm build parses nothing\\nfor a tree of any size.  On each scan, entries under that tree\\'s resolved\\n``tests`` scan root for test files that were deleted or renamed away are\\ndropped, so the cache size tracks the live test files in the tree.  The prune\\nuses ``(base / \"tests\").resolve()``, so a nested tree keeps its own live key\\nafter an outer scan, and a symlinked external ``tests`` directory drops a stale\\nkey when its file is deleted through the symlink.  On a cold cache miss,\\ndefault ``build`` reads and parses each ``tests/test_*.py`` file once and runs\\nthe gap probe\\'s own tree extractor twice on that one tree (strict calls, then\\nfull call sites with nested scopes, references and embedded Python strings);\\nembedded strings are parsed only on that cold miss.  Callers that already hold\\nthe probe data can pass ``called_pairs`` and ``call_sites`` and skip the cache\\nand all parsing.\\n\\nKnown limit: nested ``def``, ``lambda``, reference-only, and\\nembedded-string-only callers are missed by ``called_functions`` because its\\nscan stays at test-method top-level executed calls, so a pair reached only by\\nthose four caller kinds has no pair and ``who_calls`` returns ``[]`` for it\\neven though the full call sites return all four probe caller kinds.  That is a\\nfalse negative, pinned by tests.  This module is a reader, not a second parser:\\nthe round 91 call-count probe remains the only gate for closing an\\nuntested-function gap.\\n'\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (failures=1)"
+      }
+    }
+  },
+  "summary": {
+    "total": 6,
+    "new_passed": 6,
+    "old_failed": 6,
+    "old_passed": 0,
+    "old_errors": 1,
+    "old_failures_only": 5
+  },
+  "all_new_pass": true,
+  "all_old_fail": true,
+  "old_worktree_clean_after": true,
+  "new_worktree_clean_after": true
+}

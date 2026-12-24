@@ -1,0 +1,139 @@
+Task-failure message probe -- case3 / Super
+Title: Pasted code block, no question
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command: HOME=/tmp/naroth-fail-runs/run1/case3-Super/home /tmp/naroth-cli-target/bin/naroth chat --level Super --allow-tests
+Working directory: /tmp/naroth-fail-runs/run1/case3-Super/repo
+Input (stdin lines):
+  def add(a, b):
+      return a - b
+  /exit
+Input bytes: 38
+Chat process exit code: 0
+Traceback in output: no
+Duration: 0.73 s
+
+TASK REPORTS (from .git/naroth-runs/<id>/report.json):
+  Run 0 id: 20261222T060550Z-76573aa5
+    status: planner_failed
+    report exit_code: 1
+    goal: return a - b
+    changed_files: []
+    tests after: not_run
+    planner: unsupported / None
+    error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+    work copy files changed: none
+
+ORIGINAL CHECKOUT AFTER THE RUN:
+  git status --porcelain: ''
+  HEAD: 43c0093f7f8517e19ad5e543ce7e38a70342e78a
+  files: .naroth.json, calc.py, names.py, settings.py, test_all.py
+  hashes: calc.py=e1a894022d1a..., names.py=97fa83f5582c..., settings.py=7f4cf77a822e..., missing.py=(absent), test_all.py=da7a351f590c...
+  .git/naroth-runs exists: True
+  fresh HOME files: .naroth/session.json, .naroth/state.json, Naroth/.naroth-sessions.json, Naroth/self-development.json, Naroth/sessions/session-1.json
+  user state: {"last_repo": "/tmp/naroth-fail-runs/run1/case3-Super/repo", "level": "Super"}
+
+--- STDERR ---
+naroth planner round 1 unsupported tool=native_planner reason=could not match an explicit function reference in the task to a top-level Python function in the repository
+
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Super ──────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│ ----------------------------------------                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Super ───────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Super | repo:                                       │
+│ /tmp/naroth-fail-runs/run1/case3-Super/repo                                  │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Super // repo                                  │
+│ /tmp/naroth-fail-runs/run1/case3-Super/repo                                  │
+│ repo name: repo | repo path: /tmp/naroth-fail-runs/run1/case3-Super/repo     │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: give me a task, or hit /repos, /level, /help.                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▸ LEVEL Super │ REPO /tmp/naroth-fail-runs/run1/case3-Super/repo │ STATE     │
+│ ready                                                                        │
+» repo /tmp/naroth-fail-runs/run1/case3-Super/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────╮
+│ That didn't land as a task. Give me the fix in one line, or hit /help for    │
+│ commands.                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-fail-runs/run1/case3-Super/repo │ OMNIVARETH [Super] > naroth: running task at level Super in /tmp/naroth-fail-runs/run1/case3-Super/repo
+naroth: thinking at level Super
+naroth: reading repository at level Super
+▸ scan    scanned 4 source files in /tmp/naroth-fail-runs/run1/case3-Super/repo
+▸ plan    native-naroth-planner, 0 edits, status=unsupported
+▸ edit    no files changed
+▸ test    baseline not_run -> after not_run (direct-unsandboxed)
+▸ result  PLANNER_FAILED - Naroth native planner cannot plan this task yet: could not match an...
+
+│ ▸ LEVEL Super │ REPO /tmp/naroth-fail-runs/run1/case3-Super/repo │ STATE     │
+│ planner_failed                                                               │
+
+style: super accented report
+
+╭─ LEVEL PROFILE ──────────────────────────────────────────────────────────────╮
+│ level=Super                                                                  │
+│ effects=accent                                                               │
+│ edit_budget=16                                                               │
+│ round_budget=20                                                              │
+│ retry_budget=2                                                               │
+│ timeout=180s/300s                                                            │
+│ animation=off                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│ level: Super                                                                 │
+│ effects: accent                                                              │
+│ status: planner_failed                                                       │
+│ goal: return a - b                                                           │
+│ repo: /tmp/naroth-fail-runs/run1/case3-Super/repo                            │
+│ run dir:                                                                     │
+│ /tmp/naroth-fail-runs/run1/case3-Super/repo/.git/naroth-runs/20261222T060550 │
+│ Z-76573aa5                                                                   │
+│ work copy:                                                                   │
+│ /tmp/naroth-fail-runs/run1/case3-Super/repo/.git/naroth-runs/20261222T060550 │
+│ Z-76573aa5/repo                                                              │
+│ work branch: naroth/20261222T060550Z-76573aa5                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 0                                                                  │
+│ steps: 0                                                                     │
+│ full access: off (default limited)                                           │
+│ error: Naroth native planner cannot plan this task yet: could not match an   │
+│ explicit function reference in the task to a top-level Python function in    │
+│ the repository. Use --task-file PLAN.json for an explicit edit plan.         │
+│ changed files: (none)                                                        │
+│ patch:                                                                       │
+│ /tmp/naroth-fail-runs/run1/case3-Super/repo/.git/naroth-runs/20261222T060550 │
+│ Z-76573aa5/changes.patch                                                     │
+│ outside patch:                                                               │
+│ /tmp/naroth-fail-runs/run1/case3-Super/repo/.git/naroth-runs/20261222T060550 │
+│ Z-76573aa5/outside.patch                                                     │
+│ report:                                                                      │
+│ /tmp/naroth-fail-runs/run1/case3-Super/repo/.git/naroth-runs/20261222T060550 │
+│ Z-76573aa5/report.json                                                       │
+│ result: PLANNER_FAILED                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=not_run after=not_run │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff: (empty)                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+usage » files changed 0|lines added 0|lines removed 0|steps 0|commands run 0
+naroth: No files changed: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-...
+» repo /tmp/naroth-fail-runs/run1/case3-Super/repo │ OMNIVARETH [Super] > naroth: goodbye.

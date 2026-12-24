@@ -1,0 +1,140 @@
+Case: case8b - End of input while a slow task runs
+Level: Simple
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level Simple --allow-tests
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+Fix add() so 2 + 3 = 5.\n<then stdin closed immediately>
+
+Exit code: 0
+Traceback present: no
+Duration seconds: 8.9
+
+--- STDOUT ---
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/naroth-unusual/run1/case8b-Simple/repo                                  │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/naroth-unusual/run1/case8b-Simple/repo                                  │
+│ repo name: repo | repo path: /tmp/naroth-unusual/run1/case8b-Simple/repo     │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-unusual/run1/case8b-Simple/repo | STATE    │
+│ ready                                                                        │
+$ repo /tmp/naroth-unusual/run1/case8b-Simple/repo │ OMNIVARETH [Simple] > naroth: running task at level Simple in /tmp/naroth-unusual/run1/case8b-Simple/repo
+naroth: thinking at level Simple
+naroth: reading repository at level Simple
+naroth: running tests at level Simple
+naroth: editing files at level Simple
+naroth: running tests at level Simple
+· scan    scanned 2 source files in /tmp/naroth-unusual/run1/case8b-Simple/repo
+· plan    native-naroth-planner, strategy=example-repair, 1 edit
+· edit    1 file: calc.py (+1/-1)
+· test    baseline no_tests -> after no_tests (direct-unsandboxed)
+· result  NO_TESTS - configured tests ran no tests; a pass requires at least 1 executed test: p...
+
+│ · LEVEL Simple | REPO /tmp/naroth-unusual/run1/case8b-Simple/repo | STATE    │
+│ no_tests                                                                     │
+
+style: simple compact report
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│ level: Simple                                                                │
+│ effects: quiet                                                               │
+│ status: no_tests                                                             │
+│ goal: Fix add() so 2 + 3 = 5.                                                │
+│ repo: /tmp/naroth-unusual/run1/case8b-Simple/repo                            │
+│ run dir:                                                                     │
+│ /tmp/naroth-unusual/run1/case8b-Simple/repo/.git/naroth-runs/20261222T055101 │
+│ Z-682a1802                                                                   │
+│ work copy:                                                                   │
+│ /tmp/naroth-unusual/run1/case8b-Simple/repo/.git/naroth-runs/20261222T055101 │
+│ Z-682a1802/repo                                                              │
+│ work branch: naroth/20261222T055101Z-682a1802                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 1                                                                  │
+│ steps: 1                                                                     │
+│ full access: off (default limited)                                           │
+│ error: configured tests ran no tests; a pass requires at least 1 executed    │
+│ test: process exited with code 0 without test output; no tests were verified │
+│ changed files: calc.py                                                       │
+│ patch:                                                                       │
+│ /tmp/naroth-unusual/run1/case8b-Simple/repo/.git/naroth-runs/20261222T055101 │
+│ Z-682a1802/changes.patch                                                     │
+│ outside patch:                                                               │
+│ /tmp/naroth-unusual/run1/case8b-Simple/repo/.git/naroth-runs/20261222T055101 │
+│ Z-682a1802/outside.patch                                                     │
+│ report:                                                                      │
+│ /tmp/naroth-unusual/run1/case8b-Simple/repo/.git/naroth-runs/20261222T055101 │
+│ Z-682a1802/report.json                                                       │
+│ result: NO_TESTS                                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=no_tests              │
+│ after=no_tests                                                               │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+│ warning: WARNING: running project tests directly on the host WITHOUT a       │
+│ sandbox: python3 -c 'import time; time.sleep(4)'. This executes repository   │
+│ code with your user permissions and can read or write files outside the      │
+│ working copy. The code is not trusted.                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff --git a/calc.py b/calc.py                                               │
+│ index d3d3ee8..7f9f318 100644                                                │
+│ --- a/calc.py                                                                │
+│ +++ b/calc.py                                                                │
+│ @@ -1,5 +1,5 @@                                                              │
+│  def add(a, b):                                                              │
+│ -    return a - b                                                            │
+│ +    return a + b                                                            │
+│                                                                              │
+│                                                                              │
+│  def greet(name):                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+usage: files changed 1|lines added 1|lines removed 1|steps 1|commands run 2
+naroth: The task did not finish: configured tests ran no tests; a pass requires at least 1 executed test: process exited with code 0 without test outp...
+$ repo /tmp/naroth-unusual/run1/case8b-Simple/repo │ OMNIVARETH [Simple] > 
+naroth: chat closed.
+
+--- STDERR ---
+naroth planner round 1 planned tool=native_planner path=calc.py reason=example-repair
+WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -c 'import time; time.sleep(4)'. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "c736696111a5d2a1ae03abf006b9f36d907ebaef",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": true,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "notes.txt",
+      "test_calc.py"
+    ]
+  },
+  "home_files": [
+    ".naroth/session.json",
+    ".naroth/state.json",
+    "Naroth/.naroth-sessions.json",
+    "Naroth/self-development.json",
+    "Naroth/sessions/session-1.json"
+  ]
+}

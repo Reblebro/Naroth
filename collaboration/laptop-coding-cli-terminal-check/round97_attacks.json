@@ -1,0 +1,1157 @@
+{
+  "checked_head": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+  "expected_head": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+  "parent_head": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "expected_parent": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "passed": true,
+  "failed": [],
+  "limits": [
+    "PRUNE-DELETED-OLD-NESTED-TREE-STALE-KEY"
+  ],
+  "counts": {
+    "total": 37,
+    "pass": 36,
+    "fail": 0,
+    "limit": 1
+  },
+  "checks": [
+    {
+      "id": "H0-HEAD-PARENT-CLEAN",
+      "requirement": "Head is 2ceb8aef with parent 5a0784cd, subject names Round 97, and the worktree is clean",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "head=2ceb8aefaccc010dc16660b45298a90bf93007c4; parent=5a0784cd844321ac2d0064843155ae84214dd4dc; subject_line='2ceb8aefaccc010dc16660b45298a90bf93007c4|5a0784cd844321ac2d0064843155ae84214dd4dc|Round 97: keep nested keys, prune retargeted roots, and run all callers'; status=''."
+    },
+    {
+      "id": "H1-CLAIMED-FILES-ONLY",
+      "requirement": "Only the claimed 6 files changed; product Python changes are selfdev.py and symbol_graph.py only; gap_discovery.py stays byte-identical with the expected SHA-256",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "changed=['M\\tcollaboration/laptop-coding-cli.md', 'M\\tnaroth/naroth_cli/selfdev.py', 'M\\tnaroth/naroth_cli/symbol_graph.py', 'M\\tnaroth/tests/cli_phase2_round95_tests.py', 'A\\tnaroth/tests/cli_phase2_round97_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py']; product_changed=['naroth/naroth_cli/selfdev.py', 'naroth/naroth_cli/symbol_graph.py']; gap_sha=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5; gap_parent_sha=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5; expected=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5; gap_diff_empty=True."
+    },
+    {
+      "id": "H2-HISTORICAL-TESTS-IDENTICAL",
+      "requirement": "Round 92, 93, 94 and 96 test files are byte-identical to the parent",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "byte_identical={'naroth/tests/cli_phase2_round92_tests.py': True, 'naroth/tests/cli_phase2_round93_tests.py': True, 'naroth/tests/cli_phase2_round94_tests.py': True, 'naroth/tests/cli_phase2_round96_tests.py': True}."
+    },
+    {
+      "id": "F2-TEST-FILE-SIZE-BODIES",
+      "requirement": "test_naroth_cli.py is under 1 MiB; no test body changed; only EXPECTED_CLI_TEST_COUNT 571 -> 577",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "size=1048556 B cap=1048576 B margin=20 B; old/new funcs=526/526; missing=[]; added=[]; altered=[]; EXPECTED=577; added/removed lines=1/1."
+    },
+    {
+      "id": "F3-ROUND95-BODIES-UNCHANGED",
+      "requirement": "Round 95 test bodies are unchanged; only the R97Mixin import and R95Mixin base changed",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "missing=[]; added=[]; altered=[]; added=['+from tests.cli_phase2_round97_tests import R97Mixin', '+class R95Mixin(R97Mixin):']; removed=['-from tests.cli_phase2_round96_tests import R96Mixin', '-class R95Mixin(R96Mixin):']."
+    },
+    {
+      "id": "F4-NEW-ROUND97-TESTS",
+      "requirement": "Round 97 test file has exactly 6 test_round97_* methods, no skips, only stdlib/local imports, and no network or secret tokens",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "R97Mixin tests=['test_round97_call_count_gate_names_not_reached_after_hard_error', 'test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass', 'test_round97_call_count_gate_runs_every_caller_and_names_all', 'test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan', 'test_round97_symbol_graph_docstring_names_prune_rules_and_limit', 'test_round97_symbol_graph_retargeted_symlink_drops_old_external_key']; helpers=['_r97_cache_entries', '_r97_counting_parse', '_r97_tree']; skips=[]; imports_ok=True; imports=['__future__', 'ast', 'pathlib', 'unittest', 'naroth_cli', 'tests.cli_phase2_round96_tests']; net_hits=[]; secret_hits=[]; lines=272."
+    },
+    {
+      "id": "F5-LOADER-COUNT-MRO",
+      "requirement": "Loader reports 577 tests on the new head (571 on the parent), adds exactly the 6 round97 IDs, removes none, and includes R97Mixin in the MRO",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "new count=577 expected=577; old count=571 expected=571; added_ids=['tests.test_naroth_cli.NarothCliTests.test_round97_call_count_gate_names_not_reached_after_hard_error', 'tests.test_naroth_cli.NarothCliTests.test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass', 'tests.test_naroth_cli.NarothCliTests.test_round97_call_count_gate_runs_every_caller_and_names_all', 'tests.test_naroth_cli.NarothCliTests.test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan', 'tests.test_naroth_cli.NarothCliTests.test_round97_symbol_graph_docstring_names_prune_rules_and_limit', 'tests.test_naroth_cli.NarothCliTests.test_round97_symbol_graph_retargeted_symlink_drops_old_external_key']; removed_ids=[]; duplicates=False; R97 bases=['R96Mixin']; R95 bases=['R97Mixin']; R96 bases=['object']; MRO=['NarothCliTests', 'CliChatAuditTestsMixin', 'CliRepoAnswerAuditTestsMixin', 'CliTaskPathAuditTestsMixin', 'CliHoldoutHonestyAuditTestsMixin', 'CliForeignRepoRound79TestsMixin', 'CliNonCodeAnswerAuditTestsMixin', 'CliAnswerScopeRound80TestsMixin', 'CliConversationRound81TestsMixin', 'R82Mixin', 'R87Mixin', 'R88Mixin', 'R89Mixin', 'R90Mixin', 'R91Mixin', 'R92Mixin', 'R93Mixin', 'R94Mixin', 'R95Mixin', 'R97Mixin', 'R96Mixin', 'CliMemoryFixturesMixin', 'TestCase', 'object']; R97 tests=['test_round97_call_count_gate_names_not_reached_after_hard_error', 'test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass', 'test_round97_call_count_gate_runs_every_caller_and_names_all', 'test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan', 'test_round97_symbol_graph_docstring_names_prune_rules_and_limit', 'test_round97_symbol_graph_retargeted_symlink_drops_old_external_key']."
+    },
+    {
+      "id": "DOC-ROUND97-PARAGRAPH",
+      "requirement": "The collaboration doc has a round 97 paragraph naming the three fixes and the loader test-count pointer, with no numeric CLI test total",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "round97 paragraph length=1125; missing tokens=[]; numeric_count_match=None; loader pointers=56."
+    },
+    {
+      "id": "DOC-STRINGS-NAME-RULES-AND-LIMIT",
+      "requirement": "symbol_graph docstring names the direct-child and retarget prune rules plus the four-caller false negative; _call_count_gate docstring names counted pass, ignored, not reached, and hard error",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "missing new doc tokens=[]; missing known-limit tokens=[]; missing gate doc tokens=[]; symbol_graph.py:14-24 doc, :32-39 known limit; selfdev.py:1602-1611 gate doc."
+    },
+    {
+      "id": "DOC-FOUR-KINDS-WHOCALLS-EMPTY",
+      "requirement": "Four-caller fixture still gives who_calls [] for nested def, lambda, reference-only, and embedded-string callers; full probe sites list all four",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "cold pairs=[('alpha', 'one')]; cold parse calls=2; who_calls alpha.two=[]; caller_pairs=[]; probe sites=['tests.test_four.T.test_lambda', 'tests.test_four.T.test_nested', 'tests.test_four.T.test_ref', 'tests.test_four.T.test_string']; warm calls=[]; warm who_calls alpha.one=['tests.test_four.T.test_plain']."
+    },
+    {
+      "id": "PRUNE-NESTED-TREE-UNDER-OUTER-TESTS",
+      "requirement": "A nested tree under outer/tests/inner/naroth keeps its live key and warm zero-parse build after the outer scan; outer cache holds only the two live keys",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "inner cold parses=['test_inner.py']; outer cold parses=['test_outer.py']; inner key after inner=True; inner key after outer=True; cache names after outer=['test_inner.py', 'test_outer.py']; inner warm parses=[]; outer warm parses=[]; outer callers=['tests.test_outer.T.test_one']; inner callers=['tests.test_inner.T.test_one']; scan root map={'outer': '/tmp/naroth-r97-attacks-c5aq5qny/r97-nested-outer/naroth/tests', 'inner': '/tmp/naroth-r97-attacks-c5aq5qny/r97-nested-outer/naroth/tests/inner/naroth/tests', 'expected_outer': '/tmp/naroth-r97-attacks-c5aq5qny/r97-nested-outer/naroth/tests', 'expected_inner': '/tmp/naroth-r97-attacks-c5aq5qny/r97-nested-outer/naroth/tests/inner/naroth/tests'}."
+    },
+    {
+      "id": "PRUNE-NESTED-OUTER-FIRST-INNER-LATER",
+      "requirement": "Building the outer tree before the nested tree, then scanning outer again, keeps the nested live key and both warm builds parse zero",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "inner key present after outer-inner-outer=True; inner warm parses=[]; outer warm parses=[]; inner callers=['tests.test_inner.T.test_one']; outer callers=['tests.test_outer.T.test_one']."
+    },
+    {
+      "id": "PRUNE-NESTED-MULTIPLE-AND-DEEP",
+      "requirement": "Two nested trees (one two levels deep under outer tests) both keep their live keys and warm zero-parse builds after an outer scan",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "cache names under fixture=['test_deep.py', 'test_inner2.py', 'test_outer.py']; deep key present=True; second inner key present=True; deep warm calls=[]; inner2 warm calls=[]."
+    },
+    {
+      "id": "PRUNE-NESTED-DELETES-ARE-OWNED",
+      "requirement": "Deleting the nested test drops only the nested direct-child key when the nested tree scans; deleting the outer test drops only the outer key; warm builds parse zero",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "after inner delete names=['test_outer.py']; after outer delete names=[]; inner build parse calls=[]; outer build parse calls=[]; inner pairs=[]; outer pairs=[]."
+    },
+    {
+      "id": "PRUNE-SYMLINK-RETARGET-A-B-A",
+      "requirement": "Retargeting a tests symlink from external A to external B drops A's key and keeps only B's, then retargeting B back to A drops B's key and keeps only A's; warm builds at each step parse zero",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "A keys=['test_a.py']; A build parse=['test_a.py'] pairs=[('alpha', 'one')]; after A->B: A keys=[] B keys=['test_b.py'] B parses=['test_b.py'] pairs=[('alpha', 'two')] callers_one=[] callers_two=['tests.test_b.T.test_two'] root=/tmp/naroth-r97-attacks-c5aq5qny/r97-retarget/external-b warm_parses=[]; after B->A: B keys=[] A keys=['test_a.py'] A parses=['test_a.py'] pairs=[('alpha', 'one')] callers_one=['tests.test_a.T.test_one'] warm_parses=[]."
+    },
+    {
+      "id": "PRUNE-RETARGET-MULTI-AND-SAME-NAME",
+      "requirement": "Retargeting from an old root with two keys drops both; a same-named file in the new root gets its own new key and caller",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "old keys before=['test_a1.py', 'test_a2.py']; old keys after=[]; new keys after=['test_a1.py', 'test_b1.py']; new parses=['test_a1.py', 'test_b1.py']; who_calls one=['tests.test_b1.T.test_one']; two=['tests.test_a1.T.test_two']."
+    },
+    {
+      "id": "PRUNE-RETARGET-MISSING-REAL-SYMLINK",
+      "requirement": "Retargeting to a missing directory drops the old key, a real tests directory adds its own key, and replacing it with the old symlink target drops the real key and restores the external key",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "A keys=['test_a.py']; missing target pairs=[] parses=[] A keys after=[]; real dir pairs=[('alpha', 'one')] parses=['test_real.py'] keys=['test_real.py']; back to A pairs=[('alpha', 'one')] parses=['test_a.py'] A keys=['test_a.py'] old real-dir key still present=False."
+    },
+    {
+      "id": "PRUNE-RETARGET-TWO-TREES-ISOLATED",
+      "requirement": "Retargeting one tree's tests symlink does not drop another tree's key and each tree's remembered root is tracked separately",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "tree1 old keys=[] new keys=['test_one_b.py'] map=/tmp/naroth-r97-attacks-c5aq5qny/r97-two-trees-1/ext-b; tree2 keys=['test_two.py'] warm parses=[] map=/tmp/naroth-r97-attacks-c5aq5qny/r97-two-trees-2/ext."
+    },
+    {
+      "id": "PRUNE-RETARGET-KEEPS-NESTED-TREE-UNDER-OLD-ROOT",
+      "requirement": "Retargeting the outer symlink keeps a deeper nested tree's live key under the old external root (direct-child ownership), and that nested tree still has a warm zero-parse build",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "old external direct keys=['test_nested.py'] (expected only nested key); new external keys=['test_b.py']; nested warm parses=[]; nested callers=['tests.test_nested.T.test_one']. Keys whose parent is the old resolved root are dropped; a nested tree's key has a different parent and stays."
+    },
+    {
+      "id": "PRUNE-DELETED-OLD-NESTED-TREE-STALE-KEY",
+      "requirement": "Record whether a nested tree key under a deleted old external root stays in the cache after the outer retarget scan; direct-child ownership drops only keys whose parent is the old resolved root",
+      "passed": false,
+      "outcome": "LIMIT",
+      "detail": "after deleting /tmp/naroth-r97-attacks-c5aq5qny/r97-retarget-nested/ext-a and scanning the retargeted outer base, stale nested key present=True; stale keys=['/tmp/naroth-r97-attacks-c5aq5qny/r97-retarget-nested/ext-a/inner/naroth/tests/test_nested.py']. The cache is in-memory per run and the stale key is never returned by a scan of any live tree; it would only be dropped by scanning the nested tree, whose directory no longer exists."
+    },
+    {
+      "id": "R96-SYMLINK-DELETE-STILL-PRUNES",
+      "requirement": "Round 96 behavior: deleting a test file through a symlinked tests directory drops its external key and the warm build parses zero",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "keys before delete=['test_a.py']; keys after delete=[]; delete build parses=[]; pairs=[]; edges=[]."
+    },
+    {
+      "id": "PRUNE-20-RENAMES-KEEP-ONE",
+      "requirement": "20 renames with one live test file keep one cache entry at every step and a warm build parses zero",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "entries after each rename=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; final keys=['test_r020.py']; warm parses=[]; caller/parse correctness=True."
+    },
+    {
+      "id": "PRUNE-300-FILES-WARM-THEN-DELETE",
+      "requirement": "300 test files: cold parses 300, warm parses zero, cache matches live count; deleting one leaves 299 and parses zero",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "cold parses=300 cache=300 time=0.139s; warm parses=0 cache=300 time=0.015s edges=300; delete build parses=0 cache=299 time=0.015s; next warm parses=0 edges=299."
+    },
+    {
+      "id": "PRUNE-2000-FILES-WARM-THEN-DELETE",
+      "requirement": "2000 test files: cold parses 2000, warm parses zero, cache matches live count; deleting one leaves 1999 and parses zero",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "cold parses=2000 cache=2000 time=1.246s; warm parses=0 cache=2000 time=0.098s edges=2000; delete build parses=0 cache=1999 time=0.104s."
+    },
+    {
+      "id": "GATE-RUNS-EVERY-CALLER-AND-NAMES-ALL",
+      "requirement": "Gate runs every caller in order (pass, fail, no call, second pass), closes, names each caller once as counted pass or ignored with reason, and the no-call/fail callers really ran",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "open=False; seen targets=[['tests.test_p1.T.test_p1'], ['tests.test_fail.T.test_fail'], ['tests.test_nocall.T.test_nocall'], ['tests.test_p2.T.test_p2']]; detail='one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; one is called by tests.test_p2.T.test_p2 and the test passes with 2 counted calls; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one'; marker deltas={'test_fail': 1, 'test_nocall': 2, 'test_p1': 2, 'test_p2': 2}; each caller named=True; markers=p1/p2=2 fail=1 nocall=2."
+    },
+    {
+      "id": "GATE-PASS-FIRST-STILL-RUNS-AND-NAMES-REST",
+      "requirement": "When the counted passing caller comes first, the gate still runs the later failing and no-call callers and names both with their reasons",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "open=False; seen=[['tests.test_p1.T.test_p1'], ['tests.test_fail.T.test_fail'], ['tests.test_nocall.T.test_nocall']]; markers={'test_fail': 1, 'test_nocall': 2, 'test_p1': 2, 'test_p2': 0}; detail='one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one'."
+    },
+    {
+      "id": "GATE-NO-PASS-STAYS-OPEN-NAMES-ALL",
+      "requirement": "With only failing, no-call, and error callers (both orders), the gap stays open and all three are named as ignored with reasons",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "[fail,nocall,err] open=True detail='tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one; tests.test_err.T.test_err ignored: did not pass: ERROR: test_err (tests.test_err.T.test_err)'; [err,nocall,fail] open=True detail='tests.test_err.T.test_err ignored: did not pass: ERROR: test_err (tests.test_err.T.test_err); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail)'; markers={'test_err': 2, 'test_fail': 2, 'test_nocall': 4, 'test_p1': 0, 'test_p2': 0}."
+    },
+    {
+      "id": "GATE-PASS-AFTER-IGNORED-CLOSES-NAMES-ALL",
+      "requirement": "With ignored callers before, between, and after two counted passing callers, the gate closes and names all four callers",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "open=False; seen=[['tests.test_fail.T.test_fail'], ['tests.test_p1.T.test_p1'], ['tests.test_nocall.T.test_nocall'], ['tests.test_p2.T.test_p2']]; detail='one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; one is called by tests.test_p2.T.test_p2 and the test passes with 2 counted calls; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one'."
+    },
+    {
+      "id": "GATE-WRAPPED-FAIL-IGNORED-CONTINUES",
+      "requirement": "A caller that passes normally but fails under the call-count wrapper is ignored with a reason, and later callers still run and are named",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "open=True; detail='tests.test_wrapped.T.test_wrapped_fail ignored: did not pass with the call-count wrapper; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one'; marker deltas={'test_err': 0, 'test_fail': 1, 'test_nocall': 2, 'test_p1': 0, 'test_p2': 0, 'test_wrapped': 2}."
+    },
+    {
+      "id": "GATE-HARD-ERROR-NO-PASS-NAMES-NOT-REACHED",
+      "requirement": "A hard error on the first caller keeps the gap open, names that caller as ignored with the hard error, and names every later caller as not reached",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "open=True; calls=[['tests.test_a.T.test_a']]; detail='tests.test_a.T.test_a ignored: hard error: hard boom; tests.test_b.T.test_b not reached: hard error stopped the call-count run; tests.test_c.T.test_c not reached: hard error stopped the call-count run; tests.test_d.T.test_d not reached: hard error stopped the call-count run'; tail_after_first_not_reached_has_ignored=False."
+    },
+    {
+      "id": "GATE-HARD-ERROR-AFTER-PASS-CLOSES-NAMES-REST",
+      "requirement": "A hard error after a counted pass still closes the gap and names the counted pass, the hard-error caller, and the later caller as not reached",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "open=False; calls=[['tests.test_p1.T.test_p1'], ['tests.test_b.T.test_b']]; detail='one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; tests.test_b.T.test_b ignored: hard error: hard boom after pass; tests.test_c.T.test_c not reached: hard error stopped the call-count run'."
+    },
+    {
+      "id": "GATE-HARD-ERROR-IN-COUNT-WRAPPER",
+      "requirement": "A hard error raised by the call-count wrapper is caught, names the caller as ignored with the error, and names later callers as not reached",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "open=True; target calls=[['tests.test_p1.T.test_p1']]; count calls=[['tests.test_p1.T.test_p1']]; detail='tests.test_p1.T.test_p1 ignored: hard error: count boom; tests.test_p2.T.test_p2 not reached: hard error stopped the call-count run'."
+    },
+    {
+      "id": "GATE-EMPTY-INVALID-DUPLICATE-CALLERS",
+      "requirement": "Empty and blank caller lists stay open with the no-caller detail; invalid caller ids are ignored and named; duplicate counted callers close and are both named",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "empty=[True, 'no unittest caller was found']; blanks=[True, 'no unittest caller was found']; invalid only=[True, 'tests.no_such_module.T.test_x ignored: did not pass: ERROR: no_such_module (unittest.loader._FailedTest.no_such_module)']; invalid+p1=[False, 'one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; tests.no_such_module.T.test_x ignored: did not pass: ERROR: no_such_module (unittest.loader._FailedTest.no_such_module)']; duplicate=[False, 'one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call']."
+    },
+    {
+      "id": "CALL-COUNT-DETAIL-CLIP-600",
+      "requirement": "call_count_detail is clipped to 600 characters in the self_develop result and in format_self_develop; a long multi-caller detail clips to 600 and ends with ellipsis",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "source clip hits=1 format hits=1; long detail length=1546; clipped length=600 ends_with_ellipsis=True; formatter contains clipped=True."
+    },
+    {
+      "id": "GATE-HANG-TIMEOUT-IGNORED-NEXT-RUNS",
+      "requirement": "A hanging caller times out at the 60s probe limit, is ignored and named with the timeout reason, and the next counted caller still runs and closes the gap",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "open=False; seconds=60.57; markers={'test_err': 0, 'test_fail': 0, 'test_hang': 1, 'test_nocall': 0, 'test_p1': 2, 'test_p2': 0, 'test_wrapped': 0}; detail=\"one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; tests.test_hang.T.test_hang ignored: did not pass: could not run test: Command '['/usr/bin/python3', '-B', '-m', 'unittest', '-q', 'tests.test_hang.T.test_hang']' timed out after 60 seconds\"."
+    },
+    {
+      "id": "FULL-TREE-SELFDEV-STILL-CLOSES-ALL-NAMED",
+      "requirement": "Full clean-repo copy self_develop closes via the real counted caller, names the failing fixture caller as ignored, keeps the 600-char clip and 4-step cap, and stays passed_unverified",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "full callers=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop', 'tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix'] fresh=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop', 'tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix']; cold parses=1101 time=3.276s; warm parses=[] time=0.008s; gate all callers open=False time=2.78s detail='_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)'; gate real only open=False time=0.68s; fixture alone passes=False tail='======================================================================\\nFAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)\\n----------------------------------------------------------------------\\nTraceback (most recent call last):\\n  File \"/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run/naroth/tests/test_naroth_cli.py\", line 19130, in test_self_check_known_gap_and_self_develop_real_copy_loop\\n    self.assertIn(\"repo-clip-nonpositive-limit\", check[\"known_gaps\"])\\nAssertionError: \\'repo-clip-nonpositive-limit\\' not found in []\\n\\n----------------------------------------------------------------------\\nRan 1 test in 0.833s\\n\\nFAILED (failures=1)'; result status=passed_unverified real_pass/gap_closed/applied=True/True/True changed=['naroth/naroth_cli/theme.py'] error='Tests reported success, but this run is not verified.' detail='_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)' len=407 seconds=17.30s planner callers=['tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop', 'tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix'] step_cap=4 steps=1 plan_row='native-naroth-planner, strategy=example-repair, callers: tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop, tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix, 1 edit, step cap=4'."
+    },
+    {
+      "id": "H3-IMPORTS-NETWORK-CLEAN",
+      "requirement": "Changed product and new test modules use only stdlib/local imports; added lines have no network, Ollama, or secret tokens; the worktree stays clean",
+      "passed": true,
+      "outcome": "PASS",
+      "detail": "imports_ok=True; imports={'naroth/naroth_cli/selfdev.py': ['ast', 'hashlib', 'json', 'os', 'pathlib', 're', 'stat', 'subprocess', 'sys', 'tempfile', 'time', 'unicodedata'], 'naroth/naroth_cli/symbol_graph.py': ['ast', 'collections', 'pathlib'], 'naroth/tests/cli_phase2_round97_tests.py': ['ast', 'naroth_cli', 'pathlib', 'tests', 'unittest']}; added-line network tokens=[]; secret hits=[]; final status=''."
+    }
+  ],
+  "detail": {
+    "HEAD": {
+      "head": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+      "parent": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+      "commit_info": "2ceb8aefaccc010dc16660b45298a90bf93007c4|5a0784cd844321ac2d0064843155ae84214dd4dc|Round 97: keep nested keys, prune retargeted roots, and run all callers",
+      "status": ""
+    },
+    "CHANGED": {
+      "changed": [
+        "M\tcollaboration/laptop-coding-cli.md",
+        "M\tnaroth/naroth_cli/selfdev.py",
+        "M\tnaroth/naroth_cli/symbol_graph.py",
+        "M\tnaroth/tests/cli_phase2_round95_tests.py",
+        "A\tnaroth/tests/cli_phase2_round97_tests.py",
+        "M\tnaroth/tests/test_naroth_cli.py"
+      ],
+      "product_changed": [
+        "naroth/naroth_cli/selfdev.py",
+        "naroth/naroth_cli/symbol_graph.py"
+      ],
+      "gap_sha": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+      "gap_parent_sha": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+    },
+    "UNCHANGED_TESTS": {
+      "naroth/tests/cli_phase2_round92_tests.py": true,
+      "naroth/tests/cli_phase2_round93_tests.py": true,
+      "naroth/tests/cli_phase2_round94_tests.py": true,
+      "naroth/tests/cli_phase2_round96_tests.py": true
+    },
+    "F2": {
+      "size": 1048556,
+      "margin": 20,
+      "missing": [],
+      "added": [],
+      "altered": [],
+      "new_expected": 577,
+      "added_lines": [
+        "+EXPECTED_CLI_TEST_COUNT = 577"
+      ],
+      "removed_lines": [
+        "-EXPECTED_CLI_TEST_COUNT = 571"
+      ]
+    },
+    "F3": {
+      "missing": [],
+      "added": [],
+      "altered": [],
+      "added_lines": [
+        "+from tests.cli_phase2_round97_tests import R97Mixin",
+        "+class R95Mixin(R97Mixin):"
+      ],
+      "removed_lines": [
+        "-from tests.cli_phase2_round96_tests import R96Mixin",
+        "-class R95Mixin(R96Mixin):"
+      ]
+    },
+    "F4": {
+      "r97_tests": [
+        "test_round97_call_count_gate_names_not_reached_after_hard_error",
+        "test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass",
+        "test_round97_call_count_gate_runs_every_caller_and_names_all",
+        "test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan",
+        "test_round97_symbol_graph_docstring_names_prune_rules_and_limit",
+        "test_round97_symbol_graph_retargeted_symlink_drops_old_external_key"
+      ],
+      "r97_helpers": [
+        "_r97_cache_entries",
+        "_r97_counting_parse",
+        "_r97_tree"
+      ],
+      "skips": [],
+      "imports": [
+        "__future__",
+        "ast",
+        "pathlib",
+        "unittest",
+        "naroth_cli",
+        "tests.cli_phase2_round96_tests"
+      ],
+      "net_hits": [],
+      "secret_hits": []
+    },
+    "LOADER": {
+      "new_count": 577,
+      "new_expected": 577,
+      "old_count": 571,
+      "old_expected": 571,
+      "added_ids": [
+        "tests.test_naroth_cli.NarothCliTests.test_round97_call_count_gate_names_not_reached_after_hard_error",
+        "tests.test_naroth_cli.NarothCliTests.test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass",
+        "tests.test_naroth_cli.NarothCliTests.test_round97_call_count_gate_runs_every_caller_and_names_all",
+        "tests.test_naroth_cli.NarothCliTests.test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan",
+        "tests.test_naroth_cli.NarothCliTests.test_round97_symbol_graph_docstring_names_prune_rules_and_limit",
+        "tests.test_naroth_cli.NarothCliTests.test_round97_symbol_graph_retargeted_symlink_drops_old_external_key"
+      ],
+      "removed_ids": [],
+      "duplicates": false,
+      "r97_bases": [
+        "R96Mixin"
+      ],
+      "r95_bases": [
+        "R97Mixin"
+      ],
+      "mro": [
+        "NarothCliTests",
+        "CliChatAuditTestsMixin",
+        "CliRepoAnswerAuditTestsMixin",
+        "CliTaskPathAuditTestsMixin",
+        "CliHoldoutHonestyAuditTestsMixin",
+        "CliForeignRepoRound79TestsMixin",
+        "CliNonCodeAnswerAuditTestsMixin",
+        "CliAnswerScopeRound80TestsMixin",
+        "CliConversationRound81TestsMixin",
+        "R82Mixin",
+        "R87Mixin",
+        "R88Mixin",
+        "R89Mixin",
+        "R90Mixin",
+        "R91Mixin",
+        "R92Mixin",
+        "R93Mixin",
+        "R94Mixin",
+        "R95Mixin",
+        "R97Mixin",
+        "R96Mixin",
+        "CliMemoryFixturesMixin",
+        "TestCase",
+        "object"
+      ],
+      "r97_tests": [
+        "test_round97_call_count_gate_names_not_reached_after_hard_error",
+        "test_round97_call_count_gate_runs_after_pass_and_keeps_open_without_pass",
+        "test_round97_call_count_gate_runs_every_caller_and_names_all",
+        "test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan",
+        "test_round97_symbol_graph_docstring_names_prune_rules_and_limit",
+        "test_round97_symbol_graph_retargeted_symlink_drops_old_external_key"
+      ]
+    },
+    "DOC_MD": {
+      "paragraph": "On December 23, 2026, round 97 closed the three remaining known limits from the round 96 review. The `symbol_graph` cache prune now uses direct-child ownership: it drops a key only when the key's parent directory is the tree's resolved `tests` scan root, so a nested tree under the outer `tests` directory (`outer/tests/inner/naroth/...`) keeps its live key and warm build after an outer scan; each tree base also remembers its last resolved `tests` root, so retargeting a `tests` symlink from external A to external B drops A's stale key while B's live key stays. The `selfdev` call-count gate now runs every caller test before it decides: it closes when any caller passes with a counted call, names every caller in the detail as a counted pass, an ignored caller with its reason, or not reached only when a hard error stops the run, keeps the 600-character detail clip, and keeps the gap open when no caller has a counted pass. The round 96 full-tree close, nested-tree survival, symlink delete, and four-caller-kinds docstring behavior still pass, and `gap_discovery.py` stays byte-identical (test count: see the loader).\n",
+      "missing": [],
+      "numeric": null
+    },
+    "DOCSTRINGS": {
+      "missing_new": [],
+      "missing_kinds": [],
+      "missing_gate": []
+    },
+    "FOUR_KINDS": {
+      "pairs": [
+        [
+          "alpha",
+          "one"
+        ]
+      ],
+      "who_calls_two": [],
+      "caller_pairs": [],
+      "fresh_sites": [
+        "tests.test_four.T.test_lambda",
+        "tests.test_four.T.test_nested",
+        "tests.test_four.T.test_ref",
+        "tests.test_four.T.test_string"
+      ],
+      "warm_calls": []
+    },
+    "NESTED_UNDER_TESTS": {
+      "cache_names_after_outer": [
+        "test_inner.py",
+        "test_outer.py"
+      ],
+      "inner_key_after_outer": true,
+      "inner_warm_calls": [],
+      "outer_warm_calls": [],
+      "scan_roots": {
+        "outer": "/tmp/naroth-r97-attacks-c5aq5qny/r97-nested-outer/naroth/tests",
+        "inner": "/tmp/naroth-r97-attacks-c5aq5qny/r97-nested-outer/naroth/tests/inner/naroth/tests",
+        "expected_outer": "/tmp/naroth-r97-attacks-c5aq5qny/r97-nested-outer/naroth/tests",
+        "expected_inner": "/tmp/naroth-r97-attacks-c5aq5qny/r97-nested-outer/naroth/tests/inner/naroth/tests"
+      }
+    },
+    "NESTED_ORDER": {
+      "key_present": true,
+      "inner_warm_calls": [],
+      "outer_warm_calls": []
+    },
+    "NESTED_MULTIPLE": {
+      "names": [
+        "test_deep.py",
+        "test_inner2.py",
+        "test_outer.py"
+      ],
+      "deep_warm_calls": [],
+      "inner2_warm_calls": []
+    },
+    "NESTED_DELETES": {
+      "after_inner_delete": [
+        "test_outer.py"
+      ],
+      "after_outer_delete": [],
+      "inner_calls": [],
+      "outer_calls": []
+    },
+    "RETARGET_ABA": {
+      "a_keys_1": [
+        "test_a.py"
+      ],
+      "a_keys_2": [],
+      "b_keys_2": [
+        "test_b.py"
+      ],
+      "b_keys_3": [],
+      "a_keys_3": [
+        "test_a.py"
+      ],
+      "roots_after_b": "/tmp/naroth-r97-attacks-c5aq5qny/r97-retarget/external-b",
+      "b_warm_calls": [],
+      "a_warm_calls": [],
+      "b_detail": [
+        [
+          "alpha",
+          "two"
+        ]
+      ],
+      "a2_detail": [
+        [
+          "alpha",
+          "one"
+        ]
+      ]
+    },
+    "RETARGET_MULTI": {
+      "old_before": [
+        "test_a1.py",
+        "test_a2.py"
+      ],
+      "old_after": [],
+      "new_after": [
+        "test_a1.py",
+        "test_b1.py"
+      ],
+      "new_calls": [
+        "test_a1.py",
+        "test_b1.py"
+      ]
+    },
+    "RETARGET_MISSING": {
+      "a_keys": [
+        "test_a.py"
+      ],
+      "a_after_missing": [],
+      "real_keys": [
+        "test_real.py"
+      ],
+      "back_keys": [
+        "test_a.py"
+      ],
+      "old_real_key_present_after_back": false,
+      "back_calls": 1
+    },
+    "RETARGET_TWO_TREES": {
+      "tree1_map": "/tmp/naroth-r97-attacks-c5aq5qny/r97-two-trees-1/ext-b",
+      "tree2_map": "/tmp/naroth-r97-attacks-c5aq5qny/r97-two-trees-2/ext",
+      "tree2_keys": [
+        "test_two.py"
+      ],
+      "tree2_warm": []
+    },
+    "RETARGET_NESTED": {
+      "old_external_keys": [
+        "test_nested.py"
+      ],
+      "new_external_keys": [
+        "test_b.py"
+      ],
+      "nested_warm_calls": []
+    },
+    "STALE_DELETED_NESTED": {
+      "stale_present": true,
+      "stale_keys": [
+        "/tmp/naroth-r97-attacks-c5aq5qny/r97-retarget-nested/ext-a/inner/naroth/tests/test_nested.py"
+      ]
+    },
+    "SYMLINK_DELETE": {
+      "before": [
+        "test_a.py"
+      ],
+      "after": [],
+      "calls": []
+    },
+    "RENAMES": {
+      "entries": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "final": [
+        "test_r020.py"
+      ],
+      "warm": []
+    },
+    "TREE_300": {
+      "cold_calls": 300,
+      "warm_calls": 0,
+      "after_delete_cache": 299,
+      "cold_seconds": 0.1392254470010812,
+      "warm_seconds": 0.015065732999573811
+    },
+    "TREE_2000": {
+      "cold_calls": 2000,
+      "warm_calls": 0,
+      "after_delete_cache": 1999,
+      "cold_seconds": 1.246127886000977,
+      "warm_seconds": 0.09822717799943348
+    },
+    "GATE_ALL": {
+      "open": false,
+      "seen": [
+        [
+          "tests.test_p1.T.test_p1"
+        ],
+        [
+          "tests.test_fail.T.test_fail"
+        ],
+        [
+          "tests.test_nocall.T.test_nocall"
+        ],
+        [
+          "tests.test_p2.T.test_p2"
+        ]
+      ],
+      "detail": "one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; one is called by tests.test_p2.T.test_p2 and the test passes with 2 counted calls; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one",
+      "marker_deltas": {
+        "test_fail": 1,
+        "test_nocall": 2,
+        "test_p1": 2,
+        "test_p2": 2
+      },
+      "detail_len": 345
+    },
+    "GATE_PASS_FIRST": {
+      "open": false,
+      "seen": [
+        [
+          "tests.test_p1.T.test_p1"
+        ],
+        [
+          "tests.test_fail.T.test_fail"
+        ],
+        [
+          "tests.test_nocall.T.test_nocall"
+        ]
+      ],
+      "markers": {
+        "test_fail": 1,
+        "test_nocall": 2,
+        "test_p1": 2,
+        "test_p2": 0
+      },
+      "detail": "one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one"
+    },
+    "GATE_NO_PASS": {
+      "fne": [
+        true,
+        "tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one; tests.test_err.T.test_err ignored: did not pass: ERROR: test_err (tests.test_err.T.test_err)"
+      ],
+      "enf": [
+        true,
+        "tests.test_err.T.test_err ignored: did not pass: ERROR: test_err (tests.test_err.T.test_err); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail)"
+      ],
+      "markers": {
+        "test_err": 2,
+        "test_fail": 2,
+        "test_nocall": 4,
+        "test_p1": 0,
+        "test_p2": 0
+      }
+    },
+    "GATE_MID": {
+      "open": false,
+      "seen": [
+        [
+          "tests.test_fail.T.test_fail"
+        ],
+        [
+          "tests.test_p1.T.test_p1"
+        ],
+        [
+          "tests.test_nocall.T.test_nocall"
+        ],
+        [
+          "tests.test_p2.T.test_p2"
+        ]
+      ],
+      "detail": "one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; one is called by tests.test_p2.T.test_p2 and the test passes with 2 counted calls; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one"
+    },
+    "GATE_WRAPPED": {
+      "open": true,
+      "detail": "tests.test_wrapped.T.test_wrapped_fail ignored: did not pass with the call-count wrapper; tests.test_fail.T.test_fail ignored: did not pass: FAIL: test_fail (tests.test_fail.T.test_fail); tests.test_nocall.T.test_nocall ignored: the call-count wrapper saw no call to one",
+      "markers": {
+        "test_err": 0,
+        "test_fail": 1,
+        "test_nocall": 2,
+        "test_p1": 0,
+        "test_p2": 0,
+        "test_wrapped": 2
+      }
+    },
+    "GATE_HARD": {
+      "open": true,
+      "calls": [
+        [
+          "tests.test_a.T.test_a"
+        ]
+      ],
+      "detail": "tests.test_a.T.test_a ignored: hard error: hard boom; tests.test_b.T.test_b not reached: hard error stopped the call-count run; tests.test_c.T.test_c not reached: hard error stopped the call-count run; tests.test_d.T.test_d not reached: hard error stopped the call-count run"
+    },
+    "GATE_HARD_AFTER_PASS": {
+      "open": false,
+      "calls": [
+        [
+          "tests.test_p1.T.test_p1"
+        ],
+        [
+          "tests.test_b.T.test_b"
+        ]
+      ],
+      "detail": "one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; tests.test_b.T.test_b ignored: hard error: hard boom after pass; tests.test_c.T.test_c not reached: hard error stopped the call-count run"
+    },
+    "GATE_COUNT_ERROR": {
+      "open": true,
+      "targets": [
+        [
+          "tests.test_p1.T.test_p1"
+        ]
+      ],
+      "count": [
+        [
+          "tests.test_p1.T.test_p1"
+        ]
+      ],
+      "detail": "tests.test_p1.T.test_p1 ignored: hard error: count boom; tests.test_p2.T.test_p2 not reached: hard error stopped the call-count run"
+    },
+    "GATE_EDGES": {
+      "empty": [
+        true,
+        "no unittest caller was found"
+      ],
+      "blanks": [
+        true,
+        "no unittest caller was found"
+      ],
+      "invalid": [
+        true,
+        "tests.no_such_module.T.test_x ignored: did not pass: ERROR: no_such_module (unittest.loader._FailedTest.no_such_module)"
+      ],
+      "invalid_real": [
+        false,
+        "one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; tests.no_such_module.T.test_x ignored: did not pass: ERROR: no_such_module (unittest.loader._FailedTest.no_such_module)"
+      ],
+      "duplicate": [
+        false,
+        "one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call"
+      ]
+    },
+    "CLIP_600": {
+      "source_hits": 1,
+      "format_hits": 1,
+      "long_len": 1546,
+      "clipped_len": 600,
+      "formatter_clipped": true
+    },
+    "GATE_HANG": {
+      "open": false,
+      "seconds": 60.573699186999875,
+      "markers": {
+        "test_err": 0,
+        "test_fail": 0,
+        "test_hang": 1,
+        "test_nocall": 0,
+        "test_p1": 2,
+        "test_p2": 0,
+        "test_wrapped": 0
+      },
+      "detail": "one is called by tests.test_p1.T.test_p1 and the test passes with 1 counted call; tests.test_hang.T.test_hang ignored: did not pass: could not run test: Command '['/usr/bin/python3', '-B', '-m', 'unittest', '-q', 'tests.test_hang.T.test_hang']' timed out after 60 seconds"
+    },
+    "FULL_TREE": {
+      "full_callers": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+        "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+      ],
+      "fresh_callers": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+        "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+      ],
+      "callers_result": [
+        "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+        "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+      ],
+      "cold_parse_calls": 1101,
+      "cold_seconds": 3.275713232000271,
+      "warm_calls": [],
+      "warm_seconds": 0.007535826000093948,
+      "gate_full_open": false,
+      "gate_full_detail": "_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)",
+      "gate_full_seconds": 2.7765514530001383,
+      "gate_real_open": false,
+      "gate_real_detail": "_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls",
+      "gate_real_seconds": 0.6815737619999709,
+      "fixture_test_passed": false,
+      "fixture_failure_tail": "======================================================================\nFAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run/naroth/tests/test_naroth_cli.py\", line 19130, in test_self_check_known_gap_and_self_develop_real_copy_loop\n    self.assertIn(\"repo-clip-nonpositive-limit\", check[\"known_gaps\"])\nAssertionError: 'repo-clip-nonpositive-limit' not found in []\n\n----------------------------------------------------------------------\nRan 1 test in 0.833s\n\nFAILED (failures=1)",
+      "full_run_seconds": 17.29902311600017,
+      "detail_len": 407,
+      "result": {
+        "status": "passed_unverified",
+        "gap": "theme-fg-operator-regression",
+        "strategy": "example-repair",
+        "callers": [
+          "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+          "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+        ],
+        "real_pass": true,
+        "gap_closed": true,
+        "applied": true,
+        "changed_files": [
+          "naroth/naroth_cli/theme.py"
+        ],
+        "error": "Tests reported success, but this run is not verified.",
+        "probe_detail": "theme._fg uses a valid combination",
+        "call_count_detail": "_fg is called by tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix and the test passes with 2 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)",
+        "recorded_skills": [
+          {
+            "id": "source-change:naroth/naroth_cli/theme.py",
+            "name": "source-change:naroth/naroth_cli/theme.py",
+            "kind": "source-change",
+            "file": "naroth/naroth_cli/theme.py",
+            "language": "python",
+            "evidence": "source-changed"
+          }
+        ]
+      },
+      "planner": {
+        "callers": [
+          "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+          "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+        ],
+        "step_cap": 4,
+        "steps": 1,
+        "attempts": 1,
+        "strategy": "example-repair",
+        "status": "applied"
+      },
+      "plan_row": "native-naroth-planner, strategy=example-repair, callers: tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop, tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix, 1 edit, step cap=4",
+      "rendered": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮\n│                  .          *          .                                     │\n│            .-''''''''''''''''''-.                                            │\n│         .-'    .-'''''''''-.    '-.          *                               │\n│        /      /   .-~~~~~~~-.   \\      \\                                     │\n│       |      |   (   ( o )   )   |      |    .                               │\n│        \\      \\   `-~~~~~~~-'   /      /                                     │\n│         '-.    '-...........-'    .-'        *                               │\n│            '-'''''''''''''''''-'                                             │\n│ OMNIVARETH // local coding eclipse                                           │\n│ local coding CLI v1.0.0                                                      │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │\n│ ################################################################             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n│ ▣ LEVEL MAX █ REPO /tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2 █     │\n│ STATE passed, not verified                                                   │\n\nSTYLE: MAX FULL-EFFECTS REPORT\n\n╭─ MAX PROFILE ────────────────────────────────────────────────────────────────╮\n│ LEVEL=MAX                                                                    │\n│ EFFECTS=FULL                                                                 │\n│ EDIT BUDGET=32                                                               │\n│ ROUND BUDGET=80                                                              │\n│ RETRY BUDGET=5                                                               │\n│ TEST TIMEOUT=480/900                                                         │\n│ ANIMATION=ON                                                                 │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ RUN STEPS ──────────────────────────────────────────────────────────────────╮\n│ ▣ scan    scanned 309 source files in                                        │\n│           /tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2 (skipped 4     │\n│           invalid/unsafe: naroth/naroth_cli/native_planner.py (oversized (>  │\n│           262144 bytes)), naroth/naroth_cli/repo_answers.py (unsupported     │\n│           syntax: AST node limit exceeded), naroth/naroth_cli/selfdev.py     │\n│           (unsupported syntax: AST node limit exceeded),                     │\n│           naroth/tests/test_naroth_cli.py (oversized (> 262144 bytes)))      │\n│ ▣ plan    native-naroth-planner, strategy=example-repair, callers:           │\n│           tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and │\n│           _self_develop_real_copy_loop,                                      │\n│           tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_pre │\n│           fix, 1 edit, step cap=4                                            │\n│ ▣ edit    1 file: naroth/naroth_cli/theme.py (+1/-1)                         │\n│ ▣ test    baseline failed -> after passed, not verified (direct-unsandboxed) │\n│ ▣ result  PASSED_UNVERIFIED - Tests reported success, but this run is not    │\n│           verified.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮\n│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                 │\n│ level: MAX                                                                   │\n│ effects: full                                                                │\n│ status: passed, not verified                                                 │\n│ goal: Fix theme._fg so it combines the prefix and truecolor escape sequence. │\n│ repo: /tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2                    │\n│ run dir:                                                                     │\n│ /tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/2026122 │\n│ 3T232136Z-8b47722c                                                           │\n│ work copy:                                                                   │\n│ /tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/2026122 │\n│ 3T232136Z-8b47722c/repo                                                      │\n│ work branch: naroth/20261223T232136Z-8b47722c                                │\n│ planner: native-naroth-planner (deterministic, no external service)          │\n│ callers:                                                                     │\n│ tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_deve │\n│ lop_real_copy_loop,                                                          │\n│ tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix        │\n│ attempts: 1                                                                  │\n│ steps: 1                                                                     │\n│ step cap: 4                                                                  │\n│ full access: off (default limited)                                           │\n│ error: Tests reported success, but this run is not verified.                 │\n│ changed files: naroth/naroth_cli/theme.py                                    │\n│ patch:                                                                       │\n│ /tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/2026122 │\n│ 3T232136Z-8b47722c/changes.patch                                             │\n│ outside patch:                                                               │\n│ /tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/2026122 │\n│ 3T232136Z-8b47722c/outside.patch                                             │\n│ report:                                                                      │\n│ /tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/2026122 │\n│ 3T232136Z-8b47722c/report.json                                               │\n│ apply: applied: changes.patch applied to the original checkout; no commit or │\n│ push was made. An applied patch is a code change, not proof that tests       │\n│ passed                                                                       │\n│ result: PASSED_UNVERIFIED                                                    │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮\n│ diff --git a/naroth/naroth_cli/theme.py b/naroth/naroth_cli/theme.py         │\n│ index 0a8e601..b298752 100644                                                │\n│ --- a/naroth/naroth_cli/theme.py                                             │\n│ +++ b/naroth/naroth_cli/theme.py                                             │\n│ @@ -134,7 +134,7 @@ _ECLIPSE_FRAMES = [                                      │\n│                                                                              │\n│  def _fg(rgb, bright=False):                                                 │\n│      prefix = \"\\x1b[1m\" if bright else \"\"                                    │\n│ -    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"                │\n│ +    return prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'                │\n│                                                                              │\n│                                                                              │\n│  def _bg(rgb):                                                               │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮\n│ tests: runner=direct-unsandboxed sandbox=none baseline=failed after=passed,  │\n│ not verified                                                                 │\n│ tests note: Docker unavailable (docker command not found); --allow-tests     │\n│ given.                                                                       │\n│ warning: WARNING: running project tests directly on the host WITHOUT a       │\n│ sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s            │\n│ naroth/tests -p test_round95_theme_fg.py -q. This executes repository code   │\n│ with your user permissions and can read or write files outside the working   │\n│ copy. The code is not trusted.                                               │\n│ command: env PYTHONPATH=naroth python3 -B -m unittest discover -s            │\n│ naroth/tests -p test_round95_theme_fg.py -q                                  │\n│ exit code: 0                                                                 │\n│ last lines:                                                                  │\n│ ---------------------------------------------------------------------- | Ran │\n│ 1 test in 0.000s | OK                                                        │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────╮\n│ STATUS PASSED_UNVERIFIED                                                     │\n│ STRATEGY EXAMPLE-REPAIR                                                      │\n│ CHANGED 1                                                                    │\n│ TESTS FAILED -> PASSED_UNVERIFIED                                            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\nMAX USAGE:FILES CHANGED 1|LINES ADDED 1|LINES REMOVED 1|STEPS 1|COMMANDS RUN 2\n",
+      "report": {
+        "format": "naroth-coding-cli-v1",
+        "status": "passed_unverified",
+        "exit_code": 0,
+        "error": "Tests reported success, but this run is not verified.",
+        "goal": "Fix theme._fg so it combines the prefix and truecolor escape sequence.",
+        "repo": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2",
+        "run_id": "20261223T232136Z-8b47722c",
+        "run_dir": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c",
+        "work_copy": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/repo",
+        "work_branch": "naroth/20261223T232136Z-8b47722c",
+        "base_commit": "4e677adede9312171d42eb607a2d5516992c9e34",
+        "original_dirty": false,
+        "dirty_overlay": {
+          "tracked_changed": 0,
+          "untracked_copied": 0,
+          "skipped": []
+        },
+        "level": "MAX",
+        "level_budgets": {
+          "level": "MAX",
+          "edit_budget": 32,
+          "step_budget": 80,
+          "step_cap": 80,
+          "round_budget": 80,
+          "round_cap": 80,
+          "retry_budget": 5,
+          "test_timeout": 480,
+          "default_test_timeout": 480,
+          "timeout_cap": 900,
+          "effects": "full",
+          "animation": true,
+          "applies": {
+            "every_run": [
+              "edit_budget",
+              "test_timeout",
+              "effects"
+            ],
+            "free_text_native_planner": [
+              "step_budget",
+              "retry_budget"
+            ],
+            "not_retried": [
+              "project test command"
+            ]
+          },
+          "note": "Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only."
+        },
+        "full_access": {
+          "enabled": false,
+          "root_requested": false,
+          "run_as_root": false,
+          "outside_edits": [],
+          "outside_patch": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/outside.patch"
+        },
+        "apply": {
+          "requested": true,
+          "status": "applied",
+          "evidence": "passed_unverified",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": "changes.patch applied to the original checkout; no commit or push was made. An applied patch is a code change, not proof that tests passed"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "native_naroth": true,
+          "model": null,
+          "native_naroth_model": false,
+          "status": "applied",
+          "summary": "Naroth native planner matched function _fg in naroth/naroth_cli/theme.py with example-repair. Scan: skipped 4 invalid or unsafe file(s): naroth/naroth_cli/native_planner.py (oversized (> 262144 bytes)), naroth/naroth_cli/repo_answers.py (unsupported syntax: AST node limit exceeded), naroth/naroth_cli/selfdev.py (unsupported syntax: AST node limit exceeded), naroth/tests/test_naroth_cli.py (oversized (> 262144 bytes)).",
+          "edit_count": 1,
+          "round_budget": 80,
+          "step_budget": 80,
+          "step_cap": 4,
+          "chain_cap": 4,
+          "retry_budget": 5,
+          "attempts": 1,
+          "strategy": "example-repair",
+          "callers": [
+            "tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop",
+            "tests.test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix"
+          ],
+          "memory": null,
+          "steps": 1,
+          "modules": [
+            "project_structure",
+            "code_gate69",
+            "synthesis65"
+          ],
+          "evidence": {
+            "task_examples": 0,
+            "repository_examples": 2,
+            "steps_scanned": 309,
+            "scan_limit": 400,
+            "tracked_python_files": 313,
+            "scan_limit_hit": false,
+            "cap_skipped_count": 0,
+            "cap_skipped_files": [],
+            "skipped_count": 4,
+            "skipped_files": [
+              {
+                "path": "naroth/naroth_cli/native_planner.py",
+                "reason": "oversized (> 262144 bytes)"
+              },
+              {
+                "path": "naroth/naroth_cli/repo_answers.py",
+                "reason": "unsupported syntax: AST node limit exceeded"
+              },
+              {
+                "path": "naroth/naroth_cli/selfdev.py",
+                "reason": "unsupported syntax: AST node limit exceeded"
+              },
+              {
+                "path": "naroth/tests/test_naroth_cli.py",
+                "reason": "oversized (> 262144 bytes)"
+              }
+            ],
+            "expression": "prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'",
+            "examples": [
+              {
+                "args": [
+                  [
+                    236,
+                    188,
+                    72
+                  ],
+                  false
+                ],
+                "expected": "\u001b[38;2;236;188;72m",
+                "source": "repository:naroth/tests/test_round95_theme_fg.py"
+              },
+              {
+                "args": [
+                  [
+                    58,
+                    16,
+                    92
+                  ],
+                  true
+                ],
+                "expected": "\u001b[1m\u001b[38;2;58;16;92m",
+                "source": "repository:naroth/tests/test_round95_theme_fg.py"
+              }
+            ]
+          },
+          "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
+          "target": {
+            "function": "_fg",
+            "path": "naroth/naroth_cli/theme.py",
+            "line": 135
+          }
+        },
+        "changed_files": [
+          "naroth/naroth_cli/theme.py"
+        ],
+        "diff": "diff --git a/naroth/naroth_cli/theme.py b/naroth/naroth_cli/theme.py\nindex 0a8e601..b298752 100644\n--- a/naroth/naroth_cli/theme.py\n+++ b/naroth/naroth_cli/theme.py\n@@ -134,7 +134,7 @@ _ECLIPSE_FRAMES = [\n \n def _fg(rgb, bright=False):\n     prefix = \"\\x1b[1m\" if bright else \"\"\n-    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"\n+    return prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'\n \n \n def _bg(rgb):\n",
+        "diff_sha256": "2e606aad81e85936d461904db57b86cea5202e181ad278eecb0606202c915fbc",
+        "before_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_patch_sha256": "2e606aad81e85936d461904db57b86cea5202e181ad278eecb0606202c915fbc",
+        "all_after_tests_passed": true,
+        "artifacts": {
+          "task": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/task.txt",
+          "before_patch": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/before.patch",
+          "changes_patch": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/changes.patch",
+          "after_patch": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/after.patch",
+          "outside_patch": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/outside.patch",
+          "report": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/report.json"
+        },
+        "tests": {
+          "configured_command": [
+            "env",
+            "PYTHONPATH=naroth",
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "naroth/tests",
+            "-p",
+            "test_round95_theme_fg.py",
+            "-q"
+          ],
+          "allow_tests_flag": true,
+          "full_access": false,
+          "root_requested": false,
+          "run_as_root": false,
+          "test_timeout": 480,
+          "runner": "direct-unsandboxed",
+          "sandbox": "none",
+          "docker": {
+            "available": false,
+            "image": "naroth-test-image-not-present:0",
+            "image_id": null,
+            "reason": "docker command not found"
+          },
+          "reason": "Docker unavailable (docker command not found); --allow-tests given.",
+          "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_round95_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+          "baseline": {
+            "phase": "baseline",
+            "runner": "direct-unsandboxed",
+            "sandbox": "none",
+            "command": [
+              "env",
+              "PYTHONPATH=naroth",
+              "python3",
+              "-B",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "naroth/tests",
+              "-p",
+              "test_round95_theme_fg.py",
+              "-q"
+            ],
+            "status": "failed",
+            "evidence": "failed",
+            "exit_code": 1,
+            "seconds": 0.635,
+            "output": "======================================================================\nERROR: test_fg_combines_prefix (test_round95_theme_fg.Round95ThemeTests.test_fg_combines_prefix)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-a5q591wc/repo/naroth/tests/test_round95_theme_fg.py\", line 6, in test_fg_combines_prefix\n    self.assertEqual(theme._fg((236, 188, 72)), '\\x1b[38;2;236;188;72m')\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-a5q591wc/repo/naroth/naroth_cli/theme.py\", line 137, in _fg\n    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"\n           ~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for -: 'str' and 'str'\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n",
+            "log_path": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/baseline-tests.txt",
+            "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_round95_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+            "full_access": false,
+            "run_as_root": false,
+            "reason": "unittest reported failures=0 errors=1",
+            "unittest": {
+              "ran": 1,
+              "failures": 0,
+              "errors": 1,
+              "skipped": 0
+            }
+          },
+          "after": {
+            "phase": "after",
+            "runner": "direct-unsandboxed",
+            "sandbox": "none",
+            "command": [
+              "env",
+              "PYTHONPATH=naroth",
+              "python3",
+              "-B",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "naroth/tests",
+              "-p",
+              "test_round95_theme_fg.py",
+              "-q"
+            ],
+            "status": "passed_unverified",
+            "evidence": "passed_unverified",
+            "exit_code": 0,
+            "seconds": 0.482,
+            "output": "----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n",
+            "log_path": "/tmp/naroth-r97-attacks-c5aq5qny/r97-full-tree-run2/.git/naroth-runs/20261223T232136Z-8b47722c/after-tests.txt",
+            "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_round95_theme_fg.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+            "full_access": false,
+            "run_as_root": false,
+            "unittest": {
+              "ran": 1,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            }
+          }
+        },
+        "native_naroth_coding_model": true,
+        "scope": "No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.",
+        "outside_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "evidence": "passed_unverified"
+      }
+    },
+    "H3": {
+      "imports_ok": true,
+      "product_imports": {
+        "naroth/naroth_cli/selfdev.py": [
+          "ast",
+          "hashlib",
+          "json",
+          "os",
+          "pathlib",
+          "re",
+          "stat",
+          "subprocess",
+          "sys",
+          "tempfile",
+          "time",
+          "unicodedata"
+        ],
+        "naroth/naroth_cli/symbol_graph.py": [
+          "ast",
+          "collections",
+          "pathlib"
+        ],
+        "naroth/tests/cli_phase2_round97_tests.py": [
+          "ast",
+          "naroth_cli",
+          "pathlib",
+          "tests",
+          "unittest"
+        ]
+      },
+      "product_net_hits": [],
+      "secret_hits": [],
+      "status": ""
+    }
+  }
+}

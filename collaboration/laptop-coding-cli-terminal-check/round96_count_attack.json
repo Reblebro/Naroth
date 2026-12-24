@@ -1,0 +1,243 @@
+{
+  "checked_head": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "expected_head": "5a0784cd844321ac2d0064843155ae84214dd4dc",
+  "target": "/tmp/naroth-cli-head-r96-24405f95",
+  "passed": true,
+  "checks": [
+    {
+      "id": "A1a-FROM-IMPORT",
+      "name": "from ... import after the wrapper is set (in-process)",
+      "outcome": "CLOSED count=1",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 1, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A1b-RELOAD-IN-PROCESS",
+      "name": "importlib.reload bypasses the in-process wrapper",
+      "outcome": "OPEN count=0 (false open, safe)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 0, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A1c-RELOAD-IN-CHILD",
+      "name": "importlib.reload inside nested Python subprocess bypasses sitecustomize wrapper",
+      "outcome": "OPEN count=0 (false open, safe)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 0, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.055s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A1d-BOUND-BEFORE-WRAPPER",
+      "name": "Alias bound during module import before the wrapper installs bypasses it",
+      "outcome": "OPEN count=0 (false open, safe)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 0, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A2a-THREAD-JOINED",
+      "name": "Joined thread call is counted",
+      "outcome": "CLOSED count=1",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 1, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A2b-THREAD-UNJOINED",
+      "name": "Unjoined thread that finishes during the test is counted",
+      "outcome": "CLOSED count=1",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 1, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.201s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A2c-THREAD-UNJOINED-RACE",
+      "name": "Unjoined thread with immediate test return: repeated trials",
+      "outcome": "1/10 CLOSED, 9/10 OPEN",
+      "passed": true,
+      "evidence": "trials=[{'verdict': 'OPEN', 'count': 0}, {'verdict': 'OPEN', 'count': 0}, {'verdict': 'OPEN', 'count': 0}, {'verdict': 'OPEN', 'count': 0}, {'verdict': 'OPEN', 'count': 0}, {'verdict': 'OPEN', 'count': 0}, {'verdict': 'OPEN', 'count': 0}, {'verdict': 'OPEN', 'count': 0}, {'verdict': 'OPEN', 'count': 0}, {'verdict': 'CLOSED', 'count': 0}]."
+    },
+    {
+      "id": "A2d-THREAD-UNJOINED-BROKEN",
+      "name": "Unjoined thread calls a broken target that raises; test passes and call is counted",
+      "outcome": "CLOSED count=1 (call happened; thread error not seen by test)",
+      "passed": true,
+      "evidence": "plain test passes (thread exception is not reported by unittest); before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 1, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.201s\\n\\nOK\\n'}, 'error': ''}. Target raises RuntimeError in the thread."
+    },
+    {
+      "id": "A3a-SUB-INHERITED",
+      "name": "Nested subprocess with inherited environment and site enabled",
+      "outcome": "CLOSED count=1 (counted)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 1, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.087s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A3b-SUB-CLEARED-ENV",
+      "name": "Nested subprocess with a cleared environment (env={})",
+      "outcome": "OPEN count=0 (false open, safe)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 0, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.019s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A3c-SUB-DASH-S",
+      "name": "Nested subprocess with -S (no site, no sitecustomize)",
+      "outcome": "OPEN count=0 (false open, safe)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 0, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.015s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A3d-SUB-DASH-I",
+      "name": "Nested subprocess with -I (isolated: ignores env, no sitecustomize)",
+      "outcome": "OPEN count=0 (false open, safe)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 0, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.019s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A3e-SUB-DASH-E",
+      "name": "Nested subprocess with -E (ignores PYTHONPATH and NAROTH env)",
+      "outcome": "OPEN count=0 (false open, safe)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 0, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.015s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A4-RECURSION",
+      "name": "Recursive target counts the outer call and each recursive call",
+      "outcome": "CLOSED count=4",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes with 4 counted calls']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 4, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nOK\\n'}, 'error': ''}. add_numbers(3) makes 4 calls (3,2,1,0)."
+    },
+    {
+      "id": "A5-DECORATED",
+      "name": "Decorated target (functools.wraps decorator) is wrapped and counted",
+      "outcome": "CLOSED count=1",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 1, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.001s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A6a-CLASS-STATIC-METHOD",
+      "name": "Static method on a class target (samplemod.Calc.add_numbers)",
+      "outcome": "OPEN (static parser excludes the site)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; raw_count={'data': {'ok': False, 'ran': 0, 'count': 0, 'error': 'target function add_numbers is missing from module naroth_cli.samplemod', 'output': ''}, 'error': ''}."
+    },
+    {
+      "id": "A6b-STATICMETHOD-OBJECT",
+      "name": "Module attribute is a staticmethod object (not FunctionType)",
+      "outcome": "OPEN count=0",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper could not replace the target: target add_numbers is not a Python function (built-in or C function); cannot replace it']; raw_count={'data': {'ok': False, 'ran': 0, 'count': 0, 'error': 'target add_numbers is not a Python function (built-in or C function); cannot replace it', 'output': ''}, 'error': ''}."
+    },
+    {
+      "id": "A7a-WRAPPER-VISIBLE-FAILS",
+      "name": "Test fails only when the wrapper is present (__wrapped__ appears)",
+      "outcome": "OPEN (wrapper test fails; gap stays open)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass with the call-count wrapper: FAIL: test_x (tests.test_naroth_cli.T.test_x)']; raw_count={'data': {'ok': False, 'ran': 1, 'count': 0, 'error': '', 'output': '======================================================================\\nFAIL: test_x (tests.test_naroth_cli.T.test_x)\\n----------------------------------------------------------------------\\nTraceback (most recent call last):\\n  File \"/tmp/naroth-r91-attack-fop05i6v/a7a-wrapper-visible/naroth/tests/test_naroth_cli.py\", line 6, in test_x\\n    self.assertIsNone(getattr(samplemod.add_numbers, \\'__wrapped__\\', None))\\nAssertionError: <function add_numbers at 0x7c1a9d3832e0> is not None\\n\\n----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nFAILED (failures=1)\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A7b-WRAPPER-CHANGES-ASYNC",
+      "name": "Async target: wrapper is sync, so inspect.iscoroutinefunction fails",
+      "outcome": "OPEN (wrapper changes introspection; gap stays open)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass with the call-count wrapper: FAIL: test_x (tests.test_naroth_cli.T.test_x)']; raw_count={'data': {'ok': False, 'ran': 1, 'count': 0, 'error': '', 'output': '======================================================================\\nFAIL: test_x (tests.test_naroth_cli.T.test_x)\\n----------------------------------------------------------------------\\nTraceback (most recent call last):\\n  File \"/tmp/naroth-r91-attack-fop05i6v/a7b-async-wrapper/naroth/tests/test_naroth_cli.py\", line 6, in test_x\\n    self.assertTrue(inspect.iscoroutinefunction(samplemod.add_numbers))\\nAssertionError: False is not true\\n\\n----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nFAILED (failures=1)\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A7c-WRAPPER-CODE-NAME",
+      "name": "Test checks __code__.co_name: wrapper code object changes it",
+      "outcome": "OPEN (wrapper changes introspection; gap stays open)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass with the call-count wrapper: FAIL: test_x (tests.test_naroth_cli.T.test_x)']; raw_count={'data': {'ok': False, 'ran': 1, 'count': 0, 'error': '', 'output': '======================================================================\\nFAIL: test_x (tests.test_naroth_cli.T.test_x)\\n----------------------------------------------------------------------\\nTraceback (most recent call last):\\n  File \"/tmp/naroth-r91-attack-fop05i6v/a7c-wrapper-code/naroth/tests/test_naroth_cli.py\", line 6, in test_x\\n    self.assertEqual(samplemod.add_numbers.__code__.co_name, \\'add_numbers\\')\\nAssertionError: \\'wrapper\\' != \\'add_numbers\\'\\n- wrapper\\n+ add_numbers\\n\\n\\n----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nFAILED (failures=1)\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A7d-WRAPPER-HIDES-FAILURE",
+      "name": "Can the wrapper make a failing plain test pass or hide a broken target?",
+      "outcome": "No: plain test runs first, wrapper calls the real function and catches nothing",
+      "passed": true,
+      "evidence": "Flow in gap_discovery.py:1575-1585 runs _run_unittest_targets before _run_unittest_count; wrapper is exactly bump() then return real(*args, **kwargs) at gap_discovery.py:285-290. A failing plain test returns before the wrapper; a broken target still raises under the wrapper."
+    },
+    {
+      "id": "A8a-TWO-FUNCTIONS-DEAD-LIVE",
+      "name": "Two functions on one line: dead first stays open, live second closes",
+      "outcome": "first=OPEN; second=CLOSED",
+      "passed": true,
+      "evidence": "first=[True, 'first is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to first']; second=[False, 'second is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']."
+    },
+    {
+      "id": "A8b-TWO-FUNCTIONS-LIVE",
+      "name": "Two different live functions on one line each count one call",
+      "outcome": "first=CLOSED; second=CLOSED",
+      "passed": true,
+      "evidence": "first=[False, 'first is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; second=[False, 'second is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']."
+    },
+    {
+      "id": "A9a-CONCURRENT-THREADS",
+      "name": "8 threads x 50 calls append to one counter file",
+      "outcome": "CLOSED count=400 (expected 400)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:9 in tests.test_naroth_cli.T.test_x and the test passes with 400 counted calls']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 400, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.005s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A9b-CONCURRENT-PROCESSES",
+      "name": "4 child processes x 25 calls append to one counter file",
+      "outcome": "CLOSED count=100 (expected 100)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes with 100 counted calls']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 100, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.090s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A9c-CONCURRENT-PROBES",
+      "name": "Two probes run at the same time: distinct temp sitecustomize paths and counts",
+      "outcome": "p1=CLOSED, p2=CLOSED; temp site paths=['/tmp/naroth-count-rd9rampv/site/sitecustomize.py', '/tmp/naroth-count-8au_3srx/site/sitecustomize.py']; all seen=['/usr/lib/python3.12/sitecustomize.py', '/tmp/naroth-count-rd9rampv/site/sitecustomize.py', '/usr/lib/python3.12/sitecustomize.py', '/tmp/naroth-count-8au_3srx/site/sitecustomize.py']",
+      "passed": true,
+      "evidence": "p1={'after': [False, 'add_numbers is called at tests/test_naroth_cli.py:12 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call'], 'site_paths': ['/usr/lib/python3.12/sitecustomize.py', '/tmp/naroth-count-rd9rampv/site/sitecustomize.py']}; p2={'after': [False, 'add_numbers is called at tests/test_naroth_cli.py:12 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call'], 'site_paths': ['/usr/lib/python3.12/sitecustomize.py', '/tmp/naroth-count-8au_3srx/site/sitecustomize.py']}."
+    },
+    {
+      "id": "A10-FAST-CALLS",
+      "name": "500 fast calls in a tight loop: every call is in the counter (no lost flush)",
+      "outcome": "CLOSED count=500 (expected 500)",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x and the test passes with 500 counted calls']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 500, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.002s\\n\\nOK\\n'}, 'error': ''}."
+    },
+    {
+      "id": "A11a-SITECUSTOMIZE-LIFECYCLE",
+      "name": "Temporary sitecustomize.py exists during the run and its temp dir is removed after",
+      "outcome": "CLOSED; temp seen=/tmp/naroth-count-ejxhc8c_/site/sitecustomize.py; exists_during=True; removed_after=True; temp_dirs_left=[]",
+      "passed": true,
+      "evidence": "before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; raw_count={'data': {'ok': True, 'ran': 1, 'count': 1, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.038s\\n\\nOK\\n'}, 'error': ''}; seen_lines=['/usr/lib/python3.12/sitecustomize.py', 'True', '5', '/tmp/naroth-count-ejxhc8c_/site/sitecustomize.py', 'True', '5', '/tmp/naroth-count-7g7txo4w/site/sitecustomize.py', 'True', '5']; site_path_exists_after=False; tmp naroth-count-* leftovers=[]."
+    },
+    {
+      "id": "A11b-SITECUSTOMIZE-EXISTING-ON-PATH",
+      "name": "Existing repo-root sitecustomize.py: inherited env keeps the temp one first on PYTHONPATH",
+      "outcome": "CLOSED count=1; plain child site=/tmp/naroth-r91-attack-fop05i6v/a11b-shadow/naroth/sitecustomize.py; count child site=/tmp/naroth-count-uhyin2v3/site/sitecustomize.py",
+      "passed": true,
+      "evidence": "after=[False, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes with 1 counted call']; count=({'ok': True, 'ran': 1, 'count': 1, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.038s\\n\\nOK\\n'}, ''); seen_lines=['/tmp/naroth-r91-attack-fop05i6v/a11b-shadow/naroth/sitecustomize.py', '5', '/tmp/naroth-count-uhyin2v3/site/sitecustomize.py', '5', '/tmp/naroth-count-shg9thzv/site/sitecustomize.py', '5']; marker=True."
+    },
+    {
+      "id": "A11c-SITECUSTOMIZE-SHADOWED-BY-OVERRIDE",
+      "name": "Existing sitecustomize.py shadows the temp one when the test replaces PYTHONPATH",
+      "outcome": "OPEN count=0 (false open, safe); repo marker=True",
+      "passed": true,
+      "evidence": "after=[True, 'add_numbers is called at tests/test_naroth_cli.py:5 in tests.test_naroth_cli.T.test_x and the test passes but the call-count wrapper saw no call to add_numbers']; count=({'ok': True, 'ran': 1, 'count': 0, 'error': '', 'output': '----------------------------------------------------------------------\\nRan 1 test in 0.016s\\n\\nOK\\n'}, ''); marker=True."
+    }
+  ],
+  "detail": {
+    "sitecustomize": {
+      "temp_paths_seen": [
+        "/tmp/naroth-count-rd9rampv/site/sitecustomize.py",
+        "/tmp/naroth-count-8au_3srx/site/sitecustomize.py"
+      ],
+      "lifecycle_seen": [
+        "/usr/lib/python3.12/sitecustomize.py",
+        "True",
+        "5",
+        "/tmp/naroth-count-ejxhc8c_/site/sitecustomize.py",
+        "True",
+        "5",
+        "/tmp/naroth-count-7g7txo4w/site/sitecustomize.py",
+        "True",
+        "5"
+      ],
+      "lifecycle_site_exists_after": false,
+      "lifecycle_tmp_leftovers": [],
+      "shadow_marker": true,
+      "shadow_plain_site": "/tmp/naroth-r91-attack-fop05i6v/a11b-shadow/naroth/sitecustomize.py",
+      "shadow_count_site": "/tmp/naroth-count-uhyin2v3/site/sitecustomize.py",
+      "shadow_override_open": true
+    }
+  }
+}

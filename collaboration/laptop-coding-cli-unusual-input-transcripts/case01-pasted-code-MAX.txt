@@ -1,0 +1,158 @@
+Case: case1 - Pasted block of code, no question
+Level: MAX
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level MAX
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+def add(a, b):
+    return a - b
+
+Input bytes: 32
+Exit code: 0
+Traceback present: no
+Duration seconds: 0.97
+
+--- STDOUT ---
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/naroth-unusual/run1/case1-MAX/repo │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo                                    │
+│ /tmp/naroth-unusual/run1/case1-MAX/repo                                      │
+│ repo name: repo | repo path: /tmp/naroth-unusual/run1/case1-MAX/repo         │
+│ git: branch master | tree clean | MAX IS READY                               │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-unusual/run1/case1-MAX/repo █ STATE ready     │
+█ repo /tmp/naroth-unusual/run1/case1-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮
+│ MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-unusual/run1/case1-MAX/repo │ OMNIVARETH [MAX] > naroth: running task at level MAX in /tmp/naroth-unusual/run1/case1-MAX/repo
+naroth: thinking at level MAX
+naroth: reading repository at level MAX
+▣ scan    scanned 2 source files in /tmp/naroth-unusual/run1/case1-MAX/repo
+▣ plan    native-naroth-planner, 0 edits, status=unsupported
+▣ edit    no files changed
+▣ test    baseline not_run -> after not_run (skipped)
+▣ result  PLANNER_FAILED - Naroth native planner cannot plan this task yet: could not match an...
+
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-unusual/run1/case1-MAX/repo █ STATE           │
+│ planner_failed                                                               │
+
+STYLE: MAX FULL-EFFECTS REPORT
+
+╭─ MAX PROFILE ────────────────────────────────────────────────────────────────╮
+│ LEVEL=MAX                                                                    │
+│ EFFECTS=FULL                                                                 │
+│ EDIT BUDGET=32                                                               │
+│ ROUND BUDGET=80                                                              │
+│ RETRY BUDGET=5                                                               │
+│ TEST TIMEOUT=480/900                                                         │
+│ ANIMATION=ON                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                 │
+│ level: MAX                                                                   │
+│ effects: full                                                                │
+│ status: planner_failed                                                       │
+│ goal: return a - b                                                           │
+│ repo: /tmp/naroth-unusual/run1/case1-MAX/repo                                │
+│ run dir:                                                                     │
+│ /tmp/naroth-unusual/run1/case1-MAX/repo/.git/naroth-runs/20261222T055050Z-56 │
+│ a2a24f                                                                       │
+│ work copy:                                                                   │
+│ /tmp/naroth-unusual/run1/case1-MAX/repo/.git/naroth-runs/20261222T055050Z-56 │
+│ a2a24f/repo                                                                  │
+│ work branch: naroth/20261222T055050Z-56a2a24f                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 0                                                                  │
+│ steps: 0                                                                     │
+│ full access: off (default limited)                                           │
+│ error: Naroth native planner cannot plan this task yet: could not match an   │
+│ explicit function reference in the task to a top-level Python function in    │
+│ the repository. Use --task-file PLAN.json for an explicit edit plan.         │
+│ changed files: (none)                                                        │
+│ patch:                                                                       │
+│ /tmp/naroth-unusual/run1/case1-MAX/repo/.git/naroth-runs/20261222T055050Z-56 │
+│ a2a24f/changes.patch                                                         │
+│ outside patch:                                                               │
+│ /tmp/naroth-unusual/run1/case1-MAX/repo/.git/naroth-runs/20261222T055050Z-56 │
+│ a2a24f/outside.patch                                                         │
+│ report:                                                                      │
+│ /tmp/naroth-unusual/run1/case1-MAX/repo/.git/naroth-runs/20261222T055050Z-56 │
+│ a2a24f/report.json                                                           │
+│ result: PLANNER_FAILED                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff: (empty)                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=skipped sandbox=none baseline=not_run after=not_run            │
+│ tests note: tests not run: docker command not found. Pass --allow-tests to   │
+│ run them directly on the host, or install Docker and preload the image       │
+│ (python:3.12-slim).                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────╮
+│ STATUS PLANNER_FAILED                                                        │
+│ STRATEGY NATIVE-NAROTH-PLANNER                                               │
+│ CHANGED 0                                                                    │
+│ TESTS NOT_RUN -> NOT_RUN                                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+MAX USAGE:FILES CHANGED 0|LINES ADDED 0|LINES REMOVED 0|STEPS 0|COMMANDS RUN 0
+naroth: MAX CHANGED NO FILES: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-...
+█ repo /tmp/naroth-unusual/run1/case1-MAX/repo │ OMNIVARETH [MAX] > 
+naroth: chat closed.
+
+--- STDERR ---
+naroth planner round 1 unsupported tool=native_planner reason=could not match an explicit function reference in the task to a top-level Python function in the repository
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "d98881ecf58320753624b63a1e9e23e6fe685601",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": true,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "notes.txt",
+      "test_calc.py"
+    ]
+  },
+  "home_files": [
+    ".naroth/session.json",
+    ".naroth/state.json",
+    "Naroth/.naroth-sessions.json",
+    "Naroth/self-development.json",
+    "Naroth/sessions/session-1.json"
+  ]
+}

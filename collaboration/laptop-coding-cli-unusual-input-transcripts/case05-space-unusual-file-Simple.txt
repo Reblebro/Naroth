@@ -1,0 +1,72 @@
+Case: case5 - File name with spaces / unusual characters
+Level: Simple
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level Simple
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+What is in my notes.txt?
+What is in weird (draft) [v2].txt?
+
+Input bytes: 60
+Exit code: 0
+Traceback present: no
+Duration seconds: 0.56
+
+--- STDOUT ---
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/naroth-unusual/run1/case5-Simple/repo                                   │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/naroth-unusual/run1/case5-Simple/repo                                   │
+│ repo name: repo | repo path: /tmp/naroth-unusual/run1/case5-Simple/repo      │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-unusual/run1/case5-Simple/repo | STATE     │
+│ ready                                                                        │
+$ repo /tmp/naroth-unusual/run1/case5-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮
+│ Repo check: notes.txt has 2 lines. First line: Remember the milk.            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-unusual/run1/case5-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮
+│ I don't know that from the repo or a real run, and I won't guess.            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-unusual/run1/case5-Simple/repo │ OMNIVARETH [Simple] > 
+naroth: chat closed.
+
+--- STDERR ---
+
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "4657167b7e65cb113d2a4b699575c3b386f9f889",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": false,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "my notes.txt",
+      "notes.txt",
+      "test_calc.py",
+      "weird (draft) [v2].txt"
+    ]
+  },
+  "home_files": [
+    ".naroth/session.json",
+    ".naroth/state.json",
+    "Naroth/.naroth-sessions.json",
+    "Naroth/sessions/session-1.json"
+  ]
+}

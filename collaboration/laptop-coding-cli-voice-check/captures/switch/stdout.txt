@@ -1,0 +1,104 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                                                           │
+│ local coding CLI v1.0.0                                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo: /tmp/naroth-voice-w7-24405f95/runs/switch/repo                               │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo                          │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/switch/repo                                          │
+│ git: branch master | tree clean                                                                                      │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: type a task, or use /repos, /level, /help.                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-voice-w7-24405f95/runs/switch/repo | STATE ready                                   │
+$ repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Simple] > level: Simple
+$ repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Hello. Naroth is ready. Type /help or give me a task.                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Simple] > ╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #                                                 │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #                                                 │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####                                                 │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #                                                 │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #                                                 │
+│ ################################################################                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+level: MAX
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-voice-w7-24405f95/runs/switch/repo █ STATE ready                                      │
+█ repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX IS ONLINE. GIVE ME THE TASK AND WE'LL GO FULL SEND.                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [MAX] > ╭─ OMNIVARETH // LEVEL Ultra ──────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #                                                 │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #                                                 │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####                                                 │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #                                                 │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #                                                 │
+│ ================================================================                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+level: Ultra
+│ ◆ LEVEL Ultra ┃ REPO /tmp/naroth-voice-w7-24405f95/runs/switch/repo ┃ STATE ready                                    │
+✦ repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Ultra] > ╭─ NAROTH // Ultra ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Hello. Naroth is ready. State the task, or use /help for the available commands.                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+✦ repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Ultra] > ╭─ OMNIVARETH // LEVEL Super ──────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│ ----------------------------------------                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+level: Super
+│ ▸ LEVEL Super │ REPO /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ STATE ready                                    │
+» repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Hey, Naroth here. Give me the task and I'll take a look, or hit /help for the command list.                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Super] > ╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────────────────────────────────────────────╮
+│    .-~~~-.                                                                                                           │
+│   (  (o)  )                                                                                                          │
+│    `-...-'                                                                                                           │
+│ OMNIVARETH                                                                                                           │
+│ local coding CLI v1.0.0                                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+level: Smart
+│ › LEVEL Smart · REPO /tmp/naroth-voice-w7-24405f95/runs/switch/repo · STATE ready                                    │
+› repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Smart] > ╭─ NAROTH // Smart ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Hi there! Naroth here. Tell me what you'd like to fix, or type /help to see the commands.                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+› repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Smart] > ╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                                                           │
+│ local coding CLI v1.0.0                                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+level: Simple
+│ · LEVEL Simple | REPO /tmp/naroth-voice-w7-24405f95/runs/switch/repo | STATE ready                                   │
+$ repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Hello. Naroth is ready. Type /help or give me a task.                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-voice-w7-24405f95/runs/switch/repo │ OMNIVARETH [Simple] > naroth: goodbye.

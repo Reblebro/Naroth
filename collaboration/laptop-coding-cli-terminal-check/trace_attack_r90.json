@@ -1,0 +1,589 @@
+{
+  "checked_head": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
+  "expected_head": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
+  "head_matches": true,
+  "passed": false,
+  "checks": [
+    {
+      "id": "T1",
+      "name": "Test fails only under trace (asserts sys.gettrace() is None): gap stays open",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes but the runtime trace did not confirm the call: runtime trace did not see the test pass']; normal test passes (it only fails when a trace is set)."
+    },
+    {
+      "id": "T2",
+      "name": "Test calls sys.settrace itself: gap stays open",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x but the runtime trace did not execute that call line']; normal passed=True; traced lines on test file=[7] (call line 8 missing)."
+    },
+    {
+      "id": "T3",
+      "name": "Test calls the target inside a new thread: gap stays open",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; normal passed=True (the thread really calls the working function); traced lines on test file=[7, 8, 10, 11, 12, 13] (thread call line 9 missing)."
+    },
+    {
+      "id": "T4",
+      "name": "Test calls the target in a subprocess: gap stays open",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; normal passed=True (the subprocess really prints 5); traced lines on test file=[7, 8, 9, 10, 11] (subprocess call line is not traced)."
+    },
+    {
+      "id": "T5",
+      "name": "Test prints 32 MiB of output: trace finishes and the real gap closes",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:9 in tests.test_naroth_cli.T.test_x and the test passes']; output=33554432 bytes; probe wall=1.089 s."
+    },
+    {
+      "id": "T6",
+      "name": "Test sleeps 31.5 s, past the 30 s trace limit: gap stays open, probe returns",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, \"add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes but the runtime trace did not confirm the call: could not trace test: Command '['/usr/bin/python3', '-B', '-c', '\\\\nimport io\\\\nimport json\\\\nimport os\\\\nimport sys\\\\nimport unittest\\\\n\\\\nout_pa...\"]; probe wall=61.704 s (31.5 s no-trace pass + 30 s trace timeout); trace timeout=30 s; timeout error text is cut at 120 chars by _clean_text; leftover trace processes=none."
+    },
+    {
+      "id": "T7",
+      "name": "Dead call on a line whose other call runs: the confirmed line must not close add_numbers",
+      "passed": false,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; traced test lines=[6, 7] (line 6 has both calls); the test passes because samplemod.other(1) runs; add_numbers never runs and is still broken."
+    },
+    {
+      "id": "T8",
+      "name": "Two real calls on one line both run: the gap closes",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; both calls run on line 6."
+    },
+    {
+      "id": "T9",
+      "name": "Dead call on a line that also holds a live statement: gap must stay open",
+      "passed": false,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; line 6 runs only the assignment; add_numbers is still broken."
+    },
+    {
+      "id": "T10",
+      "name": "Test wrapped by a functools.wraps decorator with a real call: gap closes",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:14 in tests.test_naroth_cli.T.test_x and the test passes']; the decorator forwards to test_x and the real call runs."
+    },
+    {
+      "id": "T11",
+      "name": "Real call reached through a module-level helper wrapper: gap stays open (no false close)",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; static scan only reads test_* bodies, so it does not name the call. This is a conservative false-open, not a false close."
+    },
+    {
+      "id": "T12",
+      "name": "Decorator wrapper calls the target before the test body: gap stays open (no false close)",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; the call line sits in the decorator, not in a test_* body. This is a conservative false-open, not a false close."
+    },
+    {
+      "id": "T13",
+      "name": "Target passed to a wrapper as an argument: gap stays open (no false close)",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[True, 'own test file does not name add_numbers in a test call']; samplemod.add_numbers is an argument, not a Call node in a test_* body. This is a conservative false-open, not a false close."
+    },
+    {
+      "id": "S1",
+      "name": "Speed: trace step cost on a real repository probe run",
+      "passed": true,
+      "evidence": "Real R90 naroth copy, untested repo.py.path_matches; added one test tests/test_r90_speed_probe.py::T.test_real_call. Full probe wall=1.7035 s (static test_call_sites scan=1.4019 s). The trace step adds one extra subprocess unittest run: avg=0.2362 s. No-trace unittest run avg=0.2335 s; tracing overhead inside the traced run vs the untraced run=+0.0027 s (1.2%, noise for a one-test probe). Probe before=[True, 'own test file does not name path_matches in a test call']; after=[False, 'path_matches is called at tests/test_r90_speed_probe.py:6 in tests.test_r90_speed_probe.T.test_real_call and the test passes']."
+    }
+  ],
+  "detail": {
+    "checked_head": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
+    "expected_head": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
+    "target": "/tmp/naroth-cli-head-r90-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r90-24405f95/naroth/naroth_cli/__init__.py",
+    "trace_timeout": 30,
+    "probe_timeout": 60,
+    "cases": {
+      "T1": {
+        "name": "t1-trace-assert",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t1-trace-assert/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes but the runtime trace did not confirm the call: runtime trace did not see the test pass"
+        ],
+        "probe_seconds": 0.355,
+        "sites": [
+          {
+            "name": "add_numbers",
+            "module": "samplemod",
+            "file": "tests/test_naroth_cli.py",
+            "line": 8,
+            "test_id": "tests.test_naroth_cli.T.test_x",
+            "source": "self.assertEqual(samplemod.add_numbers(2, 3), 5)"
+          }
+        ],
+        "targets": [
+          "tests.test_naroth_cli.T.test_x"
+        ],
+        "untested_after": [],
+        "test_source": "import sys\nimport unittest\nfrom naroth_cli import samplemod\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertIsNone(sys.gettrace())\n        self.assertEqual(samplemod.add_numbers(2, 3), 5)\n"
+      },
+      "T2": {
+        "name": "t2-settrace",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t2-settrace/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x but the runtime trace did not execute that call line"
+        ],
+        "probe_seconds": 0.357,
+        "sites": [
+          {
+            "name": "add_numbers",
+            "module": "samplemod",
+            "file": "tests/test_naroth_cli.py",
+            "line": 8,
+            "test_id": "tests.test_naroth_cli.T.test_x",
+            "source": "self.assertEqual(samplemod.add_numbers(2, 3), 5)"
+          }
+        ],
+        "targets": [
+          "tests.test_naroth_cli.T.test_x"
+        ],
+        "untested_after": [],
+        "test_source": "import sys\nimport unittest\nfrom naroth_cli import samplemod\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        sys.settrace(None)\n        self.assertEqual(samplemod.add_numbers(2, 3), 5)\n",
+        "raw_trace": {
+          "normal_passed": true,
+          "trace_executed_lines": [
+            7
+          ],
+          "trace_error": ""
+        }
+      },
+      "T3": {
+        "name": "t3-thread",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t3-thread/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_seconds": 0.001,
+        "sites": [],
+        "targets": [],
+        "untested_after": [
+          "samplemod.py.add_numbers"
+        ],
+        "test_source": "import threading\nimport unittest\nfrom naroth_cli import samplemod\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        box = []\n        def worker():\n            box.append(samplemod.add_numbers(2, 3))\n        t = threading.Thread(target=worker)\n        t.start()\n        t.join()\n        self.assertEqual(box, [5])\n",
+        "raw_trace": {
+          "normal_passed": true,
+          "trace_executed_lines": [
+            7,
+            8,
+            10,
+            11,
+            12,
+            13
+          ],
+          "trace_error": ""
+        }
+      },
+      "T4": {
+        "name": "t4-subprocess",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t4-subprocess/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_seconds": 0.0,
+        "sites": [],
+        "targets": [],
+        "untested_after": [
+          "samplemod.py.add_numbers"
+        ],
+        "test_source": "import subprocess\nimport sys\nimport unittest\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        proc = subprocess.run(\n            [sys.executable, '-B', '-c',\n             'from naroth_cli import samplemod; print(samplemod.add_numbers(2, 3))'],\n            capture_output=True, text=True)\n        self.assertEqual(proc.stdout.strip(), '5')\n",
+        "raw_trace": {
+          "normal_passed": true,
+          "trace_executed_lines": [
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "trace_error": ""
+        }
+      },
+      "T5": {
+        "name": "t5-huge-output",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t5-huge-output/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:9 in tests.test_naroth_cli.T.test_x and the test passes"
+        ],
+        "probe_seconds": 1.089,
+        "sites": [
+          {
+            "name": "add_numbers",
+            "module": "samplemod",
+            "file": "tests/test_naroth_cli.py",
+            "line": 9,
+            "test_id": "tests.test_naroth_cli.T.test_x",
+            "source": "self.assertEqual(samplemod.add_numbers(2, 3), 5)"
+          }
+        ],
+        "targets": [
+          "tests.test_naroth_cli.T.test_x"
+        ],
+        "untested_after": [],
+        "test_source": "import sys\nimport unittest\nfrom naroth_cli import samplemod\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        sys.stdout.write('A' * 33554432)\n        sys.stdout.flush()\n        self.assertEqual(samplemod.add_numbers(2, 3), 5)\n"
+      },
+      "T6": {
+        "name": "t6-sleep-past-limit",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t6-sleep-past-limit/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.T.test_x and the test passes but the runtime trace did not confirm the call: could not trace test: Command '['/usr/bin/python3', '-B', '-c', '\\nimport io\\nimport json\\nimport os\\nimport sys\\nimport unittest\\n\\nout_pa..."
+        ],
+        "probe_seconds": 61.704,
+        "sites": [
+          {
+            "name": "add_numbers",
+            "module": "samplemod",
+            "file": "tests/test_naroth_cli.py",
+            "line": 8,
+            "test_id": "tests.test_naroth_cli.T.test_x",
+            "source": "self.assertEqual(samplemod.add_numbers(2, 3), 5)"
+          }
+        ],
+        "targets": [
+          "tests.test_naroth_cli.T.test_x"
+        ],
+        "untested_after": [],
+        "test_source": "import time\nimport unittest\nfrom naroth_cli import samplemod\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        time.sleep(31.5)\n        self.assertEqual(samplemod.add_numbers(2, 3), 5)\n",
+        "leftover": ""
+      },
+      "T7": {
+        "name": "t7-same-line-other",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t7-same-line-other/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+        ],
+        "probe_seconds": 0.365,
+        "sites": [
+          {
+            "name": "add_numbers",
+            "module": "samplemod",
+            "file": "tests/test_naroth_cli.py",
+            "line": 6,
+            "test_id": "tests.test_naroth_cli.T.test_x",
+            "source": "value = samplemod.add_numbers(2, 3) if len('') else samplemod.other(1)"
+          }
+        ],
+        "targets": [
+          "tests.test_naroth_cli.T.test_x"
+        ],
+        "untested_after": [],
+        "test_source": "import unittest\nfrom naroth_cli import samplemod\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        value = samplemod.add_numbers(2, 3) if len('') else samplemod.other(1)\n        self.assertEqual(value, 1)\n",
+        "traced_lines": [
+          6,
+          7
+        ]
+      },
+      "T8": {
+        "name": "t8-two-calls-same-line-live",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t8-two-calls-same-line-live/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+        ],
+        "probe_seconds": 0.505,
+        "sites": [
+          {
+            "name": "add_numbers",
+            "module": "samplemod",
+            "file": "tests/test_naroth_cli.py",
+            "line": 6,
+            "test_id": "tests.test_naroth_cli.T.test_x",
+            "source": "value = samplemod.add_numbers(2, 3) + samplemod.other(1)"
+          }
+        ],
+        "targets": [
+          "tests.test_naroth_cli.T.test_x"
+        ],
+        "untested_after": [],
+        "test_source": "import unittest\nfrom naroth_cli import samplemod\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        value = samplemod.add_numbers(2, 3) + samplemod.other(1)\n        self.assertEqual(value, 6)\n"
+      },
+      "T9": {
+        "name": "t9-line-with-other-statement",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t9-line-with-other-statement/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+        ],
+        "probe_seconds": 0.364,
+        "sites": [
+          {
+            "name": "add_numbers",
+            "module": "samplemod",
+            "file": "tests/test_naroth_cli.py",
+            "line": 6,
+            "test_id": "tests.test_naroth_cli.T.test_x",
+            "source": "ok = False and add_numbers(2, 3); self.assertFalse(ok)"
+          }
+        ],
+        "targets": [
+          "tests.test_naroth_cli.T.test_x"
+        ],
+        "untested_after": [],
+        "test_source": "import unittest\nfrom naroth_cli.samplemod import add_numbers\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        ok = False and add_numbers(2, 3); self.assertFalse(ok)\n"
+      },
+      "T10": {
+        "name": "t10-decorated-test",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t10-decorated-test/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:14 in tests.test_naroth_cli.T.test_x and the test passes"
+        ],
+        "probe_seconds": 0.381,
+        "sites": [
+          {
+            "name": "add_numbers",
+            "module": "samplemod",
+            "file": "tests/test_naroth_cli.py",
+            "line": 14,
+            "test_id": "tests.test_naroth_cli.T.test_x",
+            "source": "self.assertEqual(samplemod.add_numbers(2, 3), 5)"
+          }
+        ],
+        "targets": [
+          "tests.test_naroth_cli.T.test_x"
+        ],
+        "untested_after": [],
+        "test_source": "import unittest\nfrom functools import wraps\nfrom naroth_cli import samplemod\n\ndef deco(fn):\n    @wraps(fn)\n    def inner(*args, **kwargs):\n        return fn(*args, **kwargs)\n    return inner\n\nclass T(unittest.TestCase):\n    @deco\n    def test_x(self):\n        self.assertEqual(samplemod.add_numbers(2, 3), 5)\n"
+      },
+      "T11": {
+        "name": "t11-module-helper-wrapper",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t11-module-helper-wrapper/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_seconds": 0.0,
+        "sites": [],
+        "targets": [],
+        "untested_after": [
+          "samplemod.py.add_numbers"
+        ],
+        "test_source": "import unittest\nfrom naroth_cli import samplemod\n\ndef call_target():\n    return samplemod.add_numbers(2, 3)\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertEqual(call_target(), 5)\n"
+      },
+      "T12": {
+        "name": "t12-decorator-wrapper-call",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t12-decorator-wrapper-call/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_seconds": 0.0,
+        "sites": [],
+        "targets": [],
+        "untested_after": [
+          "samplemod.py.add_numbers"
+        ],
+        "test_source": "import unittest\nfrom functools import wraps\nfrom naroth_cli import samplemod\n\ndef deco(fn):\n    @wraps(fn)\n    def inner(*args, **kwargs):\n        samplemod.add_numbers(2, 3)\n        return fn(*args, **kwargs)\n    return inner\n\nclass T(unittest.TestCase):\n    @deco\n    def test_x(self):\n        self.assertTrue(True)\n"
+      },
+      "T13": {
+        "name": "t13-target-as-argument",
+        "base": "/tmp/naroth-r90-trace-attack-st8cfad8/t13-target-as-argument/naroth",
+        "gap_found": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_seconds": 0.0,
+        "sites": [],
+        "targets": [],
+        "untested_after": [
+          "samplemod.py.add_numbers"
+        ],
+        "test_source": "import unittest\nfrom naroth_cli import samplemod\n\ndef call_wrapper(fn, a, b):\n    return fn(a, b)\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertEqual(call_wrapper(samplemod.add_numbers, 2, 3), 5)\n"
+      },
+      "S1": {
+        "repo_copy": "/tmp/naroth-r90-speed-24405f95/naroth",
+        "function": "repo.py.path_matches",
+        "added_test": "tests/test_r90_speed_probe.py::T.test_real_call",
+        "sites": [
+          {
+            "name": "path_matches",
+            "module": "repo",
+            "file": "tests/test_r90_speed_probe.py",
+            "line": 6,
+            "test_id": "tests.test_r90_speed_probe.T.test_real_call",
+            "source": "self.assertTrue(path_matches('/a/b', '/a'))"
+          }
+        ],
+        "targets": [
+          "tests.test_r90_speed_probe.T.test_real_call"
+        ],
+        "probe_before": [
+          true,
+          "own test file does not name path_matches in a test call"
+        ],
+        "probe_after": [
+          false,
+          "path_matches is called at tests/test_r90_speed_probe.py:6 in tests.test_r90_speed_probe.T.test_real_call and the test passes"
+        ],
+        "probe_seconds": 1.7035,
+        "static_scan_seconds": 1.4019,
+        "trials": [
+          {
+            "normal_passed": true,
+            "normal_seconds": 0.2407,
+            "trace_seconds": 0.2321,
+            "trace_added_seconds": -0.0087,
+            "trace_error": "",
+            "trace_files": 2
+          },
+          {
+            "normal_passed": true,
+            "normal_seconds": 0.2282,
+            "trace_seconds": 0.233,
+            "trace_added_seconds": 0.0047,
+            "trace_error": "",
+            "trace_files": 2
+          },
+          {
+            "normal_passed": true,
+            "normal_seconds": 0.2315,
+            "trace_seconds": 0.2434,
+            "trace_added_seconds": 0.012,
+            "trace_error": "",
+            "trace_files": 2
+          }
+        ],
+        "normal_seconds_avg": 0.2335,
+        "trace_seconds_avg": 0.2362,
+        "trace_step_added_seconds_avg": 0.2362,
+        "trace_overhead_seconds_avg": 0.0027,
+        "trace_overhead_percent_avg": 1.2,
+        "no_trace_probe_estimate_seconds": 1.6354
+      }
+    },
+    "speed": {
+      "repo_copy": "/tmp/naroth-r90-speed-24405f95/naroth",
+      "function": "repo.py.path_matches",
+      "added_test": "tests/test_r90_speed_probe.py::T.test_real_call",
+      "sites": [
+        {
+          "name": "path_matches",
+          "module": "repo",
+          "file": "tests/test_r90_speed_probe.py",
+          "line": 6,
+          "test_id": "tests.test_r90_speed_probe.T.test_real_call",
+          "source": "self.assertTrue(path_matches('/a/b', '/a'))"
+        }
+      ],
+      "targets": [
+        "tests.test_r90_speed_probe.T.test_real_call"
+      ],
+      "probe_before": [
+        true,
+        "own test file does not name path_matches in a test call"
+      ],
+      "probe_after": [
+        false,
+        "path_matches is called at tests/test_r90_speed_probe.py:6 in tests.test_r90_speed_probe.T.test_real_call and the test passes"
+      ],
+      "probe_seconds": 1.7035,
+      "static_scan_seconds": 1.4019,
+      "trials": [
+        {
+          "normal_passed": true,
+          "normal_seconds": 0.2407,
+          "trace_seconds": 0.2321,
+          "trace_added_seconds": -0.0087,
+          "trace_error": "",
+          "trace_files": 2
+        },
+        {
+          "normal_passed": true,
+          "normal_seconds": 0.2282,
+          "trace_seconds": 0.233,
+          "trace_added_seconds": 0.0047,
+          "trace_error": "",
+          "trace_files": 2
+        },
+        {
+          "normal_passed": true,
+          "normal_seconds": 0.2315,
+          "trace_seconds": 0.2434,
+          "trace_added_seconds": 0.012,
+          "trace_error": "",
+          "trace_files": 2
+        }
+      ],
+      "normal_seconds_avg": 0.2335,
+      "trace_seconds_avg": 0.2362,
+      "trace_step_added_seconds_avg": 0.2362,
+      "trace_overhead_seconds_avg": 0.0027,
+      "trace_overhead_percent_avg": 1.2,
+      "no_trace_probe_estimate_seconds": 1.6354
+    }
+  }
+}

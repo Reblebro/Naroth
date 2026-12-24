@@ -1,0 +1,45 @@
+{
+  "checked_head": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+  "expected_head": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+  "head_matches": true,
+  "target": "/tmp/naroth-cli-head-r88-24405f95",
+  "module_path": "/tmp/naroth-cli-head-r88-24405f95/naroth/naroth_cli/__init__.py",
+  "defect_class": "Any x.fn(...) call in a test method, including a method on the test class itself or a call in dead code, closes the untested-function gap and removes the function from _inspect_code untested, even when the module function is never called.",
+  "location": "naroth/naroth_cli/gap_discovery.py:572 (_test_call_target returns func.attr for every ast.Attribute call) and naroth/naroth_cli/gap_discovery.py:616 (_calls_in_tree walks all calls with ast.walk, including dead branches).",
+  "smallest_reproducer": "import unittest\n\nclass T(unittest.TestCase):\n    def add_numbers(self, a, b):\n        return a + b\n    def test_same_named_method(self):\n        self.assertEqual(self.add_numbers(2, 3), 5)\n",
+  "reproduced": true,
+  "self_method_reproduced": true,
+  "dead_branch_reproduced": true,
+  "evidence": "before probe=[True, 'own test file does not name add_numbers in a test call']. After adding a passing test that only calls its own method self.add_numbers(2, 3) (the samplemod function is never called): probe=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_same_named_method and the test passes']; untested=[]; direct call still fails: RuntimeError: add_numbers is still broken and untested. Dead branch case (if False: add_numbers(2, 3)): probe=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_dead_branch and the test passes']; untested=[].",
+  "detail": {
+    "gap_id": "untested:samplemod:add_numbers",
+    "probe_before": [
+      true,
+      "own test file does not name add_numbers in a test call"
+    ],
+    "inspect_untested_before": [
+      "samplemod.py.add_numbers"
+    ],
+    "self_method_case": {
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_same_named_method and the test passes"
+      ],
+      "untested_after": [],
+      "inspect_lists_add_numbers": false,
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested"
+    },
+    "dead_branch_case": {
+      "probe_after": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_dead_branch and the test passes"
+      ],
+      "untested_after": [],
+      "inspect_lists_add_numbers": false,
+      "direct_call_returncode": 1,
+      "direct_call_error": "RuntimeError: add_numbers is still broken and untested"
+    },
+    "inspect_after_self_method": []
+  }
+}

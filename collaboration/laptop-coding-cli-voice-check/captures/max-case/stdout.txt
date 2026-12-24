@@ -1,0 +1,147 @@
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #                                                 │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #                                                 │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####                                                 │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #                                                 │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #                                                 │
+│ ################################################################                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/naroth-voice-w7-24405f95/runs/max-case/repo                                │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level MAX // repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo                           │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/max-case/repo                                        │
+│ git: branch master | tree clean | MAX IS READY                                                                       │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-voice-w7-24405f95/runs/max-case/repo █ STATE ready                                    │
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > naroth: running task at level MAX in /tmp/naroth-voice-w7-24405f95/runs/max-case/repo
+naroth: thinking at level MAX
+naroth: reading repository at level MAX
+naroth: editing files at level MAX
+▣ scan    scanned 6 source files in /tmp/naroth-voice-w7-24405f95/runs/max-case/repo
+▣ plan    native-naroth-planner, strategy=example-repair, 1 edit
+▣ edit    1 file: MixedCase.py (+1/-1)
+▣ test    baseline not run -> after not run (skipped)
+▣ result  TESTS_NOT_RUN
+
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-voice-w7-24405f95/runs/max-case/repo █ STATE tests not run                            │
+
+STYLE: MAX FULL-EFFECTS REPORT
+
+╭─ MAX PROFILE ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ LEVEL=MAX                                                                                                            │
+│ EFFECTS=FULL                                                                                                         │
+│ EDIT BUDGET=32                                                                                                       │
+│ ROUND BUDGET=80                                                                                                      │
+│ RETRY BUDGET=5                                                                                                       │
+│ TEST TIMEOUT=480/900                                                                                                 │
+│ ANIMATION=ON                                                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                                                         │
+│ level: MAX                                                                                                           │
+│ effects: full                                                                                                        │
+│ status: tests not run                                                                                                │
+│ goal: Fix addNumbers in MixedCase.py so addNumbers(2, 3) returns 5.                                                  │
+│ repo: /tmp/naroth-voice-w7-24405f95/runs/max-case/repo                                                               │
+│ run dir: /tmp/naroth-voice-w7-24405f95/runs/max-case/repo/.git/naroth-runs/20261222T081150Z-d5240b68                 │
+│ work copy: /tmp/naroth-voice-w7-24405f95/runs/max-case/repo/.git/naroth-runs/20261222T081150Z-d5240b68/repo          │
+│ work branch: naroth/20261222T081150Z-d5240b68                                                                        │
+│ planner: native-naroth-planner (deterministic, no external service)                                                  │
+│ attempts: 1                                                                                                          │
+│ steps: 1                                                                                                             │
+│ full access: off (default limited)                                                                                   │
+│ changed files: MixedCase.py                                                                                          │
+│ patch: /tmp/naroth-voice-w7-24405f95/runs/max-case/repo/.git/naroth-runs/20261222T081150Z-d5240b68/changes.patch     │
+│ outside patch:                                                                                                       │
+│ /tmp/naroth-voice-w7-24405f95/runs/max-case/repo/.git/naroth-runs/20261222T081150Z-d5240b68/outside.patch            │
+│ report: /tmp/naroth-voice-w7-24405f95/runs/max-case/repo/.git/naroth-runs/20261222T081150Z-d5240b68/report.json      │
+│ result: TESTS_NOT_RUN                                                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ diff --git a/MixedCase.py b/MixedCase.py                                                                             │
+│ index eb8ed82..fe4b03b 100644                                                                                        │
+│ --- a/MixedCase.py                                                                                                   │
+│ +++ b/MixedCase.py                                                                                                   │
+│ @@ -1,3 +1,3 @@                                                                                                      │
+│  def addNumbers(a, b):                                                                                               │
+│      """Return A plus b."""                                                                                          │
+│ -    return a - b                                                                                                    │
+│ +    return a + b                                                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ tests: runner=skipped sandbox=none baseline=not run after=not run                                                    │
+│ tests note: tests not run: docker command not found. Pass --allow-tests to run them directly on the host, or install │
+│ Docker and preload the image (python:3.12-slim).                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ STATUS TESTS_NOT_RUN                                                                                                 │
+│ STRATEGY EXAMPLE-REPAIR                                                                                              │
+│ CHANGED 1                                                                                                            │
+│ TESTS NOT_RUN -> NOT_RUN                                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+MAX USAGE:FILES CHANGED 1|LINES ADDED 1|LINES REMOVED 1|STEPS 1|COMMANDS RUN 0
+naroth: I edited MixedCase.py IN A WORK COPY; YOUR CHECKOUT IS UNCHANGED, but the tests did not run. USE /HELP FOR THE NEXT STEP.
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX // file MixedCase.py ─────────────────────────────────────────────────────────────────────────────────╮
+│ def addNumbers(a, b):                                                                                                │
+│     """Return A plus b."""                                                                                           │
+│     return a - b                                                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: ADDNUMBERS IS DEFINED IN MIXEDCASE.PY AT LINE 1: DEF ADDNUMBERS(A, B): DOC: RETURN A PLUS B. │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: ADD IN CALC.PY AT LINE 1 RETURNS A - B.                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: README.MD HAS 3 LINES; CALCDEMO: A TINY DEMO REPO WITH MIXEDCASE NAMES. THE REPO HAS 9       │
+│ FILE(S) IN 0 DIRECTOR(Y/IES).                                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: MIXEDCASE.PY HAS 3 LINES; 1 FUNCTION(S): ADDNUMBERS (LINE 1).                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: 9 FILE(S): .ENV, .NAROTH.JSON, MIXEDCASE.PY, README.MD, CALC.PY, CONFIG.PY, NAMES.PY,        │
+│ SETTINGS.PY, TEST_ALL.PY.                                                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > naroth: MAX CHANGED NO FILES. MissingCase.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME.
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > ╭─ MAX COMMANDS ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ COMMANDS:                                                                                                            │
+│ MAX IS READY TO HELP. PICK A COMMAND OR GIVE MAX THE CODE TASK.                                                      │
+│ MAX APPROVAL: OFF (MAX EDIT GATE; USE /APPROVE ON OR /APPROVE OFF)                                                   │
+│   /help, /       SHOW THIS MAX COMMAND BOARD                                                                         │
+│   /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT                                                       │
+│   /compact       FOLD OLDER TURNS INTO ONE SUMMARY LINE                                                              │
+│   /new           START A FRESH CONVERSATION AND CLEAR OLD TURNS                                                      │
+│   /clear         CLEAR CHAT CONTEXT AND SHOWN HISTORY; KEEP LEVEL, REPO, AND UNDO                                    │
+│   /resume         RELOAD THE SAVED SESSION; NAROTH --continue DOES THIS AT LAUNCH                                    │
+│   /sessions       LIST SAVED SESSIONS NEWEST FIRST; /sessions <N> RESUMES; /sessions remove <N> FREES ONE            │
+│   /init          SCAN THIS REPO AND WRITE NAROTH.md                                                                  │
+│   /undo          TAKE BACK THE LAST EDIT NAROTH MADE                                                                 │
+│   /redo          PUT BACK THE LAST UNDONE EDIT NAROTH MADE                                                           │
+│   /diff [PATH]  SHOW THE APPLIED DIFF, ONE FILE, OR ONLY THE --stat COUNTS                                           │
+│   /approve on or /approve off  TURN THE EDIT APPROVAL GATE ON OR OFF                                                 │
+│   /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY                                                            │
+│   /repos         LIST SCANNED REPOS; PICK ONE WITH /REPO NUMBER                                                      │
+│   /level [NAME]  CHANGE THE VOICE: Simple, Smart, Super, Ultra, MAX                                                  │
+│   /exit, /quit   LEAVE THE CHAT (CTRL+D ALSO LEAVES)                                                                 │
+│ MAX IS LOCAL ONLY. FULL ACCESS, ROOT, APPLY-PATCH, AND ALLOW-TESTS STAY OFF UNLESS SET AT STARTUP.                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/max-case/repo │ OMNIVARETH [MAX] > naroth: goodbye.

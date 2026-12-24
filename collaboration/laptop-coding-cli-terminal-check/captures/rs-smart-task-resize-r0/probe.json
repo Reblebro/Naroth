@@ -1,0 +1,53 @@
+{
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 3944,
+      "t": 1.271
+    },
+    {
+      "action": "send",
+      "text": "Fix add() so 2 + 3 = 5.",
+      "wait": "task_start",
+      "before_bytes": 3944,
+      "after_bytes": 3944,
+      "t": 1.271
+    },
+    {
+      "action": "task_started",
+      "marker": "naroth: running task at level",
+      "after_bytes": 4048,
+      "t": 1.306
+    },
+    {
+      "action": "resize_during_task",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 4048,
+      "after_bytes": 4492,
+      "chunk_bytes": 444,
+      "prompt_present_before_resize": false,
+      "prompt_present_in_resize_chunk": false,
+      "t": 1.763
+    },
+    {
+      "action": "wait_task_prompt",
+      "ok": true,
+      "after_bytes": 15252,
+      "t": 2.844
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 15252,
+      "after_bytes": 15278
+    }
+  ],
+  "exit_code": 0,
+  "marker_seen": "naroth: running task at level",
+  "task_prompt_ok": true,
+  "reflow_env": "0"
+}

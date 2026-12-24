@@ -1,0 +1,1583 @@
+{
+  "checked_head": "aa47d547ab7952e49610046f62f339124cf4871f",
+  "expected_head": "aa47d547ab7952e49610046f62f339124cf4871f",
+  "parent_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+  "expected_parent": "c42256eba7157ca964ac33d139289db85a87b0d8",
+  "passed": false,
+  "failed": [
+    "G4-NEW-LOCAL-MODULE-STALE-CACHE",
+    "G9-UNCHANGED-TREE-OVER-256-TEST-FILES"
+  ],
+  "counts": {
+    "total": 25,
+    "pass": 22,
+    "fail": 2,
+    "limit": 1
+  },
+  "checks": [
+    {
+      "id": "C1-BATCH14-SMART",
+      "name": "batch14 fixture through core.run_task Smart stops at 3 steps under cap 4",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "status=passed_unverified; strategy=example-repair; steps=3; attempts=1; step_budget=8; step_cap=4; chain_cap=4; expression=index > start; changed=['calc.py']; work_copy_matches=True; plan_row='native-naroth-planner, strategy=example-repair, 1 edit, step cap=4'; rendered_has_steps3=True; rendered_has_stepcap4=True; rendered_has_steps5=False; native_plan steps=3 status=planned cap=4 budget=8; native row ok=True."
+    },
+    {
+      "id": "C2-RETRY-MATRIX-BUDGETS-RETRIES",
+      "name": "Budgets 4/8/40/80 with retries 0/1/5 never exceed 4 steps and printed cap matches",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; results={'4/0': {'status': 'unsupported', 'steps': 4, 'attempts': 1, 'step_budget': 4, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 0, 'fallback_steps': 0, 'fallback': [], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -'}, '4/1': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 4, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '4/5': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 4, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '8/0': {'status': 'unsupported', 'steps': 4, 'attempts': 1, 'step_budget': 8, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 0, 'fallback_steps': 0, 'fallback': [], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -'}, '8/1': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 8, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '8/5': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 8, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '40/0': {'status': 'unsupported', 'steps': 4, 'attempts': 1, 'step_budget': 40, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 0, 'fallback_steps': 0, 'fallback': [], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -'}, '40/1': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 40, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '40/5': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 40, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '80/0': {'status': 'unsupported', 'steps': 4, 'attempts': 1, 'step_budget': 80, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 0, 'fallback_steps': 0, 'fallback': [], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -'}, '80/1': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 80, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, '80/5': {'status': 'unsupported', 'steps': 4, 'attempts': 2, 'step_budget': 80, 'step_cap': 4, 'chain_cap': 4, 'fallback_count': 1, 'fallback_steps': 1, 'fallback': [(1, 'keyword-operator', 1)], 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}}."
+    },
+    {
+      "id": "C3-CORE-SMART-MAX-RETRY-FIXTURE",
+      "name": "Retry fixture through core.run_task Smart and MAX gives planner_failed with steps <= 4 and matching rows",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; results={'Smart': {'status': 'planner_failed', 'steps': 4, 'attempts': 2, 'step_budget': 8, 'step_cap': 4, 'retry_budget': 1, 'changed_files': [], 'plan_row': 'native-naroth-planner, 0 edits, step cap=4, could not plan', 'has_steps_row': True, 'has_stepcap_row': True, 'has_steps21': False, 'has_attempts6': False, 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}, 'MAX': {'status': 'planner_failed', 'steps': 4, 'attempts': 2, 'step_budget': 80, 'step_cap': 4, 'retry_budget': 5, 'changed_files': [], 'plan_row': 'native-naroth-planner, 0 edits, step cap=4, could not plan', 'has_steps_row': True, 'has_stepcap_row': True, 'has_steps21': False, 'has_attempts6': False, 'summary': 'Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p'}}."
+    },
+    {
+      "id": "C4-THREE-STEP-NOT-PADDED",
+      "name": "A genuine 3-step plan stays at 3 steps under budgets 4/8/80 and through core Smart",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; results={'plan/4': {'status': 'planned', 'strategy': 'example-repair', 'steps': 3, 'step_budget': 4, 'step_cap': 4, 'expression': 'a // b'}, 'plan/8': {'status': 'planned', 'strategy': 'example-repair', 'steps': 3, 'step_budget': 8, 'step_cap': 4, 'expression': 'a // b'}, 'plan/80': {'status': 'planned', 'strategy': 'example-repair', 'steps': 3, 'step_budget': 80, 'step_cap': 4, 'expression': 'a // b'}, 'core/Smart': {'status': 'passed_unverified', 'steps': 3, 'step_budget': 8, 'step_cap': 4, 'changed_files': ['calc.py'], 'plan_row': 'native-naroth-planner, strategy=example-repair, 1 edit, step cap=4', 'has_steps3': True, 'has_stepcap4': True, 'has_steps4': False}}."
+    },
+    {
+      "id": "C5-MULTISTEP-HELPER-SUBPLAN-FALLBACK",
+      "name": "Multi-step helper caps at 4, 3-step helper is not cut, sub-plan items stay opaque, and fallback-heavy real plans stay within cap",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "helper_ok=True; cap_builds={b: (v['step_count'], v['step_cap'], v['cut_steps']) for b, v in ...}={4: (4, 4, 4), 8: (4, 4, 4), 40: (4, 4, 4), 80: (4, 4, 4)}; three={'goal': '', 'steps': ['one', 'two', 'three'], 'step_count': 3, 'requested_steps': 3, 'step_budget': 8, 'chain_cap': 4, 'step_cap': 4, 'cut_steps': 0, 'capped': False, 'note': 'plan capped at 4 step(s): min(step_budget=8, chain cap=4); no steps cut'}; nested=(4, 6, 2); product_call_counts={'__init__.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, '__main__.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'chat.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'config.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'core.py': {'build_multi_step_plan': 0, 'plan_step_cap': 2, 'chain': 0}, 'diff_command.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'full_access.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'gap_discovery.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'init_generator.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'levels.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'native_planner.py': {'build_multi_step_plan': 1, 'plan_step_cap': 2, 'chain': 0}, 'presenter.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'repo.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'repo_answers.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'runner.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'selfdev.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'selftest.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'session_resume.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'skills.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'symbol_graph.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'talk.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'theme.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'undo_command.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'undo_journal.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}, 'voice.py': {'build_multi_step_plan': 0, 'plan_step_cap': 0, 'chain': 0}}; bad=[]; fallback_results={'gap/8/5': {'status': 'planned', 'strategy': 'keyword-absolute-difference', 'steps': 1, 'attempts': 3, 'step_budget': 8, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 1)], 'fb_steps': 1}, 'gap/40/5': {'status': 'planned', 'strategy': 'keyword-absolute-difference', 'steps': 1, 'attempts': 3, 'step_budget': 40, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 1)], 'fb_steps': 1}, 'gap/80/5': {'status': 'planned', 'strategy': 'keyword-absolute-difference', 'steps': 1, 'attempts': 3, 'step_budget': 80, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 1)], 'fb_steps': 1}, 'avg/8/5': {'status': 'planned', 'strategy': 'keyword-average', 'steps': 4, 'attempts': 4, 'step_budget': 8, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 1)], 'fb_steps': 1}, 'avg/40/5': {'status': 'planned', 'strategy': 'keyword-average', 'steps': 4, 'attempts': 4, 'step_budget': 40, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 1)], 'fb_steps': 1}, 'avg/80/5': {'status': 'planned', 'strategy': 'keyword-average', 'steps': 4, 'attempts': 4, 'step_budget': 80, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 1)], 'fb_steps': 1}, 'dbl/8/5': {'status': 'planned', 'strategy': 'keyword-double', 'steps': 4, 'attempts': 5, 'step_budget': 8, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 1)], 'fb_steps': 1}, 'dbl/40/5': {'status': 'planned', 'strategy': 'keyword-double', 'steps': 4, 'attempts': 5, 'step_budget': 40, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 1)], 'fb_steps': 1}, 'dbl/80/5': {'status': 'planned', 'strategy': 'keyword-double', 'steps': 4, 'attempts': 5, 'step_budget': 80, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 1)], 'fb_steps': 1}, 'vague/8/5': {'status': 'unsupported', 'strategy': None, 'steps': 3, 'attempts': 6, 'step_budget': 8, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 0), (5, 'keyword-negated', 0)], 'fb_steps': 0}, 'vague/40/5': {'status': 'unsupported', 'strategy': None, 'steps': 3, 'attempts': 6, 'step_budget': 40, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 0), (5, 'keyword-negated', 0)], 'fb_steps': 0}, 'vague/80/5': {'status': 'unsupported', 'strategy': None, 'steps': 3, 'attempts': 6, 'step_budget': 80, 'step_cap': 4, 'fallback': [(1, 'keyword-operator', 0), (2, 'keyword-absolute-difference', 0), (3, 'keyword-average', 0), (4, 'keyword-double', 0), (5, 'keyword-negated', 0)], 'fb_steps': 0}}."
+    },
+    {
+      "id": "G1-COLD-WARM-PARSE-COUNT",
+      "name": "Cold build parses each test file once (plus embedded string), warm build and who_calls parse nothing, graph matches gap probe",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "cold parse calls=['test_a.py', '<embedded>', 'test_b.py'] (count=3); warm calls=[]; who_calls calls=[]; cold pairs=[('alpha', 'one'), ('alpha', 'two')] edges=[('alpha', 'one', 'tests.test_a.T.test_plain'), ('alpha', 'two', 'tests.test_b.T.test_two')]; expected pairs=[('alpha', 'one'), ('alpha', 'two')] edges=[('alpha', 'one', 'tests.test_a.T.test_plain'), ('alpha', 'two', 'tests.test_b.T.test_two')]; alpha.one who_calls=['tests.test_a.T.test_plain']; alpha.two who_calls=['tests.test_b.T.test_two']; cache_keys=[('/tmp/naroth-r93-attacks-qrj9vxvr/g1-cache/naroth/tests/test_a.py', 1798040192143984025, 210), ('/tmp/naroth-r93-attacks-qrj9vxvr/g1-cache/naroth/tests/test_b.py', 1798040192144067685, 139)]."
+    },
+    {
+      "id": "G2-ONE-FILE-CHANGE-MISSES-ONLY-THAT-FILE",
+      "name": "A same-size content change in one test file parses only that file and updates the graph",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "mtime_ns 1798040192144067685 -> 1798040192151909300; size 139 -> 139; parse calls after edit=['test_b.py']; pairs=[('alpha', 'one')] expected=[('alpha', 'one')]; edges=[('alpha', 'one', 'tests.test_a.T.test_plain'), ('alpha', 'one', 'tests.test_b.T.test_two')] expected=[('alpha', 'one', 'tests.test_a.T.test_plain'), ('alpha', 'one', 'tests.test_b.T.test_two')]."
+    },
+    {
+      "id": "G3-MTIME-SIZE-RESTORED-STALE-HIT-LIMIT",
+      "name": "Cache hit with restored mtime_ns and same size returns stale graph data (documented path+mtime_ns+size key limit)",
+      "passed": true,
+      "outcome": "LIMIT",
+      "evidence": "restored mtime_ns=1798040192151909300 size=139; build parse calls=[]; cached pairs=[('alpha', 'one')]; fresh probe pairs=[('alpha', 'one'), ('alpha', 'two')]; stale_hit=True. This is inherent to a path+mtime_ns+size key when a tool preserves both values."
+    },
+    {
+      "id": "G4-NEW-LOCAL-MODULE-STALE-CACHE",
+      "name": "Adding a local module without touching the test file must not leave the default build on stale gap data",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "before pairs=[] fresh_before=[]; after adding naroth_cli/newmod.py: build pairs=[], parse calls=[], fresh probe pairs=[('newmod', 'f')]. Cache key is (path, mtime_ns, size) of test files; local module names changed but key did not, so the warm build keeps the old empty gap data. stale=True."
+    },
+    {
+      "id": "G5-SAME-NAME-TWO-MODULES",
+      "name": "Same function name in two modules stays separate per module; one cold parse for one file",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "pairs=[('alpha', 'run'), ('beta', 'run')]; alpha who_calls=['tests.test_same.T.test_a']; beta who_calls=['tests.test_same.T.test_b']; edges=[('alpha', 'run', 'tests.test_same.T.test_a'), ('beta', 'run', 'tests.test_same.T.test_b')]; expected pairs=[('alpha', 'run'), ('beta', 'run')] edges=[('alpha', 'run', 'tests.test_same.T.test_a'), ('beta', 'run', 'tests.test_same.T.test_b')]; cold calls=['test_same.py']."
+    },
+    {
+      "id": "G6-EMPTY-TREE",
+      "name": "Empty tests tree builds an empty graph with zero parse calls",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "parse calls=[]; pairs=[]; edges=[]; who_calls=[]; expected pairs=[] edges=[]."
+    },
+    {
+      "id": "G7-REAL-REPO-COLD-WARM-EQUAL-TO-PROBE",
+      "name": "Real repo cold build parses per test file, warm build parses nothing, and graph equals fresh probe data",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "real test files=17; cold parse calls=1100 (unique filenames=18, embedded=<embedded> count=1083); warm calls=0; pairs=199 expected=199; edges=818 expected=818; pairs_equal=True; edges_equal=True; known-pair callers match=True."
+    },
+    {
+      "id": "G8-DOCSTRING",
+      "name": "symbol_graph docstring records cache key, cold parse path, embedded parse, and nested/lambda false negative",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "doc tokens present={'mtime_ns': True, 'size': True, 'cache': True, 'nested': True, 'lambda': True, 'false negative': True, 'embedded strings': False}; old never-parses claim absent=True."
+    },
+    {
+      "id": "G9-UNCHANGED-TREE-OVER-256-TEST-FILES",
+      "name": "A second build on an unchanged tree with more than 256 test files must not re-parse",
+      "passed": false,
+      "outcome": "FAIL",
+      "evidence": "260 test files: cold parse calls=260, cache entries after cold=4; warm parse calls=260, cache entries after warm=8; pairs equal=True. _SCAN_CACHE holds at most 256 entries and calls _SCAN_CACHE.clear() when full, so with 257+ test files the final cache holds only the last few files and the next build re-parses almost every file (here all 260). Smallest fix: evict the oldest entry instead of clearing the whole cache."
+    },
+    {
+      "id": "K1-ALL-NAMED-AND-OLD-TEST-FORMS",
+      "name": "Every named Round 93 test path and every older test form records no skill in every API",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "tested=24; failures=[]; results={'test.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'tests.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'pkg/tests.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'foo_tests.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'TestFoo.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'pkg/testing.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'pkg/testdata/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'tests/test_x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'test_calc.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'pkg/tests/helper.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'src/component.test.js': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'spec/thing.spec.ts': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'web/app_test.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'conftest.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'tests/__init__.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'foo_test.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'src/foo_spec.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'test/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'spec/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, '__tests__/x.js': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'specs/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'testing/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'testdata/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}, 'test_data/x.py': {'is_test_file': True, 'changed_source_files': [], 'skills_for_report': [], 'skill_names': [], 'library_record': [], 'library_skills': []}}."
+    },
+    {
+      "id": "K2-REAL-SOURCE-PATHS-RECORD-ONE",
+      "name": "calc.py, pkg/calc.py, app.js and src/util.ts each record one skill; mixed report keeps only real sources",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "bad=[]; results={'calc.py': {'is_test_file': False, 'changed_source_files': ['calc.py'], 'skills_for_report_ids': ['source-change:calc.py'], 'language': 'python', 'library_record_ids': ['source-change:calc.py'], 'library_count': 1}, 'pkg/calc.py': {'is_test_file': False, 'changed_source_files': ['pkg/calc.py'], 'skills_for_report_ids': ['source-change:pkg/calc.py'], 'language': 'python', 'library_record_ids': ['source-change:pkg/calc.py'], 'library_count': 1}, 'app.js': {'is_test_file': False, 'changed_source_files': ['app.js'], 'skills_for_report_ids': ['source-change:app.js'], 'language': 'javascript', 'library_record_ids': ['source-change:app.js'], 'library_count': 1}, 'src/util.ts': {'is_test_file': False, 'changed_source_files': ['src/util.ts'], 'skills_for_report_ids': ['source-change:src/util.ts'], 'language': 'typescript', 'library_record_ids': ['source-change:src/util.ts'], 'library_count': 1}}; mixed=['source-change:app.js', 'source-change:calc.py', 'source-change:pkg/calc.py', 'source-change:src/util.ts']."
+    },
+    {
+      "id": "K3-RENAME-MOVE-DELETE",
+      "name": "Rename, move and delete through core._changed_files produce deterministic skill records; test-only change records none",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "results={'rename': {'changed': ['pkg/new.py', 'pkg/old.py'], 'skills': ['source-change:pkg/new.py', 'source-change:pkg/old.py']}, 'move': {'changed': ['pkg/old.py', 'src/moved.py'], 'skills': ['source-change:pkg/old.py', 'source-change:src/moved.py']}, 'delete': {'changed': ['pkg/old.py'], 'skills': ['source-change:pkg/old.py']}, 'test_only': {'changed': ['tests/test_x.py'], 'skills': []}}. Path-only report data has no add/delete/rename status, so rename/move record both old and new paths and delete records the removed path."
+    },
+    {
+      "id": "H1-CHANGED-FILES-PARENT",
+      "name": "Changed files match the expected Round 93 set and HEAD^ is c42256e",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "HEAD=aa47d547ab7952e49610046f62f339124cf4871f; HEAD^=c42256eba7157ca964ac33d139289db85a87b0d8; diff c42256e..aa47d54 name-status=['A\\tnaroth/tests/cli_phase2_round93_tests.py', 'M\\tcollaboration/laptop-coding-cli.md', 'M\\tnaroth/naroth_cli/native_planner.py', 'M\\tnaroth/naroth_cli/skills.py', 'M\\tnaroth/naroth_cli/symbol_graph.py', 'M\\tnaroth/tests/cli_phase2_round92_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py']."
+    },
+    {
+      "id": "H2-TEST-FILE-SIZE-BODIES",
+      "name": "test_naroth_cli.py is under 1 MiB; only EXPECTED_CLI_TEST_COUNT and the two disclosed old test bodies changed",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "size=1048556 B; cap=1048576 B (margin=20 B); old/new functions=526/526; missing=[]; added=[]; altered=['NarothCliTests.test_native_planner_batch14_for_loop_range_and_grammar_bounds', 'NarothCliTests.test_native_planner_retry_budget_records_every_extra_fallback_pass']; expected_altered=['NarothCliTests.test_native_planner_batch14_for_loop_range_and_grammar_bounds', 'NarothCliTests.test_native_planner_retry_budget_records_every_extra_fallback_pass']; new EXPECTED_CLI_TEST_COUNT=556; count lines changed=True; added/removed lines=13/15."
+    },
+    {
+      "id": "H3-ROUND92-TEST-BODY",
+      "name": "Round 92 test file only changes the disclosed default-graph probe-mock test body and makes R92Mixin inherit R93Mixin",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "missing=[]; added=[]; altered=['R92Mixin.test_round92_symbol_graph_reads_probe_data_without_reparse']; expected=['R92Mixin.test_round92_symbol_graph_reads_probe_data_without_reparse']; R92Mixin(R93Mixin) present=True."
+    },
+    {
+      "id": "H4-OTHER-TEST-FILES-UNTOUCHED",
+      "name": "Only the three disclosed test files changed; round93 mixin has 8 real tests and no skips",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "test diff name-status=['A\\tnaroth/tests/cli_phase2_round93_tests.py', 'M\\tnaroth/tests/cli_phase2_round92_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py']; round93 methods (8)=['test_round93_batch14_fixture_stops_at_cap_and_report_agrees', 'test_round93_plain_test_names_record_no_skill', 'test_round93_real_source_names_record_one_skill', 'test_round93_retry_fixture_plan_and_task_stop_at_cap', 'test_round93_retry_inside_cap_still_records_and_succeeds', 'test_round93_symbol_graph_cache_parses_once_and_honors_stat_key', 'test_round93_symbol_graph_documents_and_pins_nested_lambda_limit', 'test_round93_three_step_plan_stays_three_not_four']; round93_file_ok=True."
+    },
+    {
+      "id": "H5-LOADER-556-IDS-R93-INHERITED",
+      "name": "Loader really loads 556 IDs (548 old + 8 Round 93), no removals, R93Mixin loaded and inherited through R92Mixin",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "old count=548; new count=556; loaded ids=556; added=['tests.test_naroth_cli.NarothCliTests.test_round93_batch14_fixture_stops_at_cap_and_report_agrees', 'tests.test_naroth_cli.NarothCliTests.test_round93_plain_test_names_record_no_skill', 'tests.test_naroth_cli.NarothCliTests.test_round93_real_source_names_record_one_skill', 'tests.test_naroth_cli.NarothCliTests.test_round93_retry_fixture_plan_and_task_stop_at_cap', 'tests.test_naroth_cli.NarothCliTests.test_round93_retry_inside_cap_still_records_and_succeeds', 'tests.test_naroth_cli.NarothCliTests.test_round93_symbol_graph_cache_parses_once_and_honors_stat_key', 'tests.test_naroth_cli.NarothCliTests.test_round93_symbol_graph_documents_and_pins_nested_lambda_limit', 'tests.test_naroth_cli.NarothCliTests.test_round93_three_step_plan_stays_three_not_four']; removed=[]; r93_ids_match=True; R92Mixin bases=['R93Mixin']; NarothCliTests bases=['CliChatAuditTestsMixin', 'CliRepoAnswerAuditTestsMixin', 'CliTaskPathAuditTestsMixin', 'CliHoldoutHonestyAuditTestsMixin', 'CliForeignRepoRound79TestsMixin', 'CliNonCodeAnswerAuditTestsMixin', 'CliAnswerScopeRound80TestsMixin', 'CliConversationRound81TestsMixin', 'R82Mixin', 'R87Mixin', 'R88Mixin', 'R89Mixin', 'R90Mixin', 'CliMemoryFixturesMixin', 'TestCase']; R93Mixin in mro=True; r93 tests=['test_round93_batch14_fixture_stops_at_cap_and_report_agrees', 'test_round93_plain_test_names_record_no_skill', 'test_round93_real_source_names_record_one_skill', 'test_round93_retry_fixture_plan_and_task_stop_at_cap', 'test_round93_retry_inside_cap_still_records_and_succeeds', 'test_round93_symbol_graph_cache_parses_once_and_honors_stat_key', 'test_round93_symbol_graph_documents_and_pins_nested_lambda_limit', 'test_round93_three_step_plan_stays_three_not_four']; r92 test count=12; errors=''/''."
+    },
+    {
+      "id": "H6-GAP-DISCOVERY-IDENTICAL",
+      "name": "gap_discovery.py is byte-identical to b1ff9011 and unchanged from c42256e",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "sha256=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5 expected=5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5; b1ff9011 bytes equal=True; diff from parent empty=True."
+    },
+    {
+      "id": "H7-STDLIB-NO-NETWORK-NO-OLLAMA",
+      "name": "Changed product modules use only Python stdlib and local modules, added lines have no network/Ollama/secret tokens, and a socket block does not break symbol_graph, skills, or planner",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "product imports={'native_planner': ['__future__', 'ast', 'builtins', 'code_gate69', 'copy', 'keyword', 'pathlib', 'project_structure', 're', 'stat', 'synthesis65', 'sys'], 'skills': ['__future__', 'json', 'os', 'pathlib', 'stat', 'tempfile'], 'symbol_graph': ['__future__', 'ast', 'collections', 'pathlib'], 'gap_discovery': ['__future__', 'ast', 'collections', 'hashlib', 'json', 'os', 'pathlib', 're', 'stat', 'subprocess', 'sys', 'tempfile', 'time']}; imports_ok=True; product added-line network tokens=[]; all added-line network tokens=[]; secret hits=[]; socket_block_error=None."
+    },
+    {
+      "id": "H8-WORKTREE-CLEAN-COMMIT",
+      "name": "Target worktree is clean at the claimed commit with parent c42256e",
+      "passed": true,
+      "outcome": "PASS",
+      "evidence": "status=''; commit=aa47d547ab7952e49610046f62f339124cf4871f|c42256eba7157ca964ac33d139289db85a87b0d8|Round 93: enforce the real plan cap and cache symbol graph."
+    }
+  ],
+  "detail": {
+    "checked_head": "aa47d547ab7952e49610046f62f339124cf4871f",
+    "expected_head": "aa47d547ab7952e49610046f62f339124cf4871f",
+    "parent_head": "c42256eba7157ca964ac33d139289db85a87b0d8",
+    "expected_parent": "c42256eba7157ca964ac33d139289db85a87b0d8",
+    "gap_base_head": "b1ff9011f317d91e71be107f2953cca82fcbea9d",
+    "target": "/tmp/naroth-cli-head-r93-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r93-24405f95/naroth/naroth_cli/__init__.py",
+    "C1": {
+      "core": {
+        "status": "passed_unverified",
+        "steps": 3,
+        "attempts": 1,
+        "step_budget": 8,
+        "step_cap": 4,
+        "plan_row": "native-naroth-planner, strategy=example-repair, 1 edit, step cap=4"
+      },
+      "native": {
+        "status": "planned",
+        "steps": 3,
+        "attempts": 1,
+        "step_budget": 8,
+        "step_cap": 4
+      }
+    },
+    "C2": {
+      "4/0": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 1,
+        "step_budget": 4,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 0,
+        "fallback_steps": 0,
+        "fallback": [],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -"
+      },
+      "4/1": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 4,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "4/5": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 4,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "8/0": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 1,
+        "step_budget": 8,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 0,
+        "fallback_steps": 0,
+        "fallback": [],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -"
+      },
+      "8/1": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 8,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "8/5": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 8,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "40/0": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 1,
+        "step_budget": 40,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 0,
+        "fallback_steps": 0,
+        "fallback": [],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -"
+      },
+      "40/1": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 40,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "40/5": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 40,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "80/0": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 1,
+        "step_budget": 80,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 0,
+        "fallback_steps": 0,
+        "fallback": [],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; planner step budget exhausted. Use -"
+      },
+      "80/1": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 80,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "80/5": {
+        "status": "unsupported",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 80,
+        "step_cap": 4,
+        "chain_cap": 4,
+        "fallback_count": 1,
+        "fallback_steps": 1,
+        "fallback": [
+          [
+            1,
+            "keyword-operator",
+            1
+          ]
+        ],
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      }
+    },
+    "C3": {
+      "Smart": {
+        "status": "planner_failed",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 8,
+        "step_cap": 4,
+        "retry_budget": 1,
+        "changed_files": [],
+        "plan_row": "native-naroth-planner, 0 edits, step cap=4, could not plan",
+        "has_steps_row": true,
+        "has_stepcap_row": true,
+        "has_steps21": false,
+        "has_attempts6": false,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      },
+      "MAX": {
+        "status": "planner_failed",
+        "steps": 4,
+        "attempts": 2,
+        "step_budget": 80,
+        "step_cap": 4,
+        "retry_budget": 5,
+        "changed_files": [],
+        "plan_row": "native-naroth-planner, 0 edits, step cap=4, could not plan",
+        "has_steps_row": true,
+        "has_stepcap_row": true,
+        "has_steps21": false,
+        "has_attempts6": false,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-p"
+      }
+    },
+    "C4": {
+      "plan/4": {
+        "status": "planned",
+        "strategy": "example-repair",
+        "steps": 3,
+        "step_budget": 4,
+        "step_cap": 4,
+        "expression": "a // b"
+      },
+      "plan/8": {
+        "status": "planned",
+        "strategy": "example-repair",
+        "steps": 3,
+        "step_budget": 8,
+        "step_cap": 4,
+        "expression": "a // b"
+      },
+      "plan/80": {
+        "status": "planned",
+        "strategy": "example-repair",
+        "steps": 3,
+        "step_budget": 80,
+        "step_cap": 4,
+        "expression": "a // b"
+      },
+      "core/Smart": {
+        "status": "passed_unverified",
+        "steps": 3,
+        "step_budget": 8,
+        "step_cap": 4,
+        "changed_files": [
+          "calc.py"
+        ],
+        "plan_row": "native-naroth-planner, strategy=example-repair, 1 edit, step cap=4",
+        "has_steps3": true,
+        "has_stepcap4": true,
+        "has_steps4": false
+      }
+    },
+    "C5": {
+      "cap_builds": {
+        "4": {
+          "steps": 4,
+          "cap": 4,
+          "cut": 4
+        },
+        "8": {
+          "steps": 4,
+          "cap": 4,
+          "cut": 4
+        },
+        "40": {
+          "steps": 4,
+          "cap": 4,
+          "cut": 4
+        },
+        "80": {
+          "steps": 4,
+          "cap": 4,
+          "cut": 4
+        }
+      },
+      "three": {
+        "goal": "",
+        "steps": [
+          "one",
+          "two",
+          "three"
+        ],
+        "step_count": 3,
+        "requested_steps": 3,
+        "step_budget": 8,
+        "chain_cap": 4,
+        "step_cap": 4,
+        "cut_steps": 0,
+        "capped": false,
+        "note": "plan capped at 4 step(s): min(step_budget=8, chain cap=4); no steps cut"
+      },
+      "nested": {
+        "goal": "",
+        "steps": [
+          {
+            "steps": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          },
+          {
+            "steps": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          },
+          {
+            "steps": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          },
+          {
+            "steps": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          }
+        ],
+        "step_count": 4,
+        "requested_steps": 6,
+        "step_budget": 80,
+        "chain_cap": 4,
+        "step_cap": 4,
+        "cut_steps": 2,
+        "capped": true,
+        "note": "plan capped at 4 step(s): min(step_budget=80, chain cap=4); cut 2 longer step(s)"
+      },
+      "product_calls": {
+        "__init__.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "__main__.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "chat.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "config.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "core.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 2,
+          "chain": 0
+        },
+        "diff_command.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "full_access.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "gap_discovery.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "init_generator.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "levels.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "native_planner.py": {
+          "build_multi_step_plan": 1,
+          "plan_step_cap": 2,
+          "chain": 0
+        },
+        "presenter.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "repo.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "repo_answers.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "runner.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "selfdev.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "selftest.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "session_resume.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "skills.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "symbol_graph.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "talk.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "theme.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "undo_command.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "undo_journal.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        },
+        "voice.py": {
+          "build_multi_step_plan": 0,
+          "plan_step_cap": 0,
+          "chain": 0
+        }
+      },
+      "fallback": {
+        "gap/8/5": {
+          "status": "planned",
+          "strategy": "keyword-absolute-difference",
+          "steps": 1,
+          "attempts": 3,
+          "step_budget": 8,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "gap/40/5": {
+          "status": "planned",
+          "strategy": "keyword-absolute-difference",
+          "steps": 1,
+          "attempts": 3,
+          "step_budget": 40,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "gap/80/5": {
+          "status": "planned",
+          "strategy": "keyword-absolute-difference",
+          "steps": 1,
+          "attempts": 3,
+          "step_budget": 80,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "avg/8/5": {
+          "status": "planned",
+          "strategy": "keyword-average",
+          "steps": 4,
+          "attempts": 4,
+          "step_budget": 8,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "avg/40/5": {
+          "status": "planned",
+          "strategy": "keyword-average",
+          "steps": 4,
+          "attempts": 4,
+          "step_budget": 40,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "avg/80/5": {
+          "status": "planned",
+          "strategy": "keyword-average",
+          "steps": 4,
+          "attempts": 4,
+          "step_budget": 80,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "dbl/8/5": {
+          "status": "planned",
+          "strategy": "keyword-double",
+          "steps": 4,
+          "attempts": 5,
+          "step_budget": 8,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "dbl/40/5": {
+          "status": "planned",
+          "strategy": "keyword-double",
+          "steps": 4,
+          "attempts": 5,
+          "step_budget": 40,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "dbl/80/5": {
+          "status": "planned",
+          "strategy": "keyword-double",
+          "steps": 4,
+          "attempts": 5,
+          "step_budget": 80,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              1
+            ]
+          ],
+          "fb_steps": 1
+        },
+        "vague/8/5": {
+          "status": "unsupported",
+          "strategy": null,
+          "steps": 3,
+          "attempts": 6,
+          "step_budget": 8,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              0
+            ],
+            [
+              5,
+              "keyword-negated",
+              0
+            ]
+          ],
+          "fb_steps": 0
+        },
+        "vague/40/5": {
+          "status": "unsupported",
+          "strategy": null,
+          "steps": 3,
+          "attempts": 6,
+          "step_budget": 40,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              0
+            ],
+            [
+              5,
+              "keyword-negated",
+              0
+            ]
+          ],
+          "fb_steps": 0
+        },
+        "vague/80/5": {
+          "status": "unsupported",
+          "strategy": null,
+          "steps": 3,
+          "attempts": 6,
+          "step_budget": 80,
+          "step_cap": 4,
+          "fallback": [
+            [
+              1,
+              "keyword-operator",
+              0
+            ],
+            [
+              2,
+              "keyword-absolute-difference",
+              0
+            ],
+            [
+              3,
+              "keyword-average",
+              0
+            ],
+            [
+              4,
+              "keyword-double",
+              0
+            ],
+            [
+              5,
+              "keyword-negated",
+              0
+            ]
+          ],
+          "fb_steps": 0
+        }
+      }
+    },
+    "G1": {
+      "cold_calls": [
+        "test_a.py",
+        "<embedded>",
+        "test_b.py"
+      ],
+      "warm_calls": [],
+      "pairs": [
+        [
+          "alpha",
+          "one"
+        ],
+        [
+          "alpha",
+          "two"
+        ]
+      ],
+      "edges": [
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_plain"
+        ],
+        [
+          "alpha",
+          "two",
+          "tests.test_b.T.test_two"
+        ]
+      ],
+      "cache_keys": [
+        [
+          "/tmp/naroth-r93-attacks-qrj9vxvr/g1-cache/naroth/tests/test_a.py",
+          1798040192143984025,
+          210
+        ],
+        [
+          "/tmp/naroth-r93-attacks-qrj9vxvr/g1-cache/naroth/tests/test_b.py",
+          1798040192144067685,
+          139
+        ]
+      ]
+    },
+    "G2": {
+      "calls": [
+        "test_b.py"
+      ],
+      "mtime_before": 1798040192144067685,
+      "mtime_after": 1798040192151909300,
+      "pairs": [
+        [
+          "alpha",
+          "one"
+        ]
+      ],
+      "edges": [
+        [
+          "alpha",
+          "one",
+          "tests.test_a.T.test_plain"
+        ],
+        [
+          "alpha",
+          "one",
+          "tests.test_b.T.test_two"
+        ]
+      ]
+    },
+    "G3": {
+      "calls": [],
+      "cached_pairs": [
+        [
+          "alpha",
+          "one"
+        ]
+      ],
+      "fresh_pairs": [
+        [
+          "alpha",
+          "one"
+        ],
+        [
+          "alpha",
+          "two"
+        ]
+      ],
+      "stale_hit": true
+    },
+    "G4": {
+      "before_pairs": [],
+      "fresh_before": [],
+      "after_pairs": [],
+      "calls": [],
+      "fresh_after": [
+        [
+          "newmod",
+          "f"
+        ]
+      ],
+      "stale_after_module_add": true
+    },
+    "G5": {
+      "pairs": [
+        [
+          "alpha",
+          "run"
+        ],
+        [
+          "beta",
+          "run"
+        ]
+      ],
+      "edges": [
+        [
+          "alpha",
+          "run",
+          "tests.test_same.T.test_a"
+        ],
+        [
+          "beta",
+          "run",
+          "tests.test_same.T.test_b"
+        ]
+      ],
+      "calls": [
+        "test_same.py"
+      ]
+    },
+    "G6": {
+      "calls": [],
+      "pairs": [],
+      "edges": []
+    },
+    "G7": {
+      "test_file_count": 17,
+      "cold_parse_count": 1100,
+      "cold_unique_filenames": 18,
+      "cold_embedded_count": 1083,
+      "cold_filenames_sample": [
+        "test_activity_monitor.py",
+        "test_calculation_audit37.py",
+        "<embedded>",
+        "<embedded>",
+        "<embedded>"
+      ],
+      "warm_parse_count": 0,
+      "pairs": 199,
+      "edges": 818,
+      "expected_pairs": 199,
+      "expected_edges": 818,
+      "pairs_equal": true,
+      "edges_equal": true
+    },
+    "G8": {
+      "doc": "Reader for call relationships already found by the gap probe.\n\nThe graph joins data the gap probe already defines:\n\n- ``called_functions`` names the ``(module, function)`` pairs called in test\n  method bodies.\n- ``test_call_sites`` names candidate callers with their unittest ids.\n\nThe default ``build`` uses an in-memory per-run cache of that probe data.  Each\ncache entry is keyed by the test file path, ``mtime_ns`` and ``size``.  A cache\nhit does not read or parse the test file.  On a cold cache miss, default\n``build`` reads and parses each ``tests/test_*.py`` file once and runs the gap\nprobe's own tree extractor twice on that one tree (strict calls, then full call\nsites with nested scopes, references and embedded Python strings); embedded\nstrings are parsed only on that cold miss.  Callers that already hold the probe\ndata can pass ``called_pairs`` and ``call_sites`` and skip the cache and all\nparsing.\n\nKnown limit: executed calls inside a nested ``def`` or ``lambda`` are missed by\n``called_functions`` because its scan stays at test-method top level, so\n``who_calls`` returns ``[]`` for such a pair.  That is a false negative, pinned\nby tests.  This module is a reader, not a second parser: the round 91 call-count\nprobe remains the only gate for closing an untested-function gap.\n"
+    },
+    "G9": {
+      "files": 260,
+      "cold_calls": 260,
+      "cold_cache_entries": 4,
+      "warm_calls": 260,
+      "warm_cache_entries": 8,
+      "pairs_equal": true
+    },
+    "K1": {
+      "tested": [
+        "test.py",
+        "tests.py",
+        "pkg/tests.py",
+        "foo_tests.py",
+        "TestFoo.py",
+        "pkg/testing.py",
+        "pkg/testdata/x.py",
+        "tests/test_x.py",
+        "test_calc.py",
+        "pkg/tests/helper.py",
+        "src/component.test.js",
+        "spec/thing.spec.ts",
+        "web/app_test.py",
+        "conftest.py",
+        "tests/__init__.py",
+        "foo_test.py",
+        "src/foo_spec.py",
+        "test/x.py",
+        "spec/x.py",
+        "__tests__/x.js",
+        "specs/x.py",
+        "testing/x.py",
+        "testdata/x.py",
+        "test_data/x.py"
+      ],
+      "failures": []
+    },
+    "K2": {
+      "results": {
+        "calc.py": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "calc.py"
+          ],
+          "skills_for_report_ids": [
+            "source-change:calc.py"
+          ],
+          "language": "python",
+          "library_record_ids": [
+            "source-change:calc.py"
+          ],
+          "library_count": 1
+        },
+        "pkg/calc.py": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "pkg/calc.py"
+          ],
+          "skills_for_report_ids": [
+            "source-change:pkg/calc.py"
+          ],
+          "language": "python",
+          "library_record_ids": [
+            "source-change:pkg/calc.py"
+          ],
+          "library_count": 1
+        },
+        "app.js": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "app.js"
+          ],
+          "skills_for_report_ids": [
+            "source-change:app.js"
+          ],
+          "language": "javascript",
+          "library_record_ids": [
+            "source-change:app.js"
+          ],
+          "library_count": 1
+        },
+        "src/util.ts": {
+          "is_test_file": false,
+          "changed_source_files": [
+            "src/util.ts"
+          ],
+          "skills_for_report_ids": [
+            "source-change:src/util.ts"
+          ],
+          "language": "typescript",
+          "library_record_ids": [
+            "source-change:src/util.ts"
+          ],
+          "library_count": 1
+        }
+      },
+      "mixed": [
+        "source-change:app.js",
+        "source-change:calc.py",
+        "source-change:pkg/calc.py",
+        "source-change:src/util.ts"
+      ]
+    },
+    "K3": {
+      "rename": {
+        "changed": [
+          "pkg/new.py",
+          "pkg/old.py"
+        ],
+        "skills": [
+          "source-change:pkg/new.py",
+          "source-change:pkg/old.py"
+        ]
+      },
+      "move": {
+        "changed": [
+          "pkg/old.py",
+          "src/moved.py"
+        ],
+        "skills": [
+          "source-change:pkg/old.py",
+          "source-change:src/moved.py"
+        ]
+      },
+      "delete": {
+        "changed": [
+          "pkg/old.py"
+        ],
+        "skills": [
+          "source-change:pkg/old.py"
+        ]
+      },
+      "test_only": {
+        "changed": [
+          "tests/test_x.py"
+        ],
+        "skills": []
+      }
+    },
+    "K4_overbroad_prefix": {
+      "tester.py": {
+        "is_test_file": true,
+        "skills": []
+      },
+      "testimonial.py": {
+        "is_test_file": true,
+        "skills": []
+      },
+      "testing_utils.py": {
+        "is_test_file": true,
+        "skills": []
+      },
+      "testament.py": {
+        "is_test_file": true,
+        "skills": []
+      },
+      "contest.py": {
+        "is_test_file": false,
+        "skills": [
+          "source-change:contest.py"
+        ]
+      },
+      "latest.py": {
+        "is_test_file": false,
+        "skills": [
+          "source-change:latest.py"
+        ]
+      },
+      "attest.py": {
+        "is_test_file": false,
+        "skills": [
+          "source-change:attest.py"
+        ]
+      }
+    },
+    "H1": {
+      "head": "aa47d547ab7952e49610046f62f339124cf4871f",
+      "parent": "c42256eba7157ca964ac33d139289db85a87b0d8",
+      "diff": [
+        "A\tnaroth/tests/cli_phase2_round93_tests.py",
+        "M\tcollaboration/laptop-coding-cli.md",
+        "M\tnaroth/naroth_cli/native_planner.py",
+        "M\tnaroth/naroth_cli/skills.py",
+        "M\tnaroth/naroth_cli/symbol_graph.py",
+        "M\tnaroth/tests/cli_phase2_round92_tests.py",
+        "M\tnaroth/tests/test_naroth_cli.py"
+      ]
+    },
+    "H2": {
+      "size": 1048556,
+      "margin": 20,
+      "missing": [],
+      "added": [],
+      "altered": [
+        "NarothCliTests.test_native_planner_batch14_for_loop_range_and_grammar_bounds",
+        "NarothCliTests.test_native_planner_retry_budget_records_every_extra_fallback_pass"
+      ],
+      "new_expected": 556,
+      "added_lines": [
+        "+EXPECTED_CLI_TEST_COUNT = 556",
+        "+        self.assertEqual(report[\"planner\"][\"steps\"], 3)",
+        "+        self.assertEqual(report[\"planner\"][\"step_budget\"], 8)",
+        "+        self.assertEqual(report[\"planner\"][\"step_cap\"], 4)",
+        "+        self.assertEqual((Path(report[\"work_copy\"]) / \"calc.py\").read_text(encoding=\"utf-8\"), calc.replace(\"if index < start:\", \"if index > start:\"))",
+        "+                self.assertEqual(result[\"step_budget\"], 40)",
+        "+                self.assertEqual(result[\"step_cap\"], 4)",
+        "+                self.assertEqual(result[\"steps\"], 4)",
+        "+                self.assertLessEqual(result[\"steps\"], result[\"step_cap\"])",
+        "+                self.assertEqual(result[\"attempts\"], 2 if budget else 1)",
+        "+                self.assertEqual([(p[\"strategy\"], p[\"steps\"]) for p in passes],",
+        "+                                 [(\"keyword-operator\", 1)] if budget else [])",
+        "+        self.assertIn(\"planner step budget exhausted\", final[\"summary\"])"
+      ],
+      "removed_lines": [
+        "-EXPECTED_CLI_TEST_COUNT = 548",
+        "-        self.assertEqual(report[\"planner\"][\"steps\"], 5)",
+        "-        expected = calc.replace(\"if index < start:\", \"if index > start:\")",
+        "-        self.assertEqual(",
+        "-            (Path(report[\"work_copy\"]) / \"calc.py\").read_text(encoding=\"utf-8\"), expected",
+        "-        )",
+        "-                self.assertEqual(result[\"attempts\"], 1 + budget)",
+        "-                self.assertEqual([item[\"strategy\"] for item in passes],",
+        "-                                 strategies[:budget])",
+        "-                self.assertEqual([item[\"pass\"] for item in passes],",
+        "-                                 list(range(1, budget + 1)))",
+        "-                self.assertLessEqual(result[\"steps\"], result[\"step_budget\"])",
+        "-        self.assertEqual(final[\"evidence\"][\"fallback_passes\"][0][\"steps\"], 1)",
+        "-        self.assertIn(\"did not match all gathered examples\",",
+        "-                      final[\"evidence\"][\"fallback_passes\"][0][\"reason\"])"
+      ]
+    },
+    "H3": {
+      "missing": [],
+      "added": [],
+      "altered": [
+        "R92Mixin.test_round92_symbol_graph_reads_probe_data_without_reparse"
+      ],
+      "r92_inherits": true
+    },
+    "H4": {
+      "test_diff": [
+        "A\tnaroth/tests/cli_phase2_round93_tests.py",
+        "M\tnaroth/tests/cli_phase2_round92_tests.py",
+        "M\tnaroth/tests/test_naroth_cli.py"
+      ],
+      "r93_methods": [
+        "test_round93_batch14_fixture_stops_at_cap_and_report_agrees",
+        "test_round93_plain_test_names_record_no_skill",
+        "test_round93_real_source_names_record_one_skill",
+        "test_round93_retry_fixture_plan_and_task_stop_at_cap",
+        "test_round93_retry_inside_cap_still_records_and_succeeds",
+        "test_round93_symbol_graph_cache_parses_once_and_honors_stat_key",
+        "test_round93_symbol_graph_documents_and_pins_nested_lambda_limit",
+        "test_round93_three_step_plan_stays_three_not_four"
+      ]
+    },
+    "H5": {
+      "old_count": 548,
+      "new_count": 556,
+      "added_ids": [
+        "tests.test_naroth_cli.NarothCliTests.test_round93_batch14_fixture_stops_at_cap_and_report_agrees",
+        "tests.test_naroth_cli.NarothCliTests.test_round93_plain_test_names_record_no_skill",
+        "tests.test_naroth_cli.NarothCliTests.test_round93_real_source_names_record_one_skill",
+        "tests.test_naroth_cli.NarothCliTests.test_round93_retry_fixture_plan_and_task_stop_at_cap",
+        "tests.test_naroth_cli.NarothCliTests.test_round93_retry_inside_cap_still_records_and_succeeds",
+        "tests.test_naroth_cli.NarothCliTests.test_round93_symbol_graph_cache_parses_once_and_honors_stat_key",
+        "tests.test_naroth_cli.NarothCliTests.test_round93_symbol_graph_documents_and_pins_nested_lambda_limit",
+        "tests.test_naroth_cli.NarothCliTests.test_round93_three_step_plan_stays_three_not_four"
+      ],
+      "removed_ids": [],
+      "r92_bases": [
+        "R93Mixin"
+      ],
+      "bases": [
+        "CliChatAuditTestsMixin",
+        "CliRepoAnswerAuditTestsMixin",
+        "CliTaskPathAuditTestsMixin",
+        "CliHoldoutHonestyAuditTestsMixin",
+        "CliForeignRepoRound79TestsMixin",
+        "CliNonCodeAnswerAuditTestsMixin",
+        "CliAnswerScopeRound80TestsMixin",
+        "CliConversationRound81TestsMixin",
+        "R82Mixin",
+        "R87Mixin",
+        "R88Mixin",
+        "R89Mixin",
+        "R90Mixin",
+        "CliMemoryFixturesMixin",
+        "TestCase"
+      ],
+      "mro": [
+        "NarothCliTests",
+        "CliChatAuditTestsMixin",
+        "CliRepoAnswerAuditTestsMixin",
+        "CliTaskPathAuditTestsMixin",
+        "CliHoldoutHonestyAuditTestsMixin",
+        "CliForeignRepoRound79TestsMixin",
+        "CliNonCodeAnswerAuditTestsMixin",
+        "CliAnswerScopeRound80TestsMixin",
+        "CliConversationRound81TestsMixin",
+        "R82Mixin",
+        "R87Mixin",
+        "R88Mixin",
+        "R89Mixin",
+        "R90Mixin",
+        "R91Mixin",
+        "R92Mixin",
+        "R93Mixin",
+        "CliMemoryFixturesMixin",
+        "TestCase",
+        "object"
+      ],
+      "r93_tests": [
+        "test_round93_batch14_fixture_stops_at_cap_and_report_agrees",
+        "test_round93_plain_test_names_record_no_skill",
+        "test_round93_real_source_names_record_one_skill",
+        "test_round93_retry_fixture_plan_and_task_stop_at_cap",
+        "test_round93_retry_inside_cap_still_records_and_succeeds",
+        "test_round93_symbol_graph_cache_parses_once_and_honors_stat_key",
+        "test_round93_symbol_graph_documents_and_pins_nested_lambda_limit",
+        "test_round93_three_step_plan_stays_three_not_four"
+      ]
+    },
+    "H6": {
+      "sha256": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+      "bytes_equal_b1ff9011": true
+    },
+    "H7": {
+      "product_imports": {
+        "native_planner": [
+          "__future__",
+          "ast",
+          "builtins",
+          "code_gate69",
+          "copy",
+          "keyword",
+          "pathlib",
+          "project_structure",
+          "re",
+          "stat",
+          "synthesis65",
+          "sys"
+        ],
+        "skills": [
+          "__future__",
+          "json",
+          "os",
+          "pathlib",
+          "stat",
+          "tempfile"
+        ],
+        "symbol_graph": [
+          "__future__",
+          "ast",
+          "collections",
+          "pathlib"
+        ],
+        "gap_discovery": [
+          "__future__",
+          "ast",
+          "collections",
+          "hashlib",
+          "json",
+          "os",
+          "pathlib",
+          "re",
+          "stat",
+          "subprocess",
+          "sys",
+          "tempfile",
+          "time"
+        ]
+      },
+      "imports_ok": true,
+      "product_net_hits": [],
+      "all_net_hits": [],
+      "secret_hits": [],
+      "socket_block_error": null
+    },
+    "H8": {
+      "status": "",
+      "commit": "aa47d547ab7952e49610046f62f339124cf4871f|c42256eba7157ca964ac33d139289db85a87b0d8|Round 93: enforce the real plan cap and cache symbol graph"
+    }
+  }
+}

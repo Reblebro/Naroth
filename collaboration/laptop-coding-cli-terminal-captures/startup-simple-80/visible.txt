@@ -1,0 +1,21 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo                     │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo                     │
+│ repo name: repo | repo path:                                                 │
+│ /tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo                     │
+│ git: branch main | tree clean                                                │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO                                                        │
+│ /tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo | STATE ready       │
+$ repo /tmp/naroth-term-w5-24405f95/runs/startup-simple-80/repo │ OMNIVARETH [Simple] > /exit
+naroth: goodbye.

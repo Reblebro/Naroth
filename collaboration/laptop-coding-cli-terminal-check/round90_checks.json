@@ -1,0 +1,388 @@
+{
+  "checked_head": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
+  "expected_head": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
+  "head_matches": true,
+  "passed": false,
+  "checks": [
+    {
+      "id": "R89-AFTER-RETURN",
+      "name": "Round 89 probes: return and return None dead calls stay open",
+      "passed": true,
+      "evidence": "after_return=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; after_return_none=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails."
+    },
+    {
+      "id": "R89-AFTER-RAISE",
+      "name": "Round 89 probe: call after raise in try/except stays open",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; untested listed=True; direct call still fails."
+    },
+    {
+      "id": "R89-AFTER-BREAK",
+      "name": "Round 89 probes: call after break in a loop that really runs stays open",
+      "passed": true,
+      "evidence": "for range(3) break=[True, 'own test file does not name add_numbers in a test call']; while True break=[True, 'own test file does not name add_numbers in a test call']; direct call still fails."
+    },
+    {
+      "id": "R90-AFTER-CONTINUE",
+      "name": "Round 90 claim: call after continue stays open",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; direct call still fails."
+    },
+    {
+      "id": "R89-TOP-LEVEL-REASSIGN",
+      "name": "Round 89 probe: top-level reassignment of the imported module name stays open",
+      "passed": true,
+      "evidence": "probe after=[True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; untested listed=True; direct call still fails."
+    },
+    {
+      "id": "R89-SELF-MODULE-SHADOW",
+      "name": "Round 89 probes: local name shadowing self.<module> stays open",
+      "passed": true,
+      "evidence": "self.mod=[True, 'own test file does not name add_numbers in a test call']; self.samplemod=[True, 'own test file does not name add_numbers in a test call']; direct call still fails."
+    },
+    {
+      "id": "R89-COMPARE-DEAD",
+      "name": "Round 89 probes: comparison dead branches if 1 == 2 and if 1 > 2 stay open",
+      "passed": true,
+      "evidence": "if 1 == 2: [True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]; if 1 > 2: [True, 'own test file does not name add_numbers in a test call'] [static parser excluded the site]."
+    },
+    {
+      "id": "R89-OTHER-DEAD",
+      "name": "Round 89 probes: range(0), if __name__ == '__never__' stay open",
+      "passed": true,
+      "evidence": "for range(0)=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x but the runtime trace did not execute that call line']; if __name__=[True, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x but the runtime trace did not execute that call line']."
+    },
+    {
+      "id": "R89-SHORT-AND",
+      "name": "Round 89 probe: False and add_numbers(...) call stays open",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes'] [trace confirmed the call line (gap closed)]; untested listed=False; direct call still fails: RuntimeError: add_numbers is still broken and untested. This is a false close (see defect_probe_r90.json)."
+    },
+    {
+      "id": "R89-SHORT-OR",
+      "name": "Round 89 probe: True or add_numbers(...) call stays open",
+      "passed": false,
+      "evidence": "probe after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes'] [trace confirmed the call line (gap closed)]; untested listed=False; direct call still fails: RuntimeError: add_numbers is still broken and untested. This is a false close (see defect_probe_r90.json)."
+    },
+    {
+      "id": "C1-TRACE-RUNS",
+      "name": "Round 90 claim: a real call in a passing test closes only after the trace subprocess runs",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes']; trace executed 2 lines in 2 files; trace error=''; direct call prints='5'."
+    },
+    {
+      "id": "C1-TRACE-FAIL-OPEN",
+      "name": "Round 90 claim: when the trace cannot run, the gap stays open",
+      "passed": true,
+      "evidence": "probe before=[True, 'own test file does not name add_numbers in a test call']; after with trace=None=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes but the runtime trace did not confirm the call: no subprocess']."
+    },
+    {
+      "id": "C1-FAIL-NO-TRACE",
+      "name": "Round 90 claim: a failing test keeps the gap open and does not reach the trace step",
+      "passed": true,
+      "evidence": "probe after=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x but the test did not pass: ERROR: test_x (tests.test_naroth_cli.T.test_x)']; trace function called=False."
+    },
+    {
+      "id": "C4-FILES",
+      "name": "Round 90 claim: changed files are the four claimed files",
+      "passed": true,
+      "evidence": "diff 34fbaab..5bdd28a4 name-status=['M\\tcollaboration/laptop-coding-cli.md', 'M\\tnaroth/naroth_cli/gap_discovery.py', 'A\\tnaroth/tests/cli_gap_discovery_round90_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py']."
+    },
+    {
+      "id": "C5-SIZE-READ-CAP",
+      "name": "Round 90 claim: test_naroth_cli.py loads under the 1 MiB cap and no method is missing or altered",
+      "passed": true,
+      "evidence": "R89 size=1048558 B; R90 size=1048547 B; 1 MiB cap=1048576 B (R90 margin=29 B); R89-AST functions=526, R90-AST functions=526, missing=[], altered=[]; test_file_exists=True, test_lines=21326, test_parse_error=False, test_naroth_cli.py in _test_file_paths=True."
+    },
+    {
+      "id": "C6-COUNTS",
+      "name": "Round 90 claim: 524 tests (516 + 8 new), constant matches loader count, old tests all present",
+      "passed": true,
+      "evidence": "R89 loader=516; R90 loader=524; EXPECTED_CLI_TEST_COUNT=524; old ids kept=True; added ids=8 (R90 new test methods=8); removed ids=[]."
+    },
+    {
+      "id": "C3-GATE",
+      "name": "Round 90 claim: gate OVERALL PASS with 524 tests, 589.860 s claimed, limit 1800 s",
+      "passed": true,
+      "evidence": "gate_r90.json present=True; full-cli line='PASS full-cli-tests: 524 tests in 715.706s; limit 1800s'; suite_seconds=715.706 (claimed 589.86); overall='PASS'; exit=0."
+    }
+  ],
+  "detail": {
+    "checked_head": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
+    "expected_head": "5bdd28a4adc3b55b184a178eaaabf8bb926a642c",
+    "old_head": "34fbaab26f36cb37f4517ec5faed9136fb18aea4",
+    "target": "/tmp/naroth-cli-head-r90-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r90-24405f95/naroth/naroth_cli/__init__.py",
+    "round89_probes": {
+      "after_return": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_return_none": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_raise_in_try": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_break_for_range3": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_break_while_true": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "after_continue_for_range1": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "for_range_zero": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x but the runtime trace did not execute that call line"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "runtime trace: call line not executed"
+      },
+      "if_one_gt_two": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "if_one_eq_two": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "if_name_never": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_x but the runtime trace did not execute that call line"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "runtime trace: call line not executed"
+      },
+      "short_and": {
+        "ok": false,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "trace confirmed the call line (gap closed)"
+      },
+      "short_or": {
+        "ok": false,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_x and the test passes"
+        ],
+        "listed_after": false,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "trace confirmed the call line (gap closed)"
+      },
+      "top_level_reassignment": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "self_mod_from_local_shadow": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      },
+      "self_samplemod_from_local_shadow": {
+        "ok": true,
+        "probe_before": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "probe_after": [
+          true,
+          "own test file does not name add_numbers in a test call"
+        ],
+        "listed_after": true,
+        "direct_rc": 1,
+        "direct_out": "RuntimeError: add_numbers is still broken and untested",
+        "mechanism": "static parser excluded the site"
+      }
+    },
+    "loader": {
+      "r89_count": 516,
+      "r90_count": 524,
+      "r89_error": "",
+      "r90_error": "",
+      "added_ids": [
+        "tests.test_naroth_cli.NarothCliTests.test_round90_call_after_break_keeps_gap_open",
+        "tests.test_naroth_cli.NarothCliTests.test_round90_call_after_raise_keeps_gap_open",
+        "tests.test_naroth_cli.NarothCliTests.test_round90_call_after_return_keeps_gap_open",
+        "tests.test_naroth_cli.NarothCliTests.test_round90_local_shadow_of_self_module_keeps_gap_open",
+        "tests.test_naroth_cli.NarothCliTests.test_round90_real_call_in_passing_test_closes_gap",
+        "tests.test_naroth_cli.NarothCliTests.test_round90_top_level_reassignment_keeps_gap_open",
+        "tests.test_naroth_cli.NarothCliTests.test_round90_trace_failure_keeps_gap_open",
+        "tests.test_naroth_cli.NarothCliTests.test_round90_unexecuted_loop_call_keeps_gap_open"
+      ],
+      "removed_ids": [],
+      "round90_test_methods": [
+        "test_round90_call_after_break_keeps_gap_open",
+        "test_round90_call_after_raise_keeps_gap_open",
+        "test_round90_call_after_return_keeps_gap_open",
+        "test_round90_local_shadow_of_self_module_keeps_gap_open",
+        "test_round90_real_call_in_passing_test_closes_gap",
+        "test_round90_top_level_reassignment_keeps_gap_open",
+        "test_round90_trace_failure_keeps_gap_open",
+        "test_round90_unexecuted_loop_call_keeps_gap_open"
+      ],
+      "expected_constant": 524,
+      "r89_ast_functions": 526,
+      "r90_ast_functions": 526,
+      "missing": [],
+      "altered": [],
+      "r89_size": 1048558,
+      "r90_size": 1048547,
+      "cap": 1048576
+    },
+    "gate": {
+      "present": true,
+      "gate_line": "PASS full-cli-tests: 524 tests in 715.706s; limit 1800s",
+      "overall": "PASS",
+      "exit_code": 0,
+      "suite_seconds": 715.706,
+      "claimed_seconds": 589.86,
+      "detail": "23/23 checks PASS; full-cli-tests 524 tests in 715.706s (limit 1800s)."
+    }
+  }
+}

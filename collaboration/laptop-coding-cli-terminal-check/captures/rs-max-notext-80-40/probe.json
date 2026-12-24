@@ -1,0 +1,69 @@
+{
+  "probes": [
+    {
+      "from_cols": 80,
+      "to_cols": 40,
+      "before_bytes": 5969,
+      "after_bytes": 6002,
+      "chunk_bytes": 33,
+      "catv": "^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > ",
+      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x96\\x88 repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 MAX > '",
+      "hex": "0d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e20",
+      "redrawn_rows": [
+        "█ repo …/repo │ MAX >"
+      ],
+      "widths": [
+        21
+      ],
+      "indents": [],
+      "split_tokens": [],
+      "checks": {
+        "has_rows": true,
+        "fits_width": true,
+        "starts_with_marker": true,
+        "repo_fit": true,
+        "level_label": true,
+        "typed_preserved": true,
+        "no_split_word": true,
+        "uppercase_not_applied": true,
+        "continuation_indent": true
+      },
+      "correct": true,
+      "rows_cleared": 1
+    }
+  ],
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 5969
+    },
+    {
+      "action": "resize",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 5969,
+      "after_bytes": 6002,
+      "chunk_bytes": 33
+    },
+    {
+      "action": "send",
+      "text": "/status",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 6002,
+      "after_bytes": 7830
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 7830,
+      "after_bytes": 7856
+    }
+  ],
+  "exit_code": 0,
+  "reflow_env": "1",
+  "status_reflow_lines": "│   REFLOW: ON                         │"
+}

@@ -1,0 +1,133 @@
+Task-failure message probe -- case1c / Simple
+Title: Small supported task - edit applies but tests still fail
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command: HOME=/tmp/naroth-fail-runs/run1/case1c-Simple/home /tmp/naroth-cli-target/bin/naroth chat --level Simple --allow-tests
+Working directory: /tmp/naroth-fail-runs/run1/case1c-Simple/repo
+Input (stdin lines):
+  Fix add() so 2 + 3 = 5.
+  /exit
+Input bytes: 30
+Chat process exit code: 0
+Traceback in output: no
+Duration: 1.64 s
+
+TASK REPORTS (from .git/naroth-runs/<id>/report.json):
+  Run 0 id: 20261222T060537Z-f014fb00
+    status: tests_failed
+    report exit_code: 1
+    goal: Fix add() so 2 + 3 = 5.
+    changed_files: ['calc.py']
+    tests after: failed
+    planner: applied / example-repair
+    error: configured tests ended with status failed: unittest reported failures=1 errors=0; left: original checkout unchanged; work copy /tmp/naroth-fail-runs/run1/case1c-Simple/repo/.git/naroth-runs/20261222T060537Z-f014fb00/repo; run directory /tmp/naroth-fail-runs/run1/case1c-Simple/repo/.git/naroth-runs/20261222T060537Z-f014fb00
+    work copy files changed: ['calc.py']
+
+ORIGINAL CHECKOUT AFTER THE RUN:
+  git status --porcelain: ''
+  HEAD: 5daca3e148c0abee4e78000bdc4b6c8a8842e3c9
+  files: .naroth.json, calc.py, names.py, settings.py, test_all.py
+  hashes: calc.py=e1a894022d1a..., names.py=97fa83f5582c..., settings.py=7f4cf77a822e..., missing.py=(absent), test_all.py=721c96d96fda...
+  .git/naroth-runs exists: True
+  fresh HOME files: .naroth/session.json, .naroth/state.json, Naroth/.naroth-sessions.json, Naroth/self-development.json, Naroth/sessions/session-1.json
+  user state: {"last_repo": "/tmp/naroth-fail-runs/run1/case1c-Simple/repo", "level": "Simple"}
+
+--- STDERR ---
+naroth planner round 1 planned tool=native_planner path=calc.py reason=example-repair
+WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -m unittest -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/naroth-fail-runs/run1/case1c-Simple/repo                                │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/naroth-fail-runs/run1/case1c-Simple/repo                                │
+│ repo name: repo | repo path: /tmp/naroth-fail-runs/run1/case1c-Simple/repo   │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-fail-runs/run1/case1c-Simple/repo | STATE  │
+│ ready                                                                        │
+$ repo /tmp/naroth-fail-runs/run1/case1c-Simple/repo │ OMNIVARETH [Simple] > naroth: running task at level Simple in /tmp/naroth-fail-runs/run1/case1c-Simple/repo
+naroth: thinking at level Simple
+naroth: reading repository at level Simple
+naroth: running tests at level Simple
+naroth: editing files at level Simple
+naroth: running tests at level Simple
+· scan    scanned 4 source files in /tmp/naroth-fail-runs/run1/case1c-Simple/repo
+· plan    native-naroth-planner, strategy=example-repair, 1 edit
+· edit    1 file: calc.py (+1/-1)
+· test    baseline failed -> after failed (direct-unsandboxed)
+· result  TESTS_FAILED - configured tests ended with status failed: unittest reported failures=...
+
+│ · LEVEL Simple | REPO /tmp/naroth-fail-runs/run1/case1c-Simple/repo | STATE  │
+│ tests_failed                                                                 │
+
+style: simple compact report
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│ level: Simple                                                                │
+│ effects: quiet                                                               │
+│ status: tests_failed                                                         │
+│ goal: Fix add() so 2 + 3 = 5.                                                │
+│ repo: /tmp/naroth-fail-runs/run1/case1c-Simple/repo                          │
+│ run dir:                                                                     │
+│ /tmp/naroth-fail-runs/run1/case1c-Simple/repo/.git/naroth-runs/20261222T0605 │
+│ 37Z-f014fb00                                                                 │
+│ work copy:                                                                   │
+│ /tmp/naroth-fail-runs/run1/case1c-Simple/repo/.git/naroth-runs/20261222T0605 │
+│ 37Z-f014fb00/repo                                                            │
+│ work branch: naroth/20261222T060537Z-f014fb00                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 1                                                                  │
+│ steps: 1                                                                     │
+│ full access: off (default limited)                                           │
+│ error: configured tests ended with status failed: unittest reported          │
+│ failures=1 errors=0; left: original checkout unchanged; work copy            │
+│ /tmp/naroth-fail-runs/run1/case1c-Simple/repo/.git/naroth-runs/20261222T0605 │
+│ 37Z-f014fb00/repo; run directory                                             │
+│ /tmp/naroth-fail-runs/run1/case1c-Simple/repo/.git/naroth-runs/20261222T0605 │
+│ 37Z-f014fb00                                                                 │
+│ changed files: calc.py                                                       │
+│ patch:                                                                       │
+│ /tmp/naroth-fail-runs/run1/case1c-Simple/repo/.git/naroth-runs/20261222T0605 │
+│ 37Z-f014fb00/changes.patch                                                   │
+│ outside patch:                                                               │
+│ /tmp/naroth-fail-runs/run1/case1c-Simple/repo/.git/naroth-runs/20261222T0605 │
+│ 37Z-f014fb00/outside.patch                                                   │
+│ report:                                                                      │
+│ /tmp/naroth-fail-runs/run1/case1c-Simple/repo/.git/naroth-runs/20261222T0605 │
+│ 37Z-f014fb00/report.json                                                     │
+│ result: TESTS_FAILED                                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=failed after=failed   │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+│ warning: WARNING: running project tests directly on the host WITHOUT a       │
+│ sandbox: python3 -m unittest -q. This executes repository code with your     │
+│ user permissions and can read or write files outside the working copy. The   │
+│ code is not trusted.                                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff --git a/calc.py b/calc.py                                               │
+│ index 12ee743..4693ad3 100644                                                │
+│ --- a/calc.py                                                                │
+│ +++ b/calc.py                                                                │
+│ @@ -1,2 +1,2 @@                                                              │
+│  def add(a, b):                                                              │
+│ -    return a - b                                                            │
+│ +    return a + b                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+usage: files changed 1|lines added 1|lines removed 1|steps 1|commands run 2
+naroth: I changed calc.py, but the tests still failed.
+$ repo /tmp/naroth-fail-runs/run1/case1c-Simple/repo │ OMNIVARETH [Simple] > naroth: goodbye.

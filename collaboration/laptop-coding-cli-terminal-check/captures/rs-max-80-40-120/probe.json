@@ -1,0 +1,121 @@
+{
+  "probes": [
+    {
+      "from_cols": 80,
+      "to_cols": 40,
+      "before_bytes": 5940,
+      "after_bytes": 5996,
+      "chunk_bytes": 56,
+      "catv": "^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better",
+      "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x96\\x88 repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 MAX > make it better'",
+      "hex": "0d1b5b324b1b5b31410d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e206d616b6520697420626574746572",
+      "redrawn_rows": [
+        "█ repo …/repo │ MAX > make it better"
+      ],
+      "widths": [
+        36
+      ],
+      "indents": [],
+      "split_tokens": [],
+      "checks": {
+        "has_rows": true,
+        "fits_width": true,
+        "starts_with_marker": true,
+        "repo_fit": true,
+        "level_label": true,
+        "typed_preserved": true,
+        "no_split_word": true,
+        "uppercase_not_applied": true,
+        "continuation_indent": true
+      },
+      "correct": true,
+      "rows_cleared": 2
+    },
+    {
+      "from_cols": 40,
+      "to_cols": 120,
+      "before_bytes": 5996,
+      "after_bytes": 6104,
+      "chunk_bytes": 108,
+      "catv": "^M^[[2KM-bM-^VM-^H repo /tmp/naroth-term-r91-24405f95/runs/rs-max-80-40-120/repo M-bM-^TM-^B OMNIVARETH [MAX] > make it better",
+      "bytes_literal": "b'\\r\\x1b[2K\\xe2\\x96\\x88 repo /tmp/naroth-term-r91-24405f95/runs/rs-max-80-40-120/repo \\xe2\\x94\\x82 OMNIVARETH [MAX] > make it better'",
+      "hex": "0d1b5b324be29688207265706f202f746d702f6e61726f74682d7465726d2d7239312d32343430356639352f72756e732f72732d6d61782d38302d34302d3132302f7265706f20e29482204f4d4e49564152455448205b4d41585d203e206d616b6520697420626574746572",
+      "redrawn_rows": [
+        "█ repo /tmp/naroth-term-r91-24405f95/runs/rs-max-80-40-120/repo │ OMNIVARETH [MAX] > make it better"
+      ],
+      "widths": [
+        99
+      ],
+      "indents": [],
+      "split_tokens": [],
+      "checks": {
+        "has_rows": true,
+        "fits_width": true,
+        "starts_with_marker": true,
+        "repo_fit": true,
+        "level_label": true,
+        "typed_preserved": true,
+        "no_split_word": true,
+        "uppercase_not_applied": true,
+        "continuation_indent": true
+      },
+      "correct": true,
+      "rows_cleared": 1
+    }
+  ],
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 5926
+    },
+    {
+      "action": "type",
+      "text": "make it better",
+      "before_bytes": 5926,
+      "after_bytes": 5940,
+      "out_bytes": 14
+    },
+    {
+      "action": "resize",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 5940,
+      "after_bytes": 5996,
+      "chunk_bytes": 56
+    },
+    {
+      "action": "resize",
+      "cols": 120,
+      "rows": 24,
+      "before_bytes": 5996,
+      "after_bytes": 6104,
+      "chunk_bytes": 108
+    },
+    {
+      "action": "backspace",
+      "count": 14,
+      "before_bytes": 6104,
+      "after_bytes": 7310
+    },
+    {
+      "action": "send",
+      "text": "/status",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 7310,
+      "after_bytes": 10159
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 10159,
+      "after_bytes": 10185
+    }
+  ],
+  "exit_code": 0,
+  "reflow_env": "1",
+  "status_reflow_lines": "│   REFLOW: ON                                                                                                         │"
+}

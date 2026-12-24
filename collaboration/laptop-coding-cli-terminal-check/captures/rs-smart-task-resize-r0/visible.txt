@@ -1,0 +1,138 @@
+╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮
+│    .-~~~-.                                                                   │
+│   (  (o)  )                                                                  │
+│    `-...-'                                                                   │
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Smart | repo:                                       │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize-r0/repo              │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Smart // repo                                  │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize-r0/repo              │
+│ repo name: repo | repo path:                                                 │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize-r0/repo              │
+│ git: on branch main | working tree clean                                     │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help for commands.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ › LEVEL Smart · REPO                                                         │
+│ /tmp/naroth-term-r91-24405f95/runs/rs-smart-task-resize-r0/repo · STATE      │
+│ ready                                                                        │
+› repo …/repo │ OMNIVARETH [Smart] > Fix add() so 2 + 3 = 5.
+naroth: running task at level Smart in …/runs/rs-smart-task-resize-r0/repo
+naroth: thinking at level Smart
+naroth: reading repository at level
+        Smart
+naroth planner round 1 planned
+tool=native_planner path=calc.py
+reason=example-repair
+WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -m unittest -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+naroth: running tests at level Smart
+naroth: editing files at level Smart
+naroth: running tests at level Smart
+› scan    scanned 5 source files in
+          …/rs-smart-task-resize-r0/repo
+› plan    native-naroth-planner,
+          strategy=example-repair, 1
+          edit
+› edit    1 file: calc.py (+1/-1)
+› test    baseline failed -> after
+          passed, not verified
+          (direct-unsandboxed)
+› result  PASSED_UNVERIFIED - Tests
+          reported success, but this run
+          is not verified.
+
+│ › LEVEL Smart · REPO                 │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
+│ s-smart-task-resize-r0/repo · STATE  │
+│ passed, not verified                 │
+
+style: smart focused report
+
+╭─ TASK RESULT ────────────────────────╮
+│ level: Smart                         │
+│ effects: quiet                       │
+│ status: passed, not verified         │
+│ goal: Fix add() so 2 + 3 = 5.        │
+│ repo:                                │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
+│ s-smart-task-resize-r0/repo          │
+│ run dir:                             │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
+│ s-smart-task-resize-r0/repo/.git/nar │
+│ oth-runs/20261223T103241Z-e79c2833   │
+│ work copy:                           │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
+│ s-smart-task-resize-r0/repo/.git/nar │
+│ oth-runs/20261223T103241Z-e79c2833/r │
+│ epo                                  │
+│ work branch:                         │
+│ naroth/20261223T103241Z-e79c2833     │
+│ planner: native-naroth-planner       │
+│ (deterministic, no external service) │
+│ attempts: 1                          │
+│ steps: 1                             │
+│ full access: off (default limited)   │
+│ error: Tests reported success, but   │
+│ this run is not verified.            │
+│ changed files: calc.py               │
+│ patch:                               │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
+│ s-smart-task-resize-r0/repo/.git/nar │
+│ oth-runs/20261223T103241Z-e79c2833/c │
+│ hanges.patch                         │
+│ outside patch:                       │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
+│ s-smart-task-resize-r0/repo/.git/nar │
+│ oth-runs/20261223T103241Z-e79c2833/o │
+│ utside.patch                         │
+│ report:                              │
+│ /tmp/naroth-term-r91-24405f95/runs/r │
+│ s-smart-task-resize-r0/repo/.git/nar │
+│ oth-runs/20261223T103241Z-e79c2833/r │
+│ eport.json                           │
+│ result: PASSED_UNVERIFIED            │
+╰──────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────╮
+│ diff --git a/calc.py b/calc.py       │
+│ index 12ee743..4693ad3 100644        │
+│ --- a/calc.py                        │
+│ +++ b/calc.py                        │
+│ @@ -1,2 +1,2 @@                      │
+│  def add(a, b):                      │
+│ -    return a - b                    │
+│ +    return a + b                    │
+╰──────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────╮
+│ tests: runner=direct-unsandboxed     │
+│ sandbox=none baseline=failed         │
+│ after=passed, not verified           │
+│ tests note: Docker unavailable       │
+│ (docker command not found);          │
+│ --allow-tests given.                 │
+│ warning: WARNING: running project    │
+│ tests directly on the host WITHOUT a │
+│ sandbox: python3 -m unittest -q.     │
+│ This executes repository code with   │
+│ your user permissions and can read   │
+│ or write files outside the working   │
+│ copy. The code is not trusted.       │
+│ command: python3 -m unittest -q      │
+│ exit code: 0                         │
+│ last lines:                          │
+│ ------------------------------------ │
+│ ---------------------------------- | │
+│ Ran 3 tests in 0.000s | OK           │
+╰──────────────────────────────────────╯
+
+Usage -> files changed 1|lines added 1
+|lines removed 1|steps 1|commands run 2
+naroth: I edited calc.py in a work copy; your checkout is unchanged. Tests reported success, but this run is not verified. Use /help to see how to apply the change.
+› repo …/repo │ Smart > /exit
+naroth: goodbye.

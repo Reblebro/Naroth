@@ -1,0 +1,194 @@
+{
+  "checked_head": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+  "expected_head": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+  "head_matches": true,
+  "passed": false,
+  "checks": [
+    {
+      "id": "1a",
+      "name": "Comments/docstrings/strings/imports do not count; real fn(...), module.fn(...), and extra test_*.py calls do",
+      "passed": true,
+      "evidence": "mention/import/callable cases all stay untested and open=True; bare call closes=True probe=[False, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_bare_call and the test passes']; module.fn call closes=True; extra test file call closes=True."
+    },
+    {
+      "id": "1b",
+      "name": "Only fn(...) or module.fn(...) counts; a same-named method on another object or a dead-branch call does not count",
+      "passed": false,
+      "evidence": "self.add_numbers test closes gap=True probe=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_same_named_method and the test passes'] untested=[] direct_call_error=RuntimeError: add_numbers is still broken and untested; if False dead branch closes gap=True probe=[False, 'add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_dead_branch and the test passes']."
+    },
+    {
+      "id": "2",
+      "name": "Probe runs the specific calling test, closes only on pass, reports call site and test result",
+      "passed": true,
+      "evidence": "failing calling test stays open=True probe=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.SampleTests.test_add_numbers but the test did not pass: ERROR: test_add_numbers (tests.test_naroth_cli.SampleTests.test_add_numbers)']; passing calling test closes while unrelated failing test is not run=True probe=[False, 'add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.SampleTests.test_adds and the test passes']; one passing + one failing calling test stays open=True probe=[True, 'add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.SampleTests.test_call_good but the test did not pass: FAIL: test_call_bad (tests.test_naroth_cli.SampleTests.test_call_bad)']."
+    },
+    {
+      "id": "3",
+      "name": "Gate full-cli-tests limit is 1800s, line shows limit and suite time, timeout is TIMEOUT and overall says FAIL (TIMEOUT)",
+      "passed": true,
+      "evidence": "constant=1800; real 1s timeout on a 5s test returned status=TIMEOUT line='TIMEOUT full-cli-tests: limit 1s' detail='limit 1s'; overall(TIMEOUT)='OVERALL: FAIL (TIMEOUT)'; overall(FAIL)='OVERALL: FAIL'; overall(PASS)='OVERALL: PASS'."
+    },
+    {
+      "id": "4a",
+      "name": "_inspect_code reuses its parsed test tree (own test file parsed once)",
+      "passed": true,
+      "evidence": "ast.parse filenames=['__init__.py', 'samplemod.py', 'test_naroth_cli.py', 'test_extra.py']; test_naroth_cli.py parsed 1 time(s), test_extra.py parsed 1 time(s)."
+    },
+    {
+      "id": "4b",
+      "name": "No test was weakened (all old test methods identical by AST; only R88 tests added)",
+      "passed": true,
+      "evidence": "old test methods=526, new test methods in test_naroth_cli.py=526, missing=0, changed=0; EXPECTED_CLI_TEST_COUNT 507 -> 512; tests tree diff=['A\\tnaroth/tests/cli_gap_discovery_round88_tests.py', 'M\\tnaroth/tests/test_naroth_cli.py']."
+    },
+    {
+      "id": "5",
+      "name": "EXPECTED_CLI_TEST_COUNT is 512; gate says OVERALL: PASS with 512 tests and 1800s limit",
+      "passed": true,
+      "evidence": "EXPECTED_CLI_TEST_COUNT=512; gate_r88.json present=True; full-cli-tests line='PASS full-cli-tests: 512 tests in 792.407s; limit 1800s'; overall='PASS'; exit=0."
+    }
+  ],
+  "detail": {
+    "checked_head": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+    "expected_head": "2ec9b0f77ba60154abe090f358fba8ee108f4320",
+    "target": "/tmp/naroth-cli-head-r88-24405f95",
+    "module_path": "/tmp/naroth-cli-head-r88-24405f95/naroth/naroth_cli/__init__.py",
+    "claim_1a": {
+      "mention_cases": {
+        "mention_all": {
+          "untested_listed": true,
+          "gap_present": true,
+          "probe": [
+            true,
+            "own test file does not name add_numbers in a test call"
+          ],
+          "ok": true
+        },
+        "import_only": {
+          "untested_listed": true,
+          "gap_present": true,
+          "probe": [
+            true,
+            "own test file does not name add_numbers in a test call"
+          ],
+          "ok": true
+        },
+        "string_only": {
+          "untested_listed": true,
+          "gap_present": true,
+          "probe": [
+            true,
+            "own test file does not name add_numbers in a test call"
+          ],
+          "ok": true
+        },
+        "callable_only": {
+          "untested_listed": true,
+          "gap_present": true,
+          "probe": [
+            true,
+            "own test file does not name add_numbers in a test call"
+          ],
+          "ok": true
+        }
+      },
+      "bare_call": {
+        "probe": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_bare_call and the test passes"
+        ],
+        "ok": true
+      },
+      "module_attr_call": {
+        "probe": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.T.test_module_attr_call and the test passes"
+        ],
+        "ok": true
+      },
+      "extra_test_file": {
+        "probe": [
+          false,
+          "add_numbers is called at tests/test_extra.py:6 in tests.test_extra.ExtraTests.test_extra_call and the test passes"
+        ],
+        "ok": true
+      }
+    },
+    "claim_1b": {
+      "self_method_false_close": true,
+      "self_probe": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_same_named_method and the test passes"
+      ],
+      "self_inspect_untested": [],
+      "self_direct_call_returncode": 1,
+      "self_direct_call_error": "RuntimeError: add_numbers is still broken and untested",
+      "dead_branch_false_close": true,
+      "dead_probe": [
+        false,
+        "add_numbers is called at tests/test_naroth_cli.py:7 in tests.test_naroth_cli.T.test_dead_branch and the test passes"
+      ],
+      "dead_inspect_untested": []
+    },
+    "claim_2": {
+      "failing_call": {
+        "probe": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.SampleTests.test_add_numbers but the test did not pass: ERROR: test_add_numbers (tests.test_naroth_cli.SampleTests.test_add_numbers)"
+        ],
+        "ok": true
+      },
+      "specific_pass_ignoring_unrelated": {
+        "probe": [
+          false,
+          "add_numbers is called at tests/test_naroth_cli.py:8 in tests.test_naroth_cli.SampleTests.test_adds and the test passes"
+        ],
+        "ok": true
+      },
+      "mixed_calling_tests": {
+        "probe": [
+          true,
+          "add_numbers is called at tests/test_naroth_cli.py:6 in tests.test_naroth_cli.SampleTests.test_call_good but the test did not pass: FAIL: test_call_bad (tests.test_naroth_cli.SampleTests.test_call_bad)"
+        ],
+        "ok": true
+      }
+    },
+    "claim_3": {
+      "constant": 1800,
+      "timeout_status": "TIMEOUT",
+      "timeout_detail": "limit 1s",
+      "timeout_line": "TIMEOUT full-cli-tests: limit 1s",
+      "timeout_overall": "OVERALL: FAIL (TIMEOUT)",
+      "fail_overall": "OVERALL: FAIL",
+      "pass_overall": "OVERALL: PASS"
+    },
+    "claim_4a": {
+      "parse_filenames": [
+        "__init__.py",
+        "samplemod.py",
+        "test_naroth_cli.py",
+        "test_extra.py"
+      ],
+      "own_test_parses": 1,
+      "extra_test_parses": 1
+    },
+    "claim_4b": {
+      "old_test_methods": 526,
+      "new_test_methods": 526,
+      "missing": [],
+      "changed": [],
+      "old_expected_count": 507,
+      "new_expected_count": 512,
+      "tests_tree_diff": [
+        "A\tnaroth/tests/cli_gap_discovery_round88_tests.py",
+        "M\tnaroth/tests/test_naroth_cli.py"
+      ]
+    },
+    "claim_5": {
+      "expected_cli_test_count": 512,
+      "gate_r88_present": true,
+      "gate_full_cli_line": "PASS full-cli-tests: 512 tests in 792.407s; limit 1800s",
+      "gate_overall": "PASS",
+      "gate_exit_code": 0
+    }
+  }
+}

@@ -1,0 +1,24 @@
+╭─ OMNIVARETH // LEVEL Super ──────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│ ----------------------------------------                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Super ───────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Super | repo: /tmp/naroth-voice-w7-24405f95/runs/startup-Super/repo                         │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level Super // repo /tmp/naroth-voice-w7-24405f95/runs/startup-Super/repo                    │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/startup-Super/repo                                   │
+│ git: branch master | tree clean                                                                                      │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: give me a task, or hit /repos, /level, /help.                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ▸ LEVEL Super │ REPO /tmp/naroth-voice-w7-24405f95/runs/startup-Super/repo │ STATE ready                             │
+» repo /tmp/naroth-voice-w7-24405f95/runs/startup-Super/repo │ OMNIVARETH [Super] > naroth: goodbye.

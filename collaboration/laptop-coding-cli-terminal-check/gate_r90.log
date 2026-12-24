@@ -1,0 +1,27 @@
+NAROTH CLI REGRESSION GATE
+commit: 5bdd28a4adc3b55b184a178eaaabf8bb926a642c
+PASS full-cli-tests: 524 tests in 715.706s; limit 1800s
+PASS self-test: NAROTH SELF-TEST PASSED
+PASS audit-55: pass=0 fixed=55 error=0
+PASS real-probe-36: fixed=36 abstain=0 fail=0
+PASS generalization-probe-30: fixed=13 abstain=17 fail=0
+PASS body-grammar-probe-3: fixed=3 abstain=0 fail=0
+PASS conditional-body-probe-3: fixed=3 abstain=0 fail=0
+PASS elif-chain-probe-3: fixed=3 abstain=0 fail=0
+PASS condition-boundary-probe-6: fixed=3 abstain=3 fail=0
+PASS for-loop-probe-4: fixed=3 abstain=1 fail=0
+PASS single-if-guard-probe-4: fixed=3 abstain=1 fail=0
+PASS while-loop-probe-4: fixed=3 abstain=1 fail=0
+PASS equality-neighbor-probe-5: fixed=5 abstain=0 fail=0
+PASS real-function-probe-4: fixed=4 abstain=0 fail=0
+PASS real-function-families-probe-11: fixed=7 abstain=4 fail=0
+PASS real-function-families-batch12-probe-8: fixed=8 abstain=0 fail=0
+PASS real-function-families-batch13-probe-6: fixed=1 abstain=5 fail=0
+PASS real-function-families-batch14-probe-5: fixed=5 abstain=0 fail=0
+PASS real-function-families-batch15-probe-6: fixed=6 abstain=0 fail=0
+PASS real-function-families-batch16-probe-6: fixed=6 abstain=0 fail=0
+PASS real-function-families-batch17-probe-6: fixed=6 abstain=0 fail=0
+PASS plain-ansi: plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True
+PASS real-repo-unchanged: HEAD 5bdd28a4adc3b55b184a178eaaabf8bb926a642c (target 5bdd28a4adc3b55b184a178eaaabf8bb926a642c), status and diff unchanged
+OVERALL: PASS
+exit code: 0

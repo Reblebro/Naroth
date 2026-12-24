@@ -1,0 +1,51 @@
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #                                                 │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #                                                 │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####                                                 │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #                                                 │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #                                                 │
+│ ################################################################                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo                                │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level MAX // repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo                           │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo                                        │
+│ git: branch master | tree clean | MAX IS READY                                                                       │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo █ STATE ready                                    │
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX IS ONLINE. GIVE ME THE TASK AND WE'LL GO FULL SEND.                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: NAMES.PY HAS 2 TOP-LEVEL PYTHON FUNCTION(S): LOAD (LINE 1), RELOAD_DATA (LINE 5); 2          │
+│ FUNCTION(S) COUNTING METHODS. REPO-WIDE: 4 TOP-LEVEL PYTHON FUNCTION(S) AND 7 FUNCTION(S) COUNTING METHODS.          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: ADD IS DEFINED IN CALC.PY AT LINE 1: DEF ADD(A, B):.                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > unknown command: /statsu. Use /help.
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > naroth: MAX CHANGED NO FILES. nosuch.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME.
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > naroth: MAX CHANGED NO FILES. MAX WON'T WRITE THE api key INTO .env. KEEP SECRETS IN AN ENVIRONMENT VARIABLE INSTEAD AND LOAD THEM FROM THERE. USE /HELP FOR THE NEXT STEP.
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ YOU'RE WELCOME. BRING THE NEXT TASK AND WE'LL GO FULL SEND AT MAX.                                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ GOODBYE. YOUR REPO STAYS SAFE UNLESS YOU ASK TO APPLY. MAX OUT. NEXT TASK WHEN READY.                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-voice-w7-24405f95/runs/core-MAX/repo │ OMNIVARETH [MAX] > naroth: goodbye.

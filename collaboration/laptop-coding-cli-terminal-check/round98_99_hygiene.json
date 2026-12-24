@@ -1,0 +1,449 @@
+{
+  "head": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+  "parent": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+  "round98": "feaf83f5",
+  "round99": "dc6e85bc",
+  "worktree_heads": {
+    "new": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+    "old": "2ceb8aefaccc010dc16660b45298a90bf93007c4"
+  },
+  "worktree_clean": {
+    "new": true,
+    "old": true
+  },
+  "commit_chain": [
+    {
+      "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+      "subject": "Round 98: answer call-site questions from the symbol graph"
+    },
+    {
+      "commit": "dc6e85bc385037fcf5d64e98580a1b327c4956ab",
+      "subject": "Round 99: resolve pronoun call-site follow-ups in chat"
+    },
+    {
+      "commit": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+      "subject": "Round 99 fix: keep chat.py under the AST node limit"
+    }
+  ],
+  "changed_files_per_commit": {
+    "round98_feaf83f5": {
+      "collaboration/laptop-coding-cli.md": "M",
+      "naroth/naroth_cli/repo_answers.py": "M",
+      "naroth/naroth_cli/symbol_graph.py": "M",
+      "naroth/tests/cli_phase2_round97_tests.py": "M",
+      "naroth/tests/cli_phase2_round98_tests.py": "A",
+      "naroth/tests/test_naroth_cli.py": "M"
+    },
+    "round99_dc6e85bc": {
+      "collaboration/laptop-coding-cli.md": "M",
+      "naroth/naroth_cli/chat.py": "M",
+      "naroth/naroth_cli/repo_answers.py": "M",
+      "naroth/naroth_cli/session_resume.py": "M",
+      "naroth/naroth_cli/talk.py": "M",
+      "naroth/tests/cli_phase2_round97_tests.py": "M",
+      "naroth/tests/cli_phase2_round99_tests.py": "A",
+      "naroth/tests/test_naroth_cli.py": "M"
+    },
+    "round99_fix_1c64efd2": {
+      "naroth/naroth_cli/chat.py": "M",
+      "naroth/naroth_cli/repo_answers.py": "M",
+      "naroth/naroth_cli/session_resume.py": "M",
+      "naroth/naroth_cli/talk.py": "M"
+    },
+    "total": {
+      "collaboration/laptop-coding-cli.md": "M",
+      "naroth/naroth_cli/repo_answers.py": "M",
+      "naroth/naroth_cli/session_resume.py": "M",
+      "naroth/naroth_cli/symbol_graph.py": "M",
+      "naroth/naroth_cli/talk.py": "M",
+      "naroth/tests/cli_phase2_round97_tests.py": "M",
+      "naroth/tests/cli_phase2_round98_tests.py": "A",
+      "naroth/tests/cli_phase2_round99_tests.py": "A",
+      "naroth/tests/test_naroth_cli.py": "M"
+    }
+  },
+  "numstat_total": [
+    {
+      "path": "collaboration/laptop-coding-cli.md",
+      "added": "4",
+      "deleted": "0"
+    },
+    {
+      "path": "naroth/naroth_cli/repo_answers.py",
+      "added": "455",
+      "deleted": "0"
+    },
+    {
+      "path": "naroth/naroth_cli/session_resume.py",
+      "added": "3",
+      "deleted": "0"
+    },
+    {
+      "path": "naroth/naroth_cli/symbol_graph.py",
+      "added": "660",
+      "deleted": "1"
+    },
+    {
+      "path": "naroth/naroth_cli/talk.py",
+      "added": "32",
+      "deleted": "1"
+    },
+    {
+      "path": "naroth/tests/cli_phase2_round97_tests.py",
+      "added": "2",
+      "deleted": "2"
+    },
+    {
+      "path": "naroth/tests/cli_phase2_round98_tests.py",
+      "added": "373",
+      "deleted": "0"
+    },
+    {
+      "path": "naroth/tests/cli_phase2_round99_tests.py",
+      "added": "575",
+      "deleted": "0"
+    },
+    {
+      "path": "naroth/tests/test_naroth_cli.py",
+      "added": "1",
+      "deleted": "1"
+    }
+  ],
+  "product_python_changed": [
+    "naroth/naroth_cli/repo_answers.py",
+    "naroth/naroth_cli/session_resume.py",
+    "naroth/naroth_cli/symbol_graph.py",
+    "naroth/naroth_cli/talk.py"
+  ],
+  "chat_py": {
+    "hashes": {
+      "2ceb8aefaccc010dc16660b45298a90bf93007c4": "d3beda262e29aff78e4fa566f88b10933a53b341",
+      "feaf83f5": "d3beda262e29aff78e4fa566f88b10933a53b341",
+      "dc6e85bc": "e9920fcb4204c415656a0eb060eb4a77c296ec42",
+      "1c64efd22d09567d406cbcfe2d991a13e36972be": "d3beda262e29aff78e4fa566f88b10933a53b341"
+    },
+    "ast_nodes": {
+      "2ceb8aefaccc010dc16660b45298a90bf93007c4": 15988,
+      "feaf83f5": 15988,
+      "dc6e85bc": 16030,
+      "1c64efd22d09567d406cbcfe2d991a13e36972be": 15988
+    }
+  },
+  "chat_py_round99_temp_nodes": 16030,
+  "test_naroth_cli_size": {
+    "new": 1048556,
+    "old": 1048556
+  },
+  "expected_cli_test_count": {
+    "2ceb8aefaccc010dc16660b45298a90bf93007c4": 577,
+    "feaf83f5": 585,
+    "dc6e85bc": 596,
+    "1c64efd22d09567d406cbcfe2d991a13e36972be": 596
+  },
+  "test_naroth_cli_diff_lines": [
+    "-EXPECTED_CLI_TEST_COUNT = 577",
+    "+EXPECTED_CLI_TEST_COUNT = 596"
+  ],
+  "round97_test_diff": {
+    "round98": [
+      "-from tests.cli_phase2_round96_tests import R96Mixin",
+      "+from tests.cli_phase2_round98_tests import R98Mixin",
+      "-class R97Mixin(R96Mixin):",
+      "+class R97Mixin(R98Mixin):"
+    ],
+    "round99": [
+      "-from tests.cli_phase2_round98_tests import R98Mixin",
+      "+from tests.cli_phase2_round99_tests import R99Mixin",
+      "-class R97Mixin(R98Mixin):",
+      "+class R97Mixin(R99Mixin):"
+    ],
+    "fix": []
+  },
+  "tests_changed_old_to_head": [
+    [
+      "cli_phase2_round97_tests.py",
+      "MODIFIED",
+      null
+    ],
+    [
+      "cli_phase2_round98_tests.py",
+      "ADDED",
+      null
+    ],
+    [
+      "cli_phase2_round99_tests.py",
+      "ADDED",
+      null
+    ],
+    [
+      "test_naroth_cli.py",
+      "MODIFIED",
+      null
+    ]
+  ],
+  "mixin_info": {
+    "cli_phase2_round96_tests.py": {
+      "classes": {
+        "R96Mixin": []
+      },
+      "test_methods": [],
+      "test_method_count": 0,
+      "imports": [
+        "from __future__ import annotations",
+        "import ast",
+        "import json",
+        "from pathlib import Path",
+        "import shutil",
+        "from unittest import mock",
+        "from naroth_cli import repo as repo_mod, selfdev, symbol_graph",
+        "from tests.cli_memory_fixtures import MISSING_IMAGE, NAROTH_DIR"
+      ],
+      "has_skip": false,
+      "has_network_words": false
+    },
+    "cli_phase2_round98_tests.py": {
+      "classes": {
+        "R98Mixin": [
+          "R96Mixin"
+        ]
+      },
+      "test_methods": [
+        "test_round98_call_site_answers_simple_and_max",
+        "test_round98_call_site_chat_answer_keeps_voice_and_exit",
+        "test_round98_call_site_zero_callers_says_zero_and_does_not_refuse",
+        "test_round98_call_site_reference_only_named_reference_only",
+        "test_round98_call_site_string_only_named_string_only",
+        "test_round98_call_site_unresolved_indirect_reported_not_guessed",
+        "test_round98_non_call_site_questions_keep_old_path",
+        "test_round98_symbol_graph_repo_call_sites_reports_kinds_and_docstring"
+      ],
+      "test_method_count": 8,
+      "imports": [
+        "from __future__ import annotations",
+        "import json",
+        "from pathlib import Path",
+        "from unittest import mock",
+        "from naroth_cli import levels, repo_answers, symbol_graph, talk, voice",
+        "from tests.cli_phase2_round96_tests import R96Mixin"
+      ],
+      "has_skip": false,
+      "has_network_words": false
+    },
+    "cli_phase2_round99_tests.py": {
+      "classes": {
+        "R99Mixin": [
+          "R98Mixin"
+        ]
+      },
+      "test_methods": [
+        "test_round99_p6_pronoun_followup_simple_and_max",
+        "test_round99_p7_pronoun_followup_simple_and_max",
+        "test_round99_p8_pronoun_followup_simple_and_max",
+        "test_round99_pronoun_forms_answer_call_site_simple_and_max",
+        "test_round99_pronoun_without_topic_still_refuses_simple_and_max",
+        "test_round99_pronoun_after_class_answer_does_not_invent_function",
+        "test_round99_new_function_retargets_pronoun_simple_and_max",
+        "test_round99_same_name_ambiguity_asks_which_one",
+        "test_round99_topic_clears_on_greeting_level_and_new_session",
+        "test_round99_non_call_site_questions_keep_old_path",
+        "test_round99_pronoun_context_routes_directly_and_tracks_resolved_question"
+      ],
+      "test_method_count": 11,
+      "imports": [
+        "from __future__ import annotations",
+        "from unittest import mock",
+        "from naroth_cli import repo_answers, symbol_graph, talk, voice",
+        "from tests.cli_phase2_round98_tests import R98Mixin"
+      ],
+      "has_skip": false,
+      "has_network_words": false
+    },
+    "cli_phase2_round97_tests.py": {
+      "classes": {
+        "R97Mixin": [
+          "R99Mixin"
+        ]
+      },
+      "test_methods": [],
+      "test_method_count": 0,
+      "imports": [
+        "from __future__ import annotations",
+        "import ast",
+        "from pathlib import Path",
+        "from unittest import mock",
+        "from naroth_cli import gap_discovery, selfdev, symbol_graph",
+        "from tests.cli_phase2_round99_tests import R99Mixin"
+      ],
+      "has_skip": false,
+      "has_network_words": false
+    },
+    "cli_phase2_round95_tests.py": {
+      "classes": {
+        "R95Mixin": [
+          "R97Mixin"
+        ]
+      },
+      "test_methods": [],
+      "test_method_count": 0,
+      "imports": [
+        "from __future__ import annotations",
+        "import ast",
+        "import contextlib",
+        "import io",
+        "import json",
+        "from pathlib import Path",
+        "from unittest import mock",
+        "from naroth_cli import core, native_planner, runner, selfdev, symbol_graph, theme",
+        "from tests.cli_phase2_round97_tests import R97Mixin"
+      ],
+      "has_skip": false,
+      "has_network_words": false
+    }
+  },
+  "gap_discovery_sha256": {
+    "old": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+    "head": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+    "expected": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+  },
+  "doc_paragraphs": {
+    "round98": "On December 23, 2026, round 98 added real call-site answers to the chat repo-question path. A call-site question such as \"who calls `show` in `use_names.py`\" or \"which file calls `total` from `use_maths.py`\" now routes to a read-only repository call-site scan in `symbol_graph.repo_call_sites`: it reads real Python files, resolves imports and same-file definitions, and reports every caller with its calling file, line, calling function name, and caller kind. Each answer names a direct call, a reference-only use, a string-only use, or an unresolved indirect use; an unresolved use is reported as unresolved and never counted as a confirmed caller, an ambiguous definition asks which one without guessing, and a function with zero callers is answered with zero callers instead of a refusal. All five voices keep their own prefix and tone with MAX in capitals, non-call-site repo questions still take the old path, `gap_discovery.py` stays byte-identical, and the round 91 call-count gate and the test-graph cache are unchanged (test count: see the loader).",
+    "round99": "On December 24, 2026, round 99 made pronoun call-site follow-ups work in chat. When a repo answer names a function, the chat remembers that function with its file; a later question such as `Where is it called?`, `Who calls it?`, `Where is this function called?`, `Who calls that one?`, or `What are the callers of the same function?` resolves the pronoun to that function and answers through `symbol_graph.repo_call_sites` with the calling file, line, caller name, and caller kind. A newer repo answer naming another function retargets the next pronoun. The remembered function is cleared at a greeting, a `/level` change, a new session or `/new`, and when a class, file, or module is the latest topic; if nothing is remembered or the topic is not a function, the old honest refusal is kept (direct answer calls ask which function), and two same-name functions ask which one without guessing. All five voices keep tone with MAX in capitals, non-call-site questions and class answers keep their old replies, `gap_discovery.py` stays byte-identical, and rounds 73 to 98 are unchanged (test count: see the loader)."
+  },
+  "topic_reset_locations": {
+    "talk.py": 3,
+    "session_resume.py": 3,
+    "chat.py": 0
+  },
+  "checks": [
+    {
+      "name": "Worktrees at exact old/new heads and clean",
+      "status": "PASS",
+      "detail": "{\"new\": \"1c64efd22d09567d406cbcfe2d991a13e36972be\", \"old\": \"2ceb8aefaccc010dc16660b45298a90bf93007c4\"} {\"new\": true, \"old\": true}"
+    },
+    {
+      "name": "Commit chain is feaf83f5 -> dc6e85bc -> 1c64efd2",
+      "status": "PASS",
+      "detail": "[{\"commit\": \"feaf83f5f7ff445086f7169792c81c3e99760214\", \"subject\": \"Round 98: answer call-site questions from the symbol graph\"}, {\"commit\": \"dc6e85bc385037fcf5d64e98580a1b327c4956ab\", \"subject\": \"Round 99: resolve pronoun call-site follow-ups in chat\"}, {\"commit\": \"1c64efd22d09567d406cbcfe2d991a13e36972be\", \"subject\": \"Round 99 fix: keep chat.py under the AST node limit\"}]"
+    },
+    {
+      "name": "Total changed file set matches the two claimed rounds (9 files)",
+      "status": "PASS",
+      "detail": "{\"collaboration/laptop-coding-cli.md\": \"M\", \"naroth/naroth_cli/repo_answers.py\": \"M\", \"naroth/naroth_cli/session_resume.py\": \"M\", \"naroth/naroth_cli/symbol_graph.py\": \"M\", \"naroth/naroth_cli/talk.py\": \"M\", \"naroth/tests/cli_phase2_round97_tests.py\": \"M\", \"naroth/tests/cli_phase2_round98_tests.py\": \"A\", \"naroth/tests/cli_phase2_round99_tests.py\": \"A\", \"naroth/tests/test_naroth_cli.py\": \"M\"}"
+    },
+    {
+      "name": "Product Python changes are repo_answers, session_resume, symbol_graph, talk (chat.py net none)",
+      "status": "PASS",
+      "detail": "[\"naroth/naroth_cli/repo_answers.py\", \"naroth/naroth_cli/session_resume.py\", \"naroth/naroth_cli/symbol_graph.py\", \"naroth/naroth_cli/talk.py\"]"
+    },
+    {
+      "name": "Round 98 changed repo_answers, symbol_graph, doc, round97 test base, new round98 tests, test count",
+      "status": "PASS",
+      "detail": "{\"collaboration/laptop-coding-cli.md\": \"M\", \"naroth/naroth_cli/repo_answers.py\": \"M\", \"naroth/naroth_cli/symbol_graph.py\": \"M\", \"naroth/tests/cli_phase2_round97_tests.py\": \"M\", \"naroth/tests/cli_phase2_round98_tests.py\": \"A\", \"naroth/tests/test_naroth_cli.py\": \"M\"}"
+    },
+    {
+      "name": "Round 99 changed chat, repo_answers, session_resume, talk, doc, test base, new round99 tests, count",
+      "status": "PASS",
+      "detail": "{\"collaboration/laptop-coding-cli.md\": \"M\", \"naroth/naroth_cli/chat.py\": \"M\", \"naroth/naroth_cli/repo_answers.py\": \"M\", \"naroth/naroth_cli/session_resume.py\": \"M\", \"naroth/naroth_cli/talk.py\": \"M\", \"naroth/tests/cli_phase2_round97_tests.py\": \"M\", \"naroth/tests/cli_phase2_round99_tests.py\": \"A\", \"naroth/tests/test_naroth_cli.py\": \"M\"}"
+    },
+    {
+      "name": "Round 99 fix changed only chat, repo_answers, session_resume, talk",
+      "status": "PASS",
+      "detail": "{\"naroth/naroth_cli/chat.py\": \"M\", \"naroth/naroth_cli/repo_answers.py\": \"M\", \"naroth/naroth_cli/session_resume.py\": \"M\", \"naroth/naroth_cli/talk.py\": \"M\"}"
+    },
+    {
+      "name": "chat.py unchanged from feaf83f5 (same blob hash)",
+      "status": "PASS",
+      "detail": "{\"2ceb8aefaccc010dc16660b45298a90bf93007c4\": \"d3beda262e29aff78e4fa566f88b10933a53b341\", \"feaf83f5\": \"d3beda262e29aff78e4fa566f88b10933a53b341\", \"dc6e85bc\": \"e9920fcb4204c415656a0eb060eb4a77c296ec42\", \"1c64efd22d09567d406cbcfe2d991a13e36972be\": \"d3beda262e29aff78e4fa566f88b10933a53b341\"}"
+    },
+    {
+      "name": "chat.py holds 15,988 AST nodes at head (12 below 16,000)",
+      "status": "PASS",
+      "detail": "{\"2ceb8aefaccc010dc16660b45298a90bf93007c4\": 15988, \"feaf83f5\": 15988, \"dc6e85bc\": 16030, \"1c64efd22d09567d406cbcfe2d991a13e36972be\": 15988}"
+    },
+    {
+      "name": "test_naroth_cli.py stays 1,048,556 bytes on both heads",
+      "status": "PASS",
+      "detail": "{\"new\": 1048556, \"old\": 1048556}"
+    },
+    {
+      "name": "EXPECTED_CLI_TEST_COUNT goes 577 -> 585 -> 596",
+      "status": "PASS",
+      "detail": "{\"2ceb8aefaccc010dc16660b45298a90bf93007c4\": 577, \"feaf83f5\": 585, \"dc6e85bc\": 596, \"1c64efd22d09567d406cbcfe2d991a13e36972be\": 596}"
+    },
+    {
+      "name": "test_naroth_cli.py diff is only the EXPECTED_CLI_TEST_COUNT line",
+      "status": "PASS",
+      "detail": "[\"-EXPECTED_CLI_TEST_COUNT = 577\", \"+EXPECTED_CLI_TEST_COUNT = 596\"]"
+    },
+    {
+      "name": "Round 98 changed only round97 test mixin import/base",
+      "status": "PASS",
+      "detail": "[\"-from tests.cli_phase2_round96_tests import R96Mixin\", \"+from tests.cli_phase2_round98_tests import R98Mixin\", \"-class R97Mixin(R96Mixin):\", \"+class R97Mixin(R98Mixin):\"]"
+    },
+    {
+      "name": "Round 99 changed only round97 test mixin import/base",
+      "status": "PASS",
+      "detail": "[\"-from tests.cli_phase2_round98_tests import R98Mixin\", \"+from tests.cli_phase2_round99_tests import R99Mixin\", \"-class R97Mixin(R98Mixin):\", \"+class R97Mixin(R99Mixin):\"]"
+    },
+    {
+      "name": "Round 99 fix did not touch tests",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Only round97 test (base), new round98/99 tests, and test_naroth_cli differ in tests/",
+      "status": "PASS",
+      "detail": "[[\"cli_phase2_round97_tests.py\", \"MODIFIED\", null], [\"cli_phase2_round98_tests.py\", \"ADDED\", null], [\"cli_phase2_round99_tests.py\", \"ADDED\", null], [\"test_naroth_cli.py\", \"MODIFIED\", null]]"
+    },
+    {
+      "name": "Mixin chain R95 -> R97 -> R99 -> R98 -> R96 matches the claim",
+      "status": "PASS",
+      "detail": "{\"cli_phase2_round96_tests.py\": {\"R96Mixin\": []}, \"cli_phase2_round98_tests.py\": {\"R98Mixin\": [\"R96Mixin\"]}, \"cli_phase2_round99_tests.py\": {\"R99Mixin\": [\"R98Mixin\"]}, \"cli_phase2_round97_tests.py\": {\"R97Mixin\": [\"R99Mixin\"]}, \"cli_phase2_round95_tests.py\": {\"R95Mixin\": [\"R97Mixin\"]}}"
+    },
+    {
+      "name": "Round 98 file has 8 tests and Round 99 file has 11 tests",
+      "status": "PASS",
+      "detail": "r98=8 r99=11"
+    },
+    {
+      "name": "New test files have no skip decorators and only local/stdlib imports",
+      "status": "PASS",
+      "detail": "{\"cli_phase2_round98_tests.py\": {\"imports\": [\"from __future__ import annotations\", \"import json\", \"from pathlib import Path\", \"from unittest import mock\", \"from naroth_cli import levels, repo_answers, symbol_graph, talk, voice\", \"from tests.cli_phase2_round96_tests import R96Mixin\"], \"skip\": false, \"networds\": false}, \"cli_phase2_round99_tests.py\": {\"imports\": [\"from __future__ import annotations\", \"from unittest import mock\", \"from naroth_cli import repo_answers, symbol_graph, talk, voice\", \"from tests.cli_phase2_round98_tests import R98Mixin\"], \"skip\": false, \"networds\": false}}"
+    },
+    {
+      "name": "Round 98 and 99 test files did not exist at 2ceb8aef",
+      "status": "PASS",
+      "detail": "old_has_r98=False old_has_r99=False"
+    },
+    {
+      "name": "gap_discovery.py stays byte-identical to the expected SHA-256",
+      "status": "PASS",
+      "detail": "{\"old\": \"5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5\", \"head\": \"5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5\", \"expected\": \"5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5\"}"
+    },
+    {
+      "name": "Round 98 doc paragraph has the claimed tokens and no hard test count",
+      "status": "PASS",
+      "detail": "ct use; an unresolved use is reported as unresolved and never counted as a confirmed caller, an ambiguous definition asks which one without guessing, and a function with zero callers is answered with zero callers instead of a refusal. All five voices keep their own prefix and tone with MAX in capitals, non-call-site repo questions still take the old path, `gap_discovery.py` stays byte-identical, and the round 91 call-count gate and the test-graph cache are unchanged (test count: see the loader)."
+    },
+    {
+      "name": "Round 99 doc paragraph has the claimed tokens and no hard test count",
+      "status": "PASS",
+      "detail": "el` change, a new session or `/new`, and when a class, file, or module is the latest topic; if nothing is remembered or the topic is not a function, the old honest refusal is kept (direct answer calls ask which function), and two same-name functions ask which one without guessing. All five voices keep tone with MAX in capitals, non-call-site questions and class answers keep their old replies, `gap_discovery.py` stays byte-identical, and rounds 73 to 98 are unchanged (test count: see the loader)."
+    },
+    {
+      "name": "Doc paragraph dates match (round 98 Dec 23, round 99 Dec 24)",
+      "status": "PASS",
+      "detail": "dates present"
+    },
+    {
+      "name": "Pronoun topic reset lives in talk.py and session_resume.py, not chat.py",
+      "status": "PASS",
+      "detail": "{\"talk.py\": 3, \"session_resume.py\": 3, \"chat.py\": 0}"
+    }
+  ],
+  "summary": {
+    "total": 25,
+    "pass": 25,
+    "fail": 0
+  }
+}

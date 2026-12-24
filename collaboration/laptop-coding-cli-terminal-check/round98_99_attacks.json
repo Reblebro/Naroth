@@ -1,0 +1,667 @@
+{
+  "head": "1c64efd22d09567d406cbcfe2d991a13e36972be",
+  "old_head": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+  "summary": {
+    "total": 49,
+    "pass": 39,
+    "fail": 2,
+    "limit": 8
+  },
+  "checks": [
+    {
+      "name": "R98 method/nested/try/alias/module/lambda/namespace direct callers",
+      "status": "PASS",
+      "detail": "got=[('uses.py', 6, 'Holder.invoke'), ('uses.py', 11, 'outer.inner'), ('uses.py', 17, 'in_try'), ('uses.py', 19, 'in_try'), ('uses.py', 28, 'in_handler'), ('uses.py', 46, '<module>.<lambda>'), ('uses.py', 48, '<module>'), ('via_module.py', 5, 'indirect_ns')] expected=[('uses.py', 6, 'Holder.invoke'), ('uses.py', 11, 'outer.inner'), ('uses.py', 17, 'in_try'), ('uses.py', 19, 'in_try'), ('uses.py', 28, 'in_handler'), ('uses.py', 46, '<module>.<lambda>'), ('uses.py', 48, '<module>'), ('via_module.py', 5, 'indirect_ns')]"
+    },
+    {
+      "name": "R98 reference-only use named",
+      "status": "PASS",
+      "detail": "got=[('uses.py', 41, 'ref_only')]"
+    },
+    {
+      "name": "R98 string-only use named for parseable embedded code",
+      "status": "PASS",
+      "detail": "got=[('uses.py', 44, '<module>')]"
+    },
+    {
+      "name": "R98 getattr call and split getattr call are unresolved only",
+      "status": "PASS",
+      "detail": "got=[('uses.py', 32, 'via_getattr', 'unresolved indirect use'), ('uses.py', 36, 'split_getattr', 'unresolved indirect use')] expected=[('uses.py', 32, 'via_getattr', 'unresolved indirect use'), ('uses.py', 36, 'split_getattr', 'unresolved indirect use')]"
+    },
+    {
+      "name": "R98 answer names file/line/caller/kind for all callers",
+      "status": "PASS",
+      "detail": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use)."
+    },
+    {
+      "name": "R98 unresolved getattr is not counted as a confirmed caller",
+      "status": "PASS",
+      "detail": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use)."
+    },
+    {
+      "name": "R98 CLI chat answers call sites with caller kinds",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/call-shapes naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/call-shapes repo name: call-shapes | repo path: /tmp/naroth-r98-attacks-naqkf8y5/call-shapes git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/call-shapes | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/call-shapes Simple > NAROTH // Simple Repo check: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/call-shapes Simple > naroth: goodbye."
+    },
+    {
+      "name": "R98 zero callers is answered as zero, not refused",
+      "status": "PASS",
+      "detail": "I checked the repo: there are zero callers of lonesome in the scanned Python files."
+    },
+    {
+      "name": "R98 zero callers for which-file phrasing",
+      "status": "PASS",
+      "detail": "Repo check: there are zero callers of lonesome in the scanned Python files."
+    },
+    {
+      "name": "R98 same-name definitions in two files are ambiguous and guess nothing",
+      "status": "PASS",
+      "detail": "ambiguous=True defs=2 callers=0"
+    },
+    {
+      "name": "R98 ambiguous call-site answer names both definitions and asks to name file/class",
+      "status": "PASS",
+      "detail": "I checked the repo: pulse matches 2 function definitions: pulse in mod_a.py at line 1; pulse in mod_b.py at line 1. I cannot choose one without guessing; name the file or class."
+    },
+    {
+      "name": "R98 file scope picks mod_a.py definition and launch_a only",
+      "status": "PASS",
+      "detail": "I checked the repo: call sites for pulse: use_a.py line 5 in launch_a calls pulse (direct call)."
+    },
+    {
+      "name": "R98 file scope picks mod_b.py definition and launch_b only",
+      "status": "PASS",
+      "detail": "I checked the repo: call sites for pulse: use_b.py line 5 in launch_b calls pulse (direct call)."
+    },
+    {
+      "name": "R98 dotted module qualifier picks one same-name definition",
+      "status": "PASS",
+      "detail": "I checked the repo: call sites for pulse: use_a.py line 5 in launch_a calls pulse (direct call)."
+    },
+    {
+      "name": "R98 doctest-only string use is reported as string-only (not zero callers)",
+      "status": "LIMIT",
+      "detail": "zero callers answer; doctest string not named as string-only use: I checked the repo: there are zero callers of eclipse in the scanned Python files."
+    },
+    {
+      "name": "R98 call-site phrase routed ('who calls zephyr')",
+      "status": "PASS",
+      "detail": "is_repo_question=True classify_intent=repo_question answer=I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler "
+    },
+    {
+      "name": "R98 call-site phrase routed ('which file calls zephyr')",
+      "status": "PASS",
+      "detail": "is_repo_question=True classify_intent=repo_question answer=I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler "
+    },
+    {
+      "name": "R98 call-site phrase routed ('where is zephyr called')",
+      "status": "PASS",
+      "detail": "is_repo_question=True classify_intent=repo_question answer=I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler "
+    },
+    {
+      "name": "R98 call-site phrase routed ('callers of zephyr?')",
+      "status": "PASS",
+      "detail": "is_repo_question=True classify_intent=repo_question answer=I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler "
+    },
+    {
+      "name": "R98 call-site phrase routed ('calls to zephyr?')",
+      "status": "PASS",
+      "detail": "is_repo_question=True classify_intent=repo_question answer=I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler "
+    },
+    {
+      "name": "R98 call-site phrase routed ('list callers of zephyr')",
+      "status": "PASS",
+      "detail": "is_repo_question=True classify_intent=repo_question answer=I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler "
+    },
+    {
+      "name": "R98 bare phrase route ('callers of zephyr')",
+      "status": "LIMIT",
+      "detail": "is_repo_question=False classify_intent=unclear answer_question_has_calls=True answer=I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler "
+    },
+    {
+      "name": "R98 bare phrase route ('calls to zephyr')",
+      "status": "LIMIT",
+      "detail": "is_repo_question=False classify_intent=unclear answer_question_has_calls=True answer=I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler "
+    },
+    {
+      "name": "R98 non-call-site answers byte-identical to 2ceb8aef",
+      "status": "PASS",
+      "detail": "{\"What does load return in names.py?\": {\"new\": \"I checked the repo: load in names.py at line 1 returns 'alice'.\", \"old\": \"I checked the repo: load in names.py at line 1 returns 'alice'.\"}, \"Where is load defined?\": {\"new\": \"I checked the repo: load is defined in names.py at line 1: def load():.\", \"old\": \"I checked the repo: load is defined in names.py at line 1: def load():.\"}, \"What does load take as arguments?\": {\"new\": \"I checked the repo: load in names.py at line 1 takes no arguments (0 arguments). Signature: def load():\", \"old\": \"I checked the repo: load in names.py at line 1 takes no arguments (0 arguments). Signature: def load():\"}, \"Which file defines class Alpha?\": {\"new\": \"I checked the repo: Alpha is defined in scopes.py at line 1: class Alpha:.\", \"old\": \"I checked the repo: Alpha is defined in scopes.py at line 1: class Alpha:.\"}, \"How many functions are in names.py?\": {\"new\": \"I checked the repo: names.py has 2 top-level Python function(s): load (line 1), reload_data (line 5); 2 function(s) counting methods. Repo-wide: 3 top-level Python function(s) and 5 function(s) counting methods.\", \"old\": \"I checked the repo: names.py has 2 top-level Python function(s): load (line 1), reload_data (line 5); 2 function(s) counting methods. Repo-wide: 3 top-level Python function(s) and 5 function(s) counting methods.\"}, \"How many lines are in names.py?\": {\"new\": \"I checked the repo: names.py has 6 lines.\", \"old\": \"I checked the repo: names.py has 6 lines.\"}}"
+    },
+    {
+      "name": "R98 call-site question is new behavior (old head does not answer call sites)",
+      "status": "PASS",
+      "detail": "old=I checked the repo: old-path at /tmp/naroth-r98-attacks-naqkf8y5/old-path has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, names.py, scopes.py, use_names.py. new=I checked the repo: call sites for load: use_names.py line 5 in show calls load (direct call)."
+    },
+    {
+      "name": "R99 function A -> class B -> pronoun does not name A caller",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: Beacon is defined in widgets.py at line 1: class Beacon:. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 API class turn keeps honest refusal and no caller of A",
+      "status": "PASS",
+      "detail": "is_repo_question=False answer=Which function do you mean?"
+    },
+    {
+      "name": "R99 class topic that named __init__ keeps refusal instead of answering __init__",
+      "status": "LIMIT",
+      "detail": "is_repo_question=True answer=I checked the repo: there are zero callers of __init__ in the scanned Python files."
+    },
+    {
+      "name": "R99 two answers then pronoun uses the newer function (frost not ember)",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: frost in calc.py at line 5 returns y * 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for frost: helpers.py line 9 in second_user calls frost (direct call). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 its/their callers resolves the newer function (their callers)",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: frost in calc.py at line 5 returns y * 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for frost: helpers.py line 9 in second_user calls frost (direct call). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 pronoun after a pronoun answer and a newer function retargets back",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: frost in calc.py at line 5 returns y * 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for frost: helpers.py line 9 in second_user calls frost (direct call). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 same-name pair asks which one and names no caller",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/same-name-pronoun naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/same-name-pronoun repo name: same-name-pronoun | repo path: /tmp/naroth-r98-attacks-naqkf8y5/same-name-pronoun git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/same-name-pronoun | STATE ready $ repo …/same-name-pronoun OMNIVARETH [Simple] > NAROTH // Simple Repo check: the name pulse matches 2 symbols: pulse in alpha_mod.py at line 1; pulse in beta_mod.py at line 1. Which one do you mean? $ repo …/same-name-pronoun OMNIVARETH [Simple] > NAROTH // Simple Repo check: pick one of these symbols: pulse in alpha_mod.py at line 1; pulse in beta_mod.py at line 1. Which one do you mean? $ repo …/same-name-pronoun OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 two same-name answers in different files ask which one",
+      "status": "PASS",
+      "detail": "is_repo_question=True answer=Which one do you mean: pulse in beta_mod.py at line 1; pulse in alpha_mod.py at line 1?"
+    },
+    {
+      "name": "R99 /level Simple -> MAX clears pronoun memory",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > OMNIVARETH // LEVEL MAX . * . .-''''''''''''''''''-. .-' .-'''''''''-. '-. * / / .-~~~~~~~-. \\ \\ | | ( ( o ) ) | | . \\ \\ `-~~~~~~~-' / / '-. '-...........-' .-' * '-'''''''''''''''''-' OMNIVARETH // local coding eclipse local coding CLI v1.0.0 ### # # # # ### # # ### #### ##### ##### # # # # ## ## ## # # # # # # # # # # # # # # # # # # # # # # # ##### #### #### # ##### # # # # # ## # # # # # # # # # # # ### # # # # ### # # # # # ##### # # # ################################################################ level: MAX ▣ LEVEL MAX █ REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p █ STATE ready █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > NAROTH // MAX MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS. █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > naroth: goodbye."
+    },
+    {
+      "name": "R99 /level MAX -> Simple clears pronoun memory",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL MAX . * . .-''''''''''''''''''-. .-' .-'''''''''-. '-. * / / .-~~~~~~~-. \\ \\ | | ( ( o ) ) | | . \\ \\ `-~~~~~~~-' / / '-. '-...........-' .-' * '-'''''''''''''''''-' OMNIVARETH // local coding eclipse local coding CLI v1.0.0 ### # # # # ### # # ### #### ##### ##### # # # # ## ## ## # # # # # # # # # # # # # # # # # # # # # # # ##### #### #### # ##### # # # # # ## # # # # # # # # # # # ### # # # # ### # # # # # ##### # # # ################################################################ OMNIVARETH CHAT // MAX Omnivareth chat | level: MAX | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level MAX // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean | MAX IS READY state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: GIVE MAX A TASK, OR USE /repos, /level, /help. ▣ LEVEL MAX █ REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p █ STATE ready █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > NAROTH // MAX MAX INSPECTED THE REPO: EMBER IN CALC.PY AT LINE 1 RETURNS X + 2. █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > NAROTH // MAX MAX INSPECTED THE REPO: CALL SITES FOR EMBER: HELPERS.PY LINE 5 IN FIRST_USER CALLS EMBER (DIRECT CALL). UNRESOLVED INDIRECT USES ARE NOT COUNTED AS CALLERS: WIDGETS.PY LINE 3 IN BEACON.GLOW CANNOT BE RESOLVED (UNRESOLVED INDIRECT USE). █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 level: Simple · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 older same-name turn before /level does not leak into pronoun choice",
+      "status": "FAIL",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/two-files naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/two-files repo name: two-files | repo path: /tmp/naroth-r98-attacks-naqkf8y5/two-files git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/two-files | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in one.py at line 1 returns 1. $ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [Simple] > OMNIVARETH // LEVEL MAX . * . .-''''''''''''''''''-. .-' .-'''''''''-. '-. * / / .-~~~~~~~-. \\ \\ | | ( ( o ) ) | | . \\ \\ `-~~~~~~~-' / / '-. '-...........-' .-' * '-'''''''''''''''''-' OMNIVARETH // local coding eclipse local coding CLI v1.0.0 ### # # # # ### # # ### #### ##### ##### # # # # ## ## ## # # # # # # # # # # # # # # # # # # # # # # # ##### #### #### # ##### # # # # # ## # # # # # # # # # # # ### # # # # ### # # # # # ##### # # # ################################################################ level: MAX ▣ LEVEL MAX █ REPO /tmp/naroth-r98-attacks-naqkf8y5/two-files █ STATE ready █ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [MAX] > NAROTH // MAX MAX INSPECTED THE REPO: EMBER IN TWO.PY AT LINE 1 RETURNS 2. █ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [MAX] > NAROTH // MAX MAX ASKS: WHICH ONE DO YOU MEAN: EMBER IN TWO.PY AT LINE 1; EMBER IN ONE.PY AT LINE 1? █ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [MAX] > naroth: goodbye."
+    },
+    {
+      "name": "R99 /repo change clears pronoun memory",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p2 · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p2 | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p2 Simple > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p2 Simple > naroth: goodbye."
+    },
+    {
+      "name": "R99 older same-name turn before /repo does not leak into pronoun choice",
+      "status": "FAIL",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 Simple > NAROTH // Simple Repo check: ember in other.py at line 1 returns 9. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 Simple > NAROTH // Simple Which one do you mean: ember in other.py at line 1; ember in calc.py at line 1? $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 Simple > naroth: goodbye."
+    },
+    {
+      "name": "R99 greeting clears pronoun memory",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Hello. Naroth is ready. Type /help or give me a task. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 /new clears pronoun memory",
+      "status": "PASS",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple New conversation. Old turns cleared; level and repo stay. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 /resume clears pronoun memory from restored history",
+      "status": "PASS",
+      "detail": "resume_happened=True OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: frost in calc.py at line 5 returns y * 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > Resumed session: repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p at level Simple. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 text-file answer does not create a function topic for the pronoun",
+      "status": "LIMIT",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory repo name: file-topic-memory | repo path: /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory | STATE ready $ repo …/file-topic-memory OMNIVARETH [Simple] > NAROTH // Simple Repo check: notes.txt has 1 lines. First line: ember returns 2 $ repo …/file-topic-memory OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). $ repo …/file-topic-memory OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 README heading answer does not create a function topic for the pronoun",
+      "status": "LIMIT",
+      "detail": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory repo name: file-topic-memory | repo path: /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory | STATE ready $ repo …/file-topic-memory OMNIVARETH [Simple] > NAROTH // Simple Repo check: README.md line 1 heading: Project Guide; README.md line 3 heading: ember returns a value. $ repo …/file-topic-memory OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). $ repo …/file-topic-memory OMNIVARETH [Simple] > naroth: goodbye."
+    },
+    {
+      "name": "R99 no topic pronoun asks which function and names no caller",
+      "status": "PASS",
+      "detail": "Which function do you mean?"
+    },
+    {
+      "name": "Node ceiling: chat.py measured 15,988 of 16,000 AST nodes",
+      "status": "PASS",
+      "detail": "{\"file\": \"naroth/naroth_cli/chat.py\", \"nodes\": 15988, \"bytes\": 87533}"
+    },
+    {
+      "name": "Node ceiling: project_structure accepts chat.py and rejects repo_answers.py",
+      "status": "PASS",
+      "detail": "{\"naroth_cli/chat.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 87533}, \"naroth_cli/repo_answers.py\": {\"status\": \"unsupported\", \"message\": \"AST node limit exceeded\", \"bytes\": 135360}, \"naroth_cli/symbol_graph.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 40534}, \"naroth_cli/talk.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 35020}, \"naroth_cli/session_resume.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 61690}}"
+    },
+    {
+      "name": "Node ceiling: list every file over 16,000 AST nodes",
+      "status": "PASS",
+      "detail": "[[\"naroth/tests/test_naroth_cli.py\", 165543], [\"naroth/naroth_cli/native_planner.py\", 58067], [\"naroth/naroth_cli/repo_answers.py\", 25370], [\"naroth/naroth_cli/selfdev.py\", 16749]]"
+    },
+    {
+      "name": "Node ceiling: repo_answers.py is over 16,000 AST nodes (new vs old)",
+      "status": "LIMIT",
+      "detail": "new=25370 old=22343 limit=16000; project_structure rejects this file as unsupported"
+    },
+    {
+      "name": "Size ceiling: test_naroth_cli.py is 20 bytes below the 1 MiB test-file limit",
+      "status": "LIMIT",
+      "detail": "bytes=1048556 limit=1048576 margin=20"
+    }
+  ],
+  "raw": {
+    "call_sites_zephyr": {
+      "function": "zephyr",
+      "target": "zephyr",
+      "definitions": [
+        {
+          "file": "corelib.py",
+          "line": 1,
+          "qualname": "zephyr",
+          "module": "corelib"
+        }
+      ],
+      "ambiguous": false,
+      "callers": [
+        {
+          "file": "uses.py",
+          "line": 6,
+          "caller": "Holder.invoke",
+          "kind": "direct call",
+          "function": "zephyr"
+        },
+        {
+          "file": "uses.py",
+          "line": 11,
+          "caller": "outer.inner",
+          "kind": "direct call",
+          "function": "zephyr"
+        },
+        {
+          "file": "uses.py",
+          "line": 17,
+          "caller": "in_try",
+          "kind": "direct call",
+          "function": "zephyr"
+        },
+        {
+          "file": "uses.py",
+          "line": 19,
+          "caller": "in_try",
+          "kind": "direct call",
+          "function": "zephyr"
+        },
+        {
+          "file": "uses.py",
+          "line": 28,
+          "caller": "in_handler",
+          "kind": "direct call",
+          "function": "zephyr"
+        },
+        {
+          "file": "uses.py",
+          "line": 41,
+          "caller": "ref_only",
+          "kind": "reference-only use",
+          "function": "zephyr"
+        },
+        {
+          "file": "uses.py",
+          "line": 44,
+          "caller": "<module>",
+          "kind": "string-only use",
+          "function": "zephyr"
+        },
+        {
+          "file": "uses.py",
+          "line": 46,
+          "caller": "<module>.<lambda>",
+          "kind": "direct call",
+          "function": "zephyr"
+        },
+        {
+          "file": "uses.py",
+          "line": 48,
+          "caller": "<module>",
+          "kind": "direct call",
+          "function": "zephyr"
+        },
+        {
+          "file": "via_module.py",
+          "line": 5,
+          "caller": "indirect_ns",
+          "kind": "direct call",
+          "function": "zephyr"
+        }
+      ],
+      "unresolved": [
+        {
+          "file": "uses.py",
+          "line": 32,
+          "caller": "via_getattr",
+          "kind": "unresolved indirect use",
+          "function": "zephyr"
+        },
+        {
+          "file": "uses.py",
+          "line": 36,
+          "caller": "split_getattr",
+          "kind": "unresolved indirect use",
+          "function": "zephyr"
+        }
+      ],
+      "target_modules": [
+        "corelib"
+      ],
+      "python_files": 3,
+      "parsed_files": 3,
+      "skipped_files": 0
+    },
+    "answer_zephyr": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use).",
+    "cli_call": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/call-shapes naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/call-shapes repo name: call-shapes | repo path: /tmp/naroth-r98-attacks-naqkf8y5/call-shapes git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/call-shapes | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/call-shapes Simple > NAROTH // Simple Repo check: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/call-shapes Simple > naroth: goodbye.",
+    "answer_zero": "I checked the repo: there are zero callers of lonesome in the scanned Python files.",
+    "dup_call_sites": {
+      "function": "pulse",
+      "target": "pulse",
+      "definitions": [
+        {
+          "file": "mod_a.py",
+          "line": 1,
+          "qualname": "pulse",
+          "module": "mod_a"
+        },
+        {
+          "file": "mod_b.py",
+          "line": 1,
+          "qualname": "pulse",
+          "module": "mod_b"
+        }
+      ],
+      "ambiguous": true,
+      "callers": [],
+      "unresolved": [],
+      "target_modules": [],
+      "python_files": 4,
+      "parsed_files": 4,
+      "skipped_files": 0
+    },
+    "dup_answer": "I checked the repo: pulse matches 2 function definitions: pulse in mod_a.py at line 1; pulse in mod_b.py at line 1. I cannot choose one without guessing; name the file or class.",
+    "scoped_mod_a.py": "I checked the repo: call sites for pulse: use_a.py line 5 in launch_a calls pulse (direct call).",
+    "scoped_mod_b.py": "I checked the repo: call sites for pulse: use_b.py line 5 in launch_b calls pulse (direct call).",
+    "qual_answer": "I checked the repo: call sites for pulse: use_a.py line 5 in launch_a calls pulse (direct call).",
+    "eclipse_sites": {
+      "function": "eclipse",
+      "target": "eclipse",
+      "definitions": [
+        {
+          "file": "docs.py",
+          "line": 1,
+          "qualname": "eclipse",
+          "module": "docs"
+        }
+      ],
+      "ambiguous": false,
+      "callers": [],
+      "unresolved": [],
+      "target_modules": [
+        "docs"
+      ],
+      "python_files": 1,
+      "parsed_files": 1,
+      "skipped_files": 0
+    },
+    "eclipse_answer": "I checked the repo: there are zero callers of eclipse in the scanned Python files.",
+    "phrase_who calls zephyr": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use).",
+    "phrase_which file calls zephyr": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use).",
+    "phrase_where is zephyr called": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use).",
+    "phrase_callers of zephyr?": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use).",
+    "phrase_calls to zephyr?": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use).",
+    "phrase_list callers of zephyr": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use).",
+    "phrase_callers of zephyr": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use).",
+    "phrase_calls to zephyr": "I checked the repo: call sites for zephyr: uses.py line 6 in Holder.invoke calls zephyr (direct call); uses.py line 11 in outer.inner calls zephyr (direct call); uses.py line 17 in in_try calls zephyr (direct call); uses.py line 19 in in_try calls zephyr (direct call); uses.py line 28 in in_handler calls zephyr (direct call); uses.py line 41 in ref_only uses zephyr as a reference only (reference-only use); uses.py line 44 in <module> uses zephyr inside a string (string-only use); uses.py line 46 in <module>.<lambda> calls zephyr (direct call); uses.py line 48 in <module> calls zephyr (direct call); via_module.py line 5 in indirect_ns calls zephyr (direct call). Unresolved indirect uses are not counted as callers: uses.py line 32 in via_getattr cannot be resolved (unresolved indirect use); uses.py line 36 in split_getattr cannot be resolved (unresolved indirect use).",
+    "old_path_compare": {
+      "What does load return in names.py?": {
+        "new": "I checked the repo: load in names.py at line 1 returns 'alice'.",
+        "old": "I checked the repo: load in names.py at line 1 returns 'alice'."
+      },
+      "Where is load defined?": {
+        "new": "I checked the repo: load is defined in names.py at line 1: def load():.",
+        "old": "I checked the repo: load is defined in names.py at line 1: def load():."
+      },
+      "What does load take as arguments?": {
+        "new": "I checked the repo: load in names.py at line 1 takes no arguments (0 arguments). Signature: def load():",
+        "old": "I checked the repo: load in names.py at line 1 takes no arguments (0 arguments). Signature: def load():"
+      },
+      "Which file defines class Alpha?": {
+        "new": "I checked the repo: Alpha is defined in scopes.py at line 1: class Alpha:.",
+        "old": "I checked the repo: Alpha is defined in scopes.py at line 1: class Alpha:."
+      },
+      "How many functions are in names.py?": {
+        "new": "I checked the repo: names.py has 2 top-level Python function(s): load (line 1), reload_data (line 5); 2 function(s) counting methods. Repo-wide: 3 top-level Python function(s) and 5 function(s) counting methods.",
+        "old": "I checked the repo: names.py has 2 top-level Python function(s): load (line 1), reload_data (line 5); 2 function(s) counting methods. Repo-wide: 3 top-level Python function(s) and 5 function(s) counting methods."
+      },
+      "How many lines are in names.py?": {
+        "new": "I checked the repo: names.py has 6 lines.",
+        "old": "I checked the repo: names.py has 6 lines."
+      }
+    },
+    "old_call": "I checked the repo: old-path at /tmp/naroth-r98-attacks-naqkf8y5/old-path has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, names.py, scopes.py, use_names.py.",
+    "new_call": "I checked the repo: call sites for load: use_names.py line 5 in show calls load (direct call).",
+    "c1_class_between": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: Beacon is defined in widgets.py at line 1: class Beacon:. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye.",
+    "api_class_between": {
+      "is_repo_question": false,
+      "answer": "Which function do you mean?"
+    },
+    "ctor_class_pronoun": {
+      "is_repo_question": true,
+      "answer": "I checked the repo: there are zero callers of __init__ in the scanned Python files."
+    },
+    "c2_two_answers": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: frost in calc.py at line 5 returns y * 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for frost: helpers.py line 9 in second_user calls frost (direct call). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye.",
+    "c2_their_callers": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: frost in calc.py at line 5 returns y * 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for frost: helpers.py line 9 in second_user calls frost (direct call). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye.",
+    "c2_retarget_back": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: frost in calc.py at line 5 returns y * 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for frost: helpers.py line 9 in second_user calls frost (direct call). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye.",
+    "c3_same_name_cli": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/same-name-pronoun naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/same-name-pronoun repo name: same-name-pronoun | repo path: /tmp/naroth-r98-attacks-naqkf8y5/same-name-pronoun git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/same-name-pronoun | STATE ready $ repo …/same-name-pronoun OMNIVARETH [Simple] > NAROTH // Simple Repo check: the name pulse matches 2 symbols: pulse in alpha_mod.py at line 1; pulse in beta_mod.py at line 1. Which one do you mean? $ repo …/same-name-pronoun OMNIVARETH [Simple] > NAROTH // Simple Repo check: pick one of these symbols: pulse in alpha_mod.py at line 1; pulse in beta_mod.py at line 1. Which one do you mean? $ repo …/same-name-pronoun OMNIVARETH [Simple] > naroth: goodbye.",
+    "two_same_answers_pronoun": {
+      "is_repo_question": true,
+      "answer": "Which one do you mean: pulse in beta_mod.py at line 1; pulse in alpha_mod.py at line 1?"
+    },
+    "c4_level_change": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > OMNIVARETH // LEVEL MAX . * . .-''''''''''''''''''-. .-' .-'''''''''-. '-. * / / .-~~~~~~~-. \\ \\ | | ( ( o ) ) | | . \\ \\ `-~~~~~~~-' / / '-. '-...........-' .-' * '-'''''''''''''''''-' OMNIVARETH // local coding eclipse local coding CLI v1.0.0 ### # # # # ### # # ### #### ##### ##### # # # # ## ## ## # # # # # # # # # # # # # # # # # # # # # # # ##### #### #### # ##### # # # # # ## # # # # # # # # # # # ### # # # # ### # # # # # ##### # # # ################################################################ level: MAX ▣ LEVEL MAX █ REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p █ STATE ready █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > NAROTH // MAX MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS. █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > naroth: goodbye.",
+    "c4_level_change_back": "OMNIVARETH // LEVEL MAX . * . .-''''''''''''''''''-. .-' .-'''''''''-. '-. * / / .-~~~~~~~-. \\ \\ | | ( ( o ) ) | | . \\ \\ `-~~~~~~~-' / / '-. '-...........-' .-' * '-'''''''''''''''''-' OMNIVARETH // local coding eclipse local coding CLI v1.0.0 ### # # # # ### # # ### #### ##### ##### # # # # ## ## ## # # # # # # # # # # # # # # # # # # # # # # # ##### #### #### # ##### # # # # # ## # # # # # # # # # # # ### # # # # ### # # # # # ##### # # # ################################################################ OMNIVARETH CHAT // MAX Omnivareth chat | level: MAX | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level MAX // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean | MAX IS READY state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: GIVE MAX A TASK, OR USE /repos, /level, /help. ▣ LEVEL MAX █ REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p █ STATE ready █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > NAROTH // MAX MAX INSPECTED THE REPO: EMBER IN CALC.PY AT LINE 1 RETURNS X + 2. █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > NAROTH // MAX MAX INSPECTED THE REPO: CALL SITES FOR EMBER: HELPERS.PY LINE 5 IN FIRST_USER CALLS EMBER (DIRECT CALL). UNRESOLVED INDIRECT USES ARE NOT COUNTED AS CALLERS: WIDGETS.PY LINE 3 IN BEACON.GLOW CANNOT BE RESOLVED (UNRESOLVED INDIRECT USE). █ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [MAX] > OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 level: Simple · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye.",
+    "c4_same_name_cross_level": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/two-files naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/two-files repo name: two-files | repo path: /tmp/naroth-r98-attacks-naqkf8y5/two-files git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/two-files | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in one.py at line 1 returns 1. $ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [Simple] > OMNIVARETH // LEVEL MAX . * . .-''''''''''''''''''-. .-' .-'''''''''-. '-. * / / .-~~~~~~~-. \\ \\ | | ( ( o ) ) | | . \\ \\ `-~~~~~~~-' / / '-. '-...........-' .-' * '-'''''''''''''''''-' OMNIVARETH // local coding eclipse local coding CLI v1.0.0 ### # # # # ### # # ### #### ##### ##### # # # # ## ## ## # # # # # # # # # # # # # # # # # # # # # # # ##### #### #### # ##### # # # # # ## # # # # # # # # # # # ### # # # # ### # # # # # ##### # # # ################################################################ level: MAX ▣ LEVEL MAX █ REPO /tmp/naroth-r98-attacks-naqkf8y5/two-files █ STATE ready █ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [MAX] > NAROTH // MAX MAX INSPECTED THE REPO: EMBER IN TWO.PY AT LINE 1 RETURNS 2. █ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [MAX] > NAROTH // MAX MAX ASKS: WHICH ONE DO YOU MEAN: EMBER IN TWO.PY AT LINE 1; EMBER IN ONE.PY AT LINE 1? █ repo /tmp/naroth-r98-attacks-naqkf8y5/two-files OMNIVARETH [MAX] > naroth: goodbye.",
+    "c5_repo_change": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p2 · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p2 | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p2 Simple > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p2 Simple > naroth: goodbye.",
+    "c5_same_name_cross_repo": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 Simple > NAROTH // Simple Repo check: ember in other.py at line 1 returns 9. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 Simple > NAROTH // Simple Which one do you mean: ember in other.py at line 1; ember in calc.py at line 1? $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p3 Simple > naroth: goodbye.",
+    "c6_greeting": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Hello. Naroth is ready. Type /help or give me a task. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye.",
+    "c6_new": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). Unresolved indirect uses are not counted as callers: widgets.py line 3 in Beacon.glow cannot be resolved (unresolved indirect use). $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple New conversation. Old turns cleared; level and repo stay. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye.",
+    "resume_first_run": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: ember in calc.py at line 1 returns x + 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye.",
+    "c7_resume": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p repo name: pronoun-p | repo path: /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p | STATE ready $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple Repo check: frost in calc.py at line 5 returns y * 2. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > Resumed session: repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p at level Simple. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > NAROTH // Simple I don't know that from the repo or a real run, and I won't guess. $ repo /tmp/naroth-r98-attacks-naqkf8y5/pronoun-p OMNIVARETH [Simple] > naroth: goodbye.",
+    "file_topic_txt": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory repo name: file-topic-memory | repo path: /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory | STATE ready $ repo …/file-topic-memory OMNIVARETH [Simple] > NAROTH // Simple Repo check: notes.txt has 1 lines. First line: ember returns 2 $ repo …/file-topic-memory OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). $ repo …/file-topic-memory OMNIVARETH [Simple] > naroth: goodbye.",
+    "file_topic_readme": "OMNIVARETH // LEVEL Simple OMNIVARETH local coding CLI v1.0.0 OMNIVARETH CHAT // Simple Omnivareth chat | level: Simple | repo: /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory naroth coding CLI v1.0.0 | local only | stdlib only NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory repo name: file-topic-memory | repo path: /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory git: branch master | tree clean state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves. hint: type a task, or use /repos, /level, /help. · LEVEL Simple | REPO /tmp/naroth-r98-attacks-naqkf8y5/file-topic-memory | STATE ready $ repo …/file-topic-memory OMNIVARETH [Simple] > NAROTH // Simple Repo check: README.md line 1 heading: Project Guide; README.md line 3 heading: ember returns a value. $ repo …/file-topic-memory OMNIVARETH [Simple] > NAROTH // Simple Repo check: call sites for ember: helpers.py line 5 in first_user calls ember (direct call). $ repo …/file-topic-memory OMNIVARETH [Simple] > naroth: goodbye.",
+    "ast_nodes_top": [
+      {
+        "file": "naroth/tests/test_naroth_cli.py",
+        "nodes": 165543,
+        "bytes": 1048556
+      },
+      {
+        "file": "naroth/naroth_cli/native_planner.py",
+        "nodes": 58067,
+        "bytes": 303442
+      },
+      {
+        "file": "naroth/naroth_cli/repo_answers.py",
+        "nodes": 25370,
+        "bytes": 135360
+      },
+      {
+        "file": "naroth/naroth_cli/selfdev.py",
+        "nodes": 16749,
+        "bytes": 99926
+      },
+      {
+        "file": "naroth/naroth_cli/chat.py",
+        "nodes": 15988,
+        "bytes": 87533
+      },
+      {
+        "file": "naroth/naroth_cli/theme.py",
+        "nodes": 14640,
+        "bytes": 76101
+      },
+      {
+        "file": "naroth/naroth_cli/gap_discovery.py",
+        "nodes": 13314,
+        "bytes": 71815
+      },
+      {
+        "file": "naroth/tests/cli_terminal_fit_round82_tests.py",
+        "nodes": 13289,
+        "bytes": 76698
+      },
+      {
+        "file": "naroth/code_gate69.py",
+        "nodes": 12955,
+        "bytes": 49840
+      },
+      {
+        "file": "naroth/naroth_cli/voice.py",
+        "nodes": 12612,
+        "bytes": 126745
+      },
+      {
+        "file": "naroth/naroth_cli/core.py",
+        "nodes": 11651,
+        "bytes": 71540
+      },
+      {
+        "file": "naroth/naroth_cli/session_resume.py",
+        "nodes": 11619,
+        "bytes": 61690
+      },
+      {
+        "file": "naroth/naroth_cli/runner.py",
+        "nodes": 9917,
+        "bytes": 73781
+      },
+      {
+        "file": "naroth/naroth_cli/symbol_graph.py",
+        "nodes": 7569,
+        "bytes": 40534
+      },
+      {
+        "file": "naroth/naroth_cli/undo_journal.py",
+        "nodes": 7504,
+        "bytes": 38375
+      },
+      {
+        "file": "naroth/self_evolve97.py",
+        "nodes": 7042,
+        "bytes": 30041
+      },
+      {
+        "file": "naroth/native_repair95.py",
+        "nodes": 6149,
+        "bytes": 19044
+      },
+      {
+        "file": "naroth/praxis100.py",
+        "nodes": 5926,
+        "bytes": 18643
+      },
+      {
+        "file": "naroth/naroth_cli/__main__.py",
+        "nodes": 5580,
+        "bytes": 35845
+      },
+      {
+        "file": "naroth/naroth_cli/talk.py",
+        "nodes": 4847,
+        "bytes": 35020
+      },
+      {
+        "file": "naroth/seth_code91.py",
+        "nodes": 4439,
+        "bytes": 22244
+      },
+      {
+        "file": "naroth/self_develop96.py",
+        "nodes": 4370,
+        "bytes": 21228
+      },
+      {
+        "file": "naroth/multiplicity99.py",
+        "nodes": 4294,
+        "bytes": 13923
+      },
+      {
+        "file": "naroth/development.py",
+        "nodes": 3858,
+        "bytes": 21750
+      },
+      {
+        "file": "naroth/wiki.py",
+        "nodes": 3820,
+        "bytes": 13872
+      }
+    ],
+    "chat_ast_nodes": {
+      "file": "naroth/naroth_cli/chat.py",
+      "nodes": 15988,
+      "bytes": 87533
+    },
+    "project_structure_inventory": {
+      "naroth_cli/chat.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 87533
+      },
+      "naroth_cli/repo_answers.py": {
+        "status": "unsupported",
+        "message": "AST node limit exceeded",
+        "bytes": 135360
+      },
+      "naroth_cli/symbol_graph.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 40534
+      },
+      "naroth_cli/talk.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 35020
+      },
+      "naroth_cli/session_resume.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 61690
+      }
+    },
+    "files_over_16000": [
+      {
+        "file": "naroth/tests/test_naroth_cli.py",
+        "nodes": 165543,
+        "bytes": 1048556
+      },
+      {
+        "file": "naroth/naroth_cli/native_planner.py",
+        "nodes": 58067,
+        "bytes": 303442
+      },
+      {
+        "file": "naroth/naroth_cli/repo_answers.py",
+        "nodes": 25370,
+        "bytes": 135360
+      },
+      {
+        "file": "naroth/naroth_cli/selfdev.py",
+        "nodes": 16749,
+        "bytes": 99926
+      }
+    ],
+    "old_repo_answers_ast_nodes": 22343,
+    "test_naroth_cli_bytes": 1048556
+  }
+}

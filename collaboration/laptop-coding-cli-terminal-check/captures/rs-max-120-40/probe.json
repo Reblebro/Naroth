@@ -1,0 +1,82 @@
+{
+  "probes": [
+    {
+      "from_cols": 120,
+      "to_cols": 40,
+      "before_bytes": 6693,
+      "after_bytes": 6758,
+      "chunk_bytes": 65,
+      "catv": "^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^VM-^H repo M-bM-^@M-&/repo M-bM-^TM-^B MAX > make it better",
+      "bytes_literal": "b'\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\x1b[1A\\r\\x1b[2K\\xe2\\x96\\x88 repo \\xe2\\x80\\xa6/repo \\xe2\\x94\\x82 MAX > make it better'",
+      "hex": "0d1b5b324b1b5b31410d1b5b324b1b5b31410d1b5b324be29688207265706f20e280a62f7265706f20e29482204d4158203e206d616b6520697420626574746572",
+      "redrawn_rows": [
+        "█ repo …/repo │ MAX > make it better"
+      ],
+      "widths": [
+        36
+      ],
+      "indents": [],
+      "split_tokens": [],
+      "checks": {
+        "has_rows": true,
+        "fits_width": true,
+        "starts_with_marker": true,
+        "repo_fit": true,
+        "level_label": true,
+        "typed_preserved": true,
+        "no_split_word": true,
+        "uppercase_not_applied": true,
+        "continuation_indent": true
+      },
+      "correct": true,
+      "rows_cleared": 3
+    }
+  ],
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 6679
+    },
+    {
+      "action": "type",
+      "text": "make it better",
+      "before_bytes": 6679,
+      "after_bytes": 6693,
+      "out_bytes": 14
+    },
+    {
+      "action": "resize",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 6693,
+      "after_bytes": 6758,
+      "chunk_bytes": 65
+    },
+    {
+      "action": "backspace",
+      "count": 14,
+      "before_bytes": 6758,
+      "after_bytes": 7232
+    },
+    {
+      "action": "send",
+      "text": "/status",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 7232,
+      "after_bytes": 9060
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 9060,
+      "after_bytes": 9086
+    }
+  ],
+  "exit_code": 0,
+  "reflow_env": "1",
+  "status_reflow_lines": "│   REFLOW: ON                         │"
+}
