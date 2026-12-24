@@ -1,0 +1,487 @@
+{
+  "new_commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+  "old_commit": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+  "cases_commit": "7cce7bec9cc993dd5848023ca9fa30a5b2af6684",
+  "fixture_string_only": {
+    "names.py": "def show(text):\n    return \"Hello, \" + text\n",
+    "use_text.py": "from names import show\n\ndef build_text():\n    return \"show('Ada')\"\n"
+  },
+  "verdicts": {
+    "probe1_zero_callers": "PASS",
+    "probe2_string_only": "PASS",
+    "probe3_normal_old_path": "PASS",
+    "diagnostic_explicit_call_sites": "PASS"
+  },
+  "runs": {
+    "probe1_zero_callers": [
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls reload_data in names.py?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: there are zero callers of reload_data in the scanned Python files."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: there are zero callers of reload_data in the scanned Python files."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: there are zero callers of reload_data in the scanned Python files."
+        ],
+        "reply_text": "Repo check: there are zero callers of reload_data in the scanned Python files.",
+        "probe": "probe1_zero_callers",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "Simple",
+        "inputs": [
+          "Who calls reload_data in names.py?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls reload_data in names.py?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: THERE ARE ZERO CALLERS OF RELOAD_DATA IN THE SCANNED PYTHON FILES."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: THERE ARE ZERO CALLERS OF RELOAD_DATA IN THE SCANNED PYTHON FILES."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: THERE ARE ZERO CALLERS OF RELOAD_DATA IN THE SCANNED PYTHON FILES."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: THERE ARE ZERO CALLERS OF RELOAD_DATA IN THE SCANNED PYTHON FILES.",
+        "probe": "probe1_zero_callers",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "MAX",
+        "inputs": [
+          "Who calls reload_data in names.py?"
+        ],
+        "repo": "repo",
+        "pass": true
+      }
+    ],
+    "probe2_string_only": [
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls show?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: call sites for show: use_text.py line 4 in build_text uses show inside a string (string-only use)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: call sites for show: use_text.py line 4 in build_text uses show inside a string (string-only use)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: call sites for show: use_text.py line 4 in build_text uses show inside a string (string-only use)."
+        ],
+        "reply_text": "Repo check: call sites for show: use_text.py line 4 in build_text uses show inside a string (string-only use).",
+        "probe": "probe2_string_only",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "Simple",
+        "inputs": [
+          "Who calls show?"
+        ],
+        "repo": "repo2",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls show?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: CALL SITES FOR SHOW: USE_TEXT.PY LINE 4 IN BUILD_TEXT USES SHOW INSIDE A STRING (STRING-ONLY USE)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: CALL SITES FOR SHOW: USE_TEXT.PY LINE 4 IN BUILD_TEXT USES SHOW INSIDE A STRING (STRING-ONLY USE)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: CALL SITES FOR SHOW: USE_TEXT.PY LINE 4 IN BUILD_TEXT USES SHOW INSIDE A STRING (STRING-ONLY USE)."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: CALL SITES FOR SHOW: USE_TEXT.PY LINE 4 IN BUILD_TEXT USES SHOW INSIDE A STRING (STRING-ONLY USE).",
+        "probe": "probe2_string_only",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "MAX",
+        "inputs": [
+          "Who calls show?"
+        ],
+        "repo": "repo2",
+        "pass": true
+      }
+    ],
+    "probe3_normal_old_path": [
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Which file defines class Alpha?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+        ],
+        "reply_text": "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:.",
+        "probe": "probe3_normal_old_path",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "Simple",
+        "inputs": [
+          "Which file defines class Alpha?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Which file defines class Alpha?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:.",
+        "probe": "probe3_normal_old_path",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "MAX",
+        "inputs": [
+          "Which file defines class Alpha?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Which file defines class Alpha?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:."
+        ],
+        "reply_text": "Repo check: Alpha is defined in scopes.py at line 1: class Alpha:.",
+        "probe": "probe3_normal_old_path",
+        "commit": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+        "level": "Simple",
+        "inputs": [
+          "Which file defines class Alpha?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Which file defines class Alpha?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: ALPHA IS DEFINED IN SCOPES.PY AT LINE 1: CLASS ALPHA:.",
+        "probe": "probe3_normal_old_path",
+        "commit": "2ceb8aefaccc010dc16660b45298a90bf93007c4",
+        "level": "MAX",
+        "inputs": [
+          "Which file defines class Alpha?"
+        ],
+        "repo": "repo",
+        "pass": true
+      }
+    ],
+    "diagnostic_explicit_call_sites": [
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls load in names.py?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: call sites for load: use_names.py line 5 in show calls load (direct call)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: call sites for load: use_names.py line 5 in show calls load (direct call)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: call sites for load: use_names.py line 5 in show calls load (direct call)."
+        ],
+        "reply_text": "Repo check: call sites for load: use_names.py line 5 in show calls load (direct call).",
+        "probe": "diagnostic_explicit_call_sites",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "Simple",
+        "inputs": [
+          "Who calls load in names.py?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls load in names.py?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: CALL SITES FOR LOAD: USE_NAMES.PY LINE 5 IN SHOW CALLS LOAD (DIRECT CALL)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: CALL SITES FOR LOAD: USE_NAMES.PY LINE 5 IN SHOW CALLS LOAD (DIRECT CALL)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: CALL SITES FOR LOAD: USE_NAMES.PY LINE 5 IN SHOW CALLS LOAD (DIRECT CALL)."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: CALL SITES FOR LOAD: USE_NAMES.PY LINE 5 IN SHOW CALLS LOAD (DIRECT CALL).",
+        "probe": "diagnostic_explicit_call_sites",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "MAX",
+        "inputs": [
+          "Who calls load in names.py?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls add in maths.py?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: call sites for add: use_maths.py line 5 in total calls add (direct call)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: call sites for add: use_maths.py line 5 in total calls add (direct call)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: call sites for add: use_maths.py line 5 in total calls add (direct call)."
+        ],
+        "reply_text": "Repo check: call sites for add: use_maths.py line 5 in total calls add (direct call).",
+        "probe": "diagnostic_explicit_call_sites",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "Simple",
+        "inputs": [
+          "Who calls add in maths.py?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Who calls add in maths.py?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: CALL SITES FOR ADD: USE_MATHS.PY LINE 5 IN TOTAL CALLS ADD (DIRECT CALL)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: CALL SITES FOR ADD: USE_MATHS.PY LINE 5 IN TOTAL CALLS ADD (DIRECT CALL)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: CALL SITES FOR ADD: USE_MATHS.PY LINE 5 IN TOTAL CALLS ADD (DIRECT CALL)."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: CALL SITES FOR ADD: USE_MATHS.PY LINE 5 IN TOTAL CALLS ADD (DIRECT CALL).",
+        "probe": "diagnostic_explicit_call_sites",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "MAX",
+        "inputs": [
+          "Who calls add in maths.py?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Where is slugify called?",
+            "prompt_level": "Simple",
+            "next_prompt_level": "Simple",
+            "level_line": null,
+            "replies": [
+              "Repo check: call sites for slugify: utils.py line 14 in safe_slug calls slugify (direct call)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // Simple",
+                "text": "Repo check: call sites for slugify: utils.py line 14 in safe_slug calls slugify (direct call)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "Repo check: call sites for slugify: utils.py line 14 in safe_slug calls slugify (direct call)."
+        ],
+        "reply_text": "Repo check: call sites for slugify: utils.py line 14 in safe_slug calls slugify (direct call).",
+        "probe": "diagnostic_explicit_call_sites",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "Simple",
+        "inputs": [
+          "Where is slugify called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      },
+      {
+        "exit_code": 0,
+        "stderr": "",
+        "turns": [
+          {
+            "input": "Where is slugify called?",
+            "prompt_level": "MAX",
+            "next_prompt_level": "MAX",
+            "level_line": null,
+            "replies": [
+              "MAX INSPECTED THE REPO: CALL SITES FOR SLUGIFY: UTILS.PY LINE 14 IN SAFE_SLUG CALLS SLUGIFY (DIRECT CALL)."
+            ],
+            "panels": [
+              {
+                "title": "NAROTH // MAX",
+                "text": "MAX INSPECTED THE REPO: CALL SITES FOR SLUGIFY: UTILS.PY LINE 14 IN SAFE_SLUG CALLS SLUGIFY (DIRECT CALL)."
+              }
+            ]
+          }
+        ],
+        "replies": [
+          "MAX INSPECTED THE REPO: CALL SITES FOR SLUGIFY: UTILS.PY LINE 14 IN SAFE_SLUG CALLS SLUGIFY (DIRECT CALL)."
+        ],
+        "reply_text": "MAX INSPECTED THE REPO: CALL SITES FOR SLUGIFY: UTILS.PY LINE 14 IN SAFE_SLUG CALLS SLUGIFY (DIRECT CALL).",
+        "probe": "diagnostic_explicit_call_sites",
+        "commit": "feaf83f5f7ff445086f7169792c81c3e99760214",
+        "level": "MAX",
+        "inputs": [
+          "Where is slugify called?"
+        ],
+        "repo": "repo",
+        "pass": true
+      }
+    ]
+  }
+}
