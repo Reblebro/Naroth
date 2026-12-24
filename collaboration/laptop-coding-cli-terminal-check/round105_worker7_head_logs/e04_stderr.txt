@@ -1,0 +1,3 @@
+naroth planner round 1 planned tool=native_planner path=editing.py
+reason=missing-branch
+WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -B -m unittest -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.

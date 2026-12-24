@@ -1,0 +1,27 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/cli-capability-72f54eb-rczt9pe8/q01/shopkit                             │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/cli-capability-72f54eb-rczt9pe8/q01/shopkit                             │
+│ repo name: shopkit | repo path:                                              │
+│ /tmp/cli-capability-72f54eb-rczt9pe8/q01/shopkit                             │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/cli-capability-72f54eb-rczt9pe8/q01/shopkit |     │
+│ STATE ready                                                                  │
+$ repo …/shopkit │ OMNIVARETH [Simple] > 
+╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮
+│ Repo check: call sites for apply_discount: pricing.py line 9 in line_total   │
+│ calls apply_discount (direct call); test_pricing.py line 7 in                │
+│ PricingTests.test_apply_discount calls apply_discount (direct call).         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+$ repo …/shopkit │ OMNIVARETH [Simple] > 
+naroth: goodbye.

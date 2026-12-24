@@ -1,0 +1,665 @@
+{
+  "head": "5ebace512489819ea5cdf1a6fc6b254e5bce1abc",
+  "parent": "aa76423ef3b06ee30e5a5461af2f9b40adb95f70",
+  "summary": {
+    "total": 16,
+    "pass": 16,
+    "fail": 0,
+    "limit": 0
+  },
+  "checks": [
+    {
+      "name": "Worktrees at exact heads 5ebace51 and aa76423e and clean",
+      "status": "PASS",
+      "detail": "{\"heads\": {\"new\": \"5ebace512489819ea5cdf1a6fc6b254e5bce1abc\", \"old\": \"aa76423ef3b06ee30e5a5461af2f9b40adb95f70\"}, \"clean\": {\"new\": true, \"old\": true}}"
+    },
+    {
+      "name": "Head is a single commit on top of aa76423ef",
+      "status": "PASS",
+      "detail": "{\"chain\": [\"5ebace512489819ea5cdf1a6fc6b254e5bce1abc\"], \"parent\": \"aa76423ef3b06ee30e5a5461af2f9b40adb95f70\"}"
+    },
+    {
+      "name": "Only the 5 claimed files changed from aa76423ef to 5ebace51",
+      "status": "PASS",
+      "detail": "{\"collaboration/laptop-coding-cli.md\": \"M\", \"naroth/naroth_cli/repo_answers.py\": \"M\", \"naroth/tests/cli_phase2_round105_tests.py\": \"A\", \"naroth/tests/cli_phase2_round97_tests.py\": \"M\", \"naroth/tests/test_naroth_cli.py\": \"M\"}"
+    },
+    {
+      "name": "Node and byte counts match writer claims: repo_answers 15,872->15,924 (old 94,222 B), chat 15,995 unchanged, round105 495, round97 1,684, test_naroth_cli 1,048,556 B",
+      "status": "PASS",
+      "detail": "{\"repo_answers_old\": {\"nodes\": 15872, \"bytes\": 94222, \"sha256\": \"684039005f682c467859cb6d675d2b4d03c3b7b37fab6ddc24a7befdda9e023c\"}, \"repo_answers_new\": {\"nodes\": 15924, \"bytes\": 94955, \"sha256\": \"730fbc9ec3d40090c308c1d5e20d837722d90f6758fc33283724c3385eadd9d1\"}, \"chat_old\": {\"nodes\": 15995, \"bytes\": 87605, \"sha256\": \"b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699\"}, \"chat_new\": {\"nodes\": 15995, \"bytes\": 87605, \"sha256\": \"b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699\"}, \"round103_test\": {\"nodes\": 389, \"bytes\": 5602, \"sha256\": \"ab8030c3a27ff52262844e6b3d156fb01acc85b046c6c29341f3ca53ed8ef2a0\"}, \"round104_test\": {\"nodes\": 547, \"bytes\": 4845, \"sha256\": \"bb4050343461759d3685c5a3140a97fcb07052806f84797c5267977200068013\"}, \"round105_test_new\": {\"nodes\": 495, \"bytes\": 4554, \"sha256\": \"56de943132174f4e84256de6d06cc691acdb33a56f1b4e0cf03d47df363b1372\"}, \"round97_test\": {\"nodes\": 1684, \"bytes\": 11166, \"sha256\": \"6ed1e2e2753b6dceeaafe8329bf2c6da90c17e2d87c87779190d4fbe16835ceb\"}, \"test_naroth_cli\": {\"nodes\": 165543, \"bytes\": 1048556, \"sha256\": \"3161587924c16febbe4bb6c6ef6af3b791517f28267180ee682e5b086e8a7774\"}}"
+    },
+    {
+      "name": "repo_answers.py 15,924 and chat.py 15,995 are under the 16,000 node limit (76 and 5 margin); new round105 test 495",
+      "status": "PASS",
+      "detail": "{\"repo_answers_margin\": 76, \"chat_margin\": 5, \"round105_nodes\": 495}"
+    },
+    {
+      "name": "talk.py, chat.py and native_planner.py are byte-identical to aa76423; symbol_graph, gap_discovery, selfdev, repo_scan, repo_format too",
+      "status": "PASS",
+      "detail": "{\"naroth/naroth_cli/talk.py\": \"023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63\", \"naroth/naroth_cli/chat.py\": \"b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699\", \"naroth/naroth_cli/native_planner.py\": \"2292c6d0093a2df5c6c62d74ff4075cfc78b389dc227211a6f3590a8146ca510\", \"naroth/naroth_cli/gap_discovery.py\": \"5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5\", \"naroth/naroth_cli/selfdev.py\": \"d40478dc72856d7532269b81c5f2fddfeeb5d455d5ffc560b92013305d2cc72c\", \"naroth/naroth_cli/symbol_graph.py\": \"3ec83877a4b543a2cd4727bf905c115e7806a52b42ec987415b7ebd5e0d36410\", \"naroth/naroth_cli/repo_scan.py\": \"5fa449a2c1c804a2b294c1d911e21d4c840246be9c2c3f33a1fecfbafd33acea\", \"naroth/naroth_cli/repo_format.py\": \"0aef9363610797efc858f57500de79ae19ffa11b80c4d906201ea7daa90fd04f\"}"
+    },
+    {
+      "name": "Whole-tree scan: 340 files (was 339), 0 parse errors, same 3 unchanged files over 16,000; repo_answers.py is not over",
+      "status": "PASS",
+      "detail": "[{\"file\": \"naroth/tests/test_naroth_cli.py\", \"nodes\": 165543, \"bytes\": 1048556}, {\"file\": \"naroth/naroth_cli/native_planner.py\", \"nodes\": 58067, \"bytes\": 303442}, {\"file\": \"naroth/naroth_cli/selfdev.py\", \"nodes\": 16749, \"bytes\": 99926}]"
+    },
+    {
+      "name": "No new unused top-level names or local variables in repo_answers.py; _RUNTIME_LOOKUP_RE is the only added top name and is used",
+      "status": "PASS",
+      "detail": "{\"added_top_names\": [\"_RUNTIME_LOOKUP_RE\"], \"unused_top_old\": [\"_ARGUMENT_ACTION_RE\", \"_CODE_CALL_RE\", \"is_repo_question\"], \"unused_top_new\": [\"_ARGUMENT_ACTION_RE\", \"_CODE_CALL_RE\", \"is_repo_question\"], \"new_unused_top\": [], \"unused_locals_new\": {}, \"unused_locals_old\": {}}"
+    },
+    {
+      "name": "No stray string literal added by Round 105; the one pre-existing duplicate docstring is unchanged",
+      "status": "PASS",
+      "detail": "{\"old_lines\": [42], \"new_lines\": [42], \"same_value\": true}"
+    },
+    {
+      "name": "No added debug print, breakpoint, pdb, TODO or FIXME lines in the diff",
+      "status": "PASS",
+      "detail": "checked added lines"
+    },
+    {
+      "name": "Round 105 test file has exactly the 2 claimed tests, no skips, only stdlib/local imports, no unused locals or stray literals",
+      "status": "PASS",
+      "detail": "{\"methods\": [\"test_round105_runtime_route_resolves_repo_symbols_before_refusal\", \"test_round105_cli_symbol_questions_answer_without_runtime_refusal\"], \"skip_hits\": [], \"imports\": [\"from __future__ import annotations\", \"from naroth_cli import repo_answers, talk\", \"from tests.cli_phase2_round104_tests import R104Mixin, _R104_FILES\"], \"unused_locals\": {}, \"strays\": []}"
+    },
+    {
+      "name": "Mixin chain R105Mixin->R104Mixin and R97Mixin->R105Mixin; round97 diff only those 4 lines; test_naroth_cli diff only 614->616",
+      "status": "PASS",
+      "detail": "{\"info\": {\"r105_class\": [\"R104Mixin\"], \"r97_import\": [\"R105Mixin\"], \"r97_class\": [\"R105Mixin\"]}, \"r97_diff\": [\"-from tests.cli_phase2_round104_tests import R104Mixin\", \"+from tests.cli_phase2_round105_tests import R105Mixin\", \"-class R97Mixin(R104Mixin):\", \"+class R97Mixin(R105Mixin):\"], \"main_diff\": [\"-EXPECTED_CLI_TEST_COUNT = 614\", \"+EXPECTED_CLI_TEST_COUNT = 616\"]}"
+    },
+    {
+      "name": "Round 105 note paragraph records the runtime lookup fix and keeps the loader test-count pointer (no hard-coded count)",
+      "status": "PASS",
+      "detail": "On December 24, 2026, round 105 fixed the remaining runtime route defect from round 104. `_RUNTIME_LIMIT_RE` no longer matches bare `profile`, `benchmark`, or single-word `runtime` (from `run time` with no space), so the runtime refusal fires only with real speed, memory, `at runtime`, `run time`, or `profiling` wording. The runtime route also resolves repo symbols and files before it refuses and skips symbol and file lookups, so on a fixture with real `profile`, `benchmark`, and `runtime` funct"
+    },
+    {
+      "name": "Package import works with relative imports; public names unchanged (old == new); 5 routes including a profile symbol lookup answer on a fixture through the package",
+      "status": "PASS",
+      "detail": "{\"public_count\": 19, \"public_same\": true, \"private_new\": [\"_DEAD_CODE_RE\", \"_DEAD_WORDS\", \"_RUNTIME_LIMIT_RE\", \"_RUNTIME_LOOKUP_RE\", \"_TEST_COVERAGE_RE\", \"_callers_for_function\", \"_dead_code_answer\", \"_file_call_site_answer\", \"_files_for_scope\", \"_test_coverage_answer\"], \"exercise_facts\": {\"file_callers\": true, \"dead_code\": true, \"test_coverage\": true, \"runtime\": true, \"symbol_lookup\": true}, \"relative_import_lines\": [\"from . import symbol_graph\", \"from . import symbol_graph\"], \"error\": null}"
+    },
+    {
+      "name": "project_structure accepts repo_answers.py, repo_scan.py, repo_format.py, chat.py and the round103/104/105 test files; native_planner.py is still rejected",
+      "status": "PASS",
+      "detail": "{\"naroth_cli/repo_answers.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 94955}, \"naroth_cli/repo_scan.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 28392}, \"naroth_cli/repo_format.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 26081}, \"naroth_cli/chat.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 87605}, \"tests/cli_phase2_round103_tests.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 5602}, \"tests/cli_phase2_round104_tests.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 4845}, \"tests/cli_phase2_round105_tests.py\": {\"status\": \"ok\", \"message\": null, \"bytes\": 4554}, \"naroth_cli/native_planner.py\": {\"status\": \"unsupported\", \"message\": \"AST node limit exceeded\", \"bytes\": 303442}}"
+    },
+    {
+      "name": "Worktrees still clean after all probes",
+      "status": "PASS",
+      "detail": "{\"new\": true, \"old\": true}"
+    }
+  ],
+  "data": {
+    "head": "5ebace512489819ea5cdf1a6fc6b254e5bce1abc",
+    "parent": "aa76423ef3b06ee30e5a5461af2f9b40adb95f70",
+    "worktree_heads": {
+      "new": "5ebace512489819ea5cdf1a6fc6b254e5bce1abc",
+      "old": "aa76423ef3b06ee30e5a5461af2f9b40adb95f70"
+    },
+    "worktree_clean": {
+      "new": true,
+      "old": true
+    },
+    "changed_files": {
+      "collaboration/laptop-coding-cli.md": "M",
+      "naroth/naroth_cli/repo_answers.py": "M",
+      "naroth/tests/cli_phase2_round105_tests.py": "A",
+      "naroth/tests/cli_phase2_round97_tests.py": "M",
+      "naroth/tests/test_naroth_cli.py": "M"
+    },
+    "nodes": {
+      "naroth/naroth_cli/repo_answers.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 15872,
+          "bytes": 94222,
+          "sha256": "684039005f682c467859cb6d675d2b4d03c3b7b37fab6ddc24a7befdda9e023c"
+        },
+        "new": {
+          "nodes": 15924,
+          "bytes": 94955,
+          "sha256": "730fbc9ec3d40090c308c1d5e20d837722d90f6758fc33283724c3385eadd9d1"
+        }
+      },
+      "naroth/naroth_cli/repo_scan.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 5886,
+          "bytes": 28392,
+          "sha256": "5fa449a2c1c804a2b294c1d911e21d4c840246be9c2c3f33a1fecfbafd33acea"
+        },
+        "new": {
+          "nodes": 5886,
+          "bytes": 28392,
+          "sha256": "5fa449a2c1c804a2b294c1d911e21d4c840246be9c2c3f33a1fecfbafd33acea"
+        }
+      },
+      "naroth/naroth_cli/repo_format.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 5520,
+          "bytes": 26081,
+          "sha256": "0aef9363610797efc858f57500de79ae19ffa11b80c4d906201ea7daa90fd04f"
+        },
+        "new": {
+          "nodes": 5520,
+          "bytes": 26081,
+          "sha256": "0aef9363610797efc858f57500de79ae19ffa11b80c4d906201ea7daa90fd04f"
+        }
+      },
+      "naroth/naroth_cli/chat.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 15995,
+          "bytes": 87605,
+          "sha256": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699"
+        },
+        "new": {
+          "nodes": 15995,
+          "bytes": 87605,
+          "sha256": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699"
+        }
+      },
+      "naroth/naroth_cli/talk.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 5052,
+          "bytes": 36077,
+          "sha256": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63"
+        },
+        "new": {
+          "nodes": 5052,
+          "bytes": 36077,
+          "sha256": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63"
+        }
+      },
+      "naroth/naroth_cli/native_planner.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 58067,
+          "bytes": 303442,
+          "sha256": "2292c6d0093a2df5c6c62d74ff4075cfc78b389dc227211a6f3590a8146ca510"
+        },
+        "new": {
+          "nodes": 58067,
+          "bytes": 303442,
+          "sha256": "2292c6d0093a2df5c6c62d74ff4075cfc78b389dc227211a6f3590a8146ca510"
+        }
+      },
+      "naroth/naroth_cli/symbol_graph.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 7675,
+          "bytes": 41245,
+          "sha256": "3ec83877a4b543a2cd4727bf905c115e7806a52b42ec987415b7ebd5e0d36410"
+        },
+        "new": {
+          "nodes": 7675,
+          "bytes": 41245,
+          "sha256": "3ec83877a4b543a2cd4727bf905c115e7806a52b42ec987415b7ebd5e0d36410"
+        }
+      },
+      "naroth/naroth_cli/gap_discovery.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 13314,
+          "bytes": 71815,
+          "sha256": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+        },
+        "new": {
+          "nodes": 13314,
+          "bytes": 71815,
+          "sha256": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+        }
+      },
+      "naroth/naroth_cli/selfdev.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 16749,
+          "bytes": 99926,
+          "sha256": "d40478dc72856d7532269b81c5f2fddfeeb5d455d5ffc560b92013305d2cc72c"
+        },
+        "new": {
+          "nodes": 16749,
+          "bytes": 99926,
+          "sha256": "d40478dc72856d7532269b81c5f2fddfeeb5d455d5ffc560b92013305d2cc72c"
+        }
+      },
+      "naroth/naroth_cli/session_resume.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 11619,
+          "bytes": 61690,
+          "sha256": "05a0c6125c62013163f2a8309a5f3f83785d3b43c231a7463887bd6fa7062049"
+        },
+        "new": {
+          "nodes": 11619,
+          "bytes": 61690,
+          "sha256": "05a0c6125c62013163f2a8309a5f3f83785d3b43c231a7463887bd6fa7062049"
+        }
+      },
+      "naroth/tests/cli_phase2_round103_tests.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 389,
+          "bytes": 5602,
+          "sha256": "ab8030c3a27ff52262844e6b3d156fb01acc85b046c6c29341f3ca53ed8ef2a0"
+        },
+        "new": {
+          "nodes": 389,
+          "bytes": 5602,
+          "sha256": "ab8030c3a27ff52262844e6b3d156fb01acc85b046c6c29341f3ca53ed8ef2a0"
+        }
+      },
+      "naroth/tests/cli_phase2_round104_tests.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 547,
+          "bytes": 4845,
+          "sha256": "bb4050343461759d3685c5a3140a97fcb07052806f84797c5267977200068013"
+        },
+        "new": {
+          "nodes": 547,
+          "bytes": 4845,
+          "sha256": "bb4050343461759d3685c5a3140a97fcb07052806f84797c5267977200068013"
+        }
+      },
+      "naroth/tests/cli_phase2_round105_tests.py": {
+        "limit": 16000,
+        "old": null,
+        "new": {
+          "nodes": 495,
+          "bytes": 4554,
+          "sha256": "56de943132174f4e84256de6d06cc691acdb33a56f1b4e0cf03d47df363b1372"
+        }
+      },
+      "naroth/tests/cli_phase2_round102_tests.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 279,
+          "bytes": 1624,
+          "sha256": "b502bc9f3795f5a3f8c3696ab3cb11171ea1f567e460bed90db4e6a607556fbe"
+        },
+        "new": {
+          "nodes": 279,
+          "bytes": 1624,
+          "sha256": "b502bc9f3795f5a3f8c3696ab3cb11171ea1f567e460bed90db4e6a607556fbe"
+        }
+      },
+      "naroth/tests/cli_phase2_round97_tests.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 1684,
+          "bytes": 11166,
+          "sha256": "7c510adf06a48ef1913191f23b346feb925251fd9566c16fcb266be6aa070523"
+        },
+        "new": {
+          "nodes": 1684,
+          "bytes": 11166,
+          "sha256": "6ed1e2e2753b6dceeaafe8329bf2c6da90c17e2d87c87779190d4fbe16835ceb"
+        }
+      },
+      "naroth/tests/test_naroth_cli.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 165543,
+          "bytes": 1048556,
+          "sha256": "2d30eb9fde70e3fe97ab918bc9e4de420fcbd70ee833bd7da869649f6e3caa12"
+        },
+        "new": {
+          "nodes": 165543,
+          "bytes": 1048556,
+          "sha256": "3161587924c16febbe4bb6c6ef6af3b791517f28267180ee682e5b086e8a7774"
+        }
+      }
+    },
+    "node_claims": {
+      "repo_answers_old": {
+        "nodes": 15872,
+        "bytes": 94222,
+        "sha256": "684039005f682c467859cb6d675d2b4d03c3b7b37fab6ddc24a7befdda9e023c"
+      },
+      "repo_answers_new": {
+        "nodes": 15924,
+        "bytes": 94955,
+        "sha256": "730fbc9ec3d40090c308c1d5e20d837722d90f6758fc33283724c3385eadd9d1"
+      },
+      "chat_old": {
+        "nodes": 15995,
+        "bytes": 87605,
+        "sha256": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699"
+      },
+      "chat_new": {
+        "nodes": 15995,
+        "bytes": 87605,
+        "sha256": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699"
+      },
+      "round103_test": {
+        "nodes": 389,
+        "bytes": 5602,
+        "sha256": "ab8030c3a27ff52262844e6b3d156fb01acc85b046c6c29341f3ca53ed8ef2a0"
+      },
+      "round104_test": {
+        "nodes": 547,
+        "bytes": 4845,
+        "sha256": "bb4050343461759d3685c5a3140a97fcb07052806f84797c5267977200068013"
+      },
+      "round105_test_new": {
+        "nodes": 495,
+        "bytes": 4554,
+        "sha256": "56de943132174f4e84256de6d06cc691acdb33a56f1b4e0cf03d47df363b1372"
+      },
+      "round97_test": {
+        "nodes": 1684,
+        "bytes": 11166,
+        "sha256": "6ed1e2e2753b6dceeaafe8329bf2c6da90c17e2d87c87779190d4fbe16835ceb"
+      },
+      "test_naroth_cli": {
+        "nodes": 165543,
+        "bytes": 1048556,
+        "sha256": "3161587924c16febbe4bb6c6ef6af3b791517f28267180ee682e5b086e8a7774"
+      }
+    },
+    "unchanged_sha256": {
+      "naroth/naroth_cli/talk.py": {
+        "old": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63",
+        "new": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63",
+        "blob_old": "780b9e850192455aa15bb910c613a53ef86a69a7",
+        "blob_new": "780b9e850192455aa15bb910c613a53ef86a69a7",
+        "same": true
+      },
+      "naroth/naroth_cli/chat.py": {
+        "old": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699",
+        "new": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699",
+        "blob_old": "c86cac93228a5e2708e56f4f37fbb80f8e52467f",
+        "blob_new": "c86cac93228a5e2708e56f4f37fbb80f8e52467f",
+        "same": true
+      },
+      "naroth/naroth_cli/native_planner.py": {
+        "old": "2292c6d0093a2df5c6c62d74ff4075cfc78b389dc227211a6f3590a8146ca510",
+        "new": "2292c6d0093a2df5c6c62d74ff4075cfc78b389dc227211a6f3590a8146ca510",
+        "blob_old": "11d267dc2f969f87b1877359e9de9df5afc90d0a",
+        "blob_new": "11d267dc2f969f87b1877359e9de9df5afc90d0a",
+        "same": true
+      },
+      "naroth/naroth_cli/gap_discovery.py": {
+        "old": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+        "new": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+        "blob_old": "05c3d29183b8bd666a3c1208db82f53f5fd2a009",
+        "blob_new": "05c3d29183b8bd666a3c1208db82f53f5fd2a009",
+        "same": true
+      },
+      "naroth/naroth_cli/selfdev.py": {
+        "old": "d40478dc72856d7532269b81c5f2fddfeeb5d455d5ffc560b92013305d2cc72c",
+        "new": "d40478dc72856d7532269b81c5f2fddfeeb5d455d5ffc560b92013305d2cc72c",
+        "blob_old": "80573d2f73d0c99fec58163637aa597034b0dd0d",
+        "blob_new": "80573d2f73d0c99fec58163637aa597034b0dd0d",
+        "same": true
+      },
+      "naroth/naroth_cli/symbol_graph.py": {
+        "old": "3ec83877a4b543a2cd4727bf905c115e7806a52b42ec987415b7ebd5e0d36410",
+        "new": "3ec83877a4b543a2cd4727bf905c115e7806a52b42ec987415b7ebd5e0d36410",
+        "blob_old": "253c8177a72bc92a87016e05bdb879e92b069e61",
+        "blob_new": "253c8177a72bc92a87016e05bdb879e92b069e61",
+        "same": true
+      },
+      "naroth/naroth_cli/repo_scan.py": {
+        "old": "5fa449a2c1c804a2b294c1d911e21d4c840246be9c2c3f33a1fecfbafd33acea",
+        "new": "5fa449a2c1c804a2b294c1d911e21d4c840246be9c2c3f33a1fecfbafd33acea",
+        "blob_old": "66489ea7c1b322d3ca98cd69455e9508ca61d8fe",
+        "blob_new": "66489ea7c1b322d3ca98cd69455e9508ca61d8fe",
+        "same": true
+      },
+      "naroth/naroth_cli/repo_format.py": {
+        "old": "0aef9363610797efc858f57500de79ae19ffa11b80c4d906201ea7daa90fd04f",
+        "new": "0aef9363610797efc858f57500de79ae19ffa11b80c4d906201ea7daa90fd04f",
+        "blob_old": "f6bd07168082be46c563171c9d419cb2b4a9c5e7",
+        "blob_new": "f6bd07168082be46c563171c9d419cb2b4a9c5e7",
+        "same": true
+      }
+    },
+    "whole_tree": {
+      "old": {
+        "files": 339,
+        "parse_errors": [],
+        "over_16000": [
+          {
+            "file": "naroth/tests/test_naroth_cli.py",
+            "nodes": 165543,
+            "bytes": 1048556
+          },
+          {
+            "file": "naroth/naroth_cli/native_planner.py",
+            "nodes": 58067,
+            "bytes": 303442
+          },
+          {
+            "file": "naroth/naroth_cli/selfdev.py",
+            "nodes": 16749,
+            "bytes": 99926
+          }
+        ]
+      },
+      "new": {
+        "files": 340,
+        "parse_errors": [],
+        "over_16000": [
+          {
+            "file": "naroth/tests/test_naroth_cli.py",
+            "nodes": 165543,
+            "bytes": 1048556
+          },
+          {
+            "file": "naroth/naroth_cli/native_planner.py",
+            "nodes": 58067,
+            "bytes": 303442
+          },
+          {
+            "file": "naroth/naroth_cli/selfdev.py",
+            "nodes": 16749,
+            "bytes": 99926
+          }
+        ]
+      }
+    },
+    "static": {
+      "added_top_names": [
+        "_RUNTIME_LOOKUP_RE"
+      ],
+      "unused_top_old": [
+        "_ARGUMENT_ACTION_RE",
+        "_CODE_CALL_RE",
+        "is_repo_question"
+      ],
+      "unused_top_new": [
+        "_ARGUMENT_ACTION_RE",
+        "_CODE_CALL_RE",
+        "is_repo_question"
+      ],
+      "new_unused_top": [],
+      "unused_locals_new": {},
+      "unused_locals_old": {}
+    },
+    "strays": {
+      "old": [
+        {
+          "line": 42,
+          "value": "Read-only repository answers from real inspected files and counts.\n\nThis module uses only the Python standard library and Naroth code. It never\nedits the repository and never calls an external model service.\n"
+        }
+      ],
+      "new": [
+        {
+          "line": 42,
+          "value": "Read-only repository answers from real inspected files and counts.\n\nThis module uses only the Python standard library and Naroth code. It never\nedits the repository and never calls an external model service.\n"
+        }
+      ]
+    },
+    "round105_test": {
+      "methods": [
+        "test_round105_runtime_route_resolves_repo_symbols_before_refusal",
+        "test_round105_cli_symbol_questions_answer_without_runtime_refusal"
+      ],
+      "skip_hits": [],
+      "imports": [
+        "from __future__ import annotations",
+        "from naroth_cli import repo_answers, talk",
+        "from tests.cli_phase2_round104_tests import R104Mixin, _R104_FILES"
+      ],
+      "unused_locals": {},
+      "strays": []
+    },
+    "chain": {
+      "info": {
+        "r105_class": [
+          "R104Mixin"
+        ],
+        "r97_import": [
+          "R105Mixin"
+        ],
+        "r97_class": [
+          "R105Mixin"
+        ]
+      },
+      "r97_diff": [
+        "-from tests.cli_phase2_round104_tests import R104Mixin",
+        "+from tests.cli_phase2_round105_tests import R105Mixin",
+        "-class R97Mixin(R104Mixin):",
+        "+class R97Mixin(R105Mixin):"
+      ],
+      "main_diff": [
+        "-EXPECTED_CLI_TEST_COUNT = 614",
+        "+EXPECTED_CLI_TEST_COUNT = 616"
+      ]
+    },
+    "doc_round105": "On December 24, 2026, round 105 fixed the remaining runtime route defect from round 104. `_RUNTIME_LIMIT_RE` no longer matches bare `profile`, `benchmark`, or single-word `runtime` (from `run time` with no space), so the runtime refusal fires only with real speed, memory, `at runtime`, `run time`, or `profiling` wording. The runtime route also resolves repo symbols and files before it refuses and skips symbol and file lookups, so on a fixture with real `profile`, `benchmark`, and `runtime` functions in `tools.py`, `Which file defines profile?`, `What does profile do?`, `Is profile defined in this repo?`, `Which file defines benchmark?`, `What does benchmark do?`, `What does runtime do?`, `Which function is profile in?`, `Is there a profile function?`, and `What does runtime mean?` answer as repo questions while `Which function in tools.py is the slowest at runtime?` still says it cannot tell without profiling. All round 103 and round 104 wins stay (test count: see the loader).\n",
+    "package": {
+      "old": {
+        "public": [
+          "MAX_FILES",
+          "MAX_LIST",
+          "MAX_READ_BYTES",
+          "MAX_TOTAL_READ",
+          "Path",
+          "SKIP_DIRS",
+          "annotations",
+          "answer_question",
+          "ast",
+          "difflib",
+          "is_repo_question",
+          "json",
+          "normalize_question_text",
+          "os",
+          "posixpath",
+          "re",
+          "scan_repo",
+          "shlex",
+          "stat"
+        ],
+        "names_count": 149
+      },
+      "new": {
+        "public": [
+          "MAX_FILES",
+          "MAX_LIST",
+          "MAX_READ_BYTES",
+          "MAX_TOTAL_READ",
+          "Path",
+          "SKIP_DIRS",
+          "annotations",
+          "answer_question",
+          "ast",
+          "difflib",
+          "is_repo_question",
+          "json",
+          "normalize_question_text",
+          "os",
+          "posixpath",
+          "re",
+          "scan_repo",
+          "shlex",
+          "stat"
+        ],
+        "names_count": 150,
+        "private_new": [
+          "_DEAD_CODE_RE",
+          "_DEAD_WORDS",
+          "_RUNTIME_LIMIT_RE",
+          "_RUNTIME_LOOKUP_RE",
+          "_TEST_COVERAGE_RE",
+          "_callers_for_function",
+          "_dead_code_answer",
+          "_file_call_site_answer",
+          "_files_for_scope",
+          "_test_coverage_answer"
+        ]
+      },
+      "exercise": {
+        "import_ok": true,
+        "answers": {
+          "Which files call storage.py?": "Repo check: files that call storage.py: report.py line 16 in summarize calls storage.load_items (direct call).",
+          "Is unused_helper dead code?": "Repo check: unused_helper in utils.py has zero callers and is never called, so it is dead code.",
+          "Which functions in pricing.py have no tests?": "Repo check: functions in pricing.py with no tests: tax_for, legacy_price.",
+          "Which function in pricing.py is the slowest at runtime?": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "Which file defines profile?": "Repo check: profile is defined in diagnostics.py at line 4: def profile(x):."
+        },
+        "facts": {
+          "file_callers": true,
+          "dead_code": true,
+          "test_coverage": true,
+          "runtime": true,
+          "symbol_lookup": true
+        }
+      },
+      "relative_import_lines": [
+        "from . import symbol_graph",
+        "from . import symbol_graph"
+      ]
+    },
+    "project_structure": {
+      "naroth_cli/repo_answers.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 94955
+      },
+      "naroth_cli/repo_scan.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 28392
+      },
+      "naroth_cli/repo_format.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 26081
+      },
+      "naroth_cli/chat.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 87605
+      },
+      "tests/cli_phase2_round103_tests.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 5602
+      },
+      "tests/cli_phase2_round104_tests.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 4845
+      },
+      "tests/cli_phase2_round105_tests.py": {
+        "status": "ok",
+        "message": null,
+        "bytes": 4554
+      },
+      "naroth_cli/native_planner.py": {
+        "status": "unsupported",
+        "message": "AST node limit exceeded",
+        "bytes": 303442
+      }
+    },
+    "worktree_clean_after": {
+      "new": true,
+      "old": true
+    }
+  }
+}
