@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from naroth_cli import gap_discovery, selfdev, symbol_graph
-from tests.cli_phase2_round100_tests import R100Mixin
+from tests.cli_phase2_round101_tests import R101Mixin
 
 _TEST_ONE = (
     "import unittest\n"
@@ -47,7 +47,7 @@ def _r97_counting_parse():
     return calls, counting_parse
 
 
-class R97Mixin(R100Mixin):
+class R97Mixin(R101Mixin):
     def test_round97_nested_tree_below_outer_tests_keeps_live_key_after_outer_scan(self):
         outer = self.root / "r97-nested-below-outer-tests"
         (outer / "naroth_cli").mkdir(parents=True)

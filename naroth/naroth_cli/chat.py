@@ -2002,6 +2002,7 @@ class ChatSession:
         self._say(voice.approve_set_reply(self.level, enabled))
 
     def _set_level(self, value: str) -> None:
+        self._repo_topic_reset = True
         if not value:
             self._out("level: " + self.level)
             return
@@ -2067,6 +2068,7 @@ class ChatSession:
             self._set_approve(value)
             return False
         if name == "/repo":
+            self._repo_topic_reset = True
             if value:
                 token = session_resume.repo_number_token(value)
                 if token is not None:

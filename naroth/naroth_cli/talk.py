@@ -627,6 +627,13 @@ def handle_follow_up(session, raw_text: str, kind: str | None = None) -> None:
     session._record_turn("chat", raw_text, reply)
 
 
+def _topic_epoch(session) -> int:
+    try:
+        return int(getattr(session, "_repo_topic_epoch", 0) or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def _set_pending_choice(session, pending) -> None:
     if isinstance(pending, dict):
         session.pending_choice = copy.deepcopy(pending)
@@ -634,10 +641,12 @@ def _set_pending_choice(session, pending) -> None:
         session._pending_choice_turn = turns[-1] if isinstance(turns, list) and turns else None
         repo = getattr(session, "repo", None)
         session._pending_choice_repo = str(repo) if repo is not None else None
+        session._pending_choice_epoch = _topic_epoch(session)
     else:
         session.pending_choice = None
         session._pending_choice_turn = None
         session._pending_choice_repo = None
+        session._pending_choice_epoch = None
 
 
 def _pending_choice_for(session):
@@ -675,13 +684,16 @@ def _answer_context(session) -> dict:
                 item["level"] = turn["level"]
             if turn.get("repo"):
                 item["repo"] = turn["repo"]
+            item["epoch"] = turn.get("epoch")
             turns.append(item)
     level = getattr(session, "level", None)
     repo = getattr(session, "repo", None)
     return {
         "turns": turns,
         "pending_choice": _pending_choice_for(session),
+        "pending_epoch": getattr(session, "_pending_choice_epoch", None),
         "topic_reset": bool(getattr(session, "_repo_topic_reset", False)),
+        "epoch": _topic_epoch(session),
         "level": str(level) if level is not None else "",
         "repo": str(repo) if repo is not None else "",
     }
@@ -697,16 +709,29 @@ def _mark_turn_topic(session) -> None:
     repo = getattr(session, "repo", None)
     if repo is not None:
         turns[-1]["repo"] = str(repo)
+    turns[-1]["epoch"] = _topic_epoch(session)
 
 
 def route_chat(session, raw_text: str, routed: str) -> str:
     """Route one non-command chat line through real talk/task handling."""
-    context = _answer_context(session)
     if getattr(session, "_repo_topic_reset", False):
         try:
             session._repo_topic_reset = False
+            session._repo_topic_epoch = _topic_epoch(session) + 1
         except (AttributeError, TypeError):
             pass
+    context = _answer_context(session)
+    if repo_answers._is_pronoun_call_site_question(routed):
+        epoch = _topic_epoch(session)
+        context["turns"] = [
+            turn for turn in (context.get("turns") or [])
+            if isinstance(turn, dict)
+            and int(turn.get("epoch") or 0) == epoch
+        ]
+        if (isinstance(context.get("pending_choice"), dict)
+                and context.get("pending_epoch") != context.get("epoch")):
+            context["pending_choice"] = None
+            _set_pending_choice(session, None)
     intent = classify_intent(routed, repo=session.repo, context=context)
     if intent == "follow_up":
         _set_pending_choice(session, None)
