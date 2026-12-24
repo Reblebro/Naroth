@@ -194,7 +194,18 @@ _TEST_COVERAGE_RE = re.compile(
     r"untested|test\s+coverage|coverage|covered\s+by\s+tests?|no\s+tests?)\b",
     re.I,
 )
-_RUNTIME_LIMIT_RE = re.compile(r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|latency|throughput|profiling|profile|benchmark(?:s|ing)?)\b|\bat\s+runtime\b|\brun\s*time\b|\bruntime\s+(?:speed|cost|performance|behavio(?:u)?r)\b|\bhow\s+long\b[^?]*\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b|\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b[^?]*\bhow\s+long\b|\b(?:most|least|more|less)\s+memory\b|\bmemory\s+(?:use|usage|footprint|cost|consumption)\b|\bhow\s+much\s+memory\b", re.I)
+_RUNTIME_LIMIT_RE = re.compile(r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|latency|throughput|profiling)\b|\bat\s+runtime\b|\brun\s+time\b|\bruntime\s+(?:speed|cost|performance|behavio(?:u)?r)\b|\bhow\s+long\b[^?]*\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b|\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b[^?]*\bhow\s+long\b|\b(?:most|least|more|less)\s+memory\b|\bmemory\s+(?:use|usage|footprint|cost|consumption)\b|\bhow\s+much\s+memory\b", re.I)
+_RUNTIME_LOOKUP_RE = re.compile(
+    r"\bwhich\s+(?:file|files|module|function|method|class)\s+"
+    r"(?:defines?|contains?|has|have|includes?|is|are)\s+[A-Za-z_]"
+    r"|\bwhat\s+does\s+[A-Za-z_][A-Za-z0-9_.]*\s+(?:do|mean)\b"
+    r"|\bwhere\s+(?:is|are)\s+[A-Za-z_][A-Za-z0-9_.]*\s+defined\b"
+    r"|\bis\s+[A-Za-z_][A-Za-z0-9_.]*\s+defined\b"
+    r"|\bis\s+there\s+(?:a|an|any)\s+[A-Za-z_][A-Za-z0-9_.]*\b"
+    r"|\bwhat\s+(?:is|are)\s+[A-Za-z_][A-Za-z0-9_.]*\b"
+    r"|\b(?:explain|describe|define)\s+[A-Za-z_][A-Za-z0-9_.]*\b",
+    re.I,
+)
 _DEAD_WORDS = frozenset(
     "dead unused never called uncalled zero callers caller clean delete remove "
     "refactor exists exist any has have present symbol symbols really actually "
@@ -1414,7 +1425,12 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
         return voice_mod.task_path_outside_reply(level, outside_tokens[0])
 
     runtime_text = _mask_paths(raw_text, scan)
-    if (_RUNTIME_LIMIT_RE.search(runtime_text)
+    runtime_lookup = bool(
+        _RUNTIME_LOOKUP_RE.search(runtime_text)
+        and (_question_symbols(scan, inventory, raw_text, [])
+             or _question_files(scan, raw_text))
+    )
+    if (_RUNTIME_LIMIT_RE.search(runtime_text) and not runtime_lookup
             and not re.match(r"\s*(?:where\s+is|what\s+does|what\s+is|define|describe|explain)\b[^?]*\b(?:defined|definition|returns?|takes?|arguments?|signature)\b", raw_text, re.I)):
         if context is not None:
             context["resolved_question"] = raw_text
