@@ -79,7 +79,7 @@ _EMPTY_FILE_QUESTION = re.compile(
     re.I,
 )
 _SYMBOL_QUESTION = re.compile(
-    r"\b(?:where|defined|definition|find|what does|what is|explain|describe|which file)\b",
+    r"\b(?:where|defined|definition|find|what does|what is|explain|describe|which file|is there)\b",
     re.I,
 )
 _CALL_SITE_NAME = r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*"
@@ -194,16 +194,33 @@ _TEST_COVERAGE_RE = re.compile(
     r"untested|test\s+coverage|coverage|covered\s+by\s+tests?|no\s+tests?)\b",
     re.I,
 )
-_RUNTIME_LIMIT_RE = re.compile(r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|latency|throughput|profiling)\b|\bat\s+runtime\b|\brun\s+time\b|\bruntime\s+(?:speed|cost|performance|behavio(?:u)?r)\b|\bhow\s+long\b[^?]*\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b|\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b[^?]*\bhow\s+long\b|\b(?:most|least|more|less)\s+memory\b|\bmemory\s+(?:use|usage|footprint|cost|consumption)\b|\bhow\s+much\s+memory\b", re.I)
+_RUNTIME_LIMIT_RE = re.compile(
+    r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|latency|"
+    r"throughput|profiling)\b|\bat\s+runtime\b|\brun\s+time\b|"
+    r"\bruntime\s+(?:speed|cost|performance|behavio(?:u)?r)\b|"
+    r"\b(?:the\s+runtime\s+of|what\s+is\s+the\s+runtime|runtime\s+of)\b|"
+    r"\bhow\s+long\b[^?]*\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b|"
+    r"\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b[^?]*\bhow\s+long\b|"
+    r"\bhow\s+many\s+seconds\b|\bhow\s+much\s+time\b|"
+    r"\b(?:most|least|more|less)\s+memory\b|\bmemory\s+(?:use|usage|footprint|cost|consumption)\b|"
+    r"\bhow\s+much\s+memory\b",
+    re.I,
+)
+_RUNTIME_STOP_ID = r"(?!(?:the|a|an|this|that|these|those|it|its|me|us|there|any|some|no|all|my|our|your)\b)"
 _RUNTIME_LOOKUP_RE = re.compile(
     r"\bwhich\s+(?:file|files|module|function|method|class)\s+"
-    r"(?:defines?|contains?|has|have|includes?|is|are)\s+[A-Za-z_]"
-    r"|\bwhat\s+does\s+[A-Za-z_][A-Za-z0-9_.]*\s+(?:do|mean)\b"
-    r"|\bwhere\s+(?:is|are)\s+[A-Za-z_][A-Za-z0-9_.]*\s+defined\b"
-    r"|\bis\s+[A-Za-z_][A-Za-z0-9_.]*\s+defined\b"
-    r"|\bis\s+there\s+(?:a|an|any)\s+[A-Za-z_][A-Za-z0-9_.]*\b"
-    r"|\bwhat\s+(?:is|are)\s+[A-Za-z_][A-Za-z0-9_.]*\b"
-    r"|\b(?:explain|describe|define)\s+[A-Za-z_][A-Za-z0-9_.]*\b",
+    r"(?:defines?|contains?|has|have|includes?|is|are)\s+"
+    + _RUNTIME_STOP_ID + r"[A-Za-z_]"
+    r"|\bwhat\s+does\s+" + _RUNTIME_STOP_ID
+    + r"[A-Za-z_][A-Za-z0-9_.]*\s+(?:do|mean)\b"
+    r"|\bwhere\s+(?:is|are)\s+" + _RUNTIME_STOP_ID
+    + r"[A-Za-z_][A-Za-z0-9_.]*\s+defined\b"
+    r"|\bis\s+" + _RUNTIME_STOP_ID + r"[A-Za-z_][A-Za-z0-9_.]*\s+defined\b"
+    r"|\bis\s+there\s+(?:a|an|any)\s+" + _RUNTIME_STOP_ID
+    + r"[A-Za-z_][A-Za-z0-9_.]*\b"
+    r"|\bwhat\s+(?:is|are)\s+" + _RUNTIME_STOP_ID + r"[A-Za-z_][A-Za-z0-9_.]*\b"
+    r"|\b(?:explain|describe|define)\s+" + _RUNTIME_STOP_ID
+    + r"[A-Za-z_][A-Za-z0-9_.]*\b",
     re.I,
 )
 _DEAD_WORDS = frozenset(
@@ -976,19 +993,19 @@ def _symbol_answer(level: str, raw_text: str, value: str,
             r"(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\s+defined\b",
             raw_text, re.I,
         )
+        if defined is None and re.search(r"\bis\s+there\b.*\b(?:function|method|class)\b", raw_text, re.I):
+            defined = re.search(
+                r"\bis\s+there\s+(?:a|an|any)\s+(?:(?:function|method|class)\s+)?"
+                r"(?:(?:called|named)\s+)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\b",
+                raw_text, re.I,
+            )
         if defined is not None:
             name = defined.group("name")
             if name.casefold() not in _PRONOUN_SUBJECTS:
-                if mentions:
-                    return _format_voice(
-                        level,
-                        f"no function, method, or class named '{name}' was found in "
-                        f"{', '.join(mentions)}.",
-                    )
+                label = ", ".join(mentions) if mentions else "the repository Python files"
                 return _format_voice(
                     level,
-                    f"no function, method, or class named '{name}' was found in the "
-                    "repository Python files.",
+                    f"no function, method, or class named '{name}' was found in {label}.",
                 )
         return None
     if len(matches) > 1:
@@ -1357,6 +1374,13 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
                 return True
             if _requested_language(value) is not None and re.search(r"\bfiles?\b", value):
                 return True
+            inventory = _python_inventory(root, scan["files"])
+            if (re.search(
+                    r"\bwhat\s+does\s+(?:the\s+)?[A-Za-z_][A-Za-z0-9_.]*"
+                    r"(?:\s+(?:function|method|class))?\s+(?:do|mean)\b",
+                    raw, re.I)
+                    and _requested_symbol_matches(inventory, raw, [])):
+                return True
     if re.search(r"(?:^|\s)\.[A-Za-z0-9_][A-Za-z0-9_.-]*", raw):
         return True
     if _requested_language(value) is not None and re.search(r"\bfiles?\b", raw, re.I):
@@ -1425,13 +1449,7 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
         return voice_mod.task_path_outside_reply(level, outside_tokens[0])
 
     runtime_text = _mask_paths(raw_text, scan)
-    runtime_lookup = bool(
-        _RUNTIME_LOOKUP_RE.search(runtime_text)
-        and (_question_symbols(scan, inventory, raw_text, [])
-             or _question_files(scan, raw_text))
-    )
-    if (_RUNTIME_LIMIT_RE.search(runtime_text) and not runtime_lookup
-            and not re.match(r"\s*(?:where\s+is|what\s+does|what\s+is|define|describe|explain)\b[^?]*\b(?:defined|definition|returns?|takes?|arguments?|signature)\b", raw_text, re.I)):
+    if _RUNTIME_LIMIT_RE.search(runtime_text):
         if context is not None:
             context["resolved_question"] = raw_text
         return _format_voice(
