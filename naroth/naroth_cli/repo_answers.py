@@ -36,7 +36,9 @@ from .repo_format import (
     _resolved_for_pending, _ambiguity_body, _unresolved_call_text, _call_site_answer,
     _test_command, _file_description, _total_text_lines, _flatten_json, _json_body,
     _json_answer, _markdown_body, _markdown_answer, _count_answer, _join_bodies,
-    _directory_answer
+    _directory_answer, _RETURN_QUESTION_RE, _PRONOUN_SUBJECTS, _strip_voice_prefix,
+    _is_repo_reply, _symbol_from_reply, _reply_intent, _copy_item, _return_answer,
+    _symbol_answer
 )
 
 """Read-only repository answers from real inspected files and counts.
@@ -54,7 +56,7 @@ _REPO_WORDS = re.compile(
 )
 _QUESTION_START = re.compile(
     r"^(?:what|which|where|who|how|when|why|is|are|does|do|did|can|could|"
-    r"list|show|find|tell|explain|describe|name|count|give)\b",
+    r"list|show|find|tell|explain|describe|define|name|count|give)\b",
     re.I,
 )
 _TASK_START = re.compile(
@@ -68,18 +70,8 @@ _TASK_ACTION_RE = re.compile(
     re.I,
 )
 _README_NAMES = ("README.md", "README.txt", "README.rst", "README")
-_RETURN_QUESTION_RE = re.compile(
-    r"\bwhat\s+does\s+(?:the\s+)?(?:(?:function|method)\s+)?"
-    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)"
-    r"\s+(?:in\s+[A-Za-z0-9_./-]+\s+)?return\b",
-    re.I,
-)
 _EMPTY_FILE_QUESTION = re.compile(
     r"\bempty\b.*\bfiles?\b|\bfiles?\b.*\bempty\b",
-    re.I,
-)
-_SYMBOL_QUESTION = re.compile(
-    r"\b(?:where|defined|definition|find|what does|what is|explain|describe|which file|is there)\b",
     re.I,
 )
 _CALL_SITE_NAME = r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*"
@@ -206,21 +198,15 @@ _RUNTIME_LIMIT_RE = re.compile(
     r"\bhow\s+much\s+memory\b",
     re.I,
 )
-_RUNTIME_STOP_ID = r"(?!(?:the|a|an|this|that|these|those|it|its|me|us|there|any|some|no|all|my|our|your)\b)"
-_RUNTIME_LOOKUP_RE = re.compile(
-    r"\bwhich\s+(?:file|files|module|function|method|class)\s+"
-    r"(?:defines?|contains?|has|have|includes?|is|are)\s+"
-    + _RUNTIME_STOP_ID + r"[A-Za-z_]"
-    r"|\bwhat\s+does\s+" + _RUNTIME_STOP_ID
-    + r"[A-Za-z_][A-Za-z0-9_.]*\s+(?:do|mean)\b"
-    r"|\bwhere\s+(?:is|are)\s+" + _RUNTIME_STOP_ID
-    + r"[A-Za-z_][A-Za-z0-9_.]*\s+defined\b"
-    r"|\bis\s+" + _RUNTIME_STOP_ID + r"[A-Za-z_][A-Za-z0-9_.]*\s+defined\b"
-    r"|\bis\s+there\s+(?:a|an|any)\s+" + _RUNTIME_STOP_ID
-    + r"[A-Za-z_][A-Za-z0-9_.]*\b"
-    r"|\bwhat\s+(?:is|are)\s+" + _RUNTIME_STOP_ID + r"[A-Za-z_][A-Za-z0-9_.]*\b"
-    r"|\b(?:explain|describe|define)\s+" + _RUNTIME_STOP_ID
-    + r"[A-Za-z_][A-Za-z0-9_.]*\b",
+_RUNTIME_WORD_RE = re.compile(
+    r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|"
+    r"latency|throughput|profiling)\b",
+    re.I,
+)
+_RUNTIME_MEASURE_RE = re.compile(
+    r"\b(?:speed|performance|latency|throughput|profiling|runtime|time|"
+    r"memory(?:\s+(?:use|usage|footprint|cost|consumption))?)\s+(?:of|for)\b"
+    r"|\bhow\s+(?:fast|slow)\b|\b(?:fast|slow)(?:er|est)\s+than\b",
     re.I,
 )
 _DEAD_WORDS = frozenset(
@@ -255,10 +241,6 @@ _TYPO_REPLACEMENTS = dict(
         "vlaue:value valu:value"
     ).split()
 )
-_PRONOUN_SUBJECTS = frozenset({
-    "it", "its", "itself", "they", "them", "their", "that", "this", "one",
-    "function", "method", "class", "file", "same",
-})
 _ARGUMENT_WORDS_RE = re.compile(r"\b(?:arguments?|parameters?|params?|args?|signature)\b", re.I)
 _ARGUMENT_ACTION_RE = re.compile(
     r"\b(?:take|takes|taking|accept|accepts|expect|expects|need|needs|require|requires|"
@@ -446,48 +428,22 @@ def _question_symbols(scan: dict, inventory: dict[str, dict], text: str,
         files = _question_files(scan, text)
     masked = _mask_paths(text, scan)
     return _requested_symbol_matches(inventory, masked, files)
-def _strip_voice_prefix(reply: str) -> str:
-    text = str(reply or "").strip()
-    for prefix in _VOICE_PREFIX.values():
-        if text.startswith(prefix):
-            return text[len(prefix):].strip()
-    return text
-def _is_repo_reply(reply: str) -> bool:
-    text = str(reply or "").strip()
-    if not any(text.startswith(prefix) for prefix in _VOICE_PREFIX.values()):
+def _runtime_refuses(scan: dict, inventory: dict[str, dict], raw_text: str) -> bool:
+    runtime_text = _mask_paths(raw_text, scan)
+    if not _RUNTIME_LIMIT_RE.search(runtime_text):
         return False
-    if re.search(r"\b(?:which one do you mean|pick one of these symbols)\?", text, re.I):
-        return False
-    return True
-def _symbol_from_reply(reply: str, inventory: dict[str, dict]) -> dict | None:
-    body = _strip_voice_prefix(reply)
-    patterns = (
-        r"^([A-Za-z_][A-Za-z0-9_.]*)\s+is\s+defined\s+in\s+",
-        r"^([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?returns?\b",
-        r"^([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?takes\b",
-    )
-    items = _all_symbols(inventory)
-    for pattern in patterns:
-        match = re.search(pattern, body, re.I)
-        if match is None:
-            continue
-        qual = match.group(1)
-        hits = [item for item in items
-                if (item.get("qualname") or item["name"]).casefold() == qual.casefold()]
-        if not hits and "." not in qual:
-            hits = [item for item in items if item["name"].casefold() == qual.casefold()]
-        if len(hits) == 1:
-            return hits[0]
-    return None
-def _reply_intent(reply: str) -> str | None:
-    lower = _strip_voice_prefix(reply).casefold()
-    if re.search(r"\bis defined in\b", lower):
-        return "define"
-    if re.search(r"\breturns?\b", lower) or "no return statement" in lower:
-        return "return"
-    if re.search(r"\btakes\b", lower):
-        return "arguments"
-    return None
+    if _RUNTIME_MEASURE_RE.search(runtime_text):
+        return True
+    symbols = _question_symbols(scan, inventory, raw_text)
+    names = {str(item.get("name") or "").casefold() for item in symbols}
+    words = {m.group(0).casefold() for m in _RUNTIME_WORD_RE.finditer(runtime_text)}
+    if not names or not words or not (names & words):
+        return True
+    leftover = raw_text
+    for name in sorted(names & words, key=len, reverse=True):
+        leftover = re.sub(r"\b" + re.escape(name) + r"\b", " ", leftover, flags=re.I)
+    leftover = _mask_paths(leftover, scan)
+    return bool(_RUNTIME_LIMIT_RE.search(leftover))
 def _previous_repo_context(context, scan: dict, inventory: dict[str, dict]):
     if not isinstance(context, dict):
         return None
@@ -844,11 +800,6 @@ def _choice_reask_body(pending: dict) -> str:
     )
     extra = f", and {len(matches) - 6} more" if len(matches) > 6 else ""
     return (f"pick one of these symbols: {shown}{extra}. Which one do you mean?")
-def _copy_item(item: dict) -> dict:
-    copied = {}
-    for key, value in item.items():
-        copied[key] = list(value) if isinstance(value, list) else value
-    return copied
 def _candidate_at(matches: list[dict], index: int):
     if index < 0:
         index = len(matches) + index
@@ -947,77 +898,6 @@ def _select_pending_candidate(raw_text: str, pending: dict):
                 value)):
         return _INVALID_CHOICE
     return None
-def _return_answer(level: str, raw_text: str, inventory: dict[str, dict], mentions,
-                   ambiguity: dict | None = None):
-    match = _RETURN_QUESTION_RE.search(raw_text)
-    if match is None:
-        return None
-    name = match.group("name")
-    short_name = name.rsplit(".", 1)[-1]
-    matches = [item for item in _requested_symbol_matches(inventory, raw_text, mentions)
-               if item.get("kind") != "class" and item["name"] == short_name]
-    if len(matches) > 1:
-        if ambiguity is not None:
-            ambiguity.clear()
-            ambiguity.update({
-                "intent": "return", "name": name, "question": raw_text,
-                "matches": [_copy_item(item) for item in matches],
-            })
-        return _format_voice(level, _ambiguity_body(name, matches))
-    if not matches:
-        if mentions:
-            broken = [rel for rel in mentions
-                      if rel in inventory and not inventory[rel].get("ok")]
-            if broken:
-                return _format_voice(
-                    level,
-                    f"{broken[0]} could not be parsed as Python, so what {name} returns is unclear.",
-                )
-            return _format_voice(
-                level, f"no function named {name} was found in {', '.join(mentions)}.",
-            )
-        return _format_voice(
-            level, f"no function named {name} was found in the repository Python files.",
-        )
-    item = matches[0]
-    return _format_voice(level, _return_body(item))
-def _symbol_answer(level: str, raw_text: str, value: str,
-                   inventory: dict[str, dict], mentions,
-                   ambiguity: dict | None = None):
-    if not _SYMBOL_QUESTION.search(value):
-        return None
-    matches = _requested_symbol_matches(inventory, raw_text, mentions)
-    if not matches:
-        defined = re.search(
-            r"\bwhere\s+(?:is|are)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
-            r"(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\s+defined\b",
-            raw_text, re.I,
-        )
-        if defined is None and re.search(r"\bis\s+there\b.*\b(?:function|method|class)\b", raw_text, re.I):
-            defined = re.search(
-                r"\bis\s+there\s+(?:a|an|any)\s+(?:(?:function|method|class)\s+)?"
-                r"(?:(?:called|named)\s+)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\b",
-                raw_text, re.I,
-            )
-        if defined is not None:
-            name = defined.group("name")
-            if name.casefold() not in _PRONOUN_SUBJECTS:
-                label = ", ".join(mentions) if mentions else "the repository Python files"
-                return _format_voice(
-                    level,
-                    f"no function, method, or class named '{name}' was found in {label}.",
-                )
-        return None
-    if len(matches) > 1:
-        name = matches[0]["name"]
-        if ambiguity is not None:
-            ambiguity.clear()
-            ambiguity.update({
-                "intent": "symbol", "name": name, "question": raw_text,
-                "matches": [_copy_item(item) for item in matches],
-            })
-        return _format_voice(level, _ambiguity_body(name, matches))
-    return _format_voice(level, _symbol_body(matches[0]))
 def _call_site_target_from_text(raw_text: str) -> str | None:
     tokens = re.findall(r"`([^`]+)`", str(raw_text or ""))
     tokens += re.findall(
@@ -1375,9 +1255,16 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
             if _requested_language(value) is not None and re.search(r"\bfiles?\b", value):
                 return True
             inventory = _python_inventory(root, scan["files"])
+            if _runtime_refuses(scan, inventory, raw) and (
+                    _question_symbols(scan, inventory, raw)
+                    or _question_files(scan, raw)
+                    or _REPO_WORDS.search(value)):
+                return True
             if (re.search(
                     r"\bwhat\s+does\s+(?:the\s+)?[A-Za-z_][A-Za-z0-9_.]*"
-                    r"(?:\s+(?:function|method|class))?\s+(?:do|mean)\b",
+                    r"(?:\s+(?:function|method|class))?\s+(?:do|mean)\b"
+                    r"|\b(?:describe|define)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+                    r"[A-Za-z_][A-Za-z0-9_.]*\b",
                     raw, re.I)
                     and _requested_symbol_matches(inventory, raw, [])):
                 return True
@@ -1448,8 +1335,7 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
         from . import voice as voice_mod
         return voice_mod.task_path_outside_reply(level, outside_tokens[0])
 
-    runtime_text = _mask_paths(raw_text, scan)
-    if _RUNTIME_LIMIT_RE.search(runtime_text):
+    if _runtime_refuses(scan, inventory, raw_text):
         if context is not None:
             context["resolved_question"] = raw_text
         return _format_voice(

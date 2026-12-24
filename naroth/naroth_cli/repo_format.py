@@ -13,7 +13,8 @@ import stat
 
 from .repo_scan import (
     MAX_LIST, MAX_READ_BYTES, MAX_TOTAL_READ, _TEST_FILE_RE, _clip_line,
-    _hidden_note, _requested_language, _safe_text,
+    _hidden_note, _requested_language, _safe_text, _all_symbols,
+    _requested_symbol_matches,
 )
 
 _VOICE_PREFIX = {
@@ -23,6 +24,24 @@ _VOICE_PREFIX = {
     "Ultra": "Repository inspection: ",
     "MAX": "MAX INSPECTED THE REPO: ",
 }
+_RETURN_QUESTION_RE = re.compile(
+    r"\bwhat\s+does\s+(?:the\s+)?(?:(?:function|method)\s+)?"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)"
+    r"\s+(?:in\s+[A-Za-z0-9_./-]+\s+)?return\b",
+    re.I,
+)
+_SYMBOL_QUESTION = re.compile(
+    r"\b(?:where|defined|definition|find|what does|what is|explain|describe|define|which file|is there)\b",
+    re.I,
+)
+_PRONOUN_SUBJECTS = frozenset({
+    "it", "its", "itself", "they", "them", "their", "that", "this", "one",
+    "function", "method", "class", "file", "same",
+})
+_SYMBOL_CAPTURE_STOP = frozenset(
+    "in for any the a of with to on at that this it and or named called "
+    "function method class defined".split()
+)
 def _clarification_reply(level: str, body: str) -> str:
     text = str(body or "").strip() or "Which file do you mean?"
     if not text.endswith(("?", "!", ".")):
@@ -87,6 +106,128 @@ def _return_body(item: dict) -> str:
     if len(returns) > 5:
         shown += f", +{len(returns) - 5} more"
     return f"{where} returns {shown}."
+def _strip_voice_prefix(reply: str) -> str:
+    text = str(reply or "").strip()
+    for prefix in _VOICE_PREFIX.values():
+        if text.startswith(prefix):
+            return text[len(prefix):].strip()
+    return text
+def _is_repo_reply(reply: str) -> bool:
+    text = str(reply or "").strip()
+    if not any(text.startswith(prefix) for prefix in _VOICE_PREFIX.values()):
+        return False
+    if re.search(r"\b(?:which one do you mean|pick one of these symbols)\?", text, re.I):
+        return False
+    return True
+def _symbol_from_reply(reply: str, inventory: dict[str, dict]) -> dict | None:
+    body = _strip_voice_prefix(reply)
+    patterns = (
+        r"^([A-Za-z_][A-Za-z0-9_.]*)\s+is\s+defined\s+in\s+",
+        r"^([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?returns?\b",
+        r"^([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?takes\b",
+    )
+    items = _all_symbols(inventory)
+    for pattern in patterns:
+        match = re.search(pattern, body, re.I)
+        if match is None:
+            continue
+        qual = match.group(1)
+        hits = [item for item in items
+                if (item.get("qualname") or item["name"]).casefold() == qual.casefold()]
+        if not hits and "." not in qual:
+            hits = [item for item in items if item["name"].casefold() == qual.casefold()]
+        if len(hits) == 1:
+            return hits[0]
+    return None
+def _reply_intent(reply: str) -> str | None:
+    lower = _strip_voice_prefix(reply).casefold()
+    if re.search(r"\bis defined in\b", lower):
+        return "define"
+    if re.search(r"\breturns?\b", lower) or "no return statement" in lower:
+        return "return"
+    if re.search(r"\btakes\b", lower):
+        return "arguments"
+    return None
+def _copy_item(item: dict) -> dict:
+    copied = {}
+    for key, value in item.items():
+        copied[key] = list(value) if isinstance(value, list) else value
+    return copied
+def _return_answer(level: str, raw_text: str, inventory: dict[str, dict], mentions,
+                   ambiguity: dict | None = None):
+    match = _RETURN_QUESTION_RE.search(raw_text)
+    if match is None:
+        return None
+    name = match.group("name")
+    short_name = name.rsplit(".", 1)[-1]
+    matches = [item for item in _requested_symbol_matches(inventory, raw_text, mentions)
+               if item.get("kind") != "class" and item["name"] == short_name]
+    if len(matches) > 1:
+        if ambiguity is not None:
+            ambiguity.clear()
+            ambiguity.update({
+                "intent": "return", "name": name, "question": raw_text,
+                "matches": [_copy_item(item) for item in matches],
+            })
+        return _format_voice(level, _ambiguity_body(name, matches))
+    if not matches:
+        if mentions:
+            broken = [rel for rel in mentions
+                      if rel in inventory and not inventory[rel].get("ok")]
+            if broken:
+                return _format_voice(
+                    level,
+                    f"{broken[0]} could not be parsed as Python, so what {name} returns is unclear.",
+                )
+            return _format_voice(
+                level, f"no function named {name} was found in {', '.join(mentions)}.",
+            )
+        return _format_voice(
+            level, f"no function named {name} was found in the repository Python files.",
+        )
+    item = matches[0]
+    return _format_voice(level, _return_body(item))
+def _symbol_answer(level: str, raw_text: str, value: str,
+                   inventory: dict[str, dict], mentions,
+                   ambiguity: dict | None = None):
+    if not _SYMBOL_QUESTION.search(value):
+        return None
+    matches = [
+        item for item in _requested_symbol_matches(inventory, raw_text, mentions)
+        if str(item.get("name") or "").casefold() not in _SYMBOL_CAPTURE_STOP
+    ]
+    if not matches:
+        defined = re.search(
+            r"\bwhere\s+(?:is|are)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+            r"(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\s+defined\b",
+            raw_text, re.I,
+        )
+        if defined is None and re.search(r"\bis\s+there\b.*\b(?:function|method|class)\b", raw_text, re.I):
+            defined = re.search(
+                r"\bis\s+there\s+(?:a|an|any)\s+(?:(?:function|method|class)\s+)?"
+                r"(?:(?:called|named)\s+)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\b",
+                raw_text, re.I,
+            )
+        if defined is not None:
+            name = defined.group("name")
+            if (name.casefold() not in _PRONOUN_SUBJECTS
+                    and name.casefold() not in _SYMBOL_CAPTURE_STOP):
+                label = ", ".join(mentions) if mentions else "the repository Python files"
+                return _format_voice(
+                    level,
+                    f"no function, method, or class named '{name}' was found in {label}.",
+                )
+        return None
+    if len(matches) > 1:
+        name = matches[0]["name"]
+        if ambiguity is not None:
+            ambiguity.clear()
+            ambiguity.update({
+                "intent": "symbol", "name": name, "question": raw_text,
+                "matches": [_copy_item(item) for item in matches],
+            })
+        return _format_voice(level, _ambiguity_body(name, matches))
+    return _format_voice(level, _symbol_body(matches[0]))
 def _pending_answer(level: str, pending: dict, item: dict) -> str:
     intent = pending.get("intent")
     if intent == "return":
