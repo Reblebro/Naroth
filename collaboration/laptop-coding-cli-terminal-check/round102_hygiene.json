@@ -1,0 +1,478 @@
+{
+  "head": "72f54eb6a19657f41bd6862046f455714171566c",
+  "parent": "a33dec3927a8c30896c397029fea4cc7c12b9838",
+  "worktree_heads": {
+    "new": "72f54eb6a19657f41bd6862046f455714171566c",
+    "old": "a33dec3927a8c30896c397029fea4cc7c12b9838"
+  },
+  "worktree_clean": {
+    "new": true,
+    "old": true
+  },
+  "commit_chain": [
+    "72f54eb6a19657f41bd6862046f455714171566c"
+  ],
+  "parent_of_head": "a33dec3927a8c30896c397029fea4cc7c12b9838",
+  "changed_files": {
+    "collaboration/laptop-coding-cli.md": "M",
+    "naroth/naroth_cli/repo_answers.py": "M",
+    "naroth/naroth_cli/repo_format.py": "A",
+    "naroth/naroth_cli/repo_scan.py": "A",
+    "naroth/tests/cli_phase2_round102_tests.py": "A",
+    "naroth/tests/cli_phase2_round97_tests.py": "M",
+    "naroth/tests/test_naroth_cli.py": "M"
+  },
+  "nodes": {
+    "naroth/naroth_cli/repo_answers.py": {
+      "limit": 16000,
+      "old": {
+        "nodes": 25430,
+        "bytes": 135710,
+        "blob": "74fb2c913eefcc41514f459b9d5411b0b58ff1d6"
+      },
+      "new": {
+        "nodes": 14132,
+        "bytes": 83393,
+        "blob": "e98c8d023484ab9c839e03bfac119cd20461ca1d"
+      }
+    },
+    "naroth/naroth_cli/repo_scan.py": {
+      "limit": 16000,
+      "old": null,
+      "new": {
+        "nodes": 5886,
+        "bytes": 28392,
+        "blob": "66489ea7c1b322d3ca98cd69455e9508ca61d8fe"
+      }
+    },
+    "naroth/naroth_cli/repo_format.py": {
+      "limit": 16000,
+      "old": null,
+      "new": {
+        "nodes": 5520,
+        "bytes": 26081,
+        "blob": "f6bd07168082be46c563171c9d419cb2b4a9c5e7"
+      }
+    },
+    "naroth/naroth_cli/chat.py": {
+      "limit": 16000,
+      "old": {
+        "nodes": 15995,
+        "bytes": 87605,
+        "blob": "c86cac93228a5e2708e56f4f37fbb80f8e52467f"
+      },
+      "new": {
+        "nodes": 15995,
+        "bytes": 87605,
+        "blob": "c86cac93228a5e2708e56f4f37fbb80f8e52467f"
+      }
+    },
+    "naroth/naroth_cli/talk.py": {
+      "limit": 16000,
+      "old": {
+        "nodes": 5052,
+        "bytes": 36077,
+        "blob": "780b9e850192455aa15bb910c613a53ef86a69a7"
+      },
+      "new": {
+        "nodes": 5052,
+        "bytes": 36077,
+        "blob": "780b9e850192455aa15bb910c613a53ef86a69a7"
+      }
+    },
+    "naroth/naroth_cli/native_planner.py": {
+      "limit": 16000,
+      "old": {
+        "nodes": 58067,
+        "bytes": 303442,
+        "blob": "11d267dc2f969f87b1877359e9de9df5afc90d0a"
+      },
+      "new": {
+        "nodes": 58067,
+        "bytes": 303442,
+        "blob": "11d267dc2f969f87b1877359e9de9df5afc90d0a"
+      }
+    },
+    "naroth/naroth_cli/symbol_graph.py": {
+      "limit": 16000,
+      "old": {
+        "nodes": 7675,
+        "bytes": 41245,
+        "blob": "253c8177a72bc92a87016e05bdb879e92b069e61"
+      },
+      "new": {
+        "nodes": 7675,
+        "bytes": 41245,
+        "blob": "253c8177a72bc92a87016e05bdb879e92b069e61"
+      }
+    },
+    "naroth/naroth_cli/gap_discovery.py": {
+      "limit": 16000,
+      "old": {
+        "nodes": 13314,
+        "bytes": 71815,
+        "blob": "05c3d29183b8bd666a3c1208db82f53f5fd2a009"
+      },
+      "new": {
+        "nodes": 13314,
+        "bytes": 71815,
+        "blob": "05c3d29183b8bd666a3c1208db82f53f5fd2a009"
+      }
+    },
+    "naroth/naroth_cli/selfdev.py": {
+      "limit": 16000,
+      "old": {
+        "nodes": 16749,
+        "bytes": 99926,
+        "blob": "80573d2f73d0c99fec58163637aa597034b0dd0d"
+      },
+      "new": {
+        "nodes": 16749,
+        "bytes": 99926,
+        "blob": "80573d2f73d0c99fec58163637aa597034b0dd0d"
+      }
+    },
+    "naroth/tests/cli_phase2_round102_tests.py": {
+      "limit": 16000,
+      "old": null,
+      "new": {
+        "nodes": 279,
+        "bytes": 1624,
+        "blob": "7b33084a5b29b0bf8efd395ace6ca295163edeb9"
+      }
+    },
+    "naroth/tests/cli_phase2_round97_tests.py": {
+      "limit": 16000,
+      "old": {
+        "nodes": 1684,
+        "bytes": 11166,
+        "blob": "a0da258d7df3c2da321f4fef13bc4cb7728e70c1"
+      },
+      "new": {
+        "nodes": 1684,
+        "bytes": 11166,
+        "blob": "653d2bab86a70fbf9dd8e86e83344257582b2a0f"
+      }
+    },
+    "naroth/tests/test_naroth_cli.py": {
+      "limit": 16000,
+      "old": {
+        "nodes": 165543,
+        "bytes": 1048556,
+        "blob": "1f705dcd2b28926cfe099228d5124d80ab49b42e"
+      },
+      "new": {
+        "nodes": 165543,
+        "bytes": 1048556,
+        "blob": "8de801ab8de793c512b4cabc7de7f05a89730956"
+      }
+    }
+  },
+  "over_limit_changed_or_key": [
+    [
+      "naroth/naroth_cli/native_planner.py",
+      58067
+    ],
+    [
+      "naroth/naroth_cli/selfdev.py",
+      16749
+    ],
+    [
+      "naroth/tests/test_naroth_cli.py",
+      165543
+    ]
+  ],
+  "unchanged_key_files": {
+    "naroth/naroth_cli/chat.py": true,
+    "naroth/naroth_cli/talk.py": true,
+    "naroth/naroth_cli/native_planner.py": true,
+    "naroth/naroth_cli/symbol_graph.py": true,
+    "naroth/naroth_cli/gap_discovery.py": true,
+    "naroth/naroth_cli/selfdev.py": true
+  },
+  "gap_sha256": {
+    "old": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+    "new": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+  },
+  "definition_split": {
+    "base_defs_and_consts": 130,
+    "missing": [],
+    "holders": {
+      "repo_scan.py": 37,
+      "repo_answers.py": 69,
+      "repo_format.py": 24
+    },
+    "ast_diffs": []
+  },
+  "reexport_imports": {
+    "repo_scan": 37,
+    "repo_format": 24,
+    "scan_defined": 37,
+    "format_defined": 24
+  },
+  "ns": {
+    "old_count": 143,
+    "new_count": 140,
+    "missing_all": [
+      "_lang_ext",
+      "_lang_key",
+      "_lang_value"
+    ],
+    "extra_all": [],
+    "missing_public": [],
+    "public_equal": true,
+    "public_count": 19,
+    "canon_diffs": [],
+    "moved_function_class_counts": {
+      "naroth_cli.repo_scan": 22,
+      "naroth_cli.repo_format": 23
+    },
+    "old_doc": "Read-only repository answers from real inspected files and counts.\n\nThis module uses only the Python standard library and Naroth code. It never\nedits the repository and never calls an external model service.\n",
+    "new_doc": "Read-only repository answers from real inspected files and counts.\n\nThis module uses only the Python standard library and Naroth code. It never\nedits the repository and never calls an external model service.\n\nScanning, formatting, and question routing live in repo_scan.py,\nrepo_format.py, and this module. All public and private names stay importable\nfrom here through re-exports.\n"
+  },
+  "reexport_identity": {
+    "bad": [],
+    "checked": 61
+  },
+  "referenced_names": {
+    "attributes": {
+      "answer_question": [
+        "naroth/naroth_cli/__main__.py",
+        "naroth/naroth_cli/talk.py",
+        "naroth/tests/cli_chat_audit_tests.py",
+        "naroth/tests/cli_noncode_answer_audit_tests.py",
+        "naroth/tests/cli_phase2_round100_tests.py",
+        "naroth/tests/cli_phase2_round98_tests.py",
+        "naroth/tests/cli_phase2_round99_tests.py",
+        "naroth/tests/cli_repo_answer_audit_tests.py",
+        "naroth/tests/test_naroth_cli.py"
+      ],
+      "is_repo_question": [
+        "naroth/naroth_cli/talk.py",
+        "naroth/tests/cli_answer_scope_round80_tests.py",
+        "naroth/tests/cli_phase2_round100_tests.py",
+        "naroth/tests/cli_phase2_round98_tests.py",
+        "naroth/tests/cli_phase2_round99_tests.py"
+      ],
+      "_is_pronoun_call_site_question": [
+        "naroth/naroth_cli/talk.py"
+      ],
+      "normalize_question_text": [
+        "naroth/naroth_cli/talk.py"
+      ]
+    },
+    "from_imports": {},
+    "missing_on_new": [],
+    "missing_on_old": []
+  },
+  "flat_import": {
+    "old": {
+      "returncode": 0,
+      "stdout": "ok 151",
+      "stderr_tail": ""
+    },
+    "new": {
+      "returncode": 1,
+      "stdout": "",
+      "stderr_tail": "ImportError: attempted relative import with no known parent package"
+    }
+  },
+  "round102_test_methods": [
+    "test_round102_project_structure_accepts_repo_answers_modules"
+  ],
+  "skip_hits": [],
+  "round102_imports": [
+    "from __future__ import annotations",
+    "import ast",
+    "import shutil",
+    "from tests.cli_memory_fixtures import NAROTH_DIR",
+    "from tests.cli_phase2_round101_tests import R101Mixin",
+    "import project_structure"
+  ],
+  "mixin_chain": {
+    "round102": [
+      "R101Mixin"
+    ],
+    "round97": [
+      "R102Mixin"
+    ],
+    "r97_import": [
+      "R102Mixin"
+    ]
+  },
+  "round97_diff": [
+    "-from tests.cli_phase2_round101_tests import R101Mixin",
+    "+from tests.cli_phase2_round102_tests import R102Mixin",
+    "-class R97Mixin(R101Mixin):",
+    "+class R97Mixin(R102Mixin):"
+  ],
+  "test_naroth_cli_diff": [
+    "-EXPECTED_CLI_TEST_COUNT = 606",
+    "+EXPECTED_CLI_TEST_COUNT = 607"
+  ],
+  "test_naroth_cli_bytes": {
+    "old": 1048556,
+    "new": 1048556
+  },
+  "other_test_files": {
+    "checked": 41,
+    "differing": []
+  },
+  "doc": {
+    "tokens": {
+      "round 102 split `repo_answers.py`": true,
+      "`repo_scan.py` for file and scope scanning": true,
+      "`repo_format.py` for answer formatting": true,
+      "Every public and private name that callers and tests use is still importable from `repo_answers.py` through re-exports": true,
+      "behavior is unchanged": true,
+      "Router, planner, `/level`, and `chat.py` are untouched": true,
+      "It fails on `a33dec3` and passes on the new head": true,
+      "(test count: see the loader)": true
+    },
+    "count_607": {
+      "old": 0,
+      "new": 0
+    },
+    "count_606": {
+      "old": 0,
+      "new": 0
+    }
+  },
+  "worktree_clean_after": {
+    "new": true,
+    "old": true
+  },
+  "summary": {
+    "total": 25,
+    "pass": 24,
+    "fail": 0,
+    "limit": 1
+  },
+  "checks": [
+    {
+      "name": "Worktrees at exact heads 72f54eb6 and a33dec3 and clean",
+      "status": "PASS",
+      "detail": "{\"heads\": {\"new\": \"72f54eb6a19657f41bd6862046f455714171566c\", \"old\": \"a33dec3927a8c30896c397029fea4cc7c12b9838\"}, \"clean\": {\"new\": true, \"old\": true}}"
+    },
+    {
+      "name": "Head is a single commit on top of a33dec3",
+      "status": "PASS",
+      "detail": "{\"chain\": [\"72f54eb6a19657f41bd6862046f455714171566c\"], \"parent\": \"a33dec3927a8c30896c397029fea4cc7c12b9838\"}"
+    },
+    {
+      "name": "Only the 7 claimed files changed from a33dec3 to 72f54eb6",
+      "status": "PASS",
+      "detail": "{\"collaboration/laptop-coding-cli.md\": \"M\", \"naroth/naroth_cli/repo_answers.py\": \"M\", \"naroth/naroth_cli/repo_format.py\": \"A\", \"naroth/naroth_cli/repo_scan.py\": \"A\", \"naroth/tests/cli_phase2_round102_tests.py\": \"A\", \"naroth/tests/cli_phase2_round97_tests.py\": \"M\", \"naroth/tests/test_naroth_cli.py\": \"M\"}"
+    },
+    {
+      "name": "Claimed node counts match: repo_answers 14,132, repo_scan 5,886, repo_format 5,520, chat 15,995, round102 test 279",
+      "status": "PASS",
+      "detail": "{\"naroth/naroth_cli/repo_answers.py\": {\"limit\": 16000, \"old\": {\"nodes\": 25430, \"bytes\": 135710, \"blob\": \"74fb2c913eefcc41514f459b9d5411b0b58ff1d6\"}, \"new\": {\"nodes\": 14132, \"bytes\": 83393, \"blob\": \"e98c8d023484ab9c839e03bfac119cd20461ca1d\"}}, \"naroth/naroth_cli/repo_scan.py\": {\"limit\": 16000, \"old\": null, \"new\": {\"nodes\": 5886, \"bytes\": 28392, \"blob\": \"66489ea7c1b322d3ca98cd69455e9508ca61d8fe\"}}, \"naroth/naroth_cli/repo_format.py\": {\"limit\": 16000, \"old\": null, \"new\": {\"nodes\": 5520, \"bytes\": 26081, \"blob\": \"f6bd07168082be46c563171c9d419cb2b4a9c5e7\"}}, \"naroth/naroth_cli/chat.py\": {\"limit\": 16000, \"old\": {\"nodes\": 15995, \"bytes\": 87605, \"blob\": \"c86cac93228a5e2708e56f4f37fbb80f8e52467f\"}, \"new\": {\"nodes\": 15995, \"bytes\": 87605, \"blob\": \"c86cac93228a5e2708e56f4f37fbb80f8e52467f\"}}, \"naroth/tests/cli_phase2_round102_tests.py\": {\"limit\": 16000, \"old\": null, \"new\": {\"nodes\": 279, \"bytes\": 1624, \"blob\": \"7b33084a5b29b0bf8efd395ace6ca295163edeb9\"}}}"
+    },
+    {
+      "name": "All new split modules and chat.py are under the 16,000 node limit",
+      "status": "PASS",
+      "detail": "{\"naroth/naroth_cli/repo_answers.py\": 14132, \"naroth/naroth_cli/repo_scan.py\": 5886, \"naroth/naroth_cli/repo_format.py\": 5520, \"naroth/naroth_cli/chat.py\": 15995, \"naroth/tests/cli_phase2_round102_tests.py\": 279}"
+    },
+    {
+      "name": "Over-16,000 files in the checked set are the same 3 unchanged files; all changed/new non-test source files are under the limit",
+      "status": "PASS",
+      "detail": "{\"over_limit\": [[\"naroth/naroth_cli/native_planner.py\", 58067], [\"naroth/naroth_cli/selfdev.py\", 16749], [\"naroth/tests/test_naroth_cli.py\", 165543]], \"unchanged\": true}"
+    },
+    {
+      "name": "chat.py, talk.py, native_planner.py, symbol_graph.py, gap_discovery.py, selfdev.py are byte-identical",
+      "status": "PASS",
+      "detail": "{\"naroth/naroth_cli/chat.py\": true, \"naroth/naroth_cli/talk.py\": true, \"naroth/naroth_cli/native_planner.py\": true, \"naroth/naroth_cli/symbol_graph.py\": true, \"naroth/naroth_cli/gap_discovery.py\": true, \"naroth/naroth_cli/selfdev.py\": true}"
+    },
+    {
+      "name": "gap_discovery.py SHA-256 matches expected on both heads",
+      "status": "PASS",
+      "detail": "{\"old\": \"5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5\", \"new\": \"5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5\"}"
+    },
+    {
+      "name": "All 130 base definitions and constants keep identical ASTs across the 3 modules (69/37/24)",
+      "status": "PASS",
+      "detail": "{\"base_defs_and_consts\": 130, \"missing\": [], \"holders\": {\"repo_scan.py\": 37, \"repo_answers.py\": 69, \"repo_format.py\": 24}, \"ast_diffs\": []}"
+    },
+    {
+      "name": "repo_answers imports 37 names from repo_scan and 24 from repo_format (explicit, no star)",
+      "status": "PASS",
+      "detail": "{\"repo_scan\": 37, \"repo_format\": 24, \"scan_defined\": 37, \"format_defined\": 24}"
+    },
+    {
+      "name": "Every public name from a33dec3 is still on repo_answers with the same value/source",
+      "status": "PASS",
+      "detail": "{\"old_count\": 143, \"new_count\": 140, \"missing_all\": [\"_lang_ext\", \"_lang_key\", \"_lang_value\"], \"extra_all\": [], \"missing_public\": [], \"public_equal\": true, \"public_count\": 19, \"canon_diffs\": [], \"moved_function_class_counts\": {\"naroth_cli.repo_scan\": 22, \"naroth_cli.repo_format\": 23}, \"old_doc\": \"Read-only repository answers from real inspected files and counts.\\n\\nThis module uses only the Python standard library and Naroth code. It never\\nedits the repository and never calls an external model service.\\n\", \"new_doc\": \"Read-only repository answers from real inspected files and counts.\\n\\nThis module uses only the Python standard library and Naroth code. It never\\nedits the repository and never calls an external model service.\\n\\nScanning, formatting, and question routing live in repo_scan.py,\\nrepo_format.py, and this module. All public and private names stay importable\\nfrom here through re-exports.\\n\"}"
+    },
+    {
+      "name": "Only the 3 private loop variables (_lang_ext/_lang_key/_lang_value) are absent from repo_answers; none is referenced",
+      "status": "PASS",
+      "detail": "{\"missing_all\": [\"_lang_ext\", \"_lang_key\", \"_lang_value\"], \"counts\": {\"naroth_cli.repo_scan\": 22, \"naroth_cli.repo_format\": 23}}"
+    },
+    {
+      "name": "All 61 re-exported names are the same objects as in repo_scan/repo_format",
+      "status": "PASS",
+      "detail": "{\"bad\": [], \"checked\": 61}"
+    },
+    {
+      "name": "Every repo_answers name referenced by repo code/tests exists on head and existed on a33dec3",
+      "status": "PASS",
+      "detail": "{\"attributes\": {\"answer_question\": [\"naroth/naroth_cli/__main__.py\", \"naroth/naroth_cli/talk.py\", \"naroth/tests/cli_chat_audit_tests.py\", \"naroth/tests/cli_noncode_answer_audit_tests.py\", \"naroth/tests/cli_phase2_round100_tests.py\", \"naroth/tests/cli_phase2_round98_tests.py\", \"naroth/tests/cli_phase2_round99_tests.py\", \"naroth/tests/cli_repo_answer_audit_tests.py\", \"naroth/tests/test_naroth_cli.py\"], \"is_repo_question\": [\"naroth/naroth_cli/talk.py\", \"naroth/tests/cli_answer_scope_round80_tests.py\", \"naroth/tests/cli_phase2_round100_tests.py\", \"naroth/tests/cli_phase2_round98_tests.py\", \"naroth/tests/cli_phase2_round99_tests.py\"], \"_is_pronoun_call_site_question\": [\"naroth/naroth_cli/talk.py\"], \"normalize_question_text\": [\"naroth/naroth_cli/talk.py\"]}, \"from_imports\": {}, \"missing_on_new\": [], \"missing_on_old\": []}"
+    },
+    {
+      "name": "Package import works; flat top-level import repo_answers (no package) changed",
+      "status": "LIMIT",
+      "detail": "old={'returncode': 0, 'stdout': 'ok 151', 'stderr_tail': ''} new={'returncode': 1, 'stdout': '', 'stderr_tail': 'ImportError: attempted relative import with no known parent package'}"
+    },
+    {
+      "name": "Round 102 test file has exactly the 1 claimed test",
+      "status": "PASS",
+      "detail": "[\"test_round102_project_structure_accepts_repo_answers_modules\"]"
+    },
+    {
+      "name": "Round 102 test file has no skips",
+      "status": "PASS",
+      "detail": "[]"
+    },
+    {
+      "name": "Round 102 test imports are stdlib/local only",
+      "status": "PASS",
+      "detail": "[\"from __future__ import annotations\", \"import ast\", \"import shutil\", \"from tests.cli_memory_fixtures import NAROTH_DIR\", \"from tests.cli_phase2_round101_tests import R101Mixin\", \"import project_structure\"]"
+    },
+    {
+      "name": "R102Mixin extends R101 and round 97 extends R102",
+      "status": "PASS",
+      "detail": "{\"round102\": [\"R101Mixin\"], \"round97\": [\"R102Mixin\"], \"r97_import\": [\"R102Mixin\"]}"
+    },
+    {
+      "name": "Round 97 test diff only points at R101Mixin -> R102Mixin",
+      "status": "PASS",
+      "detail": "[\"-from tests.cli_phase2_round101_tests import R101Mixin\", \"+from tests.cli_phase2_round102_tests import R102Mixin\", \"-class R97Mixin(R101Mixin):\", \"+class R97Mixin(R102Mixin):\"]"
+    },
+    {
+      "name": "test_naroth_cli.py diff only updates EXPECTED_CLI_TEST_COUNT 606 -> 607",
+      "status": "PASS",
+      "detail": "[\"-EXPECTED_CLI_TEST_COUNT = 606\", \"+EXPECTED_CLI_TEST_COUNT = 607\"]"
+    },
+    {
+      "name": "test_naroth_cli.py stays the same byte size (1,048,556, 20 below 1 MiB)",
+      "status": "PASS",
+      "detail": "{\"old\": 1048556, \"new\": 1048556}"
+    },
+    {
+      "name": "All other test files are byte-identical from a33dec3",
+      "status": "PASS",
+      "detail": "{\"checked\": 41, \"differing\": []}"
+    },
+    {
+      "name": "Round 102 doc paragraph has the claimed tokens and no hard-coded new test count",
+      "status": "PASS",
+      "detail": "{\"tokens\": {\"round 102 split `repo_answers.py`\": true, \"`repo_scan.py` for file and scope scanning\": true, \"`repo_format.py` for answer formatting\": true, \"Every public and private name that callers and tests use is still importable from `repo_answers.py` through re-exports\": true, \"behavior is unchanged\": true, \"Router, planner, `/level`, and `chat.py` are untouched\": true, \"It fails on `a33dec3` and passes on the new head\": true, \"(test count: see the loader)\": true}, \"count_607\": {\"old\": 0, \"new\": 0}, \"count_606\": {\"old\": 0, \"new\": 0}}"
+    },
+    {
+      "name": "Worktrees still clean after static checks",
+      "status": "PASS",
+      "detail": "{\"new\": true, \"old\": true}"
+    }
+  ]
+}
