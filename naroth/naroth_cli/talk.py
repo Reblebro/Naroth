@@ -672,12 +672,21 @@ def _answer_context(session) -> dict:
             if turn.get("resolved_question"):
                 item["resolved_question"] = turn["resolved_question"]
             turns.append(item)
-    return {"turns": turns, "pending_choice": _pending_choice_for(session)}
+    return {
+        "turns": turns,
+        "pending_choice": _pending_choice_for(session),
+        "topic_reset": bool(getattr(session, "_repo_topic_reset", False)),
+    }
 
 
 def route_chat(session, raw_text: str, routed: str) -> str:
     """Route one non-command chat line through real talk/task handling."""
     context = _answer_context(session)
+    if getattr(session, "_repo_topic_reset", False):
+        try:
+            session._repo_topic_reset = False
+        except (AttributeError, TypeError):
+            pass
     intent = classify_intent(routed, repo=session.repo, context=context)
     if intent == "follow_up":
         _set_pending_choice(session, None)

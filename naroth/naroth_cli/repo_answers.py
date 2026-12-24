@@ -189,6 +189,55 @@ _CALL_SITE_PATTERNS = (
         re.I,
     ),
 )
+_FUNCTION_SYMBOL_KINDS = frozenset({"function", "method"})
+_CALL_SITE_PRONOUN = (
+    r"(?:the\s+same\s+(?:function|method|one)|this\s+(?:function|method|one)|"
+    r"that\s+(?:function|method|one)|it|that|this|the\s+same)"
+)
+_CALL_SITE_PRONOUN_PATTERNS = (
+    re.compile(
+        r"\bwhere\s+(?:is|are)\s+(?P<pron>" + _CALL_SITE_PRONOUN + r")"
+        r"(?:\s+(?:function|method))?\s+(?:being\s+|get\s+)?called\b",
+        re.I,
+    ),
+    re.compile(
+        r"\bwhere\s+(?P<pron>" + _CALL_SITE_PRONOUN + r")\s+"
+        r"(?:is|are|was|were|gets?)\s+(?:being\s+)?called\b",
+        re.I,
+    ),
+    re.compile(
+        r"\bwhere\s+(?:does|do)\s+(?P<pron>" + _CALL_SITE_PRONOUN + r")"
+        r"(?:\s+(?:function|method))?\s+(?:being\s+|get\s+)?called\b",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:who|what)\s+(?:is\s+|are\s+)?(?:calling|calls?)\s+"
+        r"(?P<pron>" + _CALL_SITE_PRONOUN + r")(?=\s|$|[?!.,])",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:which|what)\s+(?:files?|functions?|methods?|classes?|modules?|"
+        r"lines?|places?|callers?|code)\s+(?:is\s+|are\s+)?(?:calling|calls?)\s+"
+        r"(?P<pron>" + _CALL_SITE_PRONOUN + r")(?=\s|$|[?!.,])",
+        re.I,
+    ),
+    re.compile(
+        r"\bcalls?\s+to\s+(?P<pron>" + _CALL_SITE_PRONOUN + r")(?=\s|$|[?!.,])",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:find|list|show|give|name|tell)\s+(?:me\s+)?(?:all\s+|the\s+)?"
+        r"(?:callers?|call\s+sites?)\s+(?:of|for|to)\s+"
+        r"(?P<pron>" + _CALL_SITE_PRONOUN + r")(?=\s|$|[?!.,])",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:callers?|call\s+sites?)\s+(?:of|for|to)\s+"
+        r"(?P<pron>" + _CALL_SITE_PRONOUN + r")(?=\s|$|[?!.,])",
+        re.I,
+    ),
+    re.compile(r"\b(?:its|their)\s+(?:callers?|call\s+sites?)\b", re.I),
+)
 
 _TYPO_REPLACEMENTS = {
     "hwo": "how", "hw": "how", "howw": "how", "meny": "many",
@@ -538,6 +587,160 @@ def _context_has_previous_repo_turn(context) -> bool:
     if str(last.get("kind") or "chat") != "chat":
         return False
     return _is_repo_reply(str(last.get("reply") or ""))
+
+
+def _is_pronoun_call_site_question(text: str) -> bool:
+    if not isinstance(text, str):
+        return False
+    plain = " ".join(normalize_question_text(text).replace("`", " ").split())
+    if not plain:
+        return False
+    return any(pattern.search(plain) for pattern in _CALL_SITE_PRONOUN_PATTERNS)
+
+
+def _function_symbols(items) -> list[dict]:
+    return [
+        item for item in (items or [])
+        if isinstance(item, dict)
+        and str(item.get("kind") or "") in _FUNCTION_SYMBOL_KINDS
+    ]
+
+
+def _same_symbol(left: dict, right: dict) -> bool:
+    if left is right:
+        return True
+    left_qual = str(left.get("qualname") or left.get("name") or "").casefold()
+    right_qual = str(right.get("qualname") or right.get("name") or "").casefold()
+    try:
+        left_line = int(left.get("line") or 0)
+        right_line = int(right.get("line") or 0)
+    except (TypeError, ValueError):
+        left_line, right_line = 0, 0
+    return (
+        str(left.get("rel") or "") == str(right.get("rel") or "")
+        and left_line == right_line
+        and left_qual == right_qual
+    )
+
+
+def _is_ambiguity_reply(reply: str) -> bool:
+    body = _strip_voice_prefix(reply)
+    if re.search(r"\b(?:pick one of these symbols|which one do you mean)\b", body, re.I):
+        return True
+    return bool(re.search(
+        r"\bmatches\s+\d+\s+(?:symbols|function definitions)\b", body, re.I,
+    ))
+
+
+def _symbols_from_ambiguity_reply(reply: str, inventory: dict[str, dict]) -> list[dict]:
+    body = _strip_voice_prefix(reply)
+    items = _all_symbols(inventory)
+    found: list[dict] = []
+    pattern = re.compile(
+        r"(?P<qual>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s+in\s+"
+        r"(?P<file>\S+)\s+at\s+line\s+(?P<line>\d+)",
+        re.I,
+    )
+    for match in pattern.finditer(body):
+        qual = match.group("qual").casefold()
+        rel = match.group("file").replace("\\", "/")
+        try:
+            line = int(match.group("line"))
+        except ValueError:
+            continue
+        for item in items:
+            item_qual = str(item.get("qualname") or item.get("name") or "").casefold()
+            try:
+                item_line = int(item.get("line") or 0)
+            except (TypeError, ValueError):
+                item_line = 0
+            if (str(item.get("rel") or "") == rel and item_line == line
+                    and item_qual == qual and not any(_same_symbol(item, seen) for seen in found)):
+                found.append(item)
+    return found
+
+
+def _turn_function_symbols(turn, scan: dict, inventory: dict[str, dict]) -> list[dict]:
+    if not isinstance(turn, dict):
+        return []
+    one_turn_context = {"turns": [turn], "pending_choice": None}
+    prev = _previous_repo_context(one_turn_context, scan, inventory)
+    if prev is None:
+        return []
+    return _function_symbols(prev.get("symbols") or [])
+
+
+def _resolve_pronoun_call_site(context, scan: dict, inventory: dict[str, dict]) -> dict:
+    """Resolve a pronoun call-site question to the remembered function or an ask."""
+    if not isinstance(context, dict):
+        return {"status": "none"}
+    if context.get("topic_reset"):
+        return {"status": "none"}
+    turns = context.get("turns")
+    if not isinstance(turns, list) or not turns:
+        return {"status": "none"}
+    pending = context.get("pending_choice")
+    pending_funcs: list[dict] = []
+    if isinstance(pending, dict):
+        pending_funcs = _function_symbols(pending.get("matches") or [])
+    last = turns[-1]
+    if not isinstance(last, dict):
+        return {"status": "none"}
+    if str(last.get("kind") or "chat") != "chat":
+        return {"status": "none"}
+    reply = str(last.get("reply") or "")
+    if not _is_repo_reply(reply):
+        if pending_funcs:
+            return {
+                "status": "ambiguous",
+                "items": pending_funcs,
+                "name": pending_funcs[0].get("name") or "function",
+            }
+        if _is_ambiguity_reply(reply):
+            funcs = _function_symbols(_symbols_from_ambiguity_reply(reply, inventory))
+            if len(funcs) > 1:
+                return {
+                    "status": "ambiguous",
+                    "items": funcs,
+                    "name": funcs[0].get("name") or "function",
+                }
+        return {"status": "none"}
+    funcs = _turn_function_symbols(last, scan, inventory)
+    if not funcs:
+        return {"status": "none"}
+    if len(funcs) > 1:
+        return {
+            "status": "ambiguous",
+            "items": funcs,
+            "name": funcs[0].get("name") or "function",
+        }
+    current = funcs[0]
+    current_name = str(current.get("name") or "").casefold()
+    candidates = [current]
+    for older in reversed(turns[:-1]):
+        if not isinstance(older, dict):
+            break
+        if str(older.get("kind") or "chat") != "chat":
+            break
+        older_reply = str(older.get("reply") or "")
+        if not _is_repo_reply(older_reply):
+            break
+        older_funcs = _turn_function_symbols(older, scan, inventory)
+        if not older_funcs:
+            break
+        if any(str(item.get("name") or "").casefold() != current_name
+               for item in older_funcs):
+            break
+        for item in older_funcs:
+            if not any(_same_symbol(item, seen) for seen in candidates):
+                candidates.append(item)
+    if len(candidates) > 1:
+        return {
+            "status": "ambiguous",
+            "items": candidates,
+            "name": current.get("name") or "function",
+        }
+    return {"status": "resolved", "item": current}
 
 
 def _followup_remainder(raw: str) -> str:
@@ -1834,6 +2037,13 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
         return False
     if _TASK_START.match(value) and not _QUESTION_START.match(value):
         return False
+    if _is_pronoun_call_site_question(raw) and repo is not None and isinstance(context, dict):
+        scan = scan_repo(repo)
+        if scan is not None:
+            inventory = _python_inventory(scan["root"], scan["files"])
+            resolution = _resolve_pronoun_call_site(context, scan, inventory)
+            if resolution.get("status") in ("resolved", "ambiguous"):
+                return True
     if _call_site_question(raw) is not None:
         return True
     if _REPO_WORDS.search(value) or _FILE_MENTION_RE.search(raw):
@@ -2318,6 +2528,12 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
                 context["pending_choice"] = None
                 context["resolved_question"] = _resolved_for_pending(pending, selection)
             return _pending_answer(level, pending, selection)
+        if _is_pronoun_call_site_question(raw_text):
+            pending_funcs = _function_symbols(pending.get("matches") or [])
+            if not pending_funcs:
+                if context is not None:
+                    context["resolved_question"] = None
+                return clarify("which function do you mean?")
         if is_independent_repo_question(raw_text):
             if context is not None:
                 context["pending_choice"] = None
@@ -2416,6 +2632,33 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
         if current_dir:
             return rewritten(f"How many {count_unit} are in {current_dir}?")
         return clarify("which file do you mean?")
+
+    if _is_pronoun_call_site_question(raw_text):
+        resolution = _resolve_pronoun_call_site(context, scan, inventory)
+        if resolution.get("status") == "resolved":
+            item = resolution["item"]
+            target = str(item.get("qualname") or item["name"])
+            query = {
+                "function": target,
+                "simple": str(item["name"]),
+                "files": [str(item.get("rel") or "")],
+            }
+            answer = _call_site_answer(level, root, scan, query)
+            return set_context_answer(answer, f"Where is {target} called?")
+        if resolution.get("status") == "ambiguous":
+            items = resolution.get("items") or []
+            if context is not None:
+                context["resolved_question"] = None
+            shown = "; ".join(
+                f"{item.get('qualname') or item.get('name')} in "
+                f"{item.get('rel') or item.get('file')} at line {item.get('line')}"
+                for item in items[:6]
+            )
+            extra = f", and {len(items) - 6} more" if len(items) > 6 else ""
+            return _clarification_reply(
+                level, f"which one do you mean: {shown}{extra}?"
+            )
+        return clarify("which function do you mean?")
 
     call_site = _call_site_question(raw_text, scan)
     if call_site is not None:

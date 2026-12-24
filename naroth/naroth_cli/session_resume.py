@@ -1259,6 +1259,7 @@ def _apply_result(session, result: dict, *, at_startup: bool) -> None:
             turn["evidence"] = evidence if isinstance(evidence, str) and evidence.strip() else runner.PASS_UNVERIFIED
         restored.append(turn)
     session.turns = restored
+    session._repo_topic_reset = True
     session.folded = 0
     session.summary = ""
     session.folded_tasks = 0
@@ -1319,6 +1320,7 @@ def _fresh_reset(session, level_explicit: bool) -> None:
         except (AttributeError, ValueError, TypeError):
             pass
     session.turns = []
+    session._repo_topic_reset = True
     session.folded = 0
     session.summary = ""
     session.folded_tasks = 0
