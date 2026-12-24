@@ -1,0 +1,10 @@
+TYPO_REPLACEMENTS [85, 85] equal True only_old [] only_new []
+  SHA old b56a68da24d353b2db8722567828098cfb3883718f423116d2eef6cab8638e55
+  SHA new b56a68da24d353b2db8722567828098cfb3883718f423116d2eef6cab8638e55
+CALL_SITE_TARGET_STOP [53, 53] equal True only_old [] only_new []
+  SHA old ccd22eece670a00c4e8d7420442ba0ab8cb5e69902cc1970e64dac28ad70ab78
+  SHA new ccd22eece670a00c4e8d7420442ba0ab8cb5e69902cc1970e64dac28ad70ab78
+DEAD_WORDS [32, 32] equal True only_old [] only_new []
+  SHA old 7a6881964f0105ebec8de7860bb0bad00ec20c626a325e414a6f213e6c054315
+  SHA new 7a6881964f0105ebec8de7860bb0bad00ec20c626a325e414a6f213e6c054315
+ALL EQUAL True
