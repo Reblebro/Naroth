@@ -135,6 +135,60 @@ _SYMBOL_QUESTION = re.compile(
     r"\b(?:where|defined|definition|find|what does|what is|explain|describe|which file)\b",
     re.I,
 )
+_CALL_SITE_NAME = r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*"
+_CALL_SITE_TARGET_STOP = frozenset({
+    "a", "an", "the", "it", "its", "itself", "they", "them", "their",
+    "that", "this", "these", "those", "one", "ones", "something", "anything",
+    "everything", "nothing", "someone", "anyone", "me", "us", "you", "him",
+    "her", "function", "functions", "method", "methods", "class", "classes",
+    "file", "files", "module", "modules", "code", "thing", "things", "caller",
+    "callers", "call", "calls", "called", "named", "being", "get", "gets",
+    "here", "there", "repo", "repository", "project",
+})
+_CALL_SITE_PATTERNS = (
+    re.compile(
+        r"\b(?:who|what)\s+(?:is\s+|are\s+)?(?:calling|calls?)\s+"
+        r"(?:the\s+)?(?:(?:function|method|class)\s+)?(?P<name>"
+        + _CALL_SITE_NAME + r")",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:which|what)\s+(?:files?|functions?|methods?|classes?|modules?|lines?|"
+        r"places?|callers?|code)\s+(?:is\s+|are\s+)?(?:calling|calls?)\s+"
+        r"(?:the\s+)?(?:(?:function|method|class)\s+)?(?P<name>"
+        + _CALL_SITE_NAME + r")",
+        re.I,
+    ),
+    re.compile(
+        r"\bcalls?\s+to\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+        r"(?P<name>" + _CALL_SITE_NAME + r")",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:find|list|show|give|name|tell)\s+(?:me\s+)?(?:all\s+|the\s+)?"
+        r"(?:callers?|call\s+sites?)\s+(?:of|for|to)\s+"
+        r"(?:the\s+)?(?:(?:function|method|class)\s+)?(?P<name>"
+        + _CALL_SITE_NAME + r")",
+        re.I,
+    ),
+    re.compile(
+        r"\b(?:callers?|call\s+sites?)\s+(?:of|for|to)\s+"
+        r"(?:the\s+)?(?:(?:function|method|class)\s+)?(?P<name>"
+        + _CALL_SITE_NAME + r")",
+        re.I,
+    ),
+    re.compile(
+        r"\bwhere\s+(?:is|are)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+        r"(?P<name>" + _CALL_SITE_NAME + r")(?:\s+(?:function|method))?\s+"
+        r"(?:being\s+)?(?:get\s+)?called\b",
+        re.I,
+    ),
+    re.compile(
+        r"\bwhere\s+(?:does|do)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+        r"(?P<name>" + _CALL_SITE_NAME + r")\s+(?:being\s+)?(?:get\s+)?called\b",
+        re.I,
+    ),
+)
 
 _TYPO_REPLACEMENTS = {
     "hwo": "how", "hw": "how", "howw": "how", "meny": "many",
@@ -1570,6 +1624,147 @@ def _symbol_answer(level: str, raw_text: str, value: str,
     return _format_voice(level, _symbol_body(matches[0]))
 
 
+def _call_site_target_from_text(raw_text: str) -> str | None:
+    tokens = re.findall(r"`([^`]+)`", str(raw_text or ""))
+    tokens += re.findall(
+        r"[\"']([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)[\"']",
+        str(raw_text or ""),
+    )
+    for token in tokens:
+        candidate = token.strip().strip("`'\"")
+        if candidate.endswith("()"):
+            candidate = candidate[:-2].strip()
+        if not re.fullmatch(_CALL_SITE_NAME, candidate):
+            continue
+        if _FILE_MENTION_RE.search(candidate):
+            continue
+        if candidate.rsplit(".", 1)[-1].casefold() in _CALL_SITE_TARGET_STOP:
+            continue
+        return candidate
+    return None
+
+
+def _call_site_question(raw_text: str, scan=None) -> dict | None:
+    """Return target function and file scope for a call-site question, or None."""
+    if not isinstance(raw_text, str):
+        return None
+    text = normalize_question_text(raw_text).strip()
+    if not text:
+        return None
+    plain = " ".join(text.replace("`", " ").split())
+    if not any(pattern.search(plain) for pattern in _CALL_SITE_PATTERNS):
+        return None
+    target = _call_site_target_from_text(text)
+    if target is None:
+        for pattern in _CALL_SITE_PATTERNS:
+            match = pattern.search(plain)
+            if match is None:
+                continue
+            candidate = match.group("name")
+            if candidate.casefold() in _CALL_SITE_TARGET_STOP:
+                continue
+            if _FILE_MENTION_RE.search(candidate):
+                continue
+            target = candidate
+            break
+    if target is None:
+        return None
+    simple = target.rsplit(".", 1)[-1]
+    if simple.casefold() in _CALL_SITE_TARGET_STOP:
+        return None
+    files = _question_files(scan, raw_text) if isinstance(scan, dict) else []
+    if isinstance(scan, dict) and not files and _FILE_MENTION_RE.search(raw_text):
+        return None
+    return {"function": target, "simple": simple, "files": files}
+
+
+def _unresolved_call_text(items: list[dict]) -> str:
+    shown = "; ".join(
+        f"{item['file']} line {item['line']} in {item['caller']} cannot be resolved "
+        f"({item['kind']})"
+        for item in items[:12]
+    )
+    if len(items) > 12:
+        shown += f"; and {len(items) - 12} more"
+    return shown
+
+
+def _call_site_answer(level: str, root: Path, scan: dict, query: dict) -> str:
+    from . import symbol_graph
+    target_label = query["function"]
+    simple = query["simple"]
+    result = symbol_graph.repo_call_sites(
+        root, target_label, files=scan.get("files") or [],
+        scope_files=query.get("files") or None,
+    )
+    definitions = result.get("definitions") or []
+    if result.get("ambiguous"):
+        shown = "; ".join(
+            f"{item['qualname']} in {item['file']} at line {item['line']}"
+            for item in definitions[:6]
+        )
+        extra = f", and {len(definitions) - 6} more" if len(definitions) > 6 else ""
+        body = (
+            f"{target_label} matches {len(definitions)} function definitions: "
+            f"{shown}{extra}. I cannot choose one without guessing; name the file or class."
+        )
+        return _format_voice(level, body)
+    callers = result.get("callers") or []
+    unresolved = result.get("unresolved") or []
+    if not callers:
+        if int(result.get("parsed_files") or 0) == 0:
+            body = (
+                f"I could not parse any Python files in this repository, so I "
+                f"cannot report callers of {simple}."
+            )
+            return _format_voice(level, body)
+        if not definitions:
+            body = (
+                f"no function named {simple} was found in the scanned Python files, "
+                "so there are zero callers I can confirm."
+            )
+            if unresolved:
+                body = (
+                    f"no function named {simple} was found in the scanned Python files. "
+                    "Unresolved indirect uses are not counted as callers: "
+                    + _unresolved_call_text(unresolved) + "."
+                )
+            return _format_voice(level, body)
+        if unresolved:
+            body = (
+                f"there are zero resolved callers of {simple}. Unresolved indirect "
+                "uses are not counted as callers: " + _unresolved_call_text(unresolved) + "."
+            )
+        else:
+            body = f"there are zero callers of {simple} in the scanned Python files."
+        return _format_voice(level, body)
+    parts = []
+    for item in callers:
+        rel = item["file"]
+        line = item["line"]
+        caller = item["caller"]
+        kind = item["kind"]
+        if kind == "direct call":
+            parts.append(f"{rel} line {line} in {caller} calls {simple} ({kind})")
+        elif kind == "reference-only use":
+            parts.append(
+                f"{rel} line {line} in {caller} uses {simple} as a reference only ({kind})"
+            )
+        elif kind == "string-only use":
+            parts.append(
+                f"{rel} line {line} in {caller} uses {simple} inside a string ({kind})"
+            )
+        else:
+            parts.append(f"{rel} line {line} in {caller} has a {kind} of {simple}")
+    body = f"call sites for {simple}: " + "; ".join(parts) + "."
+    if unresolved:
+        body += (
+            " Unresolved indirect uses are not counted as callers: "
+            + _unresolved_call_text(unresolved) + "."
+        )
+    return _format_voice(level, body)
+
+
 def _has_symbol(repo, name: str) -> bool:
     try:
         root = Path(repo).resolve(strict=True)
@@ -1639,6 +1834,8 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
         return False
     if _TASK_START.match(value) and not _QUESTION_START.match(value):
         return False
+    if _call_site_question(raw) is not None:
+        return True
     if _REPO_WORDS.search(value) or _FILE_MENTION_RE.search(raw):
         return True
     if re.search(r"\bwhere\s+is\s+[A-Za-z_][A-Za-z0-9_.]*\s+defined\b", value):
@@ -2095,6 +2292,8 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
             return True
         if _question_symbols(scan, inventory, raw, []):
             return True
+        if _call_site_question(raw, scan) is not None:
+            return True
         return bool(_REPO_WORDS.search(" ".join(raw.casefold().split())))
 
     if context is not None:
@@ -2217,6 +2416,11 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
         if current_dir:
             return rewritten(f"How many {count_unit} are in {current_dir}?")
         return clarify("which file do you mean?")
+
+    call_site = _call_site_question(raw_text, scan)
+    if call_site is not None:
+        answer = _call_site_answer(level, root, scan, call_site)
+        return set_context_answer(answer, raw_text)
 
     if _is_argument_question(value):
         subject_name = _argument_subject_name(raw_text, value)
