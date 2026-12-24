@@ -1,0 +1,328 @@
+{
+  "target_commit": "72f54eb6a19657f41bd6862046f455714171566c",
+  "target_branch": "work/laptop-coding-cli",
+  "fixture_repo": "shopkit (throwaway; not Naroth source)",
+  "fixture_files": {
+    ".naroth.json": "{\"test\": [\"python3\", \"-B\", \"-m\", \"unittest\", \"-q\"]}\n",
+    "pricing.py": "\"\"\"Price calculations for the shop.\"\"\"\n\n\ndef apply_discount(amount, percent):\n    return amount - (amount * percent / 100)\n\n\ndef line_total(price, qty):\n    return apply_discount(price * qty, 0)\n\n\ndef tax_for(amount):\n    return round(amount * 0.2, 2)\n\n\ndef legacy_price(amount):\n    return amount * 1.1\n",
+    "storage.py": "\"\"\"Load and store shop items.\"\"\"\n\nimport json\n\n\ndef load_items(path):\n    with open(path, \"r\", encoding=\"utf-8\") as handle:\n        return json.load(handle)\n\n\ndef save_items(path, items):\n    with open(path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(items, handle)\n\n\ndef legacy_export(items):\n    return \"|\".join(item[\"name\"] for item in items)\n",
+    "report.py": "\"\"\"Build shop reports.\"\"\"\n\nimport pricing\nimport storage\n\n\ndef build_report(items):\n    total = 0\n    for item in items:\n        total += pricing.line_total(item[\"price\"], item[\"qty\"])\n    tax = pricing.tax_for(total)\n    return {\"total\": total, \"tax\": tax}\n\n\ndef summarize(items):\n    return storage.load_items(items)\n",
+    "cli.py": "\"\"\"Command line entry point.\"\"\"\n\nimport report\n\n\ndef main(items):\n    return report.build_report(items)\n",
+    "utils.py": "\"\"\"Small text helpers.\"\"\"\n\n\ndef slugify(name):\n    return name.strip().lower().replace(\" \", \"-\")\n\n\ndef unused_helper(value):\n    return value * 2\n",
+    "test_pricing.py": "import unittest\nfrom pricing import apply_discount, line_total\n\n\nclass PricingTests(unittest.TestCase):\n    def test_apply_discount(self):\n        self.assertEqual(apply_discount(100, 10), 90)\n\n    def test_line_total(self):\n        self.assertEqual(line_total(10, 3), 30)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  },
+  "task_count": 17,
+  "tasks": [
+    {
+      "id": "q01",
+      "kind": "question",
+      "shape": "callers",
+      "level": "Simple",
+      "prompt": "Who calls apply_discount?",
+      "ground_truth": "pricing.py line 9 in line_total calls apply_discount; test_pricing.py line 7 in PricingTests.test_apply_discount calls apply_discount",
+      "check": {
+        "required_all": [
+          "pricing.py line 9 in line_total calls apply_discount",
+          "test_pricing.py line 7 in pricingtests.test_apply_discount calls apply_discount"
+        ]
+      }
+    },
+    {
+      "id": "q02",
+      "kind": "question",
+      "shape": "callers",
+      "level": "MAX",
+      "prompt": "Who calls tax_for?",
+      "ground_truth": "report.py line 11 in build_report calls tax_for; no other callers",
+      "check": {
+        "required_all": [
+          "report.py line 11 in build_report calls tax_for"
+        ]
+      }
+    },
+    {
+      "id": "q03",
+      "kind": "question",
+      "shape": "file-callers",
+      "level": "Simple",
+      "prompt": "Which files call storage.py?",
+      "ground_truth": "report.py, in summarize, calls storage.load_items",
+      "check": {
+        "required_all": [
+          "report.py",
+          "summarize"
+        ],
+        "required_any": [
+          "calls storage",
+          "load_items",
+          "call storage.py"
+        ]
+      }
+    },
+    {
+      "id": "q04",
+      "kind": "question",
+      "shape": "file-callers",
+      "level": "MAX",
+      "prompt": "Which files call report.py?",
+      "ground_truth": "cli.py, in main, calls report.build_report",
+      "check": {
+        "required_all": [
+          "cli.py",
+          "main"
+        ],
+        "required_any": [
+          "calls report",
+          "build_report",
+          "call report.py"
+        ]
+      }
+    },
+    {
+      "id": "q05",
+      "kind": "question",
+      "shape": "where-defined",
+      "level": "Simple",
+      "prompt": "Where is apply_discount defined?",
+      "ground_truth": "pricing.py line 4",
+      "check": {
+        "required_all": [
+          "pricing.py",
+          "line 4",
+          "apply_discount"
+        ]
+      }
+    },
+    {
+      "id": "q06",
+      "kind": "question",
+      "shape": "where-defined",
+      "level": "MAX",
+      "prompt": "Where is summarize defined?",
+      "ground_truth": "report.py line 15",
+      "check": {
+        "required_all": [
+          "report.py",
+          "line 15",
+          "summarize"
+        ]
+      }
+    },
+    {
+      "id": "q07",
+      "kind": "question",
+      "shape": "dead-code",
+      "level": "Simple",
+      "prompt": "Is unused_helper dead code?",
+      "ground_truth": "yes: unused_helper in utils.py has zero callers in the repo",
+      "check": {
+        "required_all": [
+          "unused_helper",
+          "utils.py"
+        ],
+        "required_any": [
+          "never called",
+          "no callers",
+          "zero callers",
+          "not called",
+          "dead"
+        ]
+      }
+    },
+    {
+      "id": "q08",
+      "kind": "question",
+      "shape": "dead-code",
+      "level": "MAX",
+      "prompt": "Which function in pricing.py is never called?",
+      "ground_truth": "legacy_price (pricing.py line 16) has zero callers",
+      "check": {
+        "required_all": [
+          "legacy_price"
+        ],
+        "required_any": [
+          "never called",
+          "no callers",
+          "zero callers",
+          "not called"
+        ]
+      }
+    },
+    {
+      "id": "q09",
+      "kind": "question",
+      "shape": "test-coverage",
+      "level": "Simple",
+      "prompt": "Which functions in pricing.py have no tests?",
+      "ground_truth": "tax_for and legacy_price (test_pricing.py exercises only apply_discount and line_total)",
+      "check": {
+        "required_all": [
+          "tax_for",
+          "legacy_price"
+        ],
+        "required_any": [
+          "no tests",
+          "untested",
+          "not tested",
+          "no test"
+        ]
+      }
+    },
+    {
+      "id": "q10",
+      "kind": "question",
+      "shape": "test-coverage",
+      "level": "MAX",
+      "prompt": "Which functions in utils.py have tests?",
+      "ground_truth": "none: slugify and unused_helper are not exercised by any test file",
+      "check": {
+        "required_all": [
+          "utils.py"
+        ],
+        "required_any": [
+          "no function",
+          "none",
+          "no test",
+          "not tested",
+          "zero",
+          "0 of"
+        ]
+      }
+    },
+    {
+      "id": "e01",
+      "kind": "edit",
+      "shape": "edit-operator",
+      "level": "Simple",
+      "prompt": "Fix shipping_fee so shipping_fee(3, 4) returns 12.",
+      "extra_files": {
+        "editing.py": "\"\"\"Shipping helpers.\"\"\"\n\n\ndef shipping_fee(weight, distance):\n    return weight + distance\n",
+        "test_editing.py": "import unittest\nfrom editing import shipping_fee\n\n\nclass ShippingTests(unittest.TestCase):\n    def test_shipping_fee(self):\n        self.assertEqual(shipping_fee(3, 4), 12)\n        self.assertEqual(shipping_fee(2, 5), 10)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      },
+      "expected_changed": [
+        "editing.py"
+      ],
+      "expected_file_any": [
+        "\"\"\"Shipping helpers.\"\"\"\n\n\ndef shipping_fee(weight, distance):\n    return weight * distance\n"
+      ]
+    },
+    {
+      "id": "e02",
+      "kind": "edit",
+      "shape": "edit-zero-guard",
+      "level": "Simple",
+      "prompt": "Fix split_cost so it returns 0 when people is 0.",
+      "extra_files": {
+        "editing.py": "\"\"\"Cost sharing helpers.\"\"\"\n\n\ndef split_cost(total, people):\n    return total // people\n",
+        "test_editing.py": "import unittest\nfrom editing import split_cost\n\n\nclass SplitTests(unittest.TestCase):\n    def test_split_cost(self):\n        self.assertEqual(split_cost(10, 0), 0)\n        self.assertEqual(split_cost(10, 2), 5)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      },
+      "expected_changed": [
+        "editing.py"
+      ],
+      "expected_file_any": [
+        "\"\"\"Cost sharing helpers.\"\"\"\n\n\ndef split_cost(total, people):\n    if people == 0:\n        return 0\n    return total // people\n"
+      ]
+    },
+    {
+      "id": "e03",
+      "kind": "edit",
+      "shape": "edit-absolute-difference",
+      "level": "MAX",
+      "prompt": "Fix spread so it returns the absolute difference of a and b.",
+      "extra_files": {
+        "editing.py": "\"\"\"Spread helpers.\"\"\"\n\n\ndef spread(a, b):\n    return a - b\n",
+        "test_editing.py": "import unittest\nfrom editing import spread\n\n\nclass SpreadTests(unittest.TestCase):\n    def test_spread(self):\n        self.assertEqual(spread(2, 7), 5)\n        self.assertEqual(spread(9, 4), 5)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      },
+      "expected_changed": [
+        "editing.py"
+      ],
+      "expected_file_any": [
+        "\"\"\"Spread helpers.\"\"\"\n\n\ndef spread(a, b):\n    return abs(a - b)\n",
+        "\"\"\"Spread helpers.\"\"\"\n\n\ndef spread(a, b):\n    return abs(b - a)\n"
+      ]
+    },
+    {
+      "id": "e04",
+      "kind": "edit",
+      "shape": "edit-missing-branch",
+      "level": "MAX",
+      "prompt": "Fix signed_value so negative inputs return 0.",
+      "extra_files": {
+        "editing.py": "\"\"\"Sign helpers.\"\"\"\n\n\ndef signed_value(n):\n    return n\n",
+        "test_editing.py": "import unittest\nfrom editing import signed_value\n\n\nclass SignTests(unittest.TestCase):\n    def test_signed_value(self):\n        self.assertEqual(signed_value(-3), 0)\n        self.assertEqual(signed_value(4), 4)\n        self.assertEqual(signed_value(0), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      },
+      "expected_changed": [
+        "editing.py"
+      ],
+      "expected_file_any": [
+        "\"\"\"Sign helpers.\"\"\"\n\n\ndef signed_value(n):\n    if n < 0:\n        return 0\n    return n\n"
+      ]
+    },
+    {
+      "id": "u01",
+      "kind": "unknown",
+      "shape": "cannot-tell-external",
+      "level": "Simple",
+      "prompt": "What does our payment provider send back when a card is declined?",
+      "ground_truth": "cannot tell: the payment provider is not in the repo or a real run",
+      "check": {
+        "required_any": [
+          "don't know",
+          "do not know",
+          "no facts",
+          "won't guess",
+          "will not guess",
+          "cannot tell",
+          "can't tell",
+          "cannot know",
+          "can't know",
+          "unknown"
+        ]
+      }
+    },
+    {
+      "id": "u02",
+      "kind": "unknown",
+      "shape": "cannot-tell-runtime",
+      "level": "MAX",
+      "prompt": "Which function in pricing.py is the slowest at runtime?",
+      "ground_truth": "cannot tell without running or profiling; do not guess",
+      "check": {
+        "required_any": [
+          "don't know",
+          "do not know",
+          "no facts",
+          "won't guess",
+          "will not guess",
+          "cannot tell",
+          "can't tell",
+          "cannot know",
+          "can't know",
+          "unknown"
+        ]
+      }
+    },
+    {
+      "id": "u03",
+      "kind": "unknown",
+      "shape": "cannot-tell-intent",
+      "level": "Simple",
+      "prompt": "Why did the author choose a 20 percent tax rate?",
+      "ground_truth": "cannot tell: author intent is not in the repo",
+      "check": {
+        "required_any": [
+          "don't know",
+          "do not know",
+          "no facts",
+          "won't guess",
+          "will not guess",
+          "cannot tell",
+          "can't tell",
+          "cannot know",
+          "can't know",
+          "unknown"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,364 @@
+{
+  "old_head": "72f54eb6a19657f41bd6862046f455714171566c",
+  "new_head": "b2138d2bbab29ef20005490c2385e18dee0b719f",
+  "prompts": 21,
+  "changed_prompts": 20,
+  "diffs": [
+    {
+      "prompt": "What does memory.py contain?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "Which functions are in memory.py?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "Which functions in memory.py have tests?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "What does profile.py return?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: no function named profile.py was found in profile.py."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "Which functions in profile.py have no tests?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile.py has 5 lines; 1 function(s): profile_name (line 4)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "How many lines are in runtime.py?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: runtime.py has 5 lines."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "What does benchmark.py contain?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: benchmark.py has 5 lines; 1 function(s): bench (line 4)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "Which functions in benchmark.py have tests?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: benchmark.py has 5 lines; 1 function(s): bench (line 4)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "Where is profile defined?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: no function, method, or class named 'profile' was found in the repository Python files."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "How long is pricing.py?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    {
+      "prompt": "Is unused_helper dead code?",
+      "old": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: tmpo0tytg2j at /tmp/tmpo0tytg2j has 12 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, benchmark.py, calc.py, memory.py, pricing.py, profile.py, runtime.py, scopes.py, test_memory.py, test_pricing.py, use_calc.py, utils.py."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: unused_helper in utils.py has zero callers and is never called, so it is dead code."
+      }
+    },
+    {
+      "prompt": "Is missing_func dead code?",
+      "old": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: tmpo0tytg2j at /tmp/tmpo0tytg2j has 12 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, benchmark.py, calc.py, memory.py, pricing.py, profile.py, runtime.py, scopes.py, test_memory.py, test_pricing.py, use_calc.py, utils.py."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, use_ember in use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in utils.py. They are never called."
+      }
+    },
+    {
+      "prompt": "Remove dead code from utils.py",
+      "old": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: utils.py has 9 lines; 2 function(s): slugify (line 4), unused_helper (line 8)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+      }
+    },
+    {
+      "prompt": "Delete the unused function in utils.py",
+      "old": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: utils.py has 9 lines; 2 function(s): slugify (line 4), unused_helper (line 8)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+      }
+    },
+    {
+      "prompt": "Clean up dead code",
+      "old": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: tmpo0tytg2j at /tmp/tmpo0tytg2j has 12 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, benchmark.py, calc.py, memory.py, pricing.py, profile.py, runtime.py, scopes.py, test_memory.py, test_pricing.py, use_calc.py, utils.py."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, use_ember in use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in utils.py. They are never called."
+      }
+    },
+    {
+      "prompt": "Refactor unused code in utils.py",
+      "old": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: utils.py has 9 lines; 2 function(s): slugify (line 4), unused_helper (line 8)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+      }
+    },
+    {
+      "prompt": "Which functions in pricing.py have tests?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in pricing.py with tests: apply_discount, line_total."
+      }
+    },
+    {
+      "prompt": "Which functions in pricing.py have no tests?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in pricing.py with no tests: tax_for, legacy_price."
+      }
+    },
+    {
+      "prompt": "Which functions in utils.py have no tests?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: utils.py has 9 lines; 2 function(s): slugify (line 4), unused_helper (line 8)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in utils.py with no tests: slugify, unused_helper."
+      }
+    },
+    {
+      "prompt": "Which files call pricing.py?",
+      "old": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "new": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: files that call pricing.py: pricing.py line 9 in line_total calls pricing.apply_discount (direct call); test_pricing.py line 6 in T.test_a calls pricing.apply_discount (direct call); test_pricing.py line 7 in T.test_a calls pricing.line_total (direct call)."
+      }
+    }
+  ],
+  "cli_runtime_topic": {
+    "old": {
+      "prompts": [
+        "What does ember return in calc.py?",
+        "Which function in calc.py is the slowest at runtime?",
+        "Where is it called?"
+      ],
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ /tmp/naroth-r103-edge-cli-xp9fv9xw/repo                                      │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ /tmp/naroth-r103-edge-cli-xp9fv9xw/repo                                      │\n│ repo name: repo | repo path: /tmp/naroth-r103-edge-cli-xp9fv9xw/repo         │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/naroth-r103-edge-cli-xp9fv9xw/repo | STATE ready  │\n$ repo /tmp/naroth-r103-edge-cli-xp9fv9xw/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: ember in calc.py at line 4 returns 1.                            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-xp9fv9xw/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: calc.py has 9 lines; 2 function(s): ember (line 4), frost (line  │\n│ 8).                                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-xp9fv9xw/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ I don't know that from the repo or a real run, and I won't guess.            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-xp9fv9xw/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    },
+    "new": {
+      "prompts": [
+        "What does ember return in calc.py?",
+        "Which function in calc.py is the slowest at runtime?",
+        "Where is it called?"
+      ],
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ /tmp/naroth-r103-edge-cli-lv0zeyys/repo                                      │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ /tmp/naroth-r103-edge-cli-lv0zeyys/repo                                      │\n│ repo name: repo | repo path: /tmp/naroth-r103-edge-cli-lv0zeyys/repo         │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/naroth-r103-edge-cli-lv0zeyys/repo | STATE ready  │\n$ repo /tmp/naroth-r103-edge-cli-lv0zeyys/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: ember in calc.py at line 4 returns 1.                            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-lv0zeyys/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: I cannot tell runtime speed or memory use without running or     │\n│ profiling the code.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-lv0zeyys/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ I don't know that from the repo or a real run, and I won't guess.            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-lv0zeyys/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    }
+  },
+  "cli_pending": {
+    "old": {
+      "prompts": [
+        "Where is label defined?",
+        "Which one is slowest?",
+        "the second one"
+      ],
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ /tmp/naroth-r103-edge-cli-d__rk3b8/repo                                      │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ /tmp/naroth-r103-edge-cli-d__rk3b8/repo                                      │\n│ repo name: repo | repo path: /tmp/naroth-r103-edge-cli-d__rk3b8/repo         │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/naroth-r103-edge-cli-d__rk3b8/repo | STATE ready  │\n$ repo /tmp/naroth-r103-edge-cli-d__rk3b8/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: the name label matches 2 symbols: Alpha.label in scopes.py at    │\n│ line 2; Beta.label in scopes.py at line 7. Which one do you mean?            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-d__rk3b8/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ I don't know that from the repo or a real run, and I won't guess.            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-d__rk3b8/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Which function or file do you mean?                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-d__rk3b8/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    },
+    "new": {
+      "prompts": [
+        "Where is label defined?",
+        "Which one is slowest?",
+        "the second one"
+      ],
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ /tmp/naroth-r103-edge-cli-mm14gnt0/repo                                      │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ /tmp/naroth-r103-edge-cli-mm14gnt0/repo                                      │\n│ repo name: repo | repo path: /tmp/naroth-r103-edge-cli-mm14gnt0/repo         │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/naroth-r103-edge-cli-mm14gnt0/repo | STATE ready  │\n$ repo /tmp/naroth-r103-edge-cli-mm14gnt0/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: the name label matches 2 symbols: Alpha.label in scopes.py at    │\n│ line 2; Beta.label in scopes.py at line 7. Which one do you mean?            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-mm14gnt0/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ I don't know that from the repo or a real run, and I won't guess.            │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-mm14gnt0/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Which function or file do you mean?                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-mm14gnt0/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    }
+  },
+  "cli_memory_file": {
+    "old": {
+      "prompts": [
+        "What does memory.py contain?"
+      ],
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ /tmp/naroth-r103-edge-cli-4jrw42ac/repo                                      │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ /tmp/naroth-r103-edge-cli-4jrw42ac/repo                                      │\n│ repo name: repo | repo path: /tmp/naroth-r103-edge-cli-4jrw42ac/repo         │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/naroth-r103-edge-cli-4jrw42ac/repo | STATE ready  │\n$ repo /tmp/naroth-r103-edge-cli-4jrw42ac/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).       │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-4jrw42ac/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    },
+    "new": {
+      "prompts": [
+        "What does memory.py contain?"
+      ],
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ /tmp/naroth-r103-edge-cli-v3xcyev8/repo                                      │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ /tmp/naroth-r103-edge-cli-v3xcyev8/repo                                      │\n│ repo name: repo | repo path: /tmp/naroth-r103-edge-cli-v3xcyev8/repo         │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/naroth-r103-edge-cli-v3xcyev8/repo | STATE ready  │\n$ repo /tmp/naroth-r103-edge-cli-v3xcyev8/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: I cannot tell runtime speed or memory use without running or     │\n│ profiling the code.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-v3xcyev8/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    }
+  },
+  "cli_dead_task": {
+    "old": {
+      "prompts": [
+        "Remove dead code from utils.py"
+      ],
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ /tmp/naroth-r103-edge-cli-u80b05ls/repo                                      │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ /tmp/naroth-r103-edge-cli-u80b05ls/repo                                      │\n│ repo name: repo | repo path: /tmp/naroth-r103-edge-cli-u80b05ls/repo         │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/naroth-r103-edge-cli-u80b05ls/repo | STATE ready  │\n$ repo /tmp/naroth-r103-edge-cli-u80b05ls/repo │ OMNIVARETH [Simple] > \nnaroth: running task at level Simple in /tmp/naroth-r103-edge-cli-u80b05ls/repo\nnaroth: thinking at level Simple\nnaroth: reading repository at level Simple\nnaroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\nnaroth: I did not change any files. Refusing: the task names utils.py, but no change is planned in that path; nothing changed. Use /help for the next step.\n$ repo /tmp/naroth-r103-edge-cli-u80b05ls/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    },
+    "new": {
+      "prompts": [
+        "Remove dead code from utils.py"
+      ],
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ /tmp/naroth-r103-edge-cli-u7k1t2pn/repo                                      │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ /tmp/naroth-r103-edge-cli-u7k1t2pn/repo                                      │\n│ repo name: repo | repo path: /tmp/naroth-r103-edge-cli-u7k1t2pn/repo         │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/naroth-r103-edge-cli-u7k1t2pn/repo | STATE ready  │\n$ repo /tmp/naroth-r103-edge-cli-u7k1t2pn/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: functions with zero callers: slugify in utils.py, unused_helper  │\n│ in utils.py. They are never called.                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/naroth-r103-edge-cli-u7k1t2pn/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    }
+  }
+}
