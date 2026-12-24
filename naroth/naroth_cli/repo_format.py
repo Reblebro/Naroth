@@ -46,9 +46,28 @@ _SYMBOL_CAPTURE_STOP = frozenset(
 _RELATION_BOUNDARY_RE = re.compile(
     r"\b(?:for|with|using|by|about|in|at|to|from)\b", re.I,
 )
+_SYNTAX_SYMBOL_WORDS = frozenset(
+    "any called named function method class defined there is a an the in for "
+    "with using by about at to from do does what where which one it".split()
+)
+def _explicit_symbol_names(raw_text: str) -> set[str]:
+    names: set[str] = set()
+    for match in re.finditer(
+            r"\b(?:called|named)\s+([A-Za-z_][A-Za-z0-9_]*)", raw_text, re.I):
+        names.add(match.group(1).casefold())
+    ask = re.search(
+        r"\bis\s+there\s+(?:(?:a|an|any)\s+)?"
+        r"(?:(?P<noun>function|method|class)\b|"
+        r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)\b)",
+        raw_text, re.I,
+    )
+    if ask is not None and ask.group("name"):
+        names.add(ask.group("name").casefold())
+    return names
 def _symbol_candidates(inventory: dict[str, dict], raw_text: str,
                        mentions=None) -> list[dict]:
     symbols = _scoped_symbols(inventory, mentions)
+    explicit = _explicit_symbol_names(raw_text)
     qualified: list[dict] = []
     for item in symbols:
         qual = item.get("qualname") or item["name"]
@@ -59,7 +78,11 @@ def _symbol_candidates(inventory: dict[str, dict], raw_text: str,
             qualified.append(item)
     if qualified:
         return qualified
-    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", raw_text)
+    tokens = [
+        token for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", raw_text)
+        if token.casefold() not in _SYNTAX_SYMBOL_WORDS
+        or token.casefold() in explicit
+    ]
     class_tokens = {
         item["name"] for item in symbols
         if item.get("kind") == "class" and item["name"] in tokens
