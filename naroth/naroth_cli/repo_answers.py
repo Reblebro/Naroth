@@ -688,6 +688,14 @@ def _resolve_pronoun_call_site(context, scan: dict, inventory: dict[str, dict]) 
         return {"status": "none"}
     if str(last.get("kind") or "chat") != "chat":
         return {"status": "none"}
+    turn_level = str(last.get("level") or "")
+    context_level = str(context.get("level") or "")
+    if turn_level and context_level and turn_level != context_level:
+        return {"status": "none"}
+    turn_repo = str(last.get("repo") or "")
+    context_repo = str(context.get("repo") or "")
+    if turn_repo and context_repo and turn_repo != context_repo:
+        return {"status": "none"}
     reply = str(last.get("reply") or "")
     if not _is_repo_reply(reply):
         if pending_funcs:

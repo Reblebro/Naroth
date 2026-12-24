@@ -1369,6 +1369,7 @@ def start_session(session, continue_requested=False, level_explicit: bool = Fals
     session._resume_refused = False
     session._resume_refusal_reason = ""
     session._resume_started_empty = True
+    session._repo_topic_reset = True
     home_arg = getattr(session, "home", None)
     try:
         home = _safe_home(home_arg) if home_arg is not None else None

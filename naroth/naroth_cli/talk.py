@@ -671,12 +671,32 @@ def _answer_context(session) -> dict:
             }
             if turn.get("resolved_question"):
                 item["resolved_question"] = turn["resolved_question"]
+            if turn.get("level"):
+                item["level"] = turn["level"]
+            if turn.get("repo"):
+                item["repo"] = turn["repo"]
             turns.append(item)
+    level = getattr(session, "level", None)
+    repo = getattr(session, "repo", None)
     return {
         "turns": turns,
         "pending_choice": _pending_choice_for(session),
         "topic_reset": bool(getattr(session, "_repo_topic_reset", False)),
+        "level": str(level) if level is not None else "",
+        "repo": str(repo) if repo is not None else "",
     }
+
+
+def _mark_turn_topic(session) -> None:
+    turns = getattr(session, "turns", None)
+    if not isinstance(turns, list) or not turns or not isinstance(turns[-1], dict):
+        return
+    level = getattr(session, "level", None)
+    if level is not None:
+        turns[-1]["level"] = str(level)
+    repo = getattr(session, "repo", None)
+    if repo is not None:
+        turns[-1]["repo"] = str(repo)
 
 
 def route_chat(session, raw_text: str, routed: str) -> str:
@@ -709,6 +729,7 @@ def route_chat(session, raw_text: str, routed: str) -> str:
         resolved = context.get("resolved_question")
         session._say(answer)
         session._record_turn("chat", raw_text, answer)
+        _mark_turn_topic(session)
         if resolved and session.turns and isinstance(session.turns[-1], dict):
             session.turns[-1]["resolved_question"] = str(resolved).strip()
         _set_pending_choice(session, context.get("pending_choice"))
@@ -725,4 +746,5 @@ def route_chat(session, raw_text: str, routed: str) -> str:
             reply = voice.reply("unclear", session.level)
     session._say(reply)
     session._record_turn("chat", raw_text, reply)
+    _mark_turn_topic(session)
     return intent

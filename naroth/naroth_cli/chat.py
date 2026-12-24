@@ -953,7 +953,6 @@ class ChatSession:
         self._approval_pending = False
         self._command_running = False
         self.turns: list[dict] = []
-        self._repo_topic_reset = True
         self.folded = 0
         self.summary = ""
         self.folded_tasks = 0
@@ -1414,7 +1413,6 @@ class ChatSession:
             return
         session_resume.clear_last_run_for_repo(self, target)
         self.repo = target
-        self._repo_topic_reset = True
         self.repo_source = "auto"
         self.repo_choice = "scan"
         self.repo_list_pick = True
@@ -1441,7 +1439,6 @@ class ChatSession:
             return
         session_resume.clear_last_run_for_repo(self, target)
         self.repo = target
-        self._repo_topic_reset = True
         self.repo_source = "explicit"
         self.repo_choice = "explicit"
         self.repo_list_pick = False
@@ -1846,7 +1843,6 @@ class ChatSession:
             self._say(voice.new_nothing_reply(self.level))
             return
         self.turns = []
-        self._repo_topic_reset = True
         self.folded = 0
         self.summary = ""
         self.folded_tasks = 0
@@ -1871,7 +1867,6 @@ class ChatSession:
                 or self.summary or self.last_folded_status
                 or self.last_task is not None or self.last_report is not None):
             self.turns = []
-            self._repo_topic_reset = True
             self.folded = 0
             self.summary = ""
             self.folded_tasks = 0
@@ -2018,7 +2013,6 @@ class ChatSession:
             )
             return
         self.level = spec.name
-        self._repo_topic_reset = True
         self._remember(level=self.level)
         self._show_banner(animate=True)
         self._out("level: " + self.level)
@@ -2101,7 +2095,6 @@ class ChatSession:
             return
         session_resume.clear_last_run_for_repo(self, picked)
         self.repo = picked
-        self._repo_topic_reset = True
         self.repo_choice = "scan"
         self._remember(last_repo=str(picked))
         self._load_project_instruction()
