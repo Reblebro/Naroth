@@ -1,0 +1,115 @@
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+│ ▣ LEVEL MAX █ REPO /tmp/cli-capability-72f54eb-ubwp1zzj/e04/shopkit █ STATE  │
+│ passed, not verified                                                         │
+
+STYLE: MAX FULL-EFFECTS REPORT
+
+╭─ MAX PROFILE ────────────────────────────────────────────────────────────────╮
+│ LEVEL=MAX                                                                    │
+│ EFFECTS=FULL                                                                 │
+│ EDIT BUDGET=32                                                               │
+│ ROUND BUDGET=80                                                              │
+│ RETRY BUDGET=5                                                               │
+│ TEST TIMEOUT=480/900                                                         │
+│ ANIMATION=ON                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ RUN STEPS ──────────────────────────────────────────────────────────────────╮
+│ ▣ scan    scanned 8 source files in                                          │
+│           /tmp/cli-capability-72f54eb-ubwp1zzj/e04/shopkit                   │
+│ ▣ plan    native-naroth-planner, strategy=missing-branch, 1 edit, step cap=4 │
+│ ▣ edit    1 file: editing.py (+2/-0)                                         │
+│ ▣ test    baseline failed -> after passed, not verified (direct-unsandboxed) │
+│ ▣ result  PASSED_UNVERIFIED - Tests reported success, but this run is not    │
+│           verified.                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                 │
+│ level: MAX                                                                   │
+│ effects: full                                                                │
+│ status: passed, not verified                                                 │
+│ goal: Fix signed_value so negative inputs return 0.                          │
+│ repo: /tmp/cli-capability-72f54eb-ubwp1zzj/e04/shopkit                       │
+│ run dir:                                                                     │
+│ /tmp/cli-capability-72f54eb-ubwp1zzj/e04/shopkit/.git/naroth-runs/20261224T1 │
+│ 24209Z-71c42082                                                              │
+│ work copy:                                                                   │
+│ /tmp/cli-capability-72f54eb-ubwp1zzj/e04/shopkit/.git/naroth-runs/20261224T1 │
+│ 24209Z-71c42082/repo                                                         │
+│ work branch: naroth/20261224T124209Z-71c42082                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 1                                                                  │
+│ steps: 1                                                                     │
+│ step cap: 4                                                                  │
+│ full access: off (default limited)                                           │
+│ error: Tests reported success, but this run is not verified.                 │
+│ changed files: editing.py                                                    │
+│ patch:                                                                       │
+│ /tmp/cli-capability-72f54eb-ubwp1zzj/e04/shopkit/.git/naroth-runs/20261224T1 │
+│ 24209Z-71c42082/changes.patch                                                │
+│ outside patch:                                                               │
+│ /tmp/cli-capability-72f54eb-ubwp1zzj/e04/shopkit/.git/naroth-runs/20261224T1 │
+│ 24209Z-71c42082/outside.patch                                                │
+│ report:                                                                      │
+│ /tmp/cli-capability-72f54eb-ubwp1zzj/e04/shopkit/.git/naroth-runs/20261224T1 │
+│ 24209Z-71c42082/report.json                                                  │
+│ result: PASSED_UNVERIFIED                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff --git a/editing.py b/editing.py                                         │
+│ index 66525ab..ecad533 100644                                                │
+│ --- a/editing.py                                                             │
+│ +++ b/editing.py                                                             │
+│ @@ -2,4 +2,6 @@                                                              │
+│                                                                              │
+│                                                                              │
+│  def signed_value(n):                                                        │
+│ +    if n < 0:                                                               │
+│ +        return 0                                                            │
+│      return n                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=failed after=passed,  │
+│ not verified                                                                 │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+│ warning: WARNING: running project tests directly on the host WITHOUT a       │
+│ sandbox: python3 -B -m unittest -q. This executes repository code with your  │
+│ user permissions and can read or write files outside the working copy. The   │
+│ code is not trusted.                                                         │
+│ command: python3 -B -m unittest -q                                           │
+│ exit code: 0                                                                 │
+│ last lines:                                                                  │
+│ ---------------------------------------------------------------------- | Ran │
+│ 3 tests in 0.000s | OK                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────╮
+│ STATUS PASSED_UNVERIFIED                                                     │
+│ STRATEGY MISSING-BRANCH                                                      │
+│ CHANGED 1                                                                    │
+│ TESTS FAILED -> PASSED_UNVERIFIED                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+MAX USAGE:FILES CHANGED 1|LINES ADDED 2|LINES REMOVED 0|STEPS 1|COMMANDS RUN 2

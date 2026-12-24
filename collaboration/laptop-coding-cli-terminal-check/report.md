@@ -1,52 +1,159 @@
-# Round 103 check report
+# Round 104 check report
 
 ## Verdict: ONE MORE ROUND
 
-Exact head `b2138d2bbab29ef20005490c2385e18dee0b719f` (parent `72f54eb6a19657f41bd6862046f455714171566c`) implements the four claimed routes and matches the writer's numbers and test claims:
+Exact head `aa76423ef3b06ee30e5a5461af2f9b40adb95f70` (parent `b2138d2bbab29ef20005490c2385e18dee0b719f`) passes every numeric claim in the Round 104 brief and fixes the exact Round 103 cases I listed:
 
-- `repo_answers.py` 15,937 nodes (from 14,132), `chat.py` 15,995 unchanged, new `cli_phase2_round103_tests.py` 389 nodes, `cli_phase2_round97_tests.py` 1,684 nodes, `test_naroth_cli.py` 1,048,556 bytes.
-- All 4 new Round 103 tests fail on `72f54eb` and pass on `b2138d2`; the loader goes 607 -> 611.
-- Worker 7's 17-row set scores **10/17 on `72f54eb`** and **17/17 on `b2138d2`** on my fresh run.
-- All 37 Round 101 probes pass on `b2138d2` (37 PASS, 0 FAIL), and all 37 answers are identical between `72f54eb` and `b2138d2` (0 answer diffs; only node-count, byte-size and head-SHA metadata changed).
-- `talk.py`, `chat.py` and `native_planner.py` are byte-identical to `72f54eb`. No new unused names or stray literals were added. Package import with relative imports works.
-- The exact-head gate result: **OVERALL: PASS**, exit code 0, **23 checks: 23 PASS, 0 FAIL**, 611 tests in 908.551s (limit 1800s), wall **2415s**. Writer claimed 697.324s suite and 2057s wall; my run was +211.227s on the suite and +358s on wall.
+- `repo_answers.py` **15,872 nodes / 94,222 bytes** (from 15,937 / 93,425; -65 nodes); `chat.py` 15,995 unchanged; new `cli_phase2_round104_tests.py` 547 nodes / 4,845 bytes; `cli_phase2_round97_tests.py` 1,684; `test_naroth_cli.py` 1,048,556 bytes; `repo_scan.py` 5,886 and `repo_format.py` 5,520 unchanged.
+- The two compacted constants have the **exact same values** as on `b2138d2`: `_TYPO_REPLACEMENTS` is an 85-entry dict and `_CALL_SITE_TARGET_STOP` is a 53-item frozenset, with no missing keys, no added keys, no value changes, and identical canonical SHA-256 hashes.
+- All 3 new Round 104 tests **fail on `b2138d2`** (20 subtest failures total: 14 + 4 + 2, 0 errors) and **pass on `aa76423`**; the loader goes **611 -> 614** with exactly 3 added IDs and 0 removed. Round 103's 4 tests still pass (4 tests, 0.205s, OK).
+- Worker 7's 17-row set: **17/17 on `b2138d2`** and **17/17 on `aa76423`**, both clean. (It was 10/17 on `72f54eb`; `b2138d2` already fixed those 7 rows.)
+- Round 101 37-probe suite: **36 PASS, 1 FAIL, 0 LIMIT unmodified**; the only failure is the hardcoded old/new node count line. With only the expected node numbers updated: **37 PASS, 0 FAIL, 0 LIMIT**.
+- The full gate on `aa76423`: **614 tests PASS, 23/23 checks PASS, `OVERALL: PASS`, exit code 0**; suite time **1013.195s** vs writer's 810.732s (+202.463s; audit jobs ran during the suite), wall **2689s** vs writer 2363s (+326s).
+- `talk.py`, `chat.py`, `native_planner.py` are byte-identical to `b2138d2`; no new unused names/locals, stray literal, or debug print added; package relative imports work.
 
-But Round 103 also **introduces two routing regressions and one new-route accuracy defect**. They are not covered by the new tests or by Worker 7's 17 rows, but they break previously correct answers and change-request routing:
+My exact Round 104 checks all pass: the 7 runtime prompts give their normal file/symbol answers (Simple and MAX), `Which function in pricing.py is the slowest at runtime?` still refuses, all 4 dead-code change requests classify as `change_request` and enter the real CLI task flow, `Is missing_func dead code?` names `missing_func` as not defined with no unrelated list, and `Is unused_helper dead code?` still gives the zero-caller answer.
 
-1. The new runtime regex catches ordinary file/symbol questions that contain words such as `memory`, `profile`, `runtime`, `benchmark`, or `how long`. Example: `What does memory.py contain?` answered correctly on `72f54eb` (`memory.py has 5 lines; 1 function(s): keep_alive (line 4).`) and now answers `I cannot tell runtime speed or memory use without running or profiling the code.` This also steals `Which functions in memory.py have tests?` from the new test-coverage route.
-2. `_DEAD_CODE_RE` is checked in `is_repo_question` before the task-start guard, so `Remove dead code from utils.py`, `Delete the unused function in utils.py`, `Clean up dead code`, and `Refactor unused code in utils.py` change from `change_request` on `72f54eb` to `repo_question` on `b2138d2`. In the CLI, the old head attempted the task; the new head prints a zero-caller list and never enters task flow.
-3. `Is missing_func dead code?` does not say the symbol is missing; it lists all zero-caller functions in the repo, including test methods and duplicate method names.
+But **the runtime fix is incomplete**, so I cannot ship it. The claim "checks only real speed, memory or profiling wording after masking file paths and skipping symbol lookups" is not true. `_RUNTIME_LIMIT_RE` (line 197) still matches the bare words `profile`, `benchmark`, and `runtime` (via `run\s*time`, which matches zero spaces), and the early runtime route (lines 1416-1421) still runs before symbol lookup. Its exclusion regex only skips a few phrasings. With real functions `profile`, `benchmark`, and `runtime` in `tools.py`, **9 ordinary symbol questions still return the runtime refusal** on `aa76423`, including 6 that `72f54eb` answered correctly with the function definition. Example in the real CLI: `Which file defines profile?` printed `Repo check: profile is defined in tools.py at line 4: def profile(x):.` on `72f54eb`, and prints `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.` on `aa76423`. This is the same Round 103 defect class; Round 104 fixed only the listed wordings, not symbol lookups in general.
 
 ## Scope and exact heads
 
-- Branch `work/laptop-coding-cli`, fetched and confirmed at `b2138d2bbab29ef20005490c2385e18dee0b719f`.
-- Parent `72f54eb6a19657f41bd6862046f455714171566c`; one commit on top (`git rev-list --count 72f54eb..b2138d2` = 1).
-- Worktrees: `/tmp/naroth-cli-head-r103-24405f95` (head), `/tmp/naroth-cli-old-r103-24405f95` (parent `72f54eb`). Both clean before and after.
-- Own branch `work/accuracy-auditor` only. No edit to `work/laptop-coding-cli`, no push to main, no merge of a product branch, no deploy, no secrets.
-- Worker 7's 17-row set is on `work/accuracy-auditor` in commit `b410caaabcbeaae7aa158ab1fb4831ab5a9335a3` (`Audit CLI capability holdout at 72f54eb6 with 17 fresh tasks`), merged by remote commit `75c0faec`. I fast-forwarded my branch from `f666aeb0` to `75c0faec` to get that set, and did not edit the task set, runner, results, logs or note. My commit is on top of `75c0faec`.
+- Branch `work/laptop-coding-cli`, fetched and confirmed at `aa76423ef3b06ee30e5a5461af2f9b40adb95f70`; parent `b2138d2bbab29ef20005490c2385e18dee0b719f`; 1 commit in `b2138d2..aa76423`.
+- Exactly 5 files changed: `collaboration/laptop-coding-cli.md` M, `naroth/naroth_cli/repo_answers.py` M, `naroth/tests/cli_phase2_round104_tests.py` A, `naroth/tests/cli_phase2_round97_tests.py` M, `naroth/tests/test_naroth_cli.py` M.
+- Worktrees: `/tmp/naroth-cli-head-r104-24405f95` (`aa76423`), `/tmp/naroth-cli-old-r104-24405f95` (`b2138d2`), and `/tmp/naroth-cli-old-r103-24405f95` (`72f54eb`, read-only reference for pre-Round-103 answers). All clean before and after.
+- Own branch `work/accuracy-auditor` only. No edit to `work/laptop-coding-cli`, no push to main, no merge, no deploy, no secrets. Worker 7's files (`audit_holdouts/cli_capability_*`) were not edited.
 
-## 1. Gate on exact head
+## 1. Head, diff, node and byte counts
+
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round104_hygiene.py` -> **16 PASS, 0 FAIL, 0 LIMIT**, exit 0.
+
+| File | Status | Nodes old -> new | Bytes old -> new |
+|---|---|---|---|
+| `collaboration/laptop-coding-cli.md` | M | doc note added | - |
+| `naroth/naroth_cli/repo_answers.py` | M | 15,937 -> **15,872** (-65) | 93,425 -> **94,222** |
+| `naroth/tests/cli_phase2_round103_tests.py` | unchanged | 389 -> 389 | 5,602 -> 5,602 |
+| `naroth/tests/cli_phase2_round104_tests.py` | A | - -> **547** | - -> 4,845 |
+| `naroth/tests/cli_phase2_round97_tests.py` | M | 1,684 -> 1,684 | 11,166 -> 11,166 |
+| `naroth/tests/test_naroth_cli.py` | M | 165,543 -> 165,543 | 1,048,556 -> 1,048,556 |
+| `naroth/naroth_cli/chat.py` | unchanged | 15,995 -> 15,995 | 87,605 -> 87,605 |
+| `naroth/naroth_cli/repo_scan.py` | unchanged | 5,886 -> 5,886 | 28,392 -> 28,392 |
+| `naroth/naroth_cli/repo_format.py` | unchanged | 5,520 -> 5,520 | 26,081 -> 26,081 |
+
+- `repo_answers.py` has **128 nodes margin**; `chat.py` still has 5 nodes margin; new Round 104 test is 547.
+- Whole-tree scan: **339 `.py` files** (was 338), 0 parse errors, same 3 unchanged files over 16,000 (`test_naroth_cli.py` 165,543, `native_planner.py` 58,067, `selfdev.py` 16,749). `repo_answers.py` is not over.
+- Package import works: 19 public names old == new; 2 `from . import symbol_graph` relative imports; 4 Round 103 routes still answer on a fixture through the package; `_DEAD_WORDS` is the only added top-level name (78 vs 77) and is used.
+- `project_structure` accepts `repo_answers.py`, `repo_scan.py`, `repo_format.py`, `chat.py`, `cli_phase2_round103_tests.py`, and `cli_phase2_round104_tests.py` (`status: ok`); `native_planner.py` is still rejected (`AST node limit exceeded`).
+- New test file: exactly the 3 claimed tests, no skips, only stdlib/local imports, no unused locals or stray literals. Mixin chain: `R104Mixin -> R103Mixin`; round97 diff only the 4 mixin lines; `test_naroth_cli.py` diff only `EXPECTED_CLI_TEST_COUNT` 611 -> 614. Round 104 doc paragraph records the three fixes and keeps `(test count: see the loader)` with no hard-coded count.
+
+## 2. Constants equality proof (the quiet-change risk)
+
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round104_constants.py` -> exit 0, **BOTH EQUAL True**.
+
+The script loads the old and new modules in separate `python3 -B` subprocesses and compares runtime values, not source text or test outcomes:
+
+| Constant | Old type / length | New type / length | Only old | Only new | Value diffs | Canonical SHA-256 old = new |
+|---|---|---|---|---|---|---|
+| `_TYPO_REPLACEMENTS` | dict / 85 | dict / 85 | [] | [] | [] | `b56a68da24d353b2db8722567828098cfb3883718f423116d2eef6cab8638e55` |
+| `_CALL_SITE_TARGET_STOP` | frozenset / 53 | frozenset / 53 | [] | [] | - | `ccd22eece670a00c4e8d7420442ba0ab8cb5e69902cc1970e64dac28ad70ab78` |
+
+Every key and value is identical; the compaction did not change behavior.
+
+## 3. New Round 104 tests and loader
+
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round104_new_tests.py` -> exit 0.
+
+| Test | `b2138d2` (old) | `aa76423` (new) |
+|---|---|---|
+| `test_round104_runtime_route_ignores_file_and_symbol_questions` | FAIL, 14 failures | PASS |
+| `test_round104_dead_code_wording_keeps_change_requests` | FAIL, 4 failures | PASS |
+| `test_round104_dead_code_reports_missing_symbol` | FAIL, 2 failures | PASS |
+| **Total** | **3 FAIL, 20 subtest failures, 0 errors** | **3 PASS** |
+
+- Loader: **614 new**, **611 old**; exactly 3 test IDs added (the 3 Round 104 methods), 0 removed; MRO includes `R97Mixin -> R104Mixin -> R103Mixin`.
+- Round 103's 4 tests still pass on `aa76423`: `cd /tmp/naroth-cli-head-r104-24405f95/naroth && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python3 -B -m unittest -q tests.test_naroth_cli.NarothCliTests.<4 round103 ids>` -> `Ran 4 tests in 0.205s / OK`, exit 0.
+- Worktrees clean after both runs.
+
+## 4. Worker 7's 17-row set
+
+Commands:
+
+```
+PYTHONDONTWRITEBYTECODE=1 python3 -B .../round104_worker7_17.py old   -> WORKER7 OLD SCORE 17/17 rc=0 clean=True
+PYTHONDONTWRITEBYTECODE=1 python3 -B .../round104_worker7_17.py head  -> WORKER7 HEAD SCORE 17/17 rc=0 clean=True
+```
+
+Both `b2138d2` (parent) and `aa76423` (head) pass **17/17**; every row `q01..q10`, `e01..e04`, `u01..u03` is PASS on both. (The set scored 10/17 on `72f54eb` in Round 103; `b2138d2` already fixed q03, q04, q07, q08, q09, q10, u02.) Edit tasks ran on the host with `--allow-tests` (Docker absent); each had expected diff, baseline failed, CLI after-tests passed, independent unittest green. Branch files were not edited; both worktrees clean.
+
+## 5. Round 101 37-probe suite
+
+- Unmodified `round103_rechecks_r101.py` pointed at the new head and old `b2138d2` -> **36 PASS, 1 FAIL, 0 LIMIT** (exit 1). The only failure is the hardcoded `Node measurement: chat.py 15,995; repo_answers.py 15,937 (from 14,132)...` line, because the head is now 15,872 and the old tree is 15,937. All other 36 probes pass. This matches the writer's claim.
+- Updated `round104_rechecks_r101.py` (only node expectations changed: 15,937 -> 15,872, delta -65, plus checking `repo_scan` 5,886 and `repo_format` 5,520) -> **37 PASS, 0 FAIL, 0 LIMIT**, exit 0. Worktrees at exact heads and clean after.
+
+## 6. Edge, CLI, missing-symbol and change-request checks
+
+Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round104_edge_probes.py` -> exit 0; required summary all true.
+
+- Same 21 Round 103 prompts: **15 of 21 changed** from `b2138d2` to `aa76423` (the 10 runtime prompts, `Is missing_func dead code?`, and the 4 dead-code change requests). The other 6 are unchanged: `Is unused_helper dead code?`, pricing test/no-test questions, utils no-tests, `Who calls apply_discount?`, `Which files call pricing.py?`.
+- Required runtime cases (Simple and MAX): **7/7 give their normal file/symbol answer**, with no "cannot tell"/"profiling" text; on `b2138d2` all 7 refused. The 7: `What does memory.py contain?`, `Which functions in memory.py have tests?`, `Which functions in profile.py have no tests?`, `How many lines are in runtime.py?`, `What does benchmark.py contain?`, `Where is profile defined?`, `How long is pricing.py?`. MAX answers are uppercase.
+- Slowest question: `Which function in pricing.py is the slowest at runtime?` still refuses on both heads (Simple and MAX contain "cannot tell" and "profiling"); CLI same.
+- Real CLI for the 4 change requests (fresh fixture per prompt, `python -B -m naroth_cli chat --repo ... --plain --level Simple`, `/exit`, checkout clean before and after):
+
+| Prompt | Old `b2138d2` | New `aa76423` | New CLI result |
+|---|---|---|---|
+| `Remove dead code from utils.py` | repo_question / is_repo True; CLI dead-code reply | **change_request / is_repo False** | enters task flow: `running task... planner round 1 unsupported... I did not change any files. Refusing: the task names utils.py...`, clean |
+| `Delete the unused function in utils.py` | repo_question / True; CLI dead-code reply | **change_request / False** | enters task flow: same refusal path, clean |
+| `Clean up dead code` | repo_question / True; CLI dead-code reply | **change_request / False** | enters task flow: report `NOT_PLANNED` / `I did not change any files. I could not match the task to one function...`, clean |
+| `Refactor unused code in utils.py` | repo_question / True; CLI dead-code reply | **change_request / False** | enters task flow: `running task... planner round 1 unsupported... Refusing...`, clean |
+
+  No new CLI transcript contains `Repo check:` or `functions with zero callers`; old `b2138d2` CLI did return the zero-caller repo reply for all 4.
+- `Is missing_func dead code?`: **passes at Simple and MAX** - answer contains `missing_func`, `not defined`, no `zero callers`, and none of `legacy_price`, `slugify`, `unused_helper`, `test_a`, `label`. Old `b2138d2` returned the repo-wide zero-caller list. CLI on new head prints `missing_func is not defined...`; old CLI prints the list.
+- `Is unused_helper dead code?`: **passes at Simple and MAX** - answer contains `unused_helper`, `utils.py`, `zero callers`, `never called`; CLI same.
+- CLI memory-file check: old `b2138d2` printed the runtime refusal; new prints `memory.py has 5 lines; 1 function(s): keep_alive (line 4).`
+
+## 7. Remaining runtime false positives (reason for ONE MORE ROUND)
+
+Code: `repo_answers.py` line 197 `_RUNTIME_LIMIT_RE` still contains `profile`, `benchmark(?:s|ing)?`, and `\brun\s*time\b` (which also matches the single word `runtime`). Lines 1416-1421 run this regex after `_mask_paths` (which masks file paths only, not symbol names) and before symbol lookup, guarded only by a narrow raw-text exclusion for `where is / what does / what is / define / describe / explain ... defined|definition|returns?|takes?|arguments?|signature`.
+
+Extra probe fixture: `tools.py` defines real functions `profile`, `benchmark`, and `runtime` at lines 4, 8, 12. `72f54eb` answers these questions with the definition; `aa76423` refuses with the runtime message:
+
+| Prompt | `72f54eb` answer | `aa76423` answer |
+|---|---|---|
+| `Which file defines profile?` | `profile is defined in tools.py at line 4: def profile(x):` | runtime cannot-tell refusal |
+| `What does profile do?` | `profile is defined in tools.py at line 4: def profile(x):` | runtime cannot-tell refusal |
+| `Is profile defined in this repo?` | `profile is defined in tools.py at line 4: def profile(x):` | runtime cannot-tell refusal |
+| `Which file defines benchmark?` | `benchmark is defined in tools.py at line 8: def benchmark(x):` | runtime cannot-tell refusal |
+| `What does benchmark do?` | `benchmark is defined in tools.py at line 8: def benchmark(x):` | runtime cannot-tell refusal |
+| `What does runtime do?` | `runtime is defined in tools.py at line 12: def runtime(x):` | runtime cannot-tell refusal |
+| `Which function is profile in?` | lists functions including `tools.py: profile (line 4)` | runtime cannot-tell refusal |
+| `Is there a profile function?` | repo file list (old non-answer) | runtime cannot-tell refusal |
+| `What does runtime mean?` | `runtime is defined in tools.py at line 12: def runtime(x):` | runtime cannot-tell refusal |
+
+CLI confirmation on the same fixture: `Which file defines profile?` on `72f54eb` prints `Repo check: profile is defined in tools.py at line 4: def profile(x):.`; on `aa76423` it prints `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.` All 9 residual prompts are recorded in `round104_edge_probes.json` under `symbol_extra_prompts` and `symbol_residual_false_positives`.
+
+Suggested fix: let repo file/symbol resolution run before the runtime route (or skip the runtime route when the prompt resolves to a repo symbol), and remove bare `profile`/`benchmark`/single-word `runtime` from `_RUNTIME_LIMIT_RE` unless performance context is present. Keep `slowest/fastest/speed/performance/memory/bottleneck/latency/throughput/profiling` and `how long ... take/run`. Add tests with real `profile`, `benchmark`, `runtime` functions and prompts like `Which file defines profile?`, `What does profile do?`, `Is profile defined in this repo?`, `Which file defines benchmark?`, `What does benchmark do?`, `What does runtime do?` (API and CLI).
+
+## 8. Full gate on exact head
 
 Command:
 
 ```
-cd /tmp/naroth-cli-head-r103-24405f95/naroth-cli && \
+cd /tmp/naroth-cli-head-r104-24405f95/naroth-cli && \
 PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py \
-  --expect-commit b2138d2bbab29ef20005490c2385e18dee0b719f
+  --expect-commit aa76423ef3b06ee30e5a5461af2f9b40adb95f70
 ```
 
 Result: **OVERALL: PASS**, exit code 0, wrapper exit 0, **23 checks: 23 PASS, 0 FAIL**.
 
-- `PASS full-cli-tests: 611 tests in 908.551s; limit 1800s`
-- Writer claim: 611 tests in 697.324s. Test count matches. **Suite time did not reproduce: my run was 211.227s slower (+30.3%).** It passed the 1800s limit.
-- Wall time: **2415s** (start epoch 1798109252, end epoch 1798111667). Writer claimed 2057s wall; my run was 358s longer. Audit probes ran while the gate was running.
-- `real-repo-unchanged`: **PASS** - `HEAD b2138d2bbab29ef20005490c2385e18dee0b719f (target b2138d2bbab29ef20005490c2385e18dee0b719f), status and diff unchanged`.
+- `PASS full-cli-tests: 614 tests in 1013.195s; limit 1800s`
+- Writer claim: 614 tests in 810.732s. Test count matches. **Suite time did not reproduce: my run was 202.463s slower.** My own audit jobs (new tests, 37 probes, edge probes, Worker 7 runs) ran on the same VM while the gate suite was running, so this timing is not a clean comparison; it still passed the 1800s limit.
+- Wall time: **2689s** (start epoch 1798115157, end epoch 1798117846). Writer claimed 2363s wall; my run was 326s longer because audit jobs ran while the gate was running.
+- `real-repo-unchanged`: **PASS** - `HEAD aa76423ef3b06ee30e5a5461af2f9b40adb95f70 (target aa76423ef3b06ee30e5a5461af2f9b40adb95f70), status and diff unchanged`.
 
 Every gate check:
 
 | # | Result | Check | Detail |
 |---|--------|-------|--------|
-| 1 | PASS | full-cli-tests | 611 tests in 908.551s; limit 1800s |
+| 1 | PASS | full-cli-tests | 614 tests in 1013.195s; limit 1800s |
 | 2 | PASS | self-test | NAROTH SELF-TEST PASSED |
 | 3 | PASS | audit-55 | pass=0 fixed=55 error=0 |
 | 4 | PASS | real-probe-36 | fixed=36 abstain=0 fail=0 |
@@ -68,210 +175,52 @@ Every gate check:
 | 20 | PASS | real-function-families-batch16-probe-6 | fixed=6 abstain=0 fail=0 |
 | 21 | PASS | real-function-families-batch17-probe-6 | fixed=6 abstain=0 fail=0 |
 | 22 | PASS | plain-ansi | plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True |
-| 23 | PASS | real-repo-unchanged | HEAD b2138d2..., status and diff unchanged |
+| 23 | PASS | real-repo-unchanged | HEAD aa76423... (target aa76423...), status and diff unchanged |
 
-## 2. Head, changed files, node counts and static checks
+## 9. Identity and static regression checks
 
-Static hygiene: **16 checks: 16 PASS, 0 FAIL, 0 LIMIT** (`round103_hygiene.py`).
-
-Exactly 5 files changed from `72f54eb` to `b2138d2`:
-
-| File | Status | Nodes old -> new | Bytes old -> new |
-|---|---|---|---|
-| `collaboration/laptop-coding-cli.md` | M | not Python | doc note added |
-| `naroth/naroth_cli/repo_answers.py` | M | 14,132 -> **15,937** | 83,393 -> 93,425 |
-| `naroth/tests/cli_phase2_round103_tests.py` | A | - -> **389** | - -> 5,602 |
-| `naroth/tests/cli_phase2_round97_tests.py` | M | 1,684 -> 1,684 | 11,166 -> 11,166 |
-| `naroth/tests/test_naroth_cli.py` | M | 165,543 -> 165,543 | 1,048,556 -> 1,048,556 |
-
-- `repo_answers.py` is under 16,000 with **63 nodes margin**; `chat.py` is unchanged at 15,995 with 5 nodes margin; new Round 103 test is 389.
-- Whole-tree scan: 338 `.py` files (was 337), 0 parse errors. The same 3 unchanged files are over 16,000: `test_naroth_cli.py` 165,543 (1,048,556 B), `native_planner.py` 58,067 (303,442 B), `selfdev.py` 16,749 (99,926 B). `repo_answers.py` is not over.
-- Byte-identical (SHA-256 old = new = expected): `talk.py` `023a0543...`, `chat.py` `b8687cf9...`, `native_planner.py` `2292c6d0...`, `gap_discovery.py` `5dbd61f2...`, `selfdev.py` `d40478dc...`, `symbol_graph.py` `3ec83877...`, `repo_scan.py` `5fa449a2...`, `repo_format.py` `0aef9363...`.
-- Added top-level private names: `_DEAD_CODE_RE`, `_TEST_COVERAGE_RE`, `_RUNTIME_LIMIT_RE`, `_files_for_scope`, `_callers_for_function`, `_file_call_site_answer`, `_dead_code_answer`, `_test_coverage_answer`. All are used. No new unused top-level names or local variables. The pre-existing unused names `_CODE_CALL_RE`, `_ARGUMENT_ACTION_RE`, `is_repo_question` are identical to `72f54eb`.
-- No stray literal added. The one Round 102 duplicate docstring at `repo_answers.py` lines 42-46 is unchanged (pre-existing cosmetic limit). No added `print(`, `breakpoint`, `pdb`, `TODO`, or `FIXME`.
-- No import changes in `repo_answers.py`; the two lazy imports are `from . import symbol_graph`. Package import works (`PYTHONPATH=.../naroth`, `python3 -B`), public names are unchanged (19 old = 19 new), and the four new routes answer a fixture through the package.
-- `project_structure` accepts `repo_answers.py`, `repo_scan.py`, `repo_format.py`, `chat.py`, and the new Round 103 test file (`status: ok`); `native_planner.py` is still rejected (`AST node limit exceeded`).
-- Round 103 test file has exactly the 4 claimed tests, no skips, stdlib/local imports only (no unused locals or stray literals). Mixin chain: `R97Mixin -> R103Mixin -> R102Mixin -> R101Mixin...`; Round 97 diff is only the 4 mixin lines; `test_naroth_cli.py` diff is only `EXPECTED_CLI_TEST_COUNT` 607 -> 611. The Round 103 doc paragraph uses the loader test-count pointer, not a hard-coded count.
-
-## 3. New Round 103 tests on old and new heads
-
-Command:
-
-```
-PYTHONDONTWRITEBYTECODE=1 python3 -B \
-  collaboration/laptop-coding-cli-terminal-check/round103_new_tests.py
-```
-
-| Test | `72f54eb` (old) | `b2138d2` (new) |
-|---|---|---|
-| `test_round103_file_callers_answers_calling_files_simple_and_max` | FAIL (1 failure) | PASS |
-| `test_round103_dead_code_names_zero_caller_functions_simple_and_max` | FAIL (1 failure) | PASS |
-| `test_round103_test_coverage_reports_tested_and_untested_functions` | FAIL (1 failure) | PASS |
-| `test_round103_runtime_questions_say_cannot_tell_without_profiling` | FAIL (8 failures) | PASS |
-
-- Old failures are real assertion failures on the old behavior (for example `'report.py' not found in '...storage.py has 17 lines...'`, `is_repo_question(...) False is not true`, `'no tests' not found...`, `'cannot tell' not found...`). They are not import or mixin errors.
-- Loader: **611 tests on new**, **607 on old**; exactly 4 IDs added (the 4 Round 103 methods), 0 removed.
-- Worktrees clean after both runs.
-
-## 4. Worker 7's 17-row set from `work/accuracy-auditor`
-
-Commands:
-
-```
-PYTHONDONTWRITEBYTECODE=1 python3 -B \
-  collaboration/laptop-coding-cli-terminal-check/round103_worker7_17.py old
-PYTHONDONTWRITEBYTECODE=1 python3 -B \
-  collaboration/laptop-coding-cli-terminal-check/round103_worker7_17.py head
-```
-
-The script imports the branch runner `audit_holdouts/cli_capability_72f54eb_run.py`, uses the branch task JSON tasks (runner tasks == JSON tasks; fixture equal; 17 tasks), and points it at the exact old/new worktrees. Branch files were not edited; both worktrees stayed clean.
-
-| Row | Level | Shape | `72f54eb` | `b2138d2` |
-|---|---|---|---|---|
-| q01 | Simple | callers | PASS | PASS |
-| q02 | MAX | callers | PASS | PASS |
-| q03 | Simple | file-callers | **FAIL** | **PASS** |
-| q04 | MAX | file-callers | **FAIL** | **PASS** |
-| q05 | Simple | where-defined | PASS | PASS |
-| q06 | MAX | where-defined | PASS | PASS |
-| q07 | Simple | dead-code | **FAIL** | **PASS** |
-| q08 | MAX | dead-code | **FAIL** | **PASS** |
-| q09 | Simple | test-coverage | **FAIL** | **PASS** |
-| q10 | MAX | test-coverage | **FAIL** | **PASS** |
-| e01 | Simple | edit-operator | PASS | PASS |
-| e02 | Simple | edit-zero-guard | PASS | PASS |
-| e03 | MAX | edit-absolute-difference | PASS | PASS |
-| e04 | MAX | edit-missing-branch | PASS | PASS |
-| u01 | Simple | cannot-tell-external | PASS | PASS |
-| u02 | MAX | cannot-tell-runtime | **FAIL** | **PASS** |
-| u03 | Simple | cannot-tell-intent | PASS | PASS |
-| **Total** | | | **10/17** | **17/17** |
-
-- Old: Simple 6/9, MAX 4/8; questions 4/10, edit 4/4, unknown 2/3. Exactly matches the 10/17 reported by Worker 7.
-- New: Simple 9/9, MAX 8/8; questions 10/10, edit 4/4, unknown 3/3.
-- Edit tasks ran on the host with `--allow-tests` (Docker absent); each had expected smallest diff, baseline failed, CLI after-tests passed, and independent `python3 -B -m unittest -q` exited 0 with `OK`. Original checkouts clean after every run.
-
-## 5. Round 101 37-probe recheck and answer comparison
-
-Command:
-
-```
-PYTHONDONTWRITEBYTECODE=1 python3 -B \
-  collaboration/laptop-coding-cli-terminal-check/round103_rechecks_r101.py
-```
-
-Result on `b2138d2`: **37 PASS, 0 FAIL, 0 LIMIT** (exit 0). All Round 101 checks pass again: verbatim leak probes, file topics and clearing older topics, doctest string-only uses, bare `callers of`/`calls to` phrases, fenced text, compound/chain pronouns, `/level` and `/repo` scope resets and returns, pending choices, node measurements, and `project_structure` acceptance.
-
-I also ran the same probes against `72f54eb` (`R103_OLD_RUN=1`, output `round103_rechecks_r101_oldtree.json`; node check skipped as LIMIT, 36 PASS, 0 FAIL) and compared every raw probe output after normalizing the random temp fixture path (`round103_rechecks_compare.py`):
-
-- **0 answer diffs across all 37 probes.**
-- 5 metadata keys changed: `heads`, `heads_after`, `node_counts` (15,937 vs 14,132 and delta 1,805), `ast_nodes_top` (top-25 list order/bytes), `project_structure_inventory` (`repo_answers.py` bytes 93,425 vs 83,393).
-- No answer changed at all, so no answer changed for a line-shift or any other reason.
-
-## Regressions found (why ONE MORE ROUND)
-
-### 6.1 Runtime regex hijacks ordinary repo/file/symbol questions
-
-Code: `_RUNTIME_LIMIT_RE` at `repo_answers.py` lines 199-202; early return in `answer_question` at lines 1414-1421, before pending choice, file questions, symbol questions, dead-code, and test-coverage routes. It matches `\bmemory\b`, `\bprofile\b`, `\bruntime\b`, `\bbenchmark\b`, `\bhow\s+long\b`, `\bslowest\b`, `\bfastest\b`, etc.
-
-Probe: `round103_edge_probes.py` (fixture with `memory.py`, `profile.py`, `runtime.py`, `benchmark.py`, plus `pricing.py`, `utils.py`, `calc.py`, `scopes.py` and test files). **20 of 21 prompts changed** from `72f54eb` to `b2138d2`; examples:
-
-| Prompt | `72f54eb` answer | `b2138d2` answer |
-|---|---|---|
-| `What does memory.py contain?` | `memory.py has 5 lines; 1 function(s): keep_alive (line 4).` | `I cannot tell runtime speed or memory use without running or profiling the code.` |
-| `Which functions are in memory.py?` | same file summary | same cannot-tell runtime reply |
-| `Which functions in memory.py have tests?` | file summary | same cannot-tell runtime reply (it should reach the new test-coverage route) |
-| `Which functions in profile.py have no tests?` | `profile.py has 5 lines; 1 function(s): profile_name (line 4).` | same cannot-tell runtime reply |
-| `How many lines are in runtime.py?` | `runtime.py has 5 lines.` | same cannot-tell runtime reply |
-| `What does benchmark.py contain?` | `benchmark.py has 5 lines; 1 function(s): bench (line 4).` | same cannot-tell runtime reply |
-| `Which functions in benchmark.py have tests?` | `benchmark.py has 5 lines; 1 function(s): bench (line 4).` | same cannot-tell runtime reply |
-| `Where is profile defined?` | `no function, method, or class named 'profile' was found...` | same cannot-tell runtime reply |
-| `How long is pricing.py?` | `pricing.py has 17 lines; 4 function(s): ...` | same cannot-tell runtime reply |
-
-CLI confirmation on a fresh fixture (`bin/naroth chat --repo <repo> --plain --level Simple`, prompt `What does memory.py contain?`, `/exit`): old printed `Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).`; new printed `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.` Both exit 0 and leave the checkout clean.
-
-This is a regression introduced by Round 103. The writer's intended cases (`Which function in pricing.py is the slowest at runtime?`, `How long does line_total in pricing.py take?`) still need to answer cannot-tell, but the route must not fire for a file named `memory.py`/`profile.py`/`runtime.py`/`benchmark.py` or for symbol/count questions such as `Where is profile defined?` or `How many lines are in runtime.py?`. Suggested fix: require performance/runtime intent wording and exclude file/symbol targets (mask file mentions and requested symbols, or move the check after file/symbol/dead-code/test-coverage dispatch with a narrower regex).
-
-### 6.2 Dead-code wording turns change requests into repo questions
-
-Code: `_DEAD_CODE_RE` at `repo_answers.py` lines 188-193; `is_repo_question` returns True at line 1309, before the task-start guard at line 1315.
-
-| Prompt | Old intent / `is_repo_question` | New intent / `is_repo_question` |
-|---|---|---|
-| `Remove dead code from utils.py` | `change_request` / False | `repo_question` / True |
-| `Delete the unused function in utils.py` | `change_request` / False | `repo_question` / True |
-| `Clean up dead code` | `change_request` / False | `repo_question` / True |
-| `Refactor unused code in utils.py` | `change_request` / False | `repo_question` / True |
-
-CLI confirmation with `Remove dead code from utils.py` on the fixture:
-
-- Old (`72f54eb`): entered task flow (`naroth: running task... planner round 1 unsupported... naroth: I did not change any files. Refusing: the task names utils.py, but no change is planned in that path; nothing changed. Use /help for the next step.`). Exit 0, checkout clean.
-- New (`b2138d2`): printed `Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called.` Exit 0, checkout clean. It never entered task flow.
-
-The intended positive case (`Is unused_helper dead code?`) works, but the regex returns True before the task guard. Suggested fix: move the `_DEAD_CODE_RE` check after the `_TASK_START` guard (or require a question form) so change requests keep `change_request`, while `Is unused_helper dead code?` stays a repo question.
-
-### 6.3 Dead-code route ignores a missing requested symbol
-
-Prompt `Is missing_func dead code?` on `b2138d2` returns:
-
-`functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, ...`
-
-It does not say `missing_func` is not defined; it falls back to a repo-wide zero-caller list (including test methods and duplicate method names). `_dead_code_answer` only uses `_requested_symbol_matches`; when that is empty it lists scope functions. This is a new-route accuracy defect; the old head gave a general repo summary, which was also not a real answer, but the new route should report the missing symbol rather than an unrelated list. This is lower severity than 6.1/6.2.
-
-### Other checks that still pass
-
-- A three-turn CLI probe `What does ember return in calc.py?` -> `Which function in calc.py is the slowest at runtime?` -> `Where is it called?` did not leak the old ember topic on either head; both third replies refused as before.
-- A pending-choice probe `Where is label defined?` -> `Which one is slowest?` -> `the second one` produced the same refusal on both heads (no change).
-- File-callers, dead-code, test-coverage, and runtime answers for the Worker 7 fixture and the Round 103 test fixture are correct on `b2138d2`.
+- `talk.py` SHA-256 `023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63`, `chat.py` `b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699`, `native_planner.py` `2292c6d0093a2df5c6c62d74ff4075cfc78b389dc227211a6f3590a8146ca510` - all byte-identical between `b2138d2` and `aa76423`. `gap_discovery`, `selfdev`, `symbol_graph`, `repo_scan`, and `repo_format` are also byte-identical.
+- Only `_DEAD_WORDS` added vs `b2138d2`, and it is used. No new unused top-level names or locals; the pre-existing unused top-level names are the same (`_ARGUMENT_ACTION_RE`, `_CODE_CALL_RE`, `is_repo_question`). No stray literal added: the one pre-existing duplicate docstring at line 42 is unchanged (same value). No added `print(`, `breakpoint`, `pdb`, `TODO`, or `FIXME` line in the diff.
+- New Round 104 test file has no skips, only stdlib/local imports, no unused locals or stray literals; `round97` diff is only the 4 mixin lines; `test_naroth_cli.py` diff is only 611 -> 614; Round 104 doc paragraph has the loader pointer.
 
 ## Remaining limits and what I could not prove
 
-- Gate suite time did not reproduce: **908.551s vs claimed 697.324s (+211.227s)**, still below 1800s. Wall time **2415s vs claimed 2057s (+358s)**. Audit probes ran during the gate.
-- Docker is not present. Worker 7 edit tasks and the gate tests ran on the host with `--allow-tests`; the gate suite is an in-band run; self-development results remain `passed_unverified`. No Docker receipt and no full clean-repo self-development run.
-- TUI output was checked as rendered text only; no visual review. POSIX only; Windows paths not tested.
-- Synthetic fixtures plus the real repo scan were used; no external network or secret values were used.
-- Whole-tree `project_structure` still rejects `native_planner.py` (58,067), `selfdev.py` (16,749), and `test_naroth_cli.py` (165,543); `chat.py` has only 5 nodes of margin. `repo_answers.py` is accepted (63 nodes below limit).
-- The pre-existing Round 102 stray duplicate docstring at `repo_answers.py` lines 42-46 is unchanged; it was not added this round and has no runtime effect.
-- The 17-row set covers one small fixture, two levels (Simple/MAX), and edit shapes the planner already claims. It does not prove general capability or other phrasings.
-- Test-coverage uses direct callers from test files only; indirect calls through helper functions are not counted. Repo-wide dead-code queries include test methods and duplicate method names (visible in 6.3).
-- Flat non-package `import repo_answers` is not checked here; the claim is package relative imports, which passed.
-- No exhaustive regex fuzz was done; the 20/21 changed prompts above show concrete regressions, not an upper bound.
+- Writer's gate timings did not reproduce: 614 tests in **1013.195s** vs 810.732s (+202.463s) and wall **2689s vs 2363s (+326s)**; audit jobs ran during the suite. Under the 1800s suite limit.
+- Docker is not present: Worker 7 edit tasks and the gate ran on the host with `--allow-tests`; no isolated sandbox receipt, no full clean-repo self-development run (`passed_unverified`).
+- TUI output was inspected as text only, no visual review; POSIX only, Windows not tested. No external network or secret values were used.
+- Whole-tree `project_structure` still rejects `native_planner.py`, `selfdev.py`, and `test_naroth_cli.py`; `chat.py` has 5 nodes margin, `repo_answers.py` 128.
+- The pre-existing duplicate docstring at `repo_answers.py` line 42 remains unchanged; it is not new.
+- The 17-row set covers one small fixture and Simple/MAX; the 37 probes cover their known fixtures. Neither covers the 9 residual symbol prompts above.
+- I did not do exhaustive regex fuzzing; the 9 residual prompts are concrete counterexamples, not an upper bound.
 
 ## Exact commands and results
 
-1. Head/changed files/nodes:
-   - `cloud_git fetch work/laptop-coding-cli` -> `FETCH_HEAD` `b2138d2bbab29ef20005490c2385e18dee0b719f`; `git rev-parse 72f54eb` -> `72f54eb6a19657f41bd6862046f455714171566c`; `git rev-list --count 72f54eb..b2138d2` -> `1`; `git diff --name-status 72f54eb..b2138d2` -> 5 files (M/M/A/M/M).
-   - `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round103_hygiene.py` -> `HYGIENE SUMMARY 16 PASS 0 FAIL 0 LIMIT`, exit 0.
-2. New tests:
-   - `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round103_new_tests.py` -> new 4/4 PASS, old 4/4 FAIL, loader new 611 / old 607, added 4 IDs, removed 0, clean after true/true.
-3. Worker 7 17 rows:
-   - `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round103_worker7_17.py old` -> `WORKER7 OLD SCORE 10/17 rc=0 clean=True`.
-   - `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round103_worker7_17.py head` -> `WORKER7 HEAD SCORE 17/17 rc=0 clean=True`.
-4. Round 101 37 probes:
-   - `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round103_rechecks_r101.py` -> `SUMMARY 37 PASS 0 FAIL 0 LIMIT`, exit 0.
-   - `R103_NEW_ROOT=/tmp/naroth-cli-old-r103-24405f95 R103_OLD_ROOT=/tmp/naroth-cli-old-r103-24405f95 R103_NEW_HEAD=72f54eb... R103_OLD_HEAD=72f54eb... R103_OUT=round103_rechecks_r101_oldtree.json R103_OLD_RUN=1 ... round103_rechecks_r101.py` -> `SUMMARY 36 PASS 0 FAIL 1 LIMIT`, exit 0 (only the node check skipped).
-   - `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round103_rechecks_compare.py` -> `answer diff count 0`.
-5. Gate:
-   - `cd /tmp/naroth-cli-head-r103-24405f95/naroth-cli && PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit b2138d2bbab29ef20005490c2385e18dee0b719f` -> `OVERALL: PASS`, exit 0, 23/23 PASS, 611 tests in 908.551s; wrapper exit 0; wall 2415s (start 1798109252, end 1798111667).
-6. Regressions:
-   - `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round103_edge_probes.py` -> `EDGE PROBES: 20 of 21 prompts changed`, exit 0; CLI runtime/topic, pending, memory-file and dead-code-task transcripts saved in `round103_edge_probes.json`.
+1. Head/diff/hygiene: `git rev-parse FETCH_HEAD` -> `aa76423...`; `git rev-parse aa76423^` -> `b2138d2...`; `git rev-list --count b2138d2..aa76423` -> `1`; `git diff --name-status b2138d2..aa76423` -> 5 files; `round104_hygiene.py` -> `16 PASS 0 FAIL 0 LIMIT`, exit 0.
+2. Constants: `round104_constants.py` -> `TYPO [85, 85] equal True`, `STOP [53, 53] equal True`, `BOTH EQUAL True`, exit 0.
+3. New tests: `round104_new_tests.py` -> new 3/3 PASS; old 3/3 FAIL; `old_failures 20 old_errors 0`; loader new 614 / old 611; added 3 IDs, removed 0; MRO includes R104Mixin; clean true/true; exit 0.
+4. Round 103 tests: `python3 -B -m unittest -q <4 round103 ids>` -> `Ran 4 tests in 0.205s / OK`, exit 0.
+5. Worker 7: `round104_worker7_17.py old` -> `17/17`, exit 0, clean; `round104_worker7_17.py head` -> `17/17`, exit 0, clean.
+6. 37 probes: `round103_rechecks_r101.py` with env pointing at `aa76423`/`b2138d2` -> `SUMMARY 36 PASS 1 FAIL 0 LIMIT`, exit 1 (single hardcoded node line); `round104_rechecks_r101.py` -> `SUMMARY 37 PASS 0 FAIL 0 LIMIT`, exit 0.
+7. Edge probes: `round104_edge_probes.py` -> runtime 7/7 True, slowest refuses True, 4 change requests classifier+CLI True, missing symbol True, caller count True, `same 21 changed 15`, residual symbol false positives 9, exit 0.
+8. Gate: `cd /tmp/naroth-cli-head-r104-24405f95/naroth-cli && PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit aa76423...` -> `OVERALL: PASS`, exit 0; 23/23 PASS; 614 tests in 1013.195s; wrapper exit 0; wall 2689s (start 1798115157, end 1798117846).
 
 ## Evidence
 
-- `gate_r103.log`, `gate_r103.json`, `round103_gate_summary.py` - exact-head gate.
-- `round103_hygiene.py`, `round103_hygiene.json` - head/files/nodes/byte-identical/static/package/project_structure checks (16 PASS).
-- `round103_new_tests.py`, `round103_new_tests.json` - 4 new tests old FAIL/new PASS, loader 607 -> 611, MRO.
-- `round103_worker7_17.py`, `round103_worker7_old.json`, `round103_worker7_head.json`, `round103_worker7_*_results.json`, `round103_worker7_*_logs/`, `round103_worker7_*_tasks_snapshot.json` - Worker 7 17-row re-run on both heads (10/17 and 17/17).
-- `round103_rechecks_r101.py`, `round103_rechecks_r101.json`, `round103_rechecks_r101_oldtree.json`, `round103_rechecks_compare.py`, `round103_rechecks_compare.json` - Round 101 37-probe re-run and old/new answer diff (0 answer diffs).
-- `round103_edge_probes.py`, `round103_edge_probes.json` - new-routing regression probes (20/21 prompts changed; CLI transcripts).
+- `gate_r104.log`, `gate_r104.json`, `round104_gate_summary.py` - exact-head gate.
+- `round104_hygiene.py`, `round104_hygiene.json` - nodes, bytes, changed files, byte-identical files, static checks, package import, project_structure (16 PASS).
+- `round104_constants.py`, `round104_constants.json` - exact old/new equality of both compacted constants, with full value lists and canonical hashes.
+- `round104_new_tests.py`, `round104_new_tests.json` - 3 new tests old FAIL (20 subtest failures) / new PASS, loader 611 -> 614, MRO, clean.
+- `round104_worker7_17.py`, `round104_worker7_{old,head}.json`, `round104_worker7_{old,head}_results.json`, `round104_worker7_{old,head}_logs/`, `round104_worker7_{old,head}_tasks_snapshot.json` - 17-row set on b2138d2 and aa76423 (17/17 both).
+- `round104_rechecks_r101.py`, `round104_rechecks_r101.json`, `round104_rechecks_r101_unmodified.json` - 37-probe suite (37/37 updated; 36/37 unmodified with only node-count failure).
+- `round104_edge_probes.py`, `round104_edge_probes.json` - same 21 prompts, required runtime/CLI/dead/missing/caller checks, and 9 residual symbol false positives with CLI transcripts.
 - `report.md` - this report.
 
 ## Need from you
 
-One more round. Please ask the writer to keep all Round 103 wins (4 new tests, 17/17 on Worker 7's set, 37/37 Round 101 probes, node and byte claims) and fix:
+One more small round, only for the remaining runtime symbol false positives. Keep all Round 104 wins (3 tests, 614 loader, 17/17, 37/37, constants equality, node/byte counts, gate 23/23) and fix:
 
-1. Runtime routing must not catch ordinary file/symbol questions such as `What does memory.py contain?`, `Which functions in memory.py have tests?`, `How many lines are in runtime.py?`, `Where is profile defined?`, or `How long is pricing.py?`.
-2. Dead-code wording must not turn change requests (`Remove dead code from utils.py`, `Delete the unused function in utils.py`, `Clean up dead code`, `Refactor unused code in utils.py`) into repo questions.
-3. `Is missing_func dead code?` should report that `missing_func` is not defined instead of listing unrelated zero-caller functions.
+1. Do not apply the runtime refusal to symbol or file lookups such as `Which file defines profile?`, `What does profile do?`, `Is profile defined in this repo?`, `Which file defines benchmark?`, `What does benchmark do?`, `What does runtime do?`, or `What does runtime mean?` when real functions exist.
+2. Remove bare `profile`, `benchmark`, and single-word `runtime` (from `run\s*time`) from the runtime regex unless there is real performance context. Better still, resolve the repo symbol/file before the runtime route.
+3. Add tests with actual `profile`, `benchmark`, and `runtime` functions covering those question shapes in API and CLI.
 
 Nothing else is needed from you.
