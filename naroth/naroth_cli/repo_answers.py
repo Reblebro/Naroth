@@ -83,15 +83,13 @@ _SYMBOL_QUESTION = re.compile(
     re.I,
 )
 _CALL_SITE_NAME = r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*"
-_CALL_SITE_TARGET_STOP = frozenset({
-    "a", "an", "the", "it", "its", "itself", "they", "them", "their",
-    "that", "this", "these", "those", "one", "ones", "something", "anything",
-    "everything", "nothing", "someone", "anyone", "me", "us", "you", "him",
-    "her", "function", "functions", "method", "methods", "class", "classes",
-    "file", "files", "module", "modules", "code", "thing", "things", "caller",
-    "callers", "call", "calls", "called", "named", "being", "get", "gets",
-    "here", "there", "repo", "repository", "project",
-})
+_CALL_SITE_TARGET_STOP = frozenset(
+    "a an the it its itself they them their that this these those one ones "
+    "something anything everything nothing someone anyone me us you him her "
+    "function functions method methods class classes file files module modules "
+    "code thing things caller callers call calls called named being get gets "
+    "here there repo repository project".split()
+)
 _CALL_SITE_PATTERNS = (
     re.compile(
         r"\b(?:who|what)\s+(?:is\s+|are\s+)?(?:calling|calls?)\s+"
@@ -196,43 +194,39 @@ _TEST_COVERAGE_RE = re.compile(
     r"untested|test\s+coverage|coverage|covered\s+by\s+tests?|no\s+tests?)\b",
     re.I,
 )
-_RUNTIME_LIMIT_RE = re.compile(
-    r"\b(?:slowest|fastest|runtime|run\s+time|how\s+long|memory|"
-    r"profiling|profile|benchmark)\b",
-    re.I,
+_RUNTIME_LIMIT_RE = re.compile(r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|latency|throughput|profiling|profile|benchmark(?:s|ing)?)\b|\bat\s+runtime\b|\brun\s*time\b|\bruntime\s+(?:speed|cost|performance|behavio(?:u)?r)\b|\bhow\s+long\b[^?]*\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b|\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b[^?]*\bhow\s+long\b|\b(?:most|least|more|less)\s+memory\b|\bmemory\s+(?:use|usage|footprint|cost|consumption)\b|\bhow\s+much\s+memory\b", re.I)
+_DEAD_WORDS = frozenset(
+    "dead unused never called uncalled zero callers caller clean delete remove "
+    "refactor exists exist any has have present symbol symbols really actually "
+    "exactly up there here still live no not used removed".split()
 )
-_TYPO_REPLACEMENTS = {
-    "hwo": "how", "hw": "how", "howw": "how", "meny": "many",
-    "manyy": "many",
-    "waht": "what", "whta": "what", "whatt": "what", "wha": "what",
-    "wich": "which", "whcih": "which", "whihc": "which", "whic": "which",
-    "wher": "where", "whre": "where", "whn": "when", "wen": "when",
-    "whyy": "why", "wy": "why",
-    "functons": "functions", "fucntions": "functions", "funcitons": "functions",
-    "funtions": "functions", "fumctions": "functions", "functios": "functions",
-    "funcions": "functions", "functioms": "functions", "functionss": "functions",
-    "fucntions": "functions", "functon": "function", "funtion": "function",
-    "funciton": "function", "fucntion": "function", "funtcion": "function",
-    "fuction": "function", "funcion": "function",
-    "arguements": "arguments", "argumets": "arguments", "argments": "arguments",
-    "agruments": "arguments", "arguemnts": "arguments", "argumnets": "arguments",
-    "arguemts": "arguments", "arguement": "argument", "argumet": "argument",
-    "arguemnt": "argument",
-    "paramters": "parameters", "parmeters": "parameters", "parametes": "parameters",
-    "parametres": "parameters", "parametrs": "parameters", "paramter": "parameter",
-    "retrun": "return", "retruns": "returns", "reutrn": "return",
-    "returne": "return", "retunr": "return", "retrn": "return",
-    "retun": "return", "retur": "return", "defiened": "defined",
-    "defind": "defined", "defiend": "defined", "defination": "definition",
-    "defned": "defined", "definied": "defined", "clases": "classes",
-    "clasess": "classes", "classs": "classes", "methdos": "methods",
-    "metods": "methods", "mothods": "methods", "methdos": "methods",
-    "mthods": "methods", "liens": "lines", "lnies": "lines",
-    "linese": "lines", "lins": "lines", "flie": "file", "fiels": "files",
-    "fliles": "files", "fils": "files", "direcotry": "directory",
-    "directoy": "directory", "directry": "directory", "vlaue": "value",
-    "valu": "value",
-}
+_TYPO_REPLACEMENTS = dict(
+    pair.split(":") for pair in (
+        "hwo:how hw:how howw:how meny:many manyy:many "
+        "waht:what whta:what whatt:what wha:what "
+        "wich:which whcih:which whihc:which whic:which "
+        "wher:where whre:where whn:when wen:when whyy:why wy:why "
+        "functons:functions fucntions:functions funcitons:functions "
+        "funtions:functions fumctions:functions functios:functions "
+        "funcions:functions functioms:functions functionss:functions "
+        "functon:function funtion:function funciton:function "
+        "fucntion:function funtcion:function fuction:function funcion:function "
+        "arguements:arguments argumets:arguments argments:arguments "
+        "agruments:arguments arguemnts:arguments argumnets:arguments "
+        "arguemts:arguments arguement:argument argumet:argument arguemnt:argument "
+        "paramters:parameters parmeters:parameters parametes:parameters "
+        "parametres:parameters parametrs:parameters paramter:parameter "
+        "retrun:return retruns:returns reutrn:return returne:return "
+        "retunr:return retrn:return retun:return retur:return "
+        "defiened:defined defind:defined defiend:defined defination:definition "
+        "defned:defined definied:defined clases:classes clasess:classes "
+        "classs:classes methdos:methods metods:methods mothods:methods "
+        "mthods:methods liens:lines lnies:lines linese:lines lins:lines "
+        "flie:file fiels:files fliles:files fils:files "
+        "direcotry:directory directoy:directory directry:directory "
+        "vlaue:value valu:value"
+    ).split()
+)
 _PRONOUN_SUBJECTS = frozenset({
     "it", "its", "itself", "they", "them", "their", "that", "this", "one",
     "function", "method", "class", "file", "same",
@@ -1160,35 +1154,43 @@ def _dead_code_answer(level: str, root: Path, scan: dict,
                       files_current, current_dir) -> str:
     scope_rels = _files_for_scope(inventory, files_current, current_dir)
     masked = _mask_paths(raw_text, scan)
-    requested = [
-        item for item in _requested_symbol_matches(
-            inventory, masked,
-            scope_rels if (files_current or current_dir) else None,
-        )
-        if str(item.get("kind") or "") in _FUNCTION_SYMBOL_KINDS
-    ]
+    matched = _requested_symbol_matches(
+        inventory, masked,
+        scope_rels if (files_current or current_dir) else None,
+    )
+    requested = [item for item in matched
+                 if str(item.get("kind") or "") in _FUNCTION_SYMBOL_KINDS]
     if requested:
         parts = []
         for item in requested[:MAX_LIST]:
             name = item.get("name") or "function"
             rel = item.get("rel") or "the repository"
             callers = _callers_for_function(root, scan, item)
-            if callers:
-                parts.append(
-                    f"{name} in {rel} has {len(callers)} caller(s), so it is not dead code"
-                )
-            else:
-                parts.append(
-                    f"{name} in {rel} has zero callers and is never called, so it is dead code"
-                )
+            state = (
+                f"has {len(callers)} caller(s), so it is not dead code" if callers
+                else "has zero callers and is never called, so it is dead code"
+            )
+            parts.append(f"{name} in {rel} {state}")
         return _format_voice(level, "; ".join(parts) + ".")
+    label = (scope_rels[0] if len(scope_rels) == 1 else
+             current_dir or "the repository Python files")
+    if matched:
+        item = matched[0]
+        return _format_voice(
+            level, f"{item.get('name')} in {item.get('rel')} is a {item.get('kind')}, not a function."
+        )
+    missing = [
+        token for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", masked)
+        if len(token) > 1 and token.casefold() not in _STOP_SYMBOLS
+        and token.casefold() not in _DEAD_WORDS
+    ]
+    if missing:
+        return _format_voice(level, f"{missing[0]} is not defined in {label}.")
     functions = []
     for rel in scope_rels:
         info = inventory.get(rel)
         if info:
             functions.extend(info.get("functions") or [])
-    label = (scope_rels[0] if len(scope_rels) == 1 else
-             current_dir or "the repository Python files")
     if not functions:
         return _format_voice(level, f"no functions were found in {label}.")
     zero = [item for item in functions
@@ -1306,14 +1308,14 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
             return True
     if _looks_like_contextual_question(raw):
         return True
-    if _DEAD_CODE_RE.search(value):
-        return True
     looks_question = (raw.endswith("?") or bool(_QUESTION_START.match(value))
                       or _call_site_question(raw) is not None)
     if not looks_question:
         return False
     if _TASK_START.match(value) and not _QUESTION_START.match(value):
         return False
+    if _DEAD_CODE_RE.search(value):
+        return True
     if _is_pronoun_call_site_question(raw) and repo is not None and isinstance(context, dict):
         scan = scan_repo(repo)
         if scan is not None:
@@ -1411,7 +1413,9 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
         from . import voice as voice_mod
         return voice_mod.task_path_outside_reply(level, outside_tokens[0])
 
-    if _RUNTIME_LIMIT_RE.search(value):
+    runtime_text = _mask_paths(raw_text, scan)
+    if (_RUNTIME_LIMIT_RE.search(runtime_text)
+            and not re.match(r"\s*(?:where\s+is|what\s+does|what\s+is|define|describe|explain)\b[^?]*\b(?:defined|definition|returns?|takes?|arguments?|signature)\b", raw_text, re.I)):
         if context is not None:
             context["resolved_question"] = raw_text
         return _format_voice(
