@@ -1,0 +1,555 @@
+"""Answer formatting for repository questions.
+
+This module turns real scan and inventory results into short text bodies.
+It uses only the Python standard library and Naroth code.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import re
+import shlex
+import stat
+
+from .repo_scan import (
+    MAX_LIST, MAX_READ_BYTES, MAX_TOTAL_READ, _TEST_FILE_RE, _clip_line,
+    _hidden_note, _requested_language, _safe_text,
+)
+
+_VOICE_PREFIX = {
+    "Simple": "Repo check: ",
+    "Smart": "I checked the repo: ",
+    "Super": "Dug through the repo: ",
+    "Ultra": "Repository inspection: ",
+    "MAX": "MAX INSPECTED THE REPO: ",
+}
+def _clarification_reply(level: str, body: str) -> str:
+    text = str(body or "").strip() or "Which file do you mean?"
+    if not text.endswith(("?", "!", ".")):
+        text += "?"
+    text = text[:1].upper() + text[1:]
+    from . import levels
+    try:
+        name = levels.get_level(level).name
+    except (ValueError, TypeError):
+        name = "Smart"
+    if name == "MAX":
+        return "MAX ASKS: " + text.upper()
+    return text
+def _line_count_body(root: Path, inventory: dict[str, dict], rel: str) -> str:
+    info = inventory.get(rel)
+    if info is not None:
+        return f"{rel} has {info['lines']} lines."
+    text = _safe_text(root / rel)
+    if text is None:
+        return f"{rel} is binary or too large to read as text."
+    return f"{rel} has {len(text.splitlines())} lines."
+def _item_param_names(item: dict) -> list[str]:
+    params = item.get("args")
+    if isinstance(params, list):
+        return [str(param) for param in params]
+    signature = str(item.get("signature") or "")
+    match = re.search(r"\(([^)]*)\)", signature)
+    if match is None:
+        return []
+    inner = match.group(1).strip()
+    if not inner:
+        return []
+    return [part.strip() for part in inner.split(",") if part.strip()]
+def _arguments_body(item: dict) -> str:
+    label = item.get("qualname") or item["name"]
+    where = f"{label} in {item['rel']} at line {item['line']}"
+    params = _item_param_names(item)
+    signature = str(item.get("signature") or "").strip()
+    if not params:
+        body = f"{where} takes no arguments (0 arguments)"
+    else:
+        noun = "argument" if len(params) == 1 else "arguments"
+        body = f"{where} takes {len(params)} {noun}: {', '.join(params)}"
+    if signature:
+        body += f". Signature: {signature}"
+    if not body.endswith((".", "!", "?", ":")):
+        body += "."
+    return body
+def _symbol_body(item: dict) -> str:
+    label = item.get("qualname") or item["name"]
+    body = f"{label} is defined in {item['rel']} at line {item['line']}: {item['signature']}"
+    if item.get("doc"):
+        body += f" Doc: {item['doc']}"
+    return body if body.endswith((".", "!", "?")) else body + "."
+def _return_body(item: dict) -> str:
+    label = item.get("qualname") or item["name"]
+    where = f"{label} in {item['rel']} at line {item['line']}"
+    returns = item.get("returns") or []
+    if not returns:
+        return f"{where} has no return statement."
+    shown = ", ".join(returns[:5])
+    if len(returns) > 5:
+        shown += f", +{len(returns) - 5} more"
+    return f"{where} returns {shown}."
+def _pending_answer(level: str, pending: dict, item: dict) -> str:
+    intent = pending.get("intent")
+    if intent == "return":
+        body = _return_body(item)
+    elif intent == "arguments":
+        body = _arguments_body(item)
+    else:
+        body = _symbol_body(item)
+    return _format_voice(level, body)
+def _resolved_for_pending(pending: dict, item: dict) -> str:
+    qual = item.get("qualname") or item["name"]
+    intent = pending.get("intent")
+    if intent == "return":
+        return f"What does {qual} return?"
+    if intent == "arguments":
+        return f"What does {qual} take as arguments?"
+    if intent in ("symbol", "define"):
+        return f"Where is {qual} defined?"
+    return str(pending.get("question") or f"Where is {qual} defined?")
+def _ambiguity_body(name: str, matches: list[dict]) -> str:
+    shown = "; ".join(
+        f"{item.get('qualname') or item['name']} in {item['rel']} at line {item['line']}"
+        for item in matches[:6]
+    )
+    extra = f", and {len(matches) - 6} more" if len(matches) > 6 else ""
+    return (f"the name {name} matches {len(matches)} symbols: {shown}{extra}. "
+            "Which one do you mean?")
+def _unresolved_call_text(items: list[dict]) -> str:
+    shown = "; ".join(
+        f"{item['file']} line {item['line']} in {item['caller']} cannot be resolved "
+        f"({item['kind']})"
+        for item in items[:12]
+    )
+    if len(items) > 12:
+        shown += f"; and {len(items) - 12} more"
+    return shown
+def _call_site_answer(level: str, root: Path, scan: dict, query: dict) -> str:
+    from . import symbol_graph
+    target_label = query["function"]
+    simple = query["simple"]
+    result = symbol_graph.repo_call_sites(
+        root, target_label, files=scan.get("files") or [],
+        scope_files=query.get("files") or None,
+    )
+    definitions = result.get("definitions") or []
+    if result.get("ambiguous"):
+        shown = "; ".join(
+            f"{item['qualname']} in {item['file']} at line {item['line']}"
+            for item in definitions[:6]
+        )
+        extra = f", and {len(definitions) - 6} more" if len(definitions) > 6 else ""
+        body = (
+            f"{target_label} matches {len(definitions)} function definitions: "
+            f"{shown}{extra}. I cannot choose one without guessing; name the file or class."
+        )
+        return _format_voice(level, body)
+    callers = result.get("callers") or []
+    unresolved = result.get("unresolved") or []
+    if not callers:
+        if int(result.get("parsed_files") or 0) == 0:
+            body = (
+                f"I could not parse any Python files in this repository, so I "
+                f"cannot report callers of {simple}."
+            )
+            return _format_voice(level, body)
+        if not definitions:
+            body = (
+                f"no function named {simple} was found in the scanned Python files, "
+                "so there are zero callers I can confirm."
+            )
+            if unresolved:
+                body = (
+                    f"no function named {simple} was found in the scanned Python files. "
+                    "Unresolved indirect uses are not counted as callers: "
+                    + _unresolved_call_text(unresolved) + "."
+                )
+            return _format_voice(level, body)
+        if unresolved:
+            body = (
+                f"there are zero resolved callers of {simple}. Unresolved indirect "
+                "uses are not counted as callers: " + _unresolved_call_text(unresolved) + "."
+            )
+        else:
+            body = f"there are zero callers of {simple} in the scanned Python files."
+        return _format_voice(level, body)
+    parts = []
+    for item in callers:
+        rel = item["file"]
+        line = item["line"]
+        caller = item["caller"]
+        kind = item["kind"]
+        if kind == "direct call":
+            parts.append(f"{rel} line {line} in {caller} calls {simple} ({kind})")
+        elif kind == "reference-only use":
+            parts.append(
+                f"{rel} line {line} in {caller} uses {simple} as a reference only ({kind})"
+            )
+        elif kind == "string-only use":
+            parts.append(
+                f"{rel} line {line} in {caller} uses {simple} inside a string ({kind})"
+            )
+        else:
+            parts.append(f"{rel} line {line} in {caller} has a {kind} of {simple}")
+    body = f"call sites for {simple}: " + "; ".join(parts) + "."
+    if unresolved:
+        body += (
+            " Unresolved indirect uses are not counted as callers: "
+            + _unresolved_call_text(unresolved) + "."
+        )
+    return _format_voice(level, body)
+def _format_voice(level: str, body: str) -> str:
+    from . import levels
+    try:
+        name = levels.get_level(level).name
+    except (ValueError, TypeError):
+        name = "Smart"
+    if name == "MAX":
+        return _VOICE_PREFIX[name] + str(body).upper()
+    return _VOICE_PREFIX[name] + body
+def _test_command(root: Path) -> tuple[str | None, str]:
+    path = root / ".naroth.json"
+    text = _safe_text(path, 64 * 1024) if path.exists() else None
+    if not text:
+        return None, "No .naroth.json test command is configured."
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        return None, "The .naroth.json file is not valid JSON, so no test command is available."
+    command = data.get("test") if isinstance(data, dict) else None
+    if (not isinstance(command, list) or not command
+            or not all(isinstance(part, str) and part.strip() for part in command)):
+        return None, "The .naroth.json file has no usable test command list."
+    return shlex.join(command), "Configured test command"
+def _file_description(root: Path, rel: str, py_info: dict | None) -> str:
+    if py_info is not None:
+        functions = py_info.get("top_functions", [])
+        classes = py_info.get("classes", [])
+        methods = [item for item in py_info.get("functions", [])
+                   if item.get("kind") == "method"]
+        parts = [f"{rel} has {py_info['lines']} lines"]
+        if not py_info.get("ok"):
+            parts.append("Python syntax could not be parsed")
+        else:
+            if functions:
+                shown = ", ".join(f"{item['name']} (line {item['line']})" for item in functions[:8])
+                if len(functions) > 8:
+                    shown += f", +{len(functions) - 8} more"
+                parts.append(f"{len(functions)} function(s): {shown}")
+            else:
+                parts.append("0 top-level functions")
+            if classes:
+                shown = ", ".join(f"{item['name']} (line {item['line']})" for item in classes[:8])
+                parts.append(f"{len(classes)} class(es): {shown}")
+            if methods:
+                shown = ", ".join(
+                    f"{item.get('qualname') or item['name']} (line {item['line']})"
+                    for item in methods[:8]
+                )
+                parts.append(f"{len(methods)} method(s): {shown}")
+        return "; ".join(parts) + "."
+    text = _safe_text(root / rel)
+    if text is None:
+        return f"{rel} is binary or too large to read as text."
+    lines = text.splitlines()
+    first = ""
+    for line in lines:
+        if line.strip():
+            first = _clip_line(line)
+            break
+    if first:
+        return f"{rel} has {len(lines)} lines. First line: {first}"
+    return f"{rel} has {len(lines)} lines and is empty."
+def _total_text_lines(root: Path, files: list[str]) -> tuple[int, int]:
+    total = 0
+    read_files = 0
+    budget = MAX_TOTAL_READ
+    for rel in files:
+        if budget <= 0:
+            break
+        path = root / rel
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_size > min(MAX_READ_BYTES, budget):
+            continue
+        text = _safe_text(path)
+        if text is None:
+            continue
+        budget -= len(text.encode("utf-8", "replace"))
+        total += len(text.splitlines())
+        read_files += 1
+    return total, read_files
+def _flatten_json(value, prefix="") -> list[tuple[str, object]]:
+    pairs: list[tuple[str, object]] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            name = f"{prefix}.{key}" if prefix else str(key)
+            if isinstance(item, dict) and item:
+                pairs.extend(_flatten_json(item, name))
+            else:
+                pairs.append((name, item))
+    else:
+        pairs.append((prefix or "value", value))
+    return pairs
+def _json_body(raw_text: str, root: Path, rel: str) -> str:
+    text = _safe_text(root / rel)
+    if text is None:
+        return f"{rel} is binary or too large to read as text."
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        return f"{rel} is not valid JSON, so its value cannot be read."
+    pairs = _flatten_json(data)
+    clean = raw_text
+    for name in sorted({rel, Path(rel).name}, key=len, reverse=True):
+        clean = re.sub(re.escape(name), " ", clean, flags=re.I)
+    lowered = clean.casefold()
+    tokens = {token.casefold() for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", clean)}
+    matched: list[tuple[str, object]] = []
+    for path, item in pairs:
+        leaf = path.rsplit(".", 1)[-1]
+        leaf_folded = leaf.casefold()
+        pattern = r"(?<![A-Za-z0-9_])" + re.escape(leaf_folded) + r"(?![A-Za-z0-9_])"
+        if (path.casefold() in tokens or leaf_folded in tokens
+                or re.search(pattern, lowered)):
+            if (path, item) not in matched:
+                matched.append((path, item))
+    def render(items):
+        return "; ".join(
+            f"{path} = {json.dumps(item, ensure_ascii=False, sort_keys=True)}"
+            for path, item in items
+        )
+    if matched:
+        return f"In {rel}: {render(matched)}."
+    asked = re.search(
+        r"\b(?:value\s+of|key\s+(?:named\s+)?|setting\s+(?:for\s+)?|for)\s+"
+        r"[`'\"]?([A-Za-z_][A-Za-z0-9_.-]*)", clean, re.I,
+    )
+    if asked and asked.group(1).casefold() not in {
+            "the", "a", "an", "in", "of", "config", "json", "value"}:
+        names = ", ".join(path for path, _item in pairs)
+        body = f"In {rel}, no key named {asked.group(1)} was found."
+        if names:
+            body += f" Available keys: {names}."
+        return body
+    if pairs:
+        raw_value = json.dumps(data, ensure_ascii=False, sort_keys=True)
+        return f"In {rel}: {render(pairs)}. JSON: {raw_value}"
+    raw_value = json.dumps(data, ensure_ascii=False, sort_keys=True)
+    return f"In {rel}: {raw_value}."
+def _json_answer(level: str, raw_text: str, root: Path, rel: str):
+    return _format_voice(level, _json_body(raw_text, root, rel))
+def _markdown_body(raw_text: str, root: Path, rel: str, value: str):
+    if not re.search(r"\b(?:heading|headings|section|sections|title|titles)\b", value):
+        return None
+    text = _safe_text(root / rel)
+    if text is None:
+        return f"{rel} is binary or too large to read as text."
+    headings: list[tuple[int, str]] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        match = re.match(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$", line)
+        if match:
+            title = match.group(2).strip()
+            if title:
+                headings.append((number, title))
+    if not headings:
+        return f"{rel} has no Markdown headings."
+    clean = raw_text
+    for name in sorted({rel, Path(rel).name}, key=len, reverse=True):
+        clean = re.sub(re.escape(name), " ", clean, flags=re.I)
+    tokens = {token.casefold() for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", clean)}
+    ignore = {"heading", "headings", "section", "sections", "title", "titles",
+              "what", "which", "where", "is", "are", "the", "this", "that",
+              "in", "of", "for", "readme", "md", "file", "repo", "repository"}
+    matched = []
+    for number, title in headings:
+        words = {word.casefold() for word in re.findall(r"[A-Za-z0-9_]+", title)}
+        wanted = {word for word in words if len(word) >= 2 and word not in ignore}
+        if wanted & tokens:
+            matched.append((number, title))
+    selected = matched or headings
+    shown = "; ".join(f"{rel} line {number} heading: {title}" for number, title in selected[:20])
+    if len(selected) > 20:
+        shown += f", and {len(selected) - 20} more"
+    return shown + "."
+def _markdown_answer(level: str, raw_text: str, root: Path, rel: str, value: str):
+    body = _markdown_body(raw_text, root, rel, value)
+    if body is None:
+        return None
+    return _format_voice(level, body)
+def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path,
+                  mentions=None) -> str | None:
+    files = scan["files"]
+    if re.search(r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b", value) or "lines of code" in value:
+        total, read_files = _total_text_lines(root, files)
+        suffix = " (scan capped)" if scan["truncated"] else ""
+        return f"{total} lines in {read_files} readable text file(s){suffix}." + _hidden_note(scan)
+    if re.search(r"\b(?:how many|count|number of)\b.*\btests?\b", value) or "test count" in value:
+        test_files = [rel for rel in files if _TEST_FILE_RE.search(rel)]
+        test_count = sum(len(info.get("test_functions", [])) for info in inventory.values())
+        if mentions:
+            rel = mentions[0]
+            info = inventory.get(rel)
+            if info is None:
+                return f"{rel} is not a Python file, so it has no Python test functions."
+            if not info.get("ok"):
+                return f"{rel} Python syntax could not be parsed, so its test functions cannot be counted."
+            file_tests = info.get("test_functions", [])
+            return (f"{rel} has {len(file_tests)} Python test function(s). "
+                    f"Repo-wide: {test_count} Python test function(s) in {len(test_files)} test file(s).")
+        names = ", ".join(test_files[:8]) + (f" (+{len(test_files) - 8} more)" if len(test_files) > 8 else "")
+        return (f"{len(test_files)} test file(s)"
+                + (f" ({names})" if names else "")
+                + f" and {test_count} Python test function(s).")
+    language = _requested_language(value)
+    if language is not None:
+        if mentions:
+            return None
+        display_name, extensions = language
+        matched = [rel for rel in files
+                   if any(rel.casefold().endswith(ext) for ext in extensions)]
+        names = ", ".join(matched[:MAX_LIST])
+        if len(matched) > MAX_LIST:
+            names += f", +{len(matched) - MAX_LIST} more"
+        return (f"{len(matched)} {display_name} file(s)"
+                + (f": {names}." if names else ".") + _hidden_note(scan))
+    if re.search(r"\b(?:how many|count|number of)\b.*\bmethods?\b", value):
+        method_items = [(rel, item) for rel, info in inventory.items()
+                        for item in info.get("functions", [])
+                        if item.get("kind") == "method"]
+        if mentions:
+            rel = mentions[0]
+            info = inventory.get(rel)
+            if info is None:
+                return f"{rel} is not a Python file, so it has no Python methods."
+            if not info.get("ok"):
+                return f"{rel} Python syntax could not be parsed, so its methods cannot be counted."
+            file_methods = [item for item in info.get("functions", [])
+                            if item.get("kind") == "method"]
+            shown = ", ".join(
+                f"{item.get('qualname') or item['name']} (line {item['line']})"
+                for item in file_methods[:8]
+            )
+            more = f", +{len(file_methods) - 8} more" if len(file_methods) > 8 else ""
+            first = f"{rel} has {len(file_methods)} method(s)"
+            if shown:
+                first += f": {shown}{more}"
+            return first + f". Repo-wide: {len(method_items)} method(s)."
+        return f"{len(method_items)} Python method(s)."
+    if re.search(r"\b(?:how many|count|number of)\b.*\bfunctions?\b", value):
+        top = sum(len(info.get("top_functions", [])) for info in inventory.values())
+        every = sum(len(info.get("functions", [])) for info in inventory.values())
+        if mentions:
+            rel = mentions[0]
+            info = inventory.get(rel)
+            if info is None:
+                return f"{rel} is not a Python file, so it has no Python functions."
+            if not info.get("ok"):
+                return f"{rel} Python syntax could not be parsed, so its functions cannot be counted."
+            file_top = info.get("top_functions", [])
+            file_all = info.get("functions", [])
+            shown = ", ".join(f"{item['name']} (line {item['line']})" for item in file_top[:8])
+            more = f", +{len(file_top) - 8} more" if len(file_top) > 8 else ""
+            first = f"{rel} has {len(file_top)} top-level Python function(s)"
+            if shown:
+                first += f": {shown}{more}"
+            first += f"; {len(file_all)} function(s) counting methods."
+            return (first + f" Repo-wide: {top} top-level Python function(s) and "
+                    f"{every} function(s) counting methods.")
+        return f"{top} top-level Python function(s) and {every} function(s) counting methods."
+    if re.search(r"\b(?:how many|count|number of)\b.*\bclasses?\b", value):
+        count = sum(len(info.get("classes", [])) for info in inventory.values())
+        if mentions:
+            rel = mentions[0]
+            info = inventory.get(rel)
+            if info is None:
+                return f"{rel} is not a Python file, so it has no Python classes."
+            if not info.get("ok"):
+                return f"{rel} Python syntax could not be parsed, so its classes cannot be counted."
+            file_classes = info.get("classes", [])
+            shown = ", ".join(f"{item['name']} (line {item['line']})" for item in file_classes[:8])
+            more = f", +{len(file_classes) - 8} more" if len(file_classes) > 8 else ""
+            first = f"{rel} has {len(file_classes)} top-level Python class(es)"
+            if shown:
+                first += f": {shown}{more}"
+            return first + f". Repo-wide: {count} top-level Python class(es)."
+        return f"{count} top-level Python class(es)."
+    if re.search(r"\b(?:how many|count|number of)\b.*\b(?:files?|folders?|directories)\b", value) or "file count" in value:
+        if mentions:
+            return None
+        ext_counts: dict[str, int] = {}
+        for rel in files:
+            suffix = Path(rel).suffix.lower() or "(no extension)"
+            ext_counts[suffix] = ext_counts.get(suffix, 0) + 1
+        top = sorted(ext_counts.items(), key=lambda item: (-item[1], item[0]))[:5]
+        breakdown = ", ".join(f"{suffix} {count}" for suffix, count in top)
+        suffix = " (scan capped)" if scan["truncated"] else ""
+        return (f"{len(files)} file(s) in {len(scan['dirs'])} director(y/ies){suffix}"
+                + (f"; by extension: {breakdown}" if breakdown else "") + "."
+                + _hidden_note(scan))
+    return None
+def _join_bodies(bodies: list[str]) -> str:
+    joined = ""
+    for body in bodies:
+        text = str(body or "").strip()
+        if not text:
+            continue
+        if joined:
+            if not joined.endswith((".", "!", "?")):
+                joined += "."
+            joined += " "
+        joined += text
+    return joined
+def _directory_answer(scan: dict, inventory: dict[str, dict], rel: str,
+                      value: str, root: Path) -> str:
+    """Answer a file/count question about one directory and nothing else."""
+    prefix = rel.rstrip("/") + "/"
+    dir_files = [item for item in scan["files"] if item.startswith(prefix)]
+    truncated_note = " (scan capped)" if scan["truncated"] else ""
+    hidden_note = _hidden_note(scan)
+    if (re.search(r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b", value)
+            or "lines of code" in value):
+        total, read_files = _total_text_lines(root, dir_files)
+        return (f"{total} lines in {read_files} readable text file(s) in {rel}"
+                + f"{truncated_note}." + hidden_note)
+    if re.search(r"\b(?:how many|count|number of)\b.*\btests?\b", value) or "test count" in value:
+        test_files = [item for item in dir_files if _TEST_FILE_RE.search(item)]
+        test_count = sum(len(inventory[item].get("test_functions", []))
+                         for item in dir_files if item in inventory)
+        return (f"{rel} has {len(test_files)} test file(s) and {test_count} "
+                f"Python test function(s){truncated_note}." + hidden_note)
+    language = _requested_language(value)
+    if language is not None:
+        display_name, extensions = language
+        matched = [item for item in dir_files
+                   if any(item.casefold().endswith(ext) for ext in extensions)]
+        names = ", ".join(matched[:MAX_LIST])
+        if len(matched) > MAX_LIST:
+            names += f", +{len(matched) - MAX_LIST} more"
+        return (f"{len(matched)} {display_name} file(s) in {rel}"
+                + (f": {names}." if names else ".") + hidden_note)
+    scoped = [inventory[item] for item in dir_files if item in inventory]
+    if re.search(r"\b(?:how many|count|number of)\b.*\bmethods?\b", value):
+        count = sum(
+            len([item for item in info.get("functions", []) if item.get("kind") == "method"])
+            for info in scoped
+        )
+        return f"{rel} has {count} Python method(s){truncated_note}." + hidden_note
+    if re.search(r"\b(?:how many|count|number of)\b.*\bfunctions?\b", value):
+        top = sum(len(info.get("top_functions", [])) for info in scoped)
+        every = sum(len(info.get("functions", [])) for info in scoped)
+        return (f"{rel} has {top} top-level Python function(s) and {every} "
+                f"function(s) counting methods{truncated_note}." + hidden_note)
+    if re.search(r"\b(?:how many|count|number of)\b.*\bclasses?\b", value):
+        count = sum(len(info.get("classes", [])) for info in scoped)
+        return f"{rel} has {count} top-level Python class(es){truncated_note}." + hidden_note
+    if (re.search(r"\b(?:how many|count|number of)\b.*\b(?:files?|folders?|directories)\b", value)
+            or "file count" in value):
+        return f"{len(dir_files)} file(s) in {rel}{truncated_note}." + hidden_note
+    shown = ", ".join(dir_files[:MAX_LIST])
+    if len(dir_files) > MAX_LIST:
+        shown += f", +{len(dir_files) - MAX_LIST} more"
+    if shown:
+        return f"{len(dir_files)} file(s) in {rel}{truncated_note}: {shown}." + hidden_note
+    return f"0 file(s) in {rel}{truncated_note}." + hidden_note
