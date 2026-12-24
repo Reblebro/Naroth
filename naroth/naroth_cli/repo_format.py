@@ -14,7 +14,8 @@ import stat
 from .repo_scan import (
     MAX_LIST, MAX_READ_BYTES, MAX_TOTAL_READ, _TEST_FILE_RE, _clip_line,
     _hidden_note, _requested_language, _safe_text, _all_symbols,
-    _requested_symbol_matches,
+    _requested_symbol_matches, _scoped_symbols, _FILE_MENTION_RE,
+    _literal_path_matches,
 )
 
 _VOICE_PREFIX = {
@@ -42,6 +43,150 @@ _SYMBOL_CAPTURE_STOP = frozenset(
     "in for any the a of with to on at that this it and or named called "
     "function method class defined".split()
 )
+_RELATION_BOUNDARY_RE = re.compile(
+    r"\b(?:for|with|using|by|about|in|at|to|from)\b", re.I,
+)
+def _symbol_candidates(inventory: dict[str, dict], raw_text: str,
+                       mentions=None) -> list[dict]:
+    symbols = _scoped_symbols(inventory, mentions)
+    qualified: list[dict] = []
+    for item in symbols:
+        qual = item.get("qualname") or item["name"]
+        if "." not in qual:
+            continue
+        pattern = r"(?<![A-Za-z0-9_.])" + re.escape(qual) + r"(?![A-Za-z0-9_])"
+        if re.search(pattern, raw_text) and item not in qualified:
+            qualified.append(item)
+    if qualified:
+        return qualified
+    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", raw_text)
+    class_tokens = {
+        item["name"] for item in symbols
+        if item.get("kind") == "class" and item["name"] in tokens
+    }
+    for cls in sorted(class_tokens):
+        hits = [
+            item for item in symbols
+            if (item.get("qualname") or "").startswith(cls + ".")
+            and item["name"] in tokens
+        ]
+        if hits:
+            return hits
+    matches: list[dict] = []
+    for token in tokens:
+        if len(token) < 2:
+            continue
+        for item in symbols:
+            if item["name"] == token and item not in matches:
+                matches.append(item)
+    return matches
+def _subject_symbol_candidates(inventory: dict[str, dict], raw_text: str,
+                               mentions=None) -> list[dict]:
+    boundary = _RELATION_BOUNDARY_RE.search(raw_text)
+    if boundary is not None:
+        subject_text = raw_text[:boundary.start()]
+        matches = _symbol_candidates(inventory, subject_text, mentions)
+        if matches:
+            return matches
+    return _symbol_candidates(inventory, raw_text, mentions)
+def _mask_paths(text: str, scan: dict) -> str:
+    spans = [(item[0], item[1]) for item in _literal_path_matches(text, scan)
+             if item[2] == "file"]
+    spans.extend(match.span(1) for match in _FILE_MENTION_RE.finditer(text))
+    chars = list(text)
+    for start, end in spans:
+        for index in range(max(0, start), min(len(chars), end)):
+            chars[index] = " "
+    return "".join(chars)
+_RUNTIME_LIMIT_RE = re.compile(
+    r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|latency|"
+    r"throughput|profiling)\b|\bat\s+runtime\b|\brun\s+time\b|"
+    r"\bruntime\s+(?:speed|cost|performance|behavio(?:u)?r)\b|"
+    r"\b(?:the\s+runtime\s+of|what\s+is\s+the\s+runtime|runtime\s+of)\b|"
+    r"\bhow\s+long\b[^?]*\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b|"
+    r"\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b[^?]*\bhow\s+long\b|"
+    r"\bhow\s+many\s+seconds\b|\bhow\s+much\s+time\b|"
+    r"\b(?:most|least|more|less)\s+memory\b|\bmemory\s+(?:use|used|usage|footprint|cost|consumption)\b|"
+    r"\bhow\s+much\s+memory\b",
+    re.I,
+)
+_RUNTIME_DEFINED_RE = re.compile(
+    r"\bwhere\s+(?:is|are)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\s+defined\b",
+    re.I,
+)
+_RUNTIME_CONTEXT_RE = re.compile(
+    r"\bat\s+runtime\b|\brun\s+time\b|"
+    r"\bhow\s+(?:long|fast|slow|many\s+seconds|much\s+time|much\s+memory)\b|"
+    r"\b(?:most|least|more|less)\s+memory\b|"
+    r"\bmemory\s+(?:use|used|usage|footprint|cost|consumption)\b|"
+    r"\bruntime\s+(?:speed|cost|performance|behavio(?:u)?r)\b|"
+    r"\b(?:the\s+)?runtime\s+of\b|\bwhat\s+is\s+the\s+runtime\b|"
+    r"\b(?:fast|slow)(?:er|est)?\s+than\b",
+    re.I,
+)
+_RUNTIME_WORD_RE = re.compile(
+    r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|"
+    r"latency|throughput|profiling)\b",
+    re.I,
+)
+_RUNTIME_MEASURE_RE = re.compile(
+    r"\b(?:speed|performance|latency|throughput|profiling|runtime|time|"
+    r"memory(?:\s+(?:use|usage|footprint|cost|consumption))?)\s+(?:of|for)\b"
+    r"|\bhow\s+(?:fast|slow)\b|\b(?:fast|slow)(?:er|est)\s+than\b",
+    re.I,
+)
+_RUNTIME_MODIFIER_RE = re.compile(
+    r"^\s*(?:for|with|using|by|about|in|at|to|from)\s+"
+    r"(?:(?:the|a|an)\s+)?"
+    r"(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|"
+    r"latency|throughput|profiling|runtime|memory)\s*[?!.,]*$",
+    re.I,
+)
+def _runtime_refuses(scan: dict, inventory: dict[str, dict], raw_text: str) -> bool:
+    runtime_text = _mask_paths(raw_text, scan)
+    if not _RUNTIME_LIMIT_RE.search(runtime_text):
+        return False
+    if _RUNTIME_MEASURE_RE.search(runtime_text):
+        return True
+    defined = _RUNTIME_DEFINED_RE.search(runtime_text)
+    if defined is not None:
+        leftover = re.sub(
+            r"\b" + re.escape(defined.group("name")) + r"\b", " ",
+            runtime_text, flags=re.I,
+        )
+        if (not _RUNTIME_LIMIT_RE.search(leftover)
+                and not _RUNTIME_MEASURE_RE.search(leftover)):
+            return False
+    if _RUNTIME_CONTEXT_RE.search(runtime_text):
+        return True
+    boundary = _RELATION_BOUNDARY_RE.search(runtime_text)
+    if boundary is not None:
+        subject_text = runtime_text[:boundary.start()]
+        subject_symbols = _symbol_candidates(inventory, subject_text)
+        if subject_symbols:
+            modifier = runtime_text[boundary.start():]
+            if (_RUNTIME_LIMIT_RE.search(modifier)
+                    and not _RUNTIME_MODIFIER_RE.match(modifier)):
+                return True
+            names = {str(item.get("name") or "").casefold()
+                     for item in subject_symbols}
+            leftover = subject_text
+            for name in sorted(names, key=len, reverse=True):
+                leftover = re.sub(
+                    r"\b" + re.escape(name) + r"\b", " ", leftover, flags=re.I,
+                )
+            return bool(_RUNTIME_LIMIT_RE.search(leftover))
+    symbols = _symbol_candidates(inventory, runtime_text)
+    names = {str(item.get("name") or "").casefold() for item in symbols}
+    words = {m.group(0).casefold() for m in _RUNTIME_WORD_RE.finditer(runtime_text)}
+    if not names or not words or not (names & words):
+        return True
+    leftover = raw_text
+    for name in sorted(names & words, key=len, reverse=True):
+        leftover = re.sub(r"\b" + re.escape(name) + r"\b", " ", leftover, flags=re.I)
+    leftover = _mask_paths(leftover, scan)
+    return bool(_RUNTIME_LIMIT_RE.search(leftover))
 def _clarification_reply(level: str, body: str) -> str:
     text = str(body or "").strip() or "Which file do you mean?"
     if not text.endswith(("?", "!", ".")):
@@ -192,10 +337,7 @@ def _symbol_answer(level: str, raw_text: str, value: str,
                    ambiguity: dict | None = None):
     if not _SYMBOL_QUESTION.search(value):
         return None
-    matches = [
-        item for item in _requested_symbol_matches(inventory, raw_text, mentions)
-        if str(item.get("name") or "").casefold() not in _SYMBOL_CAPTURE_STOP
-    ]
+    matches = _subject_symbol_candidates(inventory, raw_text, mentions)
     if not matches:
         defined = re.search(
             r"\bwhere\s+(?:is|are)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"

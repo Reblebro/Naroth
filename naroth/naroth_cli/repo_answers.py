@@ -38,7 +38,9 @@ from .repo_format import (
     _json_answer, _markdown_body, _markdown_answer, _count_answer, _join_bodies,
     _directory_answer, _RETURN_QUESTION_RE, _PRONOUN_SUBJECTS, _strip_voice_prefix,
     _is_repo_reply, _symbol_from_reply, _reply_intent, _copy_item, _return_answer,
-    _symbol_answer
+    _symbol_answer, _symbol_candidates, _RELATION_BOUNDARY_RE, _mask_paths,
+    _runtime_refuses, _RUNTIME_LIMIT_RE, _RUNTIME_WORD_RE, _RUNTIME_MEASURE_RE,
+    _RUNTIME_DEFINED_RE, _RUNTIME_CONTEXT_RE
 )
 
 """Read-only repository answers from real inspected files and counts.
@@ -184,29 +186,6 @@ _DEAD_CODE_RE = re.compile(
 _TEST_COVERAGE_RE = re.compile(
     r"\b(?:have\s+(?:no\s+)?tests?|has\s+(?:no\s+)?tests?|tested|"
     r"untested|test\s+coverage|coverage|covered\s+by\s+tests?|no\s+tests?)\b",
-    re.I,
-)
-_RUNTIME_LIMIT_RE = re.compile(
-    r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|latency|"
-    r"throughput|profiling)\b|\bat\s+runtime\b|\brun\s+time\b|"
-    r"\bruntime\s+(?:speed|cost|performance|behavio(?:u)?r)\b|"
-    r"\b(?:the\s+runtime\s+of|what\s+is\s+the\s+runtime|runtime\s+of)\b|"
-    r"\bhow\s+long\b[^?]*\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b|"
-    r"\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\b[^?]*\bhow\s+long\b|"
-    r"\bhow\s+many\s+seconds\b|\bhow\s+much\s+time\b|"
-    r"\b(?:most|least|more|less)\s+memory\b|\bmemory\s+(?:use|usage|footprint|cost|consumption)\b|"
-    r"\bhow\s+much\s+memory\b",
-    re.I,
-)
-_RUNTIME_WORD_RE = re.compile(
-    r"\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|"
-    r"latency|throughput|profiling)\b",
-    re.I,
-)
-_RUNTIME_MEASURE_RE = re.compile(
-    r"\b(?:speed|performance|latency|throughput|profiling|runtime|time|"
-    r"memory(?:\s+(?:use|usage|footprint|cost|consumption))?)\s+(?:of|for)\b"
-    r"|\bhow\s+(?:fast|slow)\b|\b(?:fast|slow)(?:er|est)\s+than\b",
     re.I,
 )
 _DEAD_WORDS = frozenset(
@@ -413,37 +392,12 @@ def _question_files(scan: dict, text: str) -> list[str]:
 def _question_directory(scan: dict, text: str) -> str | None:
     consumed = [(item[0], item[1]) for item in _literal_path_matches(text, scan)]
     return _find_directory_scope(text, scan, consumed)
-def _mask_paths(text: str, scan: dict) -> str:
-    spans = [(item[0], item[1]) for item in _literal_path_matches(text, scan)
-             if item[2] == "file"]
-    spans.extend(match.span(1) for match in _FILE_MENTION_RE.finditer(text))
-    chars = list(text)
-    for start, end in spans:
-        for index in range(max(0, start), min(len(chars), end)):
-            chars[index] = " "
-    return "".join(chars)
 def _question_symbols(scan: dict, inventory: dict[str, dict], text: str,
                       files: list[str] | None = None) -> list[dict]:
     if files is None:
         files = _question_files(scan, text)
     masked = _mask_paths(text, scan)
     return _requested_symbol_matches(inventory, masked, files)
-def _runtime_refuses(scan: dict, inventory: dict[str, dict], raw_text: str) -> bool:
-    runtime_text = _mask_paths(raw_text, scan)
-    if not _RUNTIME_LIMIT_RE.search(runtime_text):
-        return False
-    if _RUNTIME_MEASURE_RE.search(runtime_text):
-        return True
-    symbols = _question_symbols(scan, inventory, raw_text)
-    names = {str(item.get("name") or "").casefold() for item in symbols}
-    words = {m.group(0).casefold() for m in _RUNTIME_WORD_RE.finditer(runtime_text)}
-    if not names or not words or not (names & words):
-        return True
-    leftover = raw_text
-    for name in sorted(names & words, key=len, reverse=True):
-        leftover = re.sub(r"\b" + re.escape(name) + r"\b", " ", leftover, flags=re.I)
-    leftover = _mask_paths(leftover, scan)
-    return bool(_RUNTIME_LIMIT_RE.search(leftover))
 def _previous_repo_context(context, scan: dict, inventory: dict[str, dict]):
     if not isinstance(context, dict):
         return None
@@ -1258,7 +1212,11 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
             if _runtime_refuses(scan, inventory, raw) and (
                     _question_symbols(scan, inventory, raw)
                     or _question_files(scan, raw)
-                    or _REPO_WORDS.search(value)):
+                    or _REPO_WORDS.search(value)
+                    or re.search(r"\bwhere\s+(?:is|are)\b", value)):
+                return True
+            if (re.search(r"\bis\s+there\b", value)
+                    and _symbol_candidates(inventory, _mask_paths(raw, scan))):
                 return True
             if (re.search(
                     r"\bwhat\s+does\s+(?:the\s+)?[A-Za-z_][A-Za-z0-9_.]*"
