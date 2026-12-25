@@ -1,0 +1,9 @@
+{
+  "caller": "tests.test_r112_clip_receipt.R112ClipReceiptTest.test_clip_nonpositive_and_one",
+  "count": 3,
+  "error": "",
+  "function": "clip",
+  "module": "repo",
+  "ok": true,
+  "run_id": "r115-selfdev-real-20261225"
+}

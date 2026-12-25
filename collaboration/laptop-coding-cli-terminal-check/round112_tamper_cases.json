@@ -1,0 +1,104 @@
+{
+  "rebuilt_repo": {
+    "path": "/tmp/naroth-r112-audit-24405f95",
+    "base": "a74a5490ecc56427819673828b843954655bf66d",
+    "base_tree": "4e35d878a255e1bb6d05c02e8fb884b765535125",
+    "final": "f680f262bbd7b171fb29176b6eec13b4f370cfad",
+    "final_tree": "9cdad311eaf51c9cbeb21638d563666e38363045",
+    "root": "aa8c62d406e13a86a2ab1a5bb08cce5ec08c3f71",
+    "writer_base": "75c081ec140f8c0f18d9dfdc2d062a3182ab467b",
+    "writer_final": "fcc46e28042d6611439cebfa36fecfd941947a75",
+    "writer_base_tree": "4e35d878a255e1bb6d05c02e8fb884b765535125",
+    "writer_final_tree": "9cdad311eaf51c9cbeb21638d563666e38363045"
+  },
+  "cases": {
+    "t1_stale_count_hash": {
+      "description": "count.json count 3->4 and proof.call_count 4, call_count_sha256 left stale",
+      "old_sha": "71274403256c32943633b59a119aa024dba77f0679ed651c57163a5d3b3d05df",
+      "new_sha": "1afce75140c2f5337e5fa48420a36879754f0127fe90a58bda6c12884a0b9d9f",
+      "exit_code": 1,
+      "stdout": "PASS receipt.json: valid JSON object\nPASS field.schema: naroth-selfdev-receipt-v1\nPASS field.target_repo: /tmp/naroth-r112-audit-24405f95\nPASS field.base_commit: a74a5490ecc56427819673828b843954655bf66d\nPASS field.final_commit: f680f262bbd7b171fb29176b6eec13b4f370cfad\nPASS base_final_commits_real: base and final commits are real and base is an ancestor of final\nPASS field.change: diff file and changed file hashes are present\nPASS diff_applies_cleanly: unified diff applies cleanly to base_commit\nFAIL hashes_match: one or more hashes or changed file sets do not match\nPASS field.gap: before and after gap records are present\nPASS gap_before_open: gap was open before the fix\nPASS gap_after_closed: the same gap is closed after the fix\nPASS field.proof: proof fields are present with a real unittest command\nPASS test_output_real_unittest: output is a real unittest pass with at least one test\nPASS test_output_bound_to_run: output carries this run's marker\nFAIL count_above_zero: counted call count is zero, missing, or does not match\nPASS field.run: run fields are present\nPASS run_fields: run ID, level, times, and Naroth version/commit are valid\nPASS field.replay_command: one-line replay command and verify.py are present\nOVERALL: FAIL\n",
+      "stderr": "",
+      "failed": [
+        "FAIL hashes_match: one or more hashes or changed file sets do not match",
+        "FAIL count_above_zero: counted call count is zero, missing, or does not match"
+      ],
+      "overall_pass": false
+    },
+    "t2_final_deleted": {
+      "description": "copied target repo reset to base and pruned so final_commit object is gone",
+      "final_cat_file_rc": 128,
+      "final_cat_file_stderr": "fatal: git cat-file: could not get object info",
+      "head": "a74a5490ecc56427819673828b843954655bf66d",
+      "base_still_real_rc": 0,
+      "exit_code": 1,
+      "stdout": "PASS receipt.json: valid JSON object\nPASS field.schema: naroth-selfdev-receipt-v1\nPASS field.target_repo: /tmp/naroth-r112-tamper-cases-24405f95/t2_repo\nPASS field.base_commit: a74a5490ecc56427819673828b843954655bf66d\nFAIL field.final_commit: final_commit is not a real commit in target_repo\nFAIL base_final_commits_real: base/final commit check failed\nPASS field.change: diff file and changed file hashes are present\nFAIL diff_applies_cleanly: diff cannot be checked without a valid change and repository\nFAIL hashes_match: hashes cannot be checked without a valid change and repository\nPASS field.gap: before and after gap records are present\nPASS gap_before_open: gap was open before the fix\nPASS gap_after_closed: the same gap is closed after the fix\nPASS field.proof: proof fields are present with a real unittest command\nPASS test_output_real_unittest: output is a real unittest pass with at least one test\nPASS test_output_bound_to_run: output carries this run's marker\nPASS count_above_zero: fresh-process counted call count is above zero\nPASS field.run: run fields are present\nPASS run_fields: run ID, level, times, and Naroth version/commit are valid\nPASS field.replay_command: one-line replay command and verify.py are present\nOVERALL: FAIL\n",
+      "stderr": "",
+      "failed": [
+        "FAIL field.final_commit: final_commit is not a real commit in target_repo",
+        "FAIL base_final_commits_real: base/final commit check failed",
+        "FAIL diff_applies_cleanly: diff cannot be checked without a valid change and repository",
+        "FAIL hashes_match: hashes cannot be checked without a valid change and repository"
+      ],
+      "overall_pass": false
+    },
+    "t3_other_seed_output": {
+      "description": "real passing unittest output from another run id (seed other-seed-999) with output_sha256 updated to match; receipt run_id left unchanged",
+      "test_exit_code": 0,
+      "new_output": "NAROTH_RECEIPT_RUN_ID=other-seed-999\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n",
+      "new_output_sha": "da1b9a7c0eeb23fbffab4f613c43c478a7e140815caea3c94ee0883e6a5c20d1",
+      "receipt_run_id": "r112-selfdev-real-20261225",
+      "exit_code": 1,
+      "stdout": "PASS receipt.json: valid JSON object\nPASS field.schema: naroth-selfdev-receipt-v1\nPASS field.target_repo: /tmp/naroth-r112-audit-24405f95\nPASS field.base_commit: a74a5490ecc56427819673828b843954655bf66d\nPASS field.final_commit: f680f262bbd7b171fb29176b6eec13b4f370cfad\nPASS base_final_commits_real: base and final commits are real and base is an ancestor of final\nPASS field.change: diff file and changed file hashes are present\nPASS diff_applies_cleanly: unified diff applies cleanly to base_commit\nPASS hashes_match: diff SHA, changed file SHA-256 values, test output SHA, and count output SHA match\nPASS field.gap: before and after gap records are present\nPASS gap_before_open: gap was open before the fix\nPASS gap_after_closed: the same gap is closed after the fix\nPASS field.proof: proof fields are present with a real unittest command\nPASS test_output_real_unittest: output is a real unittest pass with at least one test\nFAIL test_output_bound_to_run: output is not bound to this run (re-used output)\nPASS count_above_zero: fresh-process counted call count is above zero\nPASS field.run: run fields are present\nPASS run_fields: run ID, level, times, and Naroth version/commit are valid\nPASS field.replay_command: one-line replay command and verify.py are present\nOVERALL: FAIL\n",
+      "stderr": "",
+      "failed": [
+        "FAIL test_output_bound_to_run: output is not bound to this run (re-used output)"
+      ],
+      "overall_pass": false
+    },
+    "t4_different_base_tree": {
+      "description": "target repo has base commit object present but a git replace ref maps it to an alternate commit whose tree differs (talk.py changed); base/final commits still exist",
+      "base_tree_exposed": "6a46053b828047779202cf25716fcfbce1319655",
+      "original_base_tree": "4e35d878a255e1bb6d05c02e8fb884b765535125",
+      "alternate_commit": "b8d529dac53edafb0ce15929db4130d5a4a18070",
+      "alternate_tree": "6a46053b828047779202cf25716fcfbce1319655",
+      "base_real_rc": 0,
+      "exit_code": 1,
+      "stdout": "PASS receipt.json: valid JSON object\nPASS field.schema: naroth-selfdev-receipt-v1\nPASS field.target_repo: /tmp/naroth-r112-tamper-cases-24405f95/t4_repo\nPASS field.base_commit: a74a5490ecc56427819673828b843954655bf66d\nPASS field.final_commit: f680f262bbd7b171fb29176b6eec13b4f370cfad\nPASS base_final_commits_real: base and final commits are real and base is an ancestor of final\nPASS field.change: diff file and changed file hashes are present\nPASS diff_applies_cleanly: unified diff applies cleanly to base_commit\nFAIL hashes_match: one or more hashes or changed file sets do not match\nPASS field.gap: before and after gap records are present\nPASS gap_before_open: gap was open before the fix\nPASS gap_after_closed: the same gap is closed after the fix\nPASS field.proof: proof fields are present with a real unittest command\nPASS test_output_real_unittest: output is a real unittest pass with at least one test\nPASS test_output_bound_to_run: output carries this run's marker\nPASS count_above_zero: fresh-process counted call count is above zero\nPASS field.run: run fields are present\nPASS run_fields: run ID, level, times, and Naroth version/commit are valid\nPASS field.replay_command: one-line replay command and verify.py are present\nOVERALL: FAIL\n",
+      "stderr": "",
+      "failed": [
+        "FAIL hashes_match: one or more hashes or changed file sets do not match"
+      ],
+      "overall_pass": false
+    },
+    "t4b_worktree_differs": {
+      "description": "target repo has same base/final commits but is checked out at root commit (different working tree)",
+      "head": "aa8c62d406e13a86a2ab1a5bb08cce5ec08c3f71",
+      "exit_code": 0,
+      "stdout": "PASS receipt.json: valid JSON object\nPASS field.schema: naroth-selfdev-receipt-v1\nPASS field.target_repo: /tmp/naroth-r112-tamper-cases-24405f95/t4b_repo\nPASS field.base_commit: a74a5490ecc56427819673828b843954655bf66d\nPASS field.final_commit: f680f262bbd7b171fb29176b6eec13b4f370cfad\nPASS base_final_commits_real: base and final commits are real and base is an ancestor of final\nPASS field.change: diff file and changed file hashes are present\nPASS diff_applies_cleanly: unified diff applies cleanly to base_commit\nPASS hashes_match: diff SHA, changed file SHA-256 values, test output SHA, and count output SHA match\nPASS field.gap: before and after gap records are present\nPASS gap_before_open: gap was open before the fix\nPASS gap_after_closed: the same gap is closed after the fix\nPASS field.proof: proof fields are present with a real unittest command\nPASS test_output_real_unittest: output is a real unittest pass with at least one test\nPASS test_output_bound_to_run: output carries this run's marker\nPASS count_above_zero: fresh-process counted call count is above zero\nPASS field.run: run fields are present\nPASS run_fields: run ID, level, times, and Naroth version/commit are valid\nPASS field.replay_command: one-line replay command and verify.py are present\nOVERALL: PASS\n",
+      "stderr": "",
+      "failed": [],
+      "overall_pass": true
+    },
+    "t5_false_receipt_noop": {
+      "description": "target repo final commit changes only a harmless trailing comment in repo.py; repo.clip is still broken (gap probe open). Receipt keeps the original real proof + gap before-open/after-closed claims and updates only commit/diff/file hashes.",
+      "noop_final": "35ee5d89112f06b522bee1e5979ef3d27212fb4c",
+      "noop_diff": "diff --git a/naroth/naroth_cli/repo.py b/naroth/naroth_cli/repo.py\nindex 6129536..1388ab2 100644\n--- a/naroth/naroth_cli/repo.py\n+++ b/naroth/naroth_cli/repo.py\n@@ -287,3 +287,5 @@ class Workspace:\n             self.root, \"diff\", \"--binary\", \"--no-ext-diff\", \"--no-textconv\", \"HEAD\", \"--\",\n             limit=MAX_PATCH,\n         )\n+\n+# harmless comment; repo.clip not changed\n",
+      "gap_probe_on_noop_final": "(True, \"repo.clip returned unexpected bounded values: ['\\\\n[output truncated]\\\\nabcdef', '\\\\n[output truncated]\\\\nf', 'a\\\\n[output truncated]\\\\nef', 'abcdef']\")",
+      "gap_before_claimed_open": true,
+      "gap_after_claimed_open": false,
+      "exit_code": 0,
+      "stdout": "PASS receipt.json: valid JSON object\nPASS field.schema: naroth-selfdev-receipt-v1\nPASS field.target_repo: /tmp/naroth-r112-tamper-cases-24405f95/t5_repo\nPASS field.base_commit: a74a5490ecc56427819673828b843954655bf66d\nPASS field.final_commit: 35ee5d89112f06b522bee1e5979ef3d27212fb4c\nPASS base_final_commits_real: base and final commits are real and base is an ancestor of final\nPASS field.change: diff file and changed file hashes are present\nPASS diff_applies_cleanly: unified diff applies cleanly to base_commit\nPASS hashes_match: diff SHA, changed file SHA-256 values, test output SHA, and count output SHA match\nPASS field.gap: before and after gap records are present\nPASS gap_before_open: gap was open before the fix\nPASS gap_after_closed: the same gap is closed after the fix\nPASS field.proof: proof fields are present with a real unittest command\nPASS test_output_real_unittest: output is a real unittest pass with at least one test\nPASS test_output_bound_to_run: output carries this run's marker\nPASS count_above_zero: fresh-process counted call count is above zero\nPASS field.run: run fields are present\nPASS run_fields: run ID, level, times, and Naroth version/commit are valid\nPASS field.replay_command: one-line replay command and verify.py are present\nOVERALL: PASS\n",
+      "stderr": "",
+      "failed": [],
+      "overall_pass": true
+    }
+  },
+  "adapted": {
+    "exit_code": 0,
+    "stdout": "PASS receipt.json: valid JSON object\nPASS field.schema: naroth-selfdev-receipt-v1\nPASS field.target_repo: /tmp/naroth-r112-audit-24405f95\nPASS field.base_commit: a74a5490ecc56427819673828b843954655bf66d\nPASS field.final_commit: f680f262bbd7b171fb29176b6eec13b4f370cfad\nPASS base_final_commits_real: base and final commits are real and base is an ancestor of final\nPASS field.change: diff file and changed file hashes are present\nPASS diff_applies_cleanly: unified diff applies cleanly to base_commit\nPASS hashes_match: diff SHA, changed file SHA-256 values, test output SHA, and count output SHA match\nPASS field.gap: before and after gap records are present\nPASS gap_before_open: gap was open before the fix\nPASS gap_after_closed: the same gap is closed after the fix\nPASS field.proof: proof fields are present with a real unittest command\nPASS test_output_real_unittest: output is a real unittest pass with at least one test\nPASS test_output_bound_to_run: output carries this run's marker\nPASS count_above_zero: fresh-process counted call count is above zero\nPASS field.run: run fields are present\nPASS run_fields: run ID, level, times, and Naroth version/commit are valid\nPASS field.replay_command: one-line replay command and verify.py are present\nOVERALL: PASS\n",
+    "stderr": "",
+    "failed": [],
+    "overall_pass": true
+  }
+}
