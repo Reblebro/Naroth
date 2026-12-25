@@ -1,88 +1,155 @@
-=== TAMPER CASE: missing ===
+=== CASE: clean-copy ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v1
-PASS field.target_repo: /tmp/naroth-r112-repo
-PASS field.base_commit: 75c081ec140f8c0f18d9dfdc2d062a3182ab467b
-PASS field.final_commit: fcc46e28042d6611439cebfa36fecfd941947a75
-PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
+PASS field.schema: naroth-selfdev-receipt-v2
+PASS field.target_repo: recorded target path /tmp/naroth-r112-repo (receipt is self-contained; path is not required to exist)
+PASS field.checkout: base tree archive, commit metadata, and clean checkout policy are present
 PASS field.change: diff file and changed file hashes are present
-PASS diff_applies_cleanly: unified diff applies cleanly to base_commit
-FAIL hashes_match: one or more hashes or changed file sets do not match
 PASS field.gap: before and after gap records are present
-PASS gap_before_open: gap was open before the fix
-PASS gap_after_closed: the same gap is closed after the fix
+PASS field.proof: proof fields are present with a real unittest command
+PASS field.replay_command: one-line replay command and verify.py are present
+PASS field.base_commit: base_commit matches rebuilt commit e69cb9e9218dcd8da61d187f08602deaec454de4
+PASS field.final_commit: final_commit matches rebuilt commit 0db5fe5205531e3f1586cf767ab0d7840559e8d8
+PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
+PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
+PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
+PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
+PASS change_targets_gap_file: change.diff modifies file named by gap: naroth_cli/repo.py
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip returned unexpected bounded values: ['\n[output truncated]\nabcdef', '\n[output truncated]\nf', 'a\n[output truncated]\nef', 'abcdef']
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip behaves as expected
+PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 46056ced081fad4eebab2a14c502a440e9e82fa8dfaecd06128586633654129c
+PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
+PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
+PASS field.run: run fields are present
+PASS run_fields: run ID, level, times, and Naroth version/commit are valid in rebuilt checkout
+OVERALL: PASS
+=== CASE: noop ===
+PASS receipt.json: valid JSON object
+PASS field.schema: naroth-selfdev-receipt-v2
+PASS field.target_repo: recorded target path /tmp/naroth-r112-repo (receipt is self-contained; path is not required to exist)
+PASS field.checkout: base tree archive, commit metadata, and clean checkout policy are present
+PASS field.change: diff file and changed file hashes are present
+PASS field.gap: before and after gap records are present
+PASS field.proof: proof fields are present with a real unittest command
+PASS field.replay_command: one-line replay command and verify.py are present
+PASS field.base_commit: base_commit matches rebuilt commit e69cb9e9218dcd8da61d187f08602deaec454de4
+PASS field.final_commit: final_commit matches rebuilt commit 100893b1e6ad91eebbdec919c161238e1187eaf9
+PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
+PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
+PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
+PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
+PASS change_targets_gap_file: change.diff modifies file named by gap: naroth_cli/repo.py
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip returned unexpected bounded values: ['\n[output truncated]\nabcdef', '\n[output truncated]\nf', 'a\n[output truncated]\nef', 'abcdef']
+FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip returned unexpected bounded values: ['\n[output truncated]\nabcdef', '\n[output truncated]\nf', 'a\n[output truncated]\nef', 'abcdef']
+FAIL test_output_real_unittest: re-run unittest command exited with 1
+FAIL test_rerun_matches_stored_output: SHA-256 of re-run output 76cdff161719aba9f2ad8e3619479f219faaea24a72c22ba30d69b4f9d3a7e86 differs from stored output hash 46056ced081fad4eebab2a14c502a440e9e82fa8dfaecd06128586633654129c
+FAIL test_output_bound_to_run: stored test output does not match re-run output for this run (re-used or stale output)
+FAIL count_above_zero: fresh-process count probe error: 
+PASS field.run: run fields are present
+PASS run_fields: run ID, level, times, and Naroth version/commit are valid in rebuilt checkout
+OVERALL: FAIL
+exit_code=1
+=== CASE: zero ===
+PASS receipt.json: valid JSON object
+PASS field.schema: naroth-selfdev-receipt-v2
+PASS field.target_repo: recorded target path /tmp/naroth-r112-repo (receipt is self-contained; path is not required to exist)
+PASS field.checkout: base tree archive, commit metadata, and clean checkout policy are present
+PASS field.change: diff file and changed file hashes are present
+PASS field.gap: before and after gap records are present
+PASS field.proof: proof fields are present with a real unittest command
+PASS field.replay_command: one-line replay command and verify.py are present
+PASS field.base_commit: base_commit matches rebuilt commit e69cb9e9218dcd8da61d187f08602deaec454de4
+PASS field.final_commit: final_commit matches rebuilt commit 0db5fe5205531e3f1586cf767ab0d7840559e8d8
+PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
+PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
+PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
+PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
+PASS change_targets_gap_file: change.diff modifies file named by gap: naroth_cli/repo.py
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip returned unexpected bounded values: ['\n[output truncated]\nabcdef', '\n[output truncated]\nf', 'a\n[output truncated]\nef', 'abcdef']
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip behaves as expected
+PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 46056ced081fad4eebab2a14c502a440e9e82fa8dfaecd06128586633654129c
+PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
+FAIL count_above_zero: recorded call count 0 does not match fresh-process observed count 3
+PASS field.run: run fields are present
+PASS run_fields: run ID, level, times, and Naroth version/commit are valid in rebuilt checkout
+OVERALL: FAIL
+exit_code=1
+=== CASE: stale ===
+PASS receipt.json: valid JSON object
+PASS field.schema: naroth-selfdev-receipt-v2
+PASS field.target_repo: recorded target path /tmp/naroth-r112-repo (receipt is self-contained; path is not required to exist)
+PASS field.checkout: base tree archive, commit metadata, and clean checkout policy are present
+PASS field.change: diff file and changed file hashes are present
+PASS field.gap: before and after gap records are present
+PASS field.proof: proof fields are present with a real unittest command
+PASS field.replay_command: one-line replay command and verify.py are present
+PASS field.base_commit: base_commit matches rebuilt commit e69cb9e9218dcd8da61d187f08602deaec454de4
+PASS field.final_commit: final_commit matches rebuilt commit 0db5fe5205531e3f1586cf767ab0d7840559e8d8
+PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
+PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
+PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
+PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
+PASS change_targets_gap_file: change.diff modifies file named by gap: naroth_cli/repo.py
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip returned unexpected bounded values: ['\n[output truncated]\nabcdef', '\n[output truncated]\nf', 'a\n[output truncated]\nef', 'abcdef']
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip behaves as expected
+PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
+FAIL test_rerun_matches_stored_output: SHA-256 of re-run output 46056ced081fad4eebab2a14c502a440e9e82fa8dfaecd06128586633654129c differs from stored output hash 9da6dfaa56e67a99914d600d35fdbf8a3d4526ed29db9e8b1d494226da007373
+FAIL test_output_bound_to_run: stored test output does not match re-run output for this run (re-used or stale output)
+PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
+PASS field.run: run fields are present
+PASS run_fields: run ID, level, times, and Naroth version/commit are valid in rebuilt checkout
+OVERALL: FAIL
+exit_code=1
+=== CASE: finalfake ===
+PASS receipt.json: valid JSON object
+PASS field.schema: naroth-selfdev-receipt-v2
+FAIL field.target_repo: target_repo or repo_origin is missing or inconsistent
+PASS field.checkout: base tree archive, commit metadata, and clean checkout policy are present
+PASS field.change: diff file and changed file hashes are present
+PASS field.gap: before and after gap records are present
+PASS field.proof: proof fields are present with a real unittest command
+PASS field.replay_command: one-line replay command and verify.py are present
+PASS field.base_commit: base_commit matches rebuilt commit e69cb9e9218dcd8da61d187f08602deaec454de4
+FAIL field.final_commit: recorded final_commit ffffffffffffffffffffffffffffffffffffffff does not match rebuilt final commit 0db5fe5205531e3f1586cf767ab0d7840559e8d8
+FAIL base_final_commits_real: base/final commit check failed: base_commit matches rebuilt commit e69cb9e9218dcd8da61d187f08602deaec454de4; recorded final_commit ffffffffffffffffffffffffffffffffffffffff does not match rebuilt final commit 0db5fe5205531e3f1586cf767ab0d7840559e8d8
+FAIL receipt_self_contained: receipt cannot be rebuilt from its files
+PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
+FAIL hashes_match: changed file set does not match diff headers or rebuilt diff
+PASS change_targets_gap_file: change.diff modifies file named by gap: naroth_cli/repo.py
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip returned unexpected bounded values: ['\n[output truncated]\nabcdef', '\n[output truncated]\nf', 'a\n[output truncated]\nef', 'abcdef']
+FAIL gap_after_closed: gap after state could not be observed without a valid rebuilt final commit
+FAIL test_output_real_unittest: unittest command could not be re-run without a valid rebuilt final commit
+FAIL test_rerun_matches_stored_output: re-run output hash could not be computed
+FAIL test_output_bound_to_run: stored test output was not bound to a real re-run (re-used output)
+FAIL count_above_zero: fresh-process count probe could not run without a valid rebuilt final commit
+PASS field.run: run fields are present
+FAIL run_fields: run fields were not validated against the rebuilt checkout
+OVERALL: FAIL
+exit_code=1
+=== CASE: missing ===
+PASS receipt.json: valid JSON object
+PASS field.schema: naroth-selfdev-receipt-v2
+PASS field.target_repo: recorded target path /tmp/naroth-r112-repo (receipt is self-contained; path is not required to exist)
+PASS field.checkout: base tree archive, commit metadata, and clean checkout policy are present
+PASS field.change: diff file and changed file hashes are present
+PASS field.gap: before and after gap records are present
 FAIL field.proof: missing field: proof
-FAIL test_output_real_unittest: output is not a real passing unittest run
-FAIL test_output_bound_to_run: output is not bound to this run (re-used output)
-FAIL count_above_zero: counted call count is zero, missing, or does not match
-PASS field.run: run fields are present
-PASS run_fields: run ID, level, times, and Naroth version/commit are valid
 PASS field.replay_command: one-line replay command and verify.py are present
-OVERALL: FAIL
-exit_code=1
-=== TAMPER CASE: diff ===
-PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v1
-PASS field.target_repo: /tmp/naroth-r112-repo
-PASS field.base_commit: 75c081ec140f8c0f18d9dfdc2d062a3182ab467b
-PASS field.final_commit: fcc46e28042d6611439cebfa36fecfd941947a75
+PASS field.base_commit: base_commit matches rebuilt commit e69cb9e9218dcd8da61d187f08602deaec454de4
+PASS field.final_commit: final_commit matches rebuilt commit 0db5fe5205531e3f1586cf767ab0d7840559e8d8
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
-PASS field.change: diff file and changed file hashes are present
-FAIL diff_applies_cleanly: unified diff does not apply cleanly to base_commit
-FAIL hashes_match: one or more hashes or changed file sets do not match
-PASS field.gap: before and after gap records are present
-PASS gap_before_open: gap was open before the fix
-PASS gap_after_closed: the same gap is closed after the fix
-PASS field.proof: proof fields are present with a real unittest command
-PASS test_output_real_unittest: output is a real unittest pass with at least one test
-PASS test_output_bound_to_run: output carries this run's marker
-PASS count_above_zero: fresh-process counted call count is above zero
+PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
+PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
+FAIL hashes_match: stored test output SHA-256 does not match receipt
+PASS change_targets_gap_file: change.diff modifies file named by gap: naroth_cli/repo.py
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip returned unexpected bounded values: ['\n[output truncated]\nabcdef', '\n[output truncated]\nf', 'a\n[output truncated]\nef', 'abcdef']
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip behaves as expected
+FAIL test_output_real_unittest: unittest command could not be re-run without a valid rebuilt final commit
+FAIL test_rerun_matches_stored_output: re-run output hash could not be computed
+FAIL test_output_bound_to_run: stored test output was not bound to a real re-run (re-used output)
+FAIL count_above_zero: fresh-process count probe could not run without a valid rebuilt final commit
 PASS field.run: run fields are present
-PASS run_fields: run ID, level, times, and Naroth version/commit are valid
-PASS field.replay_command: one-line replay command and verify.py are present
-OVERALL: FAIL
-exit_code=1
-=== TAMPER CASE: zero ===
-PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v1
-PASS field.target_repo: /tmp/naroth-r112-repo
-PASS field.base_commit: 75c081ec140f8c0f18d9dfdc2d062a3182ab467b
-PASS field.final_commit: fcc46e28042d6611439cebfa36fecfd941947a75
-PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
-PASS field.change: diff file and changed file hashes are present
-PASS diff_applies_cleanly: unified diff applies cleanly to base_commit
-PASS hashes_match: diff SHA, changed file SHA-256 values, test output SHA, and count output SHA match
-PASS field.gap: before and after gap records are present
-PASS gap_before_open: gap was open before the fix
-PASS gap_after_closed: the same gap is closed after the fix
-PASS field.proof: proof fields are present with a real unittest command
-PASS test_output_real_unittest: output is a real unittest pass with at least one test
-PASS test_output_bound_to_run: output carries this run's marker
-FAIL count_above_zero: counted call count is zero, missing, or does not match
-PASS field.run: run fields are present
-PASS run_fields: run ID, level, times, and Naroth version/commit are valid
-PASS field.replay_command: one-line replay command and verify.py are present
-OVERALL: FAIL
-exit_code=1
-=== TAMPER CASE: reused ===
-PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v1
-PASS field.target_repo: /tmp/naroth-r112-repo
-PASS field.base_commit: 75c081ec140f8c0f18d9dfdc2d062a3182ab467b
-PASS field.final_commit: fcc46e28042d6611439cebfa36fecfd941947a75
-PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
-PASS field.change: diff file and changed file hashes are present
-PASS diff_applies_cleanly: unified diff applies cleanly to base_commit
-PASS hashes_match: diff SHA, changed file SHA-256 values, test output SHA, and count output SHA match
-PASS field.gap: before and after gap records are present
-PASS gap_before_open: gap was open before the fix
-PASS gap_after_closed: the same gap is closed after the fix
-PASS field.proof: proof fields are present with a real unittest command
-PASS test_output_real_unittest: output is a real unittest pass with at least one test
-FAIL test_output_bound_to_run: output is not bound to this run (re-used output)
-PASS count_above_zero: fresh-process counted call count is above zero
-PASS field.run: run fields are present
-PASS run_fields: run ID, level, times, and Naroth version/commit are valid
-PASS field.replay_command: one-line replay command and verify.py are present
+PASS run_fields: run ID, level, times, and Naroth version/commit are valid in rebuilt checkout
 OVERALL: FAIL
 exit_code=1

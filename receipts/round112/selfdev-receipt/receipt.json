@@ -1,5 +1,5 @@
 {
-  "base_commit": "75c081ec140f8c0f18d9dfdc2d062a3182ab467b",
+  "base_commit": "e69cb9e9218dcd8da61d187f08602deaec454de4",
   "change": {
     "diff_file": "change.diff",
     "diff_sha256": "85137551ab53a687e229c72ec6e76eb2865d646e666250e0f8ecaba58126e0c1",
@@ -10,7 +10,41 @@
       }
     ]
   },
-  "final_commit": "fcc46e28042d6611439cebfa36fecfd941947a75",
+  "checkout": {
+    "allow_dirty": false,
+    "base_commit_metadata": {
+      "author_email": "receipt-test@example.invalid",
+      "author_name": "Naroth Receipt Test",
+      "author_time": "1798197222 +0000",
+      "committer_email": "receipt-test@example.invalid",
+      "committer_name": "Naroth Receipt Test",
+      "committer_time": "1798197222 +0000",
+      "message": "Round 112 real receipt throwaway Naroth copy at 57d54d7e\n",
+      "parents": [],
+      "tree": "4e35d878a255e1bb6d05c02e8fb884b765535125"
+    },
+    "base_tree_file": "base-tree.tar.gz",
+    "base_tree_sha256": "dde105b045f2562b936cd91b6d8f5904c6aa3d8d3dc348d289f1d2d3e75c6eec",
+    "final_commit_metadata": {
+      "author_email": "naroth-receipt@example.invalid",
+      "author_name": "Naroth Receipt",
+      "author_time": "1798197235 +0000",
+      "committer_email": "naroth-receipt@example.invalid",
+      "committer_name": "Naroth Receipt",
+      "committer_time": "1798197235 +0000",
+      "message": "Apply self-development fix for repo-clip-nonpositive-limit\n",
+      "parents": [
+        "e69cb9e9218dcd8da61d187f08602deaec454de4"
+      ],
+      "tree": "9cdad311eaf51c9cbeb21638d563666e38363045"
+    },
+    "git_replace_used": false,
+    "rebuild_method": "exact_git_objects",
+    "required_state": "clean",
+    "synthetic": false,
+    "working_tree_policy": "verify.py never reads target_repo; it extracts base-tree.tar.gz, rebuilds the exact base and final Git commits, applies change.diff, and requires the final tree to equal final_commit_metadata.tree"
+  },
+  "final_commit": "0db5fe5205531e3f1586cf767ab0d7840559e8d8",
   "gap": {
     "after": {
       "callers": [
@@ -56,7 +90,7 @@
   "proof": {
     "call_count": 3,
     "call_count_file": "count.json",
-    "call_count_sha256": "71274403256c32943633b59a119aa024dba77f0679ed651c57163a5d3b3d05df",
+    "call_count_sha256": "ebfc02264393f289d4797f76f67553aba93e138250b01a60ced3dfdc529b3057",
     "command": [
       "env",
       "PYTHONPATH=naroth",
@@ -71,6 +105,7 @@
       "test_r112_clip_receipt.py",
       "-q"
     ],
+    "count_caller": "tests.test_r112_clip_receipt.R112ClipReceiptTest.test_clip_nonpositive_and_one",
     "count_command": [
       "python3",
       "-B",
@@ -81,21 +116,31 @@
       "clip"
     ],
     "count_exit_code": 0,
+    "count_function": "clip",
+    "count_module": "repo",
     "exit_code": 0,
+    "normalized_output_sha256": "9ac4fdb058855230a35a4a600866ecfff70cef0a4f5a637005613e815f901a08",
     "output_file": "test-output.txt",
-    "output_sha256": "db0676317c86cdff858f477af63e61ffdebdb78dd0cf64cde9e6f688fd7e380c",
+    "output_sha256": "46056ced081fad4eebab2a14c502a440e9e82fa8dfaecd06128586633654129c",
     "test_count": 1
   },
   "replay_command": "cd /workspace/chats/147123c55f72b1ba486b61d2/receipts/round112/selfdev-receipt && python3 -B verify.py .",
-  "run": {
-    "core_run_id": "20261225T075333Z-56e0bfcb",
-    "ended_at": "2026-12-25T07:53:41.391880+00:00",
-    "level": "Smart",
-    "naroth_commit": "87adb19793814ec8cdb7322e20e53cf22d86a034",
-    "naroth_version": "1.0.0",
-    "run_id": "r112-selfdev-real-20261225",
-    "started_at": "2026-12-25T07:53:26.319656+00:00"
+  "repo_origin": {
+    "base_commit": "e69cb9e9218dcd8da61d187f08602deaec454de4",
+    "final_commit": "0db5fe5205531e3f1586cf767ab0d7840559e8d8",
+    "note": "path is informational; verify.py rebuilds the commits from the receipt archive and metadata",
+    "recorded_path": "/tmp/naroth-r112-repo",
+    "remote": ""
   },
-  "schema": "naroth-selfdev-receipt-v1",
+  "run": {
+    "core_run_id": "20261225T111347Z-d923aef2",
+    "ended_at": "2026-12-25T11:13:55.749085+00:00",
+    "level": "Smart",
+    "naroth_commit": "e69cb9e9218dcd8da61d187f08602deaec454de4",
+    "naroth_version": "1.0.0",
+    "run_id": "r113-selfdev-real-20261225",
+    "started_at": "2026-12-25T11:13:43.069358+00:00"
+  },
+  "schema": "naroth-selfdev-receipt-v2",
   "target_repo": "/tmp/naroth-r112-repo"
 }
