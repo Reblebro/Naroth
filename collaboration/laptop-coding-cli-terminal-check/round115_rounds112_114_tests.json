@@ -1,0 +1,138 @@
+{
+  "count": 22,
+  "all_pass": true,
+  "results": {
+    "test_round112_receipt_capture_verify_and_replay": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round112_verifier_fails_missing_field": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round112_verifier_fails_tampered_diff": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round112_verifier_fails_zero_count": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round112_verifier_fails_reused_test_output": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round112_verifier_rejects_fake_commits": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round113_honest_receipt_rebuilt_self_contained_passes": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round113_comment_only_noop_receipt_fails_with_gap_still_open": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round113_recorded_zero_count_fails_observed_count": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round113_stale_stored_output_hash_fails": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round113_final_commit_not_in_rebuilt_repo_fails": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round113_fresh_copy_of_receipt_only_passes_without_target_repo": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round113_committed_receipt_verify_exits_zero": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round113_dirty_external_target_cannot_change_verify": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round114_worker5_n2_gap_probe_stubbed_forgery_fails": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round114_worker5_n2b_narrow_input_short_circuit_forgery_fails": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round114_extra_test_file_change_rejected_even_with_real_fix": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round114_unbound_count_probe_file_and_count_command_rejected": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round114_count_json_run_id_must_match_run": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round114_replay_command_must_work_from_receipt_folder_alone": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round114_run_commit_must_equal_the_receipt_base_commit": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    },
+    "test_round114_dirty_external_target_passes_by_design_and_policy_is_checked": {
+      "ran": 1,
+      "failures": 0,
+      "errors": 0,
+      "passed": true
+    }
+  }
+}

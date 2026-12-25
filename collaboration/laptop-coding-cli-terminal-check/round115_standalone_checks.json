@@ -1,0 +1,126 @@
+{
+  "head": "ee22cdb813225f2d5ed9bba032f8f4f10f01a742",
+  "parent": "c672b845e50b3c347a6a1fcdc33c2607e794d77e",
+  "receipt_source": "/tmp/naroth-cli-audit-r115-24405f95/receipts/round112/selfdev-receipt",
+  "standalone_copy": "/tmp/r115-standalone-24405f95/selfdev-receipt",
+  "throwaway_dir_/tmp/naroth-r115-repo_exists": false,
+  "folder_bytes": 17562972,
+  "folder_mib": 16.749,
+  "files": {
+    "base-tree.tar.gz": {
+      "bytes": 17448414,
+      "sha256": "ac1753906ec09ac5c75ab896b4d4c38345e7be8ed9a141155e524fb00b2d3333"
+    },
+    "change.diff": {
+      "bytes": 638,
+      "sha256": "85137551ab53a687e229c72ec6e76eb2865d646e666250e0f8ecaba58126e0c1"
+    },
+    "count.json": {
+      "bytes": 224,
+      "sha256": "04013d5bf8b87d2e04ffbd9692d453e55aaffbd8328f0495f224dfe539dd62df"
+    },
+    "receipt.json": {
+      "bytes": 7250,
+      "sha256": "3c567dae6772dc7c37e339b2e57393c125eb9914a78b59e26039c94a0def9192"
+    },
+    "test-output.txt": {
+      "bytes": 145,
+      "sha256": "5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f"
+    },
+    "verify.py": {
+      "bytes": 106301,
+      "sha256": "c97d7098cb0b48f44bc79f6762d3f86e9d786580d3a62d83c619102b27b61492"
+    }
+  },
+  "verify_standalone": {
+    "command": "python3 -B verify.py .",
+    "exit_code": 0,
+    "overall": "PASS",
+    "tail": [
+      "PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f",
+      "PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker",
+      "PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3",
+      "PASS field.run: run fields are present",
+      "PASS run_fields: run ID, level, times, Naroth version, and base commit are valid in rebuilt checkout",
+      "OVERALL: PASS"
+    ],
+    "stderr": ""
+  },
+  "replay": {
+    "command": "python3 -B verify.py .",
+    "exit_code": 0,
+    "overall": "PASS"
+  },
+  "isolated": {
+    "method": "unshare -rmn; tmpfs over /tmp and /workspace; only receipt copy under /dev/shm/r115-iso-24405f95; network namespace has no route",
+    "network_connect_ex_1.1.1.1:53": 101,
+    "exit_code": 0,
+    "overall": "PASS",
+    "tail": [
+      "PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3",
+      "PASS field.run: run fields are present",
+      "PASS run_fields: run ID, level, times, Naroth version, and base commit are valid in rebuilt checkout",
+      "OVERALL: PASS"
+    ]
+  },
+  "fresh_rebuild": {
+    "repo": "/tmp/r115-rebuild-24405f95/repo",
+    "base_tree": "14c72ee35e0893aa0fe534de88a5dbd616cd1c08",
+    "base_tree_matches_receipt": true,
+    "base_commit_written": "40e1d4665cbbc61586ac29fc7a01ba81d7c574bc",
+    "base_commit_expected_hash": "40e1d4665cbbc61586ac29fc7a01ba81d7c574bc",
+    "base_commit_matches_receipt": true,
+    "base_commit_type": "commit",
+    "final_tree": "fdfd97315a8187c71efe17bb199104430f461e32",
+    "final_tree_matches_receipt": true,
+    "final_commit_written": "0e95e45e5d42eee0a764f95d48097dcf2c9f54d7",
+    "final_commit_expected_hash": "0e95e45e5d42eee0a764f95d48097dcf2c9f54d7",
+    "final_commit_matches_receipt": true,
+    "final_commit_type": "commit"
+  },
+  "base_tree_provenance": {
+    "head_tree_file_count": 534,
+    "receipt_base_tree_file_count": 528,
+    "only_in_receipt_base": [
+      ".naroth.json",
+      "naroth/tests/test_r112_clip_receipt.py"
+    ],
+    "only_in_head": [
+      "bin/Naroth",
+      "receipts/round112/selfdev-receipt/base-tree.tar.gz",
+      "receipts/round112/selfdev-receipt/change.diff",
+      "receipts/round112/selfdev-receipt/count.json",
+      "receipts/round112/selfdev-receipt/receipt.json",
+      "receipts/round112/selfdev-receipt/test-output.txt",
+      "receipts/round112/selfdev-receipt/verify.py",
+      "receipts/round112/tamper-verifier-output.txt"
+    ],
+    "differing_common_files": [
+      "collaboration/laptop-coding-cli.md"
+    ],
+    "receipt_base_tree": "14c72ee35e0893aa0fe534de88a5dbd616cd1c08"
+  },
+  "verify_equals_selfdev_receipt": {
+    "bytes": 106301,
+    "sha256": "c97d7098cb0b48f44bc79f6762d3f86e9d786580d3a62d83c619102b27b61492",
+    "receipt_verify_sha256": "c97d7098cb0b48f44bc79f6762d3f86e9d786580d3a62d83c619102b27b61492",
+    "identical": true
+  },
+  "branch": {
+    "branch": "work/laptop-coding-cli",
+    "branch_tip_fetched": "ee22cdb813225f2d5ed9bba032f8f4f10f01a742",
+    "branch_tip_parent": "c672b845e50b3c347a6a1fcdc33c2607e794d77e",
+    "main_fetched": "da71b3e4f8120b3f9249ac35601e5718f8a3ba2f",
+    "main_date": "2026-12-08 13:33:21 -0600",
+    "r115_is_ancestor_of_main": false,
+    "main_is_ancestor_of_r115": true,
+    "audit_worktree_clean": true
+  },
+  "receipt_contains_external_path": {
+    "receipt.json": false,
+    "verify.py": false,
+    "count.json": false,
+    "test-output.txt": false,
+    "change.diff": false
+  }
+}

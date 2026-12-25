@@ -1,0 +1,134 @@
+{
+  "naroth/naroth_cli/chat.py": {
+    "new": {
+      "ast_nodes": 15995,
+      "bytes": 87605,
+      "sha256": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699"
+    },
+    "old_c672b845": {
+      "ast_nodes": 15995,
+      "bytes": 87605,
+      "sha256": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699"
+    }
+  },
+  "naroth/naroth_cli/gap_discovery.py": {
+    "new": {
+      "ast_nodes": 13314,
+      "bytes": 71815,
+      "sha256": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+    },
+    "old_c672b845": {
+      "ast_nodes": 13314,
+      "bytes": 71815,
+      "sha256": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+    }
+  },
+  "naroth/naroth_cli/repo_answers.py": {
+    "new": {
+      "ast_nodes": 15264,
+      "bytes": 91578,
+      "sha256": "0e0189042c17fd9d63ac68f98aa973174803c8062e8205c10ffbd9d7d8b59cd1"
+    },
+    "old_c672b845": {
+      "ast_nodes": 15264,
+      "bytes": 91578,
+      "sha256": "0e0189042c17fd9d63ac68f98aa973174803c8062e8205c10ffbd9d7d8b59cd1"
+    }
+  },
+  "naroth/naroth_cli/repo_format.py": {
+    "new": {
+      "ast_nodes": 8755,
+      "bytes": 44278,
+      "sha256": "f1a2dad33d06367c7cb103af7c1c69a2be19bdc5820040609888d1d39bedaf5a"
+    },
+    "old_c672b845": {
+      "ast_nodes": 8755,
+      "bytes": 44278,
+      "sha256": "f1a2dad33d06367c7cb103af7c1c69a2be19bdc5820040609888d1d39bedaf5a"
+    }
+  },
+  "naroth/naroth_cli/selfdev.py": {
+    "new": {
+      "ast_nodes": 17139,
+      "bytes": 102079,
+      "sha256": "39800405314dd1d758a6df72de21934c730cd5f5d36bf65be0300373aeff6635"
+    },
+    "old_c672b845": {
+      "ast_nodes": 17139,
+      "bytes": 102079,
+      "sha256": "39800405314dd1d758a6df72de21934c730cd5f5d36bf65be0300373aeff6635"
+    }
+  },
+  "naroth/naroth_cli/selfdev_receipt.py": {
+    "new": {
+      "ast_nodes": 13750,
+      "bytes": 106301,
+      "sha256": "c97d7098cb0b48f44bc79f6762d3f86e9d786580d3a62d83c619102b27b61492"
+    },
+    "old_c672b845": {
+      "ast_nodes": 11251,
+      "bytes": 84599,
+      "sha256": "6df54efb2d74f16e4083c475dd9f37536700db13a950acb31dcbe889ec0fa1b3"
+    }
+  },
+  "naroth/naroth_cli/talk.py": {
+    "new": {
+      "ast_nodes": 5052,
+      "bytes": 36077,
+      "sha256": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63"
+    },
+    "old_c672b845": {
+      "ast_nodes": 5052,
+      "bytes": 36077,
+      "sha256": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63"
+    }
+  },
+  "naroth/tests/cli_phase2_round113_tests.py": {
+    "new": {
+      "ast_nodes": 2399,
+      "bytes": 12928,
+      "sha256": "14eb759a8bcb461e07c11637c89bb77c904c83da533611edc09ba2b65d313841"
+    },
+    "old_c672b845": {
+      "ast_nodes": 2399,
+      "bytes": 12928,
+      "sha256": "14eb759a8bcb461e07c11637c89bb77c904c83da533611edc09ba2b65d313841"
+    }
+  },
+  "naroth/tests/cli_phase2_round115_tests.py": {
+    "new": {
+      "ast_nodes": 2195,
+      "bytes": 15304,
+      "sha256": "06a577dbe5943201165035583b9202b8d586d36998ed2ecbe719865294de6d7d"
+    }
+  },
+  "naroth/tests/test_naroth_cli.py": {
+    "new": {
+      "ast_nodes": 165543,
+      "bytes": 1048556,
+      "sha256": "697ad2940a5e07aaace8ca75b2cf1a260a0aa535f7e920d8be4a2bfbbef230f5"
+    },
+    "old_c672b845": {
+      "ast_nodes": 165543,
+      "bytes": 1048556,
+      "sha256": "4efbf5ee7d31233d2a3beaeec6dcda5d74e0bde914bcbe7b8e05ceaefeef859b"
+    }
+  },
+  "round115_test_methods": {
+    "classes": [
+      "R115Mixin"
+    ],
+    "count": 9,
+    "methods": [
+      "R115Mixin.test_round115_n10_probe_text_mimic_forgery_fails",
+      "R115Mixin.test_round115_n11_harness_aware_clip_forgery_fails",
+      "R115Mixin.test_round115_n12_extra_file_same_suffix_forgery_fails",
+      "R115Mixin.test_round115_n13_count_stored_ran_output_fields_rejected",
+      "R115Mixin.test_round115_own_argv_keyed_clip_forgery_fails",
+      "R115Mixin.test_round115_own_bounded_domain_clip_forgery_fails",
+      "R115Mixin.test_round115_own_probe_source_aware_control_difference_fails",
+      "R115Mixin.test_round115_own_symlink_extra_path_rejected",
+      "R115Mixin.test_round115_probe_seed_and_generated_cases_are_reported_and_deterministic"
+    ]
+  }
+}
