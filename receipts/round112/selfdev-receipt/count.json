@@ -1,0 +1,11 @@
+{
+  "caller": "tests.test_r112_clip_receipt.R112ClipReceiptTest.test_clip_nonpositive_and_one",
+  "count": 3,
+  "error": "",
+  "function": "clip",
+  "module": "repo",
+  "ok": true,
+  "output": "----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n",
+  "ran": 1,
+  "run_id": "r112-selfdev-real-20261225"
+}

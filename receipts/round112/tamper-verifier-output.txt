@@ -1,0 +1,88 @@
+=== TAMPER CASE: missing ===
+PASS receipt.json: valid JSON object
+PASS field.schema: naroth-selfdev-receipt-v1
+PASS field.target_repo: /tmp/naroth-r112-repo
+PASS field.base_commit: 75c081ec140f8c0f18d9dfdc2d062a3182ab467b
+PASS field.final_commit: fcc46e28042d6611439cebfa36fecfd941947a75
+PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
+PASS field.change: diff file and changed file hashes are present
+PASS diff_applies_cleanly: unified diff applies cleanly to base_commit
+FAIL hashes_match: one or more hashes or changed file sets do not match
+PASS field.gap: before and after gap records are present
+PASS gap_before_open: gap was open before the fix
+PASS gap_after_closed: the same gap is closed after the fix
+FAIL field.proof: missing field: proof
+FAIL test_output_real_unittest: output is not a real passing unittest run
+FAIL test_output_bound_to_run: output is not bound to this run (re-used output)
+FAIL count_above_zero: counted call count is zero, missing, or does not match
+PASS field.run: run fields are present
+PASS run_fields: run ID, level, times, and Naroth version/commit are valid
+PASS field.replay_command: one-line replay command and verify.py are present
+OVERALL: FAIL
+exit_code=1
+=== TAMPER CASE: diff ===
+PASS receipt.json: valid JSON object
+PASS field.schema: naroth-selfdev-receipt-v1
+PASS field.target_repo: /tmp/naroth-r112-repo
+PASS field.base_commit: 75c081ec140f8c0f18d9dfdc2d062a3182ab467b
+PASS field.final_commit: fcc46e28042d6611439cebfa36fecfd941947a75
+PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
+PASS field.change: diff file and changed file hashes are present
+FAIL diff_applies_cleanly: unified diff does not apply cleanly to base_commit
+FAIL hashes_match: one or more hashes or changed file sets do not match
+PASS field.gap: before and after gap records are present
+PASS gap_before_open: gap was open before the fix
+PASS gap_after_closed: the same gap is closed after the fix
+PASS field.proof: proof fields are present with a real unittest command
+PASS test_output_real_unittest: output is a real unittest pass with at least one test
+PASS test_output_bound_to_run: output carries this run's marker
+PASS count_above_zero: fresh-process counted call count is above zero
+PASS field.run: run fields are present
+PASS run_fields: run ID, level, times, and Naroth version/commit are valid
+PASS field.replay_command: one-line replay command and verify.py are present
+OVERALL: FAIL
+exit_code=1
+=== TAMPER CASE: zero ===
+PASS receipt.json: valid JSON object
+PASS field.schema: naroth-selfdev-receipt-v1
+PASS field.target_repo: /tmp/naroth-r112-repo
+PASS field.base_commit: 75c081ec140f8c0f18d9dfdc2d062a3182ab467b
+PASS field.final_commit: fcc46e28042d6611439cebfa36fecfd941947a75
+PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
+PASS field.change: diff file and changed file hashes are present
+PASS diff_applies_cleanly: unified diff applies cleanly to base_commit
+PASS hashes_match: diff SHA, changed file SHA-256 values, test output SHA, and count output SHA match
+PASS field.gap: before and after gap records are present
+PASS gap_before_open: gap was open before the fix
+PASS gap_after_closed: the same gap is closed after the fix
+PASS field.proof: proof fields are present with a real unittest command
+PASS test_output_real_unittest: output is a real unittest pass with at least one test
+PASS test_output_bound_to_run: output carries this run's marker
+FAIL count_above_zero: counted call count is zero, missing, or does not match
+PASS field.run: run fields are present
+PASS run_fields: run ID, level, times, and Naroth version/commit are valid
+PASS field.replay_command: one-line replay command and verify.py are present
+OVERALL: FAIL
+exit_code=1
+=== TAMPER CASE: reused ===
+PASS receipt.json: valid JSON object
+PASS field.schema: naroth-selfdev-receipt-v1
+PASS field.target_repo: /tmp/naroth-r112-repo
+PASS field.base_commit: 75c081ec140f8c0f18d9dfdc2d062a3182ab467b
+PASS field.final_commit: fcc46e28042d6611439cebfa36fecfd941947a75
+PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
+PASS field.change: diff file and changed file hashes are present
+PASS diff_applies_cleanly: unified diff applies cleanly to base_commit
+PASS hashes_match: diff SHA, changed file SHA-256 values, test output SHA, and count output SHA match
+PASS field.gap: before and after gap records are present
+PASS gap_before_open: gap was open before the fix
+PASS gap_after_closed: the same gap is closed after the fix
+PASS field.proof: proof fields are present with a real unittest command
+PASS test_output_real_unittest: output is a real unittest pass with at least one test
+FAIL test_output_bound_to_run: output is not bound to this run (re-used output)
+PASS count_above_zero: fresh-process counted call count is above zero
+PASS field.run: run fields are present
+PASS run_fields: run ID, level, times, and Naroth version/commit are valid
+PASS field.replay_command: one-line replay command and verify.py are present
+OVERALL: FAIL
+exit_code=1

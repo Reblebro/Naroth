@@ -1,0 +1,20 @@
+diff --git a/naroth/naroth_cli/repo.py b/naroth/naroth_cli/repo.py
+index 6129536..f80e625 100644
+--- a/naroth/naroth_cli/repo.py
++++ b/naroth/naroth_cli/repo.py
+@@ -67,7 +67,14 @@ def git(root, *args, limit=MAX_PATCH) -> bytes:
+ 
+ 
+ def clip(text: str, n: int = MAX_OUTPUT) -> str:
+-    return text if len(text) <= n else text[: n // 2] + "\n[output truncated]\n" + text[-n // 2 :]
++    if n <= 0:
++        return ""
++    if len(text) <= n:
++        return text
++    half = n // 2
++    if half <= 0:
++        return text[:n]
++    return text[:half] + "\n[output truncated]\n" + text[-n // 2:]
+ 
+ 
+ def _protected_part(part: str) -> bool:
