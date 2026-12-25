@@ -1,0 +1,39 @@
+{
+  "anchor": "dec55c22fe182879b9787ff15fa3548967eeedc72b75e616b72a2aa786389b14",
+  "base_commit": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+  "base_tree_sha256": "454b80360279634584508b8f60b567c9cbf4633e794cab1284a16715998c0bab",
+  "call_count": 3,
+  "call_count_sha256": "28da55befb660d27b7045363d7030f4dc4e3d33bcc22d0d28fceb253d7aaa37a",
+  "changed_files": [
+    {
+      "path": "naroth/naroth_cli/repo.py",
+      "sha256": "7bc4cb3e5da8d696769937ef68f7ca96b34cff45a8ae3a496dad29c9396e80b5"
+    }
+  ],
+  "command": [
+    "env",
+    "PYTHONPATH=naroth",
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "naroth/tests",
+    "-p",
+    "test_r112_clip_receipt.py",
+    "-q"
+  ],
+  "core_run_id": "20261225T202037Z-d75dcb7e",
+  "diff_sha256": "85137551ab53a687e229c72ec6e76eb2865d646e666250e0f8ecaba58126e0c1",
+  "ended_at": "2026-12-25T20:20:44.048472+00:00",
+  "final_commit": "f6ae6a5c89261fee597b0628c8bea30ee16f3a10",
+  "final_tree": "e28359ea84c09ed22f0ba6ed25fc4c1d5235e1fb",
+  "level": "Smart",
+  "naroth_version": "1.0.0",
+  "output_sha256": "6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43",
+  "run_id": "r116-real-2026-12-25",
+  "started_at": "2026-12-25T20:20:33.000279+00:00",
+  "test_count": 1,
+  "version": "naroth-run-record-v5"
+}

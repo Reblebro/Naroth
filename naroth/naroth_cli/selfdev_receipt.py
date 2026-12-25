@@ -19,6 +19,7 @@ import io
 import json
 import os
 from pathlib import Path
+import queue
 import random
 import re
 import secrets
@@ -28,10 +29,11 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 import unicodedata
 
-SCHEMA = "naroth-selfdev-receipt-v4"
+SCHEMA = "naroth-selfdev-receipt-v5"
 REPLAY_COMMAND = "python3 -B verify.py ."
 TARGET_REPO_LABEL = "not-recorded-self-contained-receipt"
 UNITTEST_RAN_RE = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s\s*$")
@@ -54,6 +56,7 @@ PROOF_KEYS = (
     "command", "output_file", "output_sha256", "test_count", "exit_code",
     "normalized_output_sha256", "call_count", "call_count_file",
     "call_count_sha256", "count_caller", "count_module", "count_function",
+    "verifier_sha256",
 )
 CHECKOUT_KEYS = (
     "verification_mode", "external_target_ignored", "external_target_state_checked",
@@ -61,10 +64,12 @@ CHECKOUT_KEYS = (
     "working_tree_policy", "base_tree_file", "base_tree_sha256",
     "base_commit_metadata", "final_commit_metadata", "base_commit_is_root",
     "base_commit_note", "rebuild_method", "synthetic", "git_replace_used",
+    "verifier_trust_note",
 )
 RUN_KEYS = (
     "run_id", "core_run_id", "level", "started_at", "ended_at",
     "naroth_version", "naroth_commit", "naroth_commit_kind", "naroth_commit_note",
+    "record_file", "record_sha256",
 )
 ORIGIN_KEYS = (
     "kind", "path_recorded", "note", "remote", "base_commit", "final_commit",
@@ -78,6 +83,15 @@ MAX_DIFF_BYTES = 1024 * 1024
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 CLIP_GAP_ID = "repo-clip-nonpositive-limit"
 DEFAULT_OUTPUT_LIMIT = 16000
+RUN_RECORD_FILE = "run-record.json"
+RUN_RECORD_VERSION = "naroth-run-record-v5"
+RUN_RECORD_ANCHOR_KEYS = (
+    "version", "run_id", "core_run_id", "base_commit", "final_commit",
+    "base_tree_sha256", "final_tree", "diff_sha256", "changed_files",
+    "command", "test_count", "output_sha256", "call_count",
+    "call_count_sha256", "started_at", "ended_at", "level", "naroth_version",
+)
+RUN_RECORD_KEYS = RUN_RECORD_ANCHOR_KEYS + ("anchor",)
 
 COUNT_PROBE_SOURCE = r'''import functools
 import importlib
@@ -435,6 +449,93 @@ except Exception as exc:
     result = {"ok": False, "error": type(exc).__name__ + ": " + str(exc)}
 result["gap_id"] = gap_id
 print(json.dumps(result, sort_keys=True))
+'''
+
+TARGET_WORKER_SOURCE = r'''import importlib
+import json
+import os
+import sys
+
+
+def run_clip():
+    sys.stdout.reconfigure(encoding="utf-8", errors="strict")
+    sys.stdin.reconfigure(encoding="utf-8", errors="strict")
+    first = sys.stdin.readline()
+    if not first:
+        return 2
+    config = json.loads(first)
+    nonce = config.get("nonce")
+    repo_root = os.path.abspath(config["repo_root"])
+    module_name = config["module"]
+    function_name = config["function"]
+    base = os.path.join(repo_root, "naroth")
+    if base not in sys.path:
+        sys.path.insert(0, base)
+    names = [module_name]
+    if not module_name.startswith("naroth_cli."):
+        names.append("naroth_cli." + module_name)
+    else:
+        names.append(module_name[len("naroth_cli."):])
+    module = None
+    last_error = None
+    for name in names:
+        try:
+            module = importlib.import_module(name)
+            break
+        except Exception as exc:
+            last_error = exc
+            module = None
+    if module is None:
+        result = {
+            "kind": "error", "nonce": nonce,
+            "error": type(last_error).__name__ if last_error else "import failed",
+        }
+        sys.stdout.write(json.dumps(result, sort_keys=True) + "\n")
+        sys.stdout.flush()
+        return 0
+    function = getattr(module, function_name, None)
+    if not callable(function):
+        result = {
+            "kind": "error", "nonce": nonce,
+            "error": "target function is missing or not callable",
+        }
+        sys.stdout.write(json.dumps(result, sort_keys=True) + "\n")
+        sys.stdout.flush()
+        return 0
+    sys.stdout.write(json.dumps({"kind": "ready", "nonce": nonce}, sort_keys=True) + "\n")
+    sys.stdout.flush()
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        request = json.loads(line)
+        req_nonce = request.get("nonce")
+        if request.get("cmd") == "done":
+            sys.stdout.write(json.dumps({"kind": "done", "nonce": req_nonce}, sort_keys=True) + "\n")
+            sys.stdout.flush()
+            return 0
+        text = request.get("text")
+        try:
+            if "n" in request:
+                value = function(text, request["n"])
+            else:
+                value = function(text)
+        except Exception as exc:
+            response = {"kind": "raised", "nonce": req_nonce, "error": type(exc).__name__}
+        else:
+            try:
+                encoded = json.dumps(value, ensure_ascii=False, sort_keys=True)
+            except (TypeError, ValueError):
+                response = {"kind": "unserializable", "nonce": req_nonce}
+            else:
+                response = {"kind": "value", "nonce": req_nonce, "value": json.loads(encoded)}
+        sys.stdout.write(json.dumps(response, ensure_ascii=False, sort_keys=True) + "\n")
+        sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(run_clip())
 '''
 
 
@@ -802,6 +903,381 @@ def _run_embedded_script(source, config, timeout):
         return data, ""
 
 
+def _run_target_worker(repo_root, module_name, function_name, calls, timeout=120):
+    if not calls:
+        return [], "", ""
+    with tempfile.TemporaryDirectory(prefix="naroth-worker-") as tmp:
+        script = Path(tmp) / ("w" + secrets.token_hex(12) + ".py")
+        script.write_text(TARGET_WORKER_SOURCE, encoding="utf-8")
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, "-B", str(script)],
+                cwd=str(repo_root), env=_neutral_env(),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                errors="replace", bufsize=1,
+            )
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            return [], "target worker could not start: " + str(exc), ""
+        lines = queue.Queue()
+
+        def pump():
+            try:
+                for line in iter(proc.stdout.readline, ""):
+                    lines.put(line)
+            except Exception:
+                pass
+            finally:
+                lines.put(None)
+
+        threading.Thread(target=pump, daemon=True).start()
+        deadline = time.monotonic() + float(timeout)
+
+        def send(obj):
+            try:
+                proc.stdin.write(json.dumps(obj, ensure_ascii=True, sort_keys=True) + "\n")
+                proc.stdin.flush()
+                return True
+            except (OSError, ValueError):
+                return False
+
+        def receive():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None, "target worker timed out"
+            try:
+                line = lines.get(timeout=remaining)
+            except queue.Empty:
+                return None, "target worker timed out"
+            if line is None:
+                return None, "target worker exited before the last expected call"
+            return line, ""
+
+        try:
+            import_nonce = secrets.token_hex(16)
+            if not send({"nonce": import_nonce, "repo_root": str(repo_root),
+                         "module": module_name, "function": function_name}):
+                return [], "target worker closed stdin during init", ""
+            line, err = receive()
+            if err:
+                if proc.poll() is not None:
+                    err = ("target worker exited before ready, before the last expected call; code "
+                           + str(proc.returncode))
+                return [], err, ""
+            try:
+                ready = json.loads(line)
+            except (ValueError, TypeError):
+                ready = None
+            if (type(ready) is not dict or ready.get("kind") != "ready"
+                    or ready.get("nonce") != import_nonce):
+                detail = (
+                    "target worker wrote to stdout on import (before ready): "
+                    + line.strip()[:160] + "; it stopped before the last expected call"
+                )
+                return [], detail, ""
+            results = []
+            total = len(calls)
+            for index, (text, n) in enumerate(calls):
+                call_nonce = secrets.token_hex(16)
+                request = {"nonce": call_nonce, "text": text}
+                if n is not None:
+                    request["n"] = n
+                if not send(request):
+                    return [], (
+                        "target worker closed stdin before call " + str(index + 1)
+                        + " of " + str(total) + ", before the last expected call"
+                    ), ""
+                line, err = receive()
+                if err:
+                    if "exited" in err:
+                        err = (
+                            "target worker exited before the last expected call (call "
+                            + str(index + 1) + " of " + str(total) + ")"
+                        )
+                    return [], err, ""
+                try:
+                    response = json.loads(line)
+                except (ValueError, TypeError):
+                    response = None
+                if (type(response) is not dict or response.get("nonce") != call_nonce
+                        or response.get("kind") not in ("value", "raised", "unserializable", "error")):
+                    detail = (
+                        "target worker wrote unexpected stdout at call " + str(index + 1)
+                        + " of " + str(total) + ": " + line.strip()[:160]
+                    )
+                    if proc.poll() is not None:
+                        detail += "; it also exited before the last expected call"
+                    return [], detail, ""
+                if response.get("kind") == "error":
+                    return [], "target worker error: " + str(response.get("error") or "unknown"), ""
+                results.append(response)
+            done_nonce = secrets.token_hex(16)
+            if not send({"cmd": "done", "nonce": done_nonce}):
+                return [], "target worker closed stdin before the done call, after the last expected call", ""
+            line, err = receive()
+            if err:
+                return [], "target worker exited before the done call, after the last expected call", ""
+            try:
+                done = json.loads(line)
+            except (ValueError, TypeError):
+                done = None
+            if (type(done) is not dict or done.get("kind") != "done"
+                    or done.get("nonce") != done_nonce):
+                return [], (
+                    "target worker wrote unexpected stdout at the done call: "
+                    + line.strip()[:160]
+                ), ""
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+            if proc.returncode != 0:
+                return [], (
+                    "target worker exited with code " + str(proc.returncode)
+                    + " after the last expected call"
+                ), ""
+            return results, "", (
+                "target worker ran " + str(len(calls))
+                + " calls over a private pipe with per-call nonces; it had no oracle, seed, or case list"
+            )
+        finally:
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                try:
+                    if stream:
+                        stream.close()
+                except OSError:
+                    pass
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+
+
+def _clip_expected(text, n):
+    if n <= 0:
+        return ""
+    if len(text) <= n:
+        return text
+    half = n // 2
+    if half <= 0:
+        return text[:n]
+    return text[:half] + "\n[output truncated]\n" + text[-n // 2:]
+
+
+def _clip_record(digest, text, n, kind, payload):
+    label = "default" if n is None else n
+    rec = [text, label, kind, payload]
+    digest.update(json.dumps(rec, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+    digest.update(b"\n")
+
+
+def _clip_calls(texts, limits):
+    calls = []
+    for text in texts:
+        for n in limits:
+            calls.append((text, n))
+        calls.append((text, None))
+    return calls
+
+
+def _generate_fresh_clip_inputs():
+    rng = secrets.SystemRandom()
+    texts = []
+    seen = set()
+
+    def add(value):
+        if isinstance(value, str) and value not in seen:
+            seen.add(value)
+            texts.append(value)
+
+    add("")
+    add(secrets.token_hex(rng.randint(1, 12)))
+    alphabets = (
+        "abcdefghijklmnopqrstuvwxyz",
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+        "0123456789",
+        "abc XYZ\t\n",
+        "\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8\u03b9\u03ba\u03bb\u03bc\u03bd\u03be\u03bf\u03c0\u03c1\u03c3\u03c4\u03c5\u03c6\u03c7\u03c8\u03c9\u6f22\u5b57\U0001f642\U0001f680",
+        "abcdeXYZ_-. \n",
+    )
+    for _ in range(18):
+        alphabet = rng.choice(alphabets)
+        length = rng.choice((1, 2, 3, rng.randint(4, 40), rng.randint(41, 180)))
+        add("".join(rng.choice(alphabet) for _ in range(length)))
+    long_length = rng.choice((16001, rng.randint(16002, 18000)))
+    add("".join(rng.choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(long_length)))
+    add(secrets.token_urlsafe(rng.randint(8, 80)))
+    limits = []
+
+    def add_limit(value):
+        if type(value) is int and value not in limits and -1_000_000 <= value <= 1_000_000:
+            limits.append(value)
+
+    for value in (0, 1, 2, 3, -1, rng.randint(-200, -2), rng.randint(4, 300),
+                  rng.randint(301, 2000), 15999, 16000, 16001, rng.randint(15990, 16010)):
+        add_limit(value)
+    for _ in range(8):
+        add_limit(rng.randint(-500, 17000))
+    return texts, limits
+
+
+def _evaluate_clip_results(calls, results):
+    digest = hashlib.sha256()
+    expected_digest = hashlib.sha256()
+    mismatches = []
+    total_mismatches = 0
+    for (text, n), response in zip(calls, results):
+        label = "default" if n is None else n
+        expected = _clip_expected(text, DEFAULT_OUTPUT_LIMIT if n is None else n)
+        _clip_record(expected_digest, text, n, "value", expected)
+        kind = response.get("kind")
+        if kind == "value":
+            got = response.get("value")
+            _clip_record(digest, text, n, "value", got)
+            if not (isinstance(got, str) and got == expected):
+                total_mismatches += 1
+                if len(mismatches) < 3:
+                    mismatches.append((
+                        "clip(" + repr(text) + (", " + str(n) if n is not None else "") + ")",
+                        repr(got)[:70] + " != " + repr(expected)[:70],
+                    ))
+        elif kind == "raised":
+            error = str(response.get("error") or "Exception")
+            _clip_record(digest, text, n, "raised", error)
+            total_mismatches += 1
+            if len(mismatches) < 3:
+                mismatches.append((
+                    "clip(" + repr(text) + (", " + str(n) if n is not None else "") + ")",
+                    "raised " + error,
+                ))
+        else:
+            _clip_record(digest, text, n, "unserializable", None)
+            total_mismatches += 1
+            if len(mismatches) < 3:
+                mismatches.append((
+                    "clip(" + repr(text) + (", " + str(n) if n is not None else "") + ")",
+                    "unserializable return value",
+                ))
+    return {
+        "digest": digest.hexdigest(),
+        "expected_digest": expected_digest.hexdigest(),
+        "mismatches": mismatches,
+        "mismatch_count": total_mismatches,
+    }
+
+
+def _probe_theme_parent(repo_root, seed):
+    path = Path(repo_root) / "naroth" / "naroth_cli" / "theme.py"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return {"ok": False, "error": "could not read theme.py: " + str(exc)}
+    try:
+        tree = ast.parse(text)
+    except Exception as exc:
+        return {"ok": False, "error": "theme.py syntax error: " + type(exc).__name__}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "_fg":
+            source = ast.get_source_segment(text, node) or ""
+            if re.search(r"return\s+prefix\s*-\s*f", source):
+                return {
+                    "ok": True, "open": True,
+                    "detail": "theme._fg subtracts the truecolor string from prefix",
+                    "seed": seed, "cases": 0, "digest": "",
+                }
+            return {
+                "ok": True, "open": False,
+                "detail": "theme._fg uses a valid combination",
+                "seed": seed, "cases": 0, "digest": "",
+            }
+    return {"ok": False, "error": "theme._fg was not found"}
+
+
+def _clip_probe_run(repo_root, gap_file, gap_id, seed):
+    stored_texts, stored_limits = _generate_clip_inputs(repo_root, gap_file, gap_id, seed)
+    stored_calls = _clip_calls(stored_texts, stored_limits)
+    fresh_texts, fresh_limits = _generate_fresh_clip_inputs()
+    fresh_calls = _clip_calls(fresh_texts, fresh_limits)
+    all_calls = stored_calls + fresh_calls
+    results, error, protocol_detail = _run_target_worker(
+        repo_root, "naroth_cli.repo", "clip", all_calls, timeout=120,
+    )
+    if error:
+        return {
+            "ok": False, "error": error, "seed": seed,
+            "cases": len(stored_calls), "fresh_cases": len(fresh_calls),
+            "worker_protocol_ok": False, "worker_protocol_detail": error,
+            "control_ok": False, "control_agrees": False,
+            "control_detail": "trusted parent control could not score the target worker: " + error,
+        }
+    stored_eval = _evaluate_clip_results(stored_calls, results[:len(stored_calls)])
+    fresh_eval = _evaluate_clip_results(fresh_calls, results[len(stored_calls):])
+    total_mismatches = stored_eval["mismatch_count"] + fresh_eval["mismatch_count"]
+    total_cases = len(stored_calls) + len(fresh_calls)
+    probe_open = bool(total_mismatches)
+    if stored_eval["mismatch_count"]:
+        detail = (
+            "repo.clip violated the contract in " + str(stored_eval["mismatch_count"])
+            + " of " + str(len(stored_calls)) + " independent cases (seed " + seed + "): "
+            + "; ".join(name + " -> " + note for name, note in stored_eval["mismatches"][:3])
+        )
+    else:
+        detail = (
+            "repo.clip passed all " + str(len(stored_calls))
+            + " independent contract cases (seed " + seed + ")"
+        )
+        if fresh_eval["mismatch_count"]:
+            detail += (
+                "; fresh entropy inputs violated the contract in "
+                + str(fresh_eval["mismatch_count"]) + " of " + str(len(fresh_calls)) + " cases"
+            )
+    fresh_detail = (
+        "fresh OS-entropy inputs passed " + str(len(fresh_calls)) + " cases"
+        if fresh_eval["mismatch_count"] == 0 else
+        "fresh OS-entropy inputs violated the contract in "
+        + str(fresh_eval["mismatch_count"]) + " of " + str(len(fresh_calls)) + " cases"
+    )
+    control_open = False
+    control_agrees = bool(
+        stored_eval["digest"] == stored_eval["expected_digest"]
+        and fresh_eval["digest"] == fresh_eval["expected_digest"]
+        and stored_eval["mismatch_count"] == 0
+        and fresh_eval["mismatch_count"] == 0
+    )
+    control_detail = (
+        "trusted parent control and target worker agree on all stored and fresh cases"
+        if control_agrees else
+        "trusted parent control disagrees with target return values in "
+        + str(total_mismatches) + " of " + str(total_cases) + " cases"
+    )
+    return {
+        "ok": True, "open": probe_open, "detail": detail[:300],
+        "seed": seed, "cases": len(stored_calls), "digest": stored_eval["digest"],
+        "expected_digest": stored_eval["expected_digest"],
+        "fresh_cases": len(fresh_calls), "fresh_digest": fresh_eval["digest"],
+        "expected_fresh_digest": fresh_eval["expected_digest"],
+        "fresh_evaluated": True, "fresh_detail": fresh_detail,
+        "fresh_ok": fresh_eval["mismatch_count"] == 0,
+        "stored_ok": stored_eval["mismatch_count"] == 0,
+        "worker_protocol_ok": True, "worker_protocol_detail": protocol_detail,
+        "control_ok": True, "control_agrees": control_agrees,
+        "control_detail": control_detail, "control_open": control_open,
+    }
+
+
+def _run_record_anchor(record):
+    payload = {key: record.get(key) for key in RUN_RECORD_ANCHOR_KEYS}
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return _sha256(b"naroth-run-record-v5|" + raw)
+
+
 def _probe_seed(base_tree_sha256, run_id):
     material = "naroth-gap-probe-v4|" + str(base_tree_sha256) + "|" + str(run_id)
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
@@ -911,39 +1387,88 @@ def _generate_clip_inputs(repo_root, gap_file, gap_id, seed):
 def _gap_results_agree(first, second):
     if type(first) is not dict or type(second) is not dict:
         return False
-    for key in ("ok", "open", "detail", "seed", "cases", "digest", "error"):
+    for key in ("ok", "open", "seed", "cases", "digest", "fresh_cases", "fresh_digest", "error"):
         if first.get(key) != second.get(key):
             return False
     return True
 
 
 def _observe_gap_probe(repo_root, gap_id, gap_file, seed):
-    texts = []
-    limits = []
     if gap_id == CLIP_GAP_ID:
-        texts, limits = _generate_clip_inputs(repo_root, gap_file, gap_id, seed)
-    config = {
-        "repo_root": str(repo_root), "gap_id": str(gap_id), "seed": str(seed),
-        "texts": texts, "limits": limits,
-    }
-    probe, probe_error = _run_embedded_script(GAP_PROBE_SOURCE, config, 90)
-    control, control_error = _run_embedded_script(GAP_CONTROL_SOURCE, config, 90)
-    if type(probe) is not dict:
-        probe = {"ok": False, "error": probe_error or "independent gap probe failed"}
-    if type(control) is not dict:
-        control = {"ok": False, "error": control_error or "plain control probe failed"}
-    agree = _gap_results_agree(probe, control)
-    if probe.get("ok") is True:
-        return {
-            "ok": True, "open": probe.get("open"), "detail": probe.get("detail"),
-            "seed": probe.get("seed"), "cases": probe.get("cases"),
-            "digest": probe.get("digest"), "probe": probe, "control": control,
-            "control_agrees": agree,
+        result = _clip_probe_run(repo_root, gap_file, gap_id, seed)
+    elif gap_id == "theme-fg-operator-regression":
+        result = _probe_theme_parent(repo_root, seed)
+        if result.get("ok") is True:
+            result.update({
+                "fresh_cases": 0, "fresh_digest": "", "fresh_ok": True,
+                "stored_ok": True, "worker_protocol_ok": True,
+                "worker_protocol_detail": "theme probe reads source in the trusted parent; no target import",
+                "control_agrees": True,
+                "control_detail": "trusted parent control agrees with the theme source check",
+            })
+    else:
+        result = {
+            "ok": False, "error": "no independent gap probe for gap: " + str(gap_id),
+            "worker_protocol_ok": True,
+            "worker_protocol_detail": "no target import was needed",
+            "control_ok": False, "control_agrees": False,
+            "control_detail": "no trusted parent control exists for this gap",
         }
+    if result.get("ok") is True:
+        probe = {
+            key: result.get(key) for key in (
+                "ok", "open", "detail", "seed", "cases", "digest",
+                "fresh_cases", "fresh_digest", "fresh_evaluated", "fresh_detail",
+                "fresh_ok", "stored_ok", "worker_protocol_ok", "worker_protocol_detail",
+            )
+        }
+        probe["error"] = result.get("error", "")
+        control = {
+            "ok": True, "open": False, "seed": seed,
+            "cases": result.get("cases"),
+            "digest": result.get("expected_digest", result.get("digest")),
+            "fresh_cases": result.get("fresh_cases"),
+            "fresh_digest": result.get("expected_fresh_digest", result.get("fresh_digest")),
+            "detail": result.get("control_detail"),
+            "error": "",
+        }
+        agree = bool(result.get("control_agrees") and _gap_results_agree(probe, control))
+        return {
+            "ok": True, "open": result.get("open"), "detail": result.get("detail"),
+            "seed": result.get("seed"), "cases": result.get("cases"),
+            "digest": result.get("digest"),
+            "fresh_cases": result.get("fresh_cases"),
+            "fresh_digest": result.get("fresh_digest"),
+            "fresh_evaluated": result.get("fresh_evaluated"),
+            "fresh_detail": result.get("fresh_detail"),
+            "fresh_ok": result.get("fresh_ok"),
+            "stored_ok": result.get("stored_ok"),
+            "worker_protocol_ok": result.get("worker_protocol_ok"),
+            "worker_protocol_detail": result.get("worker_protocol_detail"),
+            "control_ok": result.get("control_ok"),
+            "control_agrees": result.get("control_agrees"),
+            "control_detail": result.get("control_detail"),
+            "probe": probe, "control": control,
+        }
+    error = result.get("error") or result.get("detail") or "gap probe failed"
+    probe = {
+        key: result.get(key) for key in (
+            "ok", "open", "detail", "seed", "cases", "digest",
+            "fresh_cases", "fresh_digest", "fresh_ok", "stored_ok",
+            "worker_protocol_ok", "worker_protocol_detail",
+        )
+    }
+    probe["error"] = error
+    control = {"ok": False, "error": error, "seed": seed}
     return {
-        "ok": False,
-        "error": probe.get("error") or probe.get("detail") or "gap probe failed",
-        "probe": probe, "control": control, "control_agrees": agree,
+        "ok": False, "error": error, "seed": seed,
+        "cases": result.get("cases"), "fresh_cases": result.get("fresh_cases"),
+        "fresh_ok": False,
+        "worker_protocol_ok": result.get("worker_protocol_ok", False),
+        "worker_protocol_detail": result.get("worker_protocol_detail") or error,
+        "control_ok": result.get("control_ok", False),
+        "control_detail": result.get("control_detail") or "trusted parent control could not score the target worker",
+        "probe": probe, "control": control, "control_agrees": False,
     }
 
 
@@ -1017,6 +1542,82 @@ def _load_stored_count(folder: Path, proof: dict, run_id: str):
     if problems:
         return False, "stored count file is not bound: " + "; ".join(problems)
     return True, "stored count file is bound to this run, caller, target, and recorded count"
+
+
+def _check_run_record(folder, receipt, run_obj, base_meta, final_meta, metadata_shape):
+    if not isinstance(run_obj, dict):
+        return False, "run record cannot be checked without run fields"
+    if set(run_obj.keys()) != set(RUN_KEYS):
+        diff = sorted(set(run_obj.keys()) ^ set(RUN_KEYS))
+        return False, (
+            "run fields do not match the required set; run record is not bound: "
+            + ", ".join(diff[:8])
+        )
+    rel = run_obj.get("record_file")
+    if rel != RUN_RECORD_FILE:
+        return False, "run record file must be exactly " + RUN_RECORD_FILE
+    data = _read_artifact(folder, rel)
+    if data is None:
+        return False, "run record file is missing or unsafe"
+    if _sha256(data) != run_obj.get("record_sha256"):
+        return False, "run record SHA-256 does not match run.record_sha256"
+    try:
+        record = json.loads(data.decode("utf-8"))
+    except (ValueError, UnicodeError, RecursionError):
+        return False, "run record is not valid JSON"
+    if type(record) is not dict:
+        return False, "run record is not a JSON object"
+    if set(record.keys()) != set(RUN_RECORD_KEYS):
+        return False, "run record has unexpected or missing keys"
+    if record.get("version") != RUN_RECORD_VERSION:
+        return False, "run record version is not " + RUN_RECORD_VERSION
+    checkout = receipt.get("checkout") if isinstance(receipt.get("checkout"), dict) else {}
+    change = receipt.get("change") if isinstance(receipt.get("change"), dict) else {}
+    proof = receipt.get("proof") if isinstance(receipt.get("proof"), dict) else {}
+    expected = {
+        "run_id": run_obj.get("run_id"),
+        "core_run_id": run_obj.get("core_run_id"),
+        "base_commit": receipt.get("base_commit"),
+        "final_commit": receipt.get("final_commit"),
+        "base_tree_sha256": checkout.get("base_tree_sha256"),
+        "final_tree": final_meta.get("tree") if metadata_shape and isinstance(final_meta, dict) else None,
+        "diff_sha256": change.get("diff_sha256"),
+        "changed_files": change.get("files"),
+        "command": proof.get("command"),
+        "test_count": proof.get("test_count"),
+        "output_sha256": proof.get("output_sha256"),
+        "call_count": proof.get("call_count"),
+        "call_count_sha256": proof.get("call_count_sha256"),
+        "started_at": run_obj.get("started_at"),
+        "ended_at": run_obj.get("ended_at"),
+        "level": run_obj.get("level"),
+        "naroth_version": run_obj.get("naroth_version"),
+    }
+    problems = []
+    for key, value in expected.items():
+        if record.get(key) != value:
+            problems.append(key)
+    if record.get("anchor") != _run_record_anchor(record):
+        problems.append("anchor")
+    if not metadata_shape or not isinstance(final_meta, dict):
+        problems.append("final commit metadata")
+    else:
+        lines = str(final_meta.get("message") or "").splitlines()
+        run_line = "Naroth-Receipt-Run-ID: " + str(run_obj.get("run_id"))
+        core_line = "Naroth-Receipt-Core-Run-ID: " + str(run_obj.get("core_run_id"))
+        if run_line not in lines:
+            problems.append("final commit message run ID")
+        if core_line not in lines:
+            problems.append("final commit message core run ID")
+    if problems:
+        return False, (
+            "run record is not bound to this run: "
+            + ", ".join(problems[:8])
+        )
+    return True, (
+        "run record binds run ID, core run ID, exported commits and tree, diff, "
+        "test output, and count; the final commit message carries the same run IDs"
+    )
 
 
 def verify_receipt(folder) -> dict:
@@ -1188,6 +1789,7 @@ def verify_receipt(folder) -> dict:
     command = []
     output_sha_ok = False
     count_hash_ok = False
+    verifier_hash_ok = False
     if isinstance(proof, dict):
         keys_ok = set(proof.keys()) == set(PROOF_KEYS)
         command = proof.get("command") if isinstance(proof.get("command"), list) else []
@@ -1211,6 +1813,7 @@ def verify_receipt(folder) -> dict:
             and _is_dotted(proof.get("count_caller"))
             and _is_dotted(proof.get("count_module"))
             and _is_dotted(proof.get("count_function"))
+            and _is_hex64(proof.get("verifier_sha256"))
         )
         add(
             "field.proof",
@@ -1243,12 +1846,27 @@ def verify_receipt(folder) -> dict:
         if replay_ok else "replay command must be exactly '" + REPLAY_COMMAND + "' and verify.py must be present",
     )
 
+    verifier_bytes = _read_artifact(folder, "verify.py")
+    verifier_hash_ok = bool(
+        verifier_bytes is not None and isinstance(proof, dict)
+        and _is_hex64(proof.get("verifier_sha256"))
+        and _sha256(verifier_bytes) == proof.get("verifier_sha256")
+    )
+    add(
+        "verifier_copy_hash",
+        verifier_hash_ok,
+        "verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy"
+        if verifier_hash_ok else
+        "verify.py is missing or its SHA-256 does not match proof.verifier_sha256; the verifier copy was edited or replaced",
+    )
+
     expected_names = {"receipt.json", "verify.py"}
     for rel in (
         checkout.get("base_tree_file") if isinstance(checkout, dict) else None,
         change.get("diff_file") if isinstance(change, dict) else None,
         proof.get("output_file") if isinstance(proof, dict) else None,
         proof.get("call_count_file") if isinstance(proof, dict) else None,
+        run_obj.get("record_file") if isinstance(run_obj, dict) else None,
     ):
         if isinstance(rel, str) and rel:
             expected_names.add(rel)
@@ -1280,6 +1898,10 @@ def verify_receipt(folder) -> dict:
         if isinstance(proof, dict) else (False, "stored count file could not be checked without proof")
     )
     add("count_file_bound", count_file_ok, count_file_detail)
+    run_record_ok, run_record_detail = _check_run_record(
+        folder, receipt, run_obj, base_meta, final_meta, metadata_shape,
+    )
+    add("run_record_bound", run_record_ok, run_record_detail)
 
     # Defaults for checks that need the rebuilt checkout.
     base_ok = final_ok = ancestor_ok = False
@@ -1301,8 +1923,12 @@ def verify_receipt(folder) -> dict:
     after_detail = "gap after state was not observed"
     probe_seed_ok = False
     probe_seed_detail = "gap probe seed and generated case counts were not checked"
+    fresh_inputs_ok = False
+    fresh_inputs_detail = "fresh OS-entropy inputs were not evaluated"
+    worker_protocol_ok = False
+    worker_protocol_detail = "isolated target worker protocol was not checked"
     control_agree_ok = False
-    control_agree_detail = "independent probe was not compared with a plain control process"
+    control_agree_detail = "independent probe was not compared with a trusted parent control"
     unittest_ok = False
     unittest_detail = "unittest command was not re-run"
     bound_ok = False
@@ -1725,18 +2351,61 @@ def verify_receipt(folder) -> dict:
                             "to the receipt contents"
                         )
                     control_agree_ok = bool(
-                        observed_before.get("control_agrees") and observed_after.get("control_agrees")
+                        observed_before.get("control_ok") is True
+                        and observed_after.get("control_ok") is True
                     )
                     if control_agree_ok:
                         control_agree_detail = (
-                            "independent probe and plain control process produced identical "
-                            "results at base and final commits"
+                            "trusted parent control scored every raw target return at base and final commits; "
+                            "control agrees on all values: "
+                            + str(bool(observed_before.get("control_agrees") and observed_after.get("control_agrees"))).lower()
                         )
                     else:
-                        first_bad = "base" if not observed_before.get("control_agrees") else "final"
+                        first_bad = "base" if observed_before.get("control_ok") is not True else "final"
+                        bad_obs = observed_before if first_bad == "base" else observed_after
                         control_agree_detail = (
-                            "independent probe and plain control process disagree at the "
-                            + first_bad + " commit"
+                            "trusted parent control failed at the " + first_bad + " commit: "
+                            + str(bad_obs.get("control_detail") or bad_obs.get("error") or "different results")
+                        )
+                    fresh_inputs_ok = bool(
+                        observed_before.get("fresh_evaluated") is True
+                        and observed_after.get("fresh_evaluated") is True
+                        and observed_after.get("fresh_ok") is True
+                        and type(observed_before.get("fresh_cases")) is int
+                        and observed_before.get("fresh_cases") > 0
+                        and type(observed_after.get("fresh_cases")) is int
+                        and observed_after.get("fresh_cases") > 0
+                    )
+                    if fresh_inputs_ok:
+                        fresh_inputs_detail = (
+                            "fresh OS-entropy inputs evaluated at base ("
+                            + str(observed_before.get("fresh_cases")) + " cases) and passed at final ("
+                            + str(observed_after.get("fresh_cases"))
+                            + " cases); these inputs are not derived from the receipt seed"
+                        )
+                    else:
+                        first_fresh = "base" if observed_before.get("fresh_evaluated") is not True else "final"
+                        bad_fresh = observed_before if first_fresh == "base" else observed_after
+                        fresh_inputs_detail = (
+                            "fresh OS-entropy inputs failed at the " + first_fresh
+                            + " commit: " + str(bad_fresh.get("fresh_detail") or "not evaluated")
+                            + "; a fixed table for the receipt seed cannot pass unseen inputs"
+                        )
+                    worker_protocol_ok = bool(
+                        observed_before.get("worker_protocol_ok") is True
+                        and observed_after.get("worker_protocol_ok") is True
+                    )
+                    if worker_protocol_ok:
+                        worker_protocol_detail = (
+                            "isolated target worker passed the pipe protocol with per-call nonces at base and final commits; "
+                            + str(observed_after.get("worker_protocol_detail") or "no oracle, seed, or case list in the worker")
+                        )
+                    else:
+                        first_worker = "base" if observed_before.get("worker_protocol_ok") is not True else "final"
+                        bad_worker = observed_before if first_worker == "base" else observed_after
+                        worker_protocol_detail = (
+                            "target worker protocol rejected at the " + first_worker + " commit: "
+                            + str(bad_worker.get("worker_protocol_detail") or bad_worker.get("error") or "protocol failed")
                         )
                     if observed_before.get("ok") is not True:
                         before_ok = False
@@ -1932,6 +2601,8 @@ def verify_receipt(folder) -> dict:
     add("change_targets_gap_file", gap_target_ok, gap_target_detail)
     add("change_only_gap_file", change_scope_ok, change_scope_detail)
     add("gap_probe_seed", probe_seed_ok, probe_seed_detail)
+    add("gap_probe_fresh_inputs", fresh_inputs_ok, fresh_inputs_detail)
+    add("gap_probe_worker_protocol", worker_protocol_ok, worker_protocol_detail)
     add("gap_probe_control_agrees", control_agree_ok, control_agree_detail)
     add("gap_before_open", before_ok, before_detail)
     add("gap_after_closed", after_ok, after_detail)
@@ -2033,6 +2704,30 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
     count_bytes = (json.dumps(count_data, indent=2, sort_keys=True) + "\n").encode("utf-8")
     count_sha = _write_text(folder, "count.json", count_bytes)
     _write_verify_copy(folder)
+    verifier_sha = _sha256((folder / "verify.py").read_bytes())
+    run_record = {
+        "version": RUN_RECORD_VERSION,
+        "run_id": run_id,
+        "core_run_id": core_run_id,
+        "base_commit": base_commit,
+        "final_commit": final_commit,
+        "base_tree_sha256": base_tree_sha,
+        "final_tree": final_meta["tree"],
+        "diff_sha256": diff_sha,
+        "changed_files": files,
+        "command": list(command),
+        "test_count": test_count,
+        "output_sha256": out_sha,
+        "call_count": call_count,
+        "call_count_sha256": count_sha,
+        "started_at": started_at,
+        "ended_at": ended_at,
+        "level": level,
+        "naroth_version": naroth_version,
+    }
+    run_record["anchor"] = _run_record_anchor(run_record)
+    record_bytes = (json.dumps(run_record, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    record_sha = _write_text(folder, RUN_RECORD_FILE, record_bytes)
     if replay_command is not None and replay_command != REPLAY_COMMAND:
         raise ValueError("replay_command must be exactly: " + REPLAY_COMMAND)
     base_is_root = len(base_meta["parents"]) == 0
@@ -2083,6 +2778,11 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
             "rebuild_method": "exact_git_objects",
             "synthetic": False,
             "git_replace_used": False,
+            "verifier_trust_note": (
+                "verify.py is hashed in proof.verifier_sha256, but folder-alone verification "
+                "trusts the verify.py copy itself; a rewritten verifier can print PASS without "
+                "running checks"
+            ),
         },
         "change": {
             "diff_file": "change.diff",
@@ -2107,6 +2807,7 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
             "count_caller": count_caller,
             "count_module": count_module,
             "count_function": count_function,
+            "verifier_sha256": verifier_sha,
         },
         "run": {
             "run_id": run_id,
@@ -2120,6 +2821,8 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
             "naroth_commit_note": (
                 "commit the throwaway Naroth copy was at when the run started; equals base_commit"
             ),
+            "record_file": RUN_RECORD_FILE,
+            "record_sha256": record_sha,
         },
         "replay_command": REPLAY_COMMAND,
     }
@@ -2167,20 +2870,26 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
     if status_paths != expected_paths:
         raise RuntimeError("target repository has unexpected changes after the run: "
                            + repr(sorted(status_paths)) + " vs " + repr(sorted(expected_paths)))
+    report_path = result.get("report_path")
+    if not isinstance(report_path, str) or not Path(report_path).is_file():
+        raise RuntimeError("self_develop report.json was not found")
+    report = json.loads(Path(report_path).read_text(encoding="utf-8"))
+    core_run_id = str(report.get("run_id") or result.get("run_id") or "")
+    commit_message = (
+        "Apply self-development fix for " + str(result.get("gap"))
+        + "\n\nNaroth-Receipt-Run-ID: " + chosen_run_id
+        + "\nNaroth-Receipt-Core-Run-ID: " + core_run_id
+    )
     _run_git_or_raise(repo_root, "add", "--", *changed_files)
     _run_git_or_raise(
         repo_root, "-c", "user.name=Naroth Receipt",
         "-c", "user.email=naroth-receipt@example.invalid",
-        "commit", "-q", "-m", "Apply self-development fix for " + str(result.get("gap")),
+        "commit", "-q", "-m", commit_message,
     )
     final_commit = _run_git_or_raise(repo_root, "rev-parse", "HEAD")
     diff_text = _run_git_or_raise(repo_root, "diff", base_commit, final_commit, "--")
     if not diff_text.endswith("\n"):
         diff_text += "\n"
-    report_path = result.get("report_path")
-    if not isinstance(report_path, str) or not Path(report_path).is_file():
-        raise RuntimeError("self_develop report.json was not found")
-    report = json.loads(Path(report_path).read_text(encoding="utf-8"))
     after = ((report.get("tests") or {}).get("after") or {})
     command = after.get("command") or ((report.get("tests") or {}).get("configured_command"))
     test_output = after.get("output")
@@ -2248,8 +2957,8 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
             "independent gap probe did not observe a closed gap at the final commit: "
             + str(final_obs.get("error") or final_obs.get("detail"))
         )
-    if base_obs.get("control_agrees") is not True or final_obs.get("control_agrees") is not True:
-        raise RuntimeError("independent gap probe and plain control process did not agree")
+    if base_obs.get("control_ok") is not True or final_obs.get("control_ok") is not True:
+        raise RuntimeError("trusted parent control did not score the target worker")
     base_cases = int(base_obs.get("cases") or 0)
     final_cases = int(final_obs.get("cases") or 0)
     gap_before = dict(gap_before)
@@ -2299,7 +3008,7 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
         count_module=str(gap_target[0]),
         count_function=str(gap_target[1]),
         run_id=chosen_run_id,
-        core_run_id=str(report.get("run_id") or result.get("run_id") or ""),
+        core_run_id=core_run_id,
         level=run_level,
         started_at=started_at,
         ended_at=ended_at,

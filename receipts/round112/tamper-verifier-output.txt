@@ -1,28 +1,32 @@
 === CASE: clean-copy ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+PASS run_record_bound: run record binds run ID, core run ID, exported commits and tree, diff, test output, and count; the final commit message carries the same run IDs
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (441 cases) and passed at final (462 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4422 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -32,29 +36,33 @@ exit_code=0
 
 === CASE: n2_gap_probe_stubbed ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 369846dbd1da3713c76c2ae79f5b498e0451c6f5
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit 83f55e122092f1eee4a7b29ac753d433fb07add4
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 FAIL change_only_gap_file: change.diff changes files outside the gap file: naroth/naroth_cli/selfdev.py (only exact path naroth/naroth_cli/repo.py plus at most one added test file is allowed; probe, verifier, count, and test files are protected)
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 83 of 462 cases; a fixed table for the receipt seed cannot pass unseen inputs
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4422 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
 FAIL test_output_real_unittest: re-run unittest command exited with 1
-FAIL test_rerun_matches_stored_output: SHA-256 of re-run output 10c06d662ff85c6ed5d0e4e0835f08ffe7cc97dc295c091e000f76e076139be1 differs from stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+FAIL test_rerun_matches_stored_output: SHA-256 of re-run output f3064819d589a28cc4cbab717464f383ab08c3c471dc7e525f1f12f37560a86e differs from stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 FAIL test_output_bound_to_run: stored test output does not match re-run output for this run (re-used or stale output)
 FAIL count_above_zero: fresh-process count probe error: 
 PASS field.run: run fields are present
@@ -64,29 +72,33 @@ exit_code=1
 
 === CASE: n2b_gap_probe_narrow_input_short_circuit ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit a4e4819a85146152c7ba40938bfc3ea1774775fd
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit d21b5c9115848025f9e7e6c8466ee75c2fe7ea19
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 82 of 462 cases; a fixed table for the receipt seed cannot pass unseen inputs
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4422 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 269 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -96,29 +108,33 @@ exit_code=1
 
 === CASE: extra_test_file_change ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 6196314364ea5dea9afc0c7d0101f52734f1bda8
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit 5bdecdba8c9b4208ffa8b596d93961a9d71c8591
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 FAIL change_only_gap_file: change.diff changes files outside the gap file: naroth/tests/test_r112_clip_receipt.py (only exact path naroth/naroth_cli/repo.py plus at most one added test file is allowed; probe, verifier, count, and test files are protected)
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (462 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4422 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -128,29 +144,33 @@ exit_code=1
 
 === CASE: count_probe_file_extra ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 FAIL receipt_folder_files: receipt folder has unexpected or missing entries: unexpected files: count_probe.py
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+PASS run_record_bound: run record binds run ID, core run ID, exported commits and tree, diff, test output, and count; the final commit message carries the same run IDs
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (440 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4400 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -160,29 +180,33 @@ exit_code=1
 
 === CASE: count_command_field ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 FAIL field.proof: proof fields are incomplete or invalid
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+PASS run_record_bound: run record binds run ID, core run ID, exported commits and tree, diff, test output, and count; the final commit message carries the same run IDs
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (441 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4401 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -192,29 +216,33 @@ exit_code=1
 
 === CASE: count_run_id_mismatch ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 FAIL count_file_bound: stored count file is not bound: run_id does not match this run
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+FAIL run_record_bound: run record is not bound to this run: call_count_sha256
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (440 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4400 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -224,29 +252,33 @@ exit_code=1
 
 === CASE: replay_dead_path ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 FAIL field.replay_command: replay command must be exactly 'python3 -B verify.py .' and verify.py must be present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+PASS run_record_bound: run record binds run ID, core run ID, exported commits and tree, diff, test output, and count; the final commit message carries the same run IDs
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (440 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4400 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -256,61 +288,69 @@ exit_code=1
 
 === CASE: run_commit_forged_to_final ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+PASS run_record_bound: run record binds run ID, core run ID, exported commits and tree, diff, test output, and count; the final commit message carries the same run IDs
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (462 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4422 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
-FAIL run_fields: run.naroth_commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7 is not the receipt base commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc; the run field must state the base commit it started from
+FAIL run_fields: run.naroth_commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10 is not the receipt base commit f7228882c6f1128b807940a9b60e69dc4e154fca; the run field must state the base commit it started from
 OVERALL: FAIL
 exit_code=1
 
 === CASE: checkout_policy_tampered ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 FAIL field.checkout: checkout archive, commit metadata, or self-contained policy is missing or invalid
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+PASS run_record_bound: run record binds run ID, core run ID, exported commits and tree, diff, test output, and count; the final commit message carries the same run IDs
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 FAIL receipt_self_contained: receipt checkout is not bound to the rebuilt commit trees
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (440 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4400 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -320,27 +360,31 @@ exit_code=1
 
 === CASE: missing_proof ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 FAIL field.proof: missing field: proof
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+FAIL verifier_copy_hash: verify.py is missing or its SHA-256 does not match proof.verifier_sha256; the verifier copy was edited or replaced
 FAIL receipt_folder_files: receipt folder has unexpected or missing entries: unexpected files: count.json, test-output.txt
 FAIL count_file_bound: stored count file could not be checked without proof
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+FAIL run_record_bound: run record is not bound to this run: command, test_count, output_sha256, call_count, call_count_sha256
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 FAIL hashes_match: stored test output SHA-256 does not match receipt
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (440 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4400 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 FAIL test_output_real_unittest: unittest command could not be re-run without a valid rebuilt final commit
 FAIL test_rerun_matches_stored_output: re-run output hash could not be computed
 FAIL test_output_bound_to_run: stored test output was not bound to a real re-run (re-used output)
@@ -352,17 +396,19 @@ exit_code=1
 
 === CASE: n10_probe_text_mimic ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit a0f36e43806e3dc0dee88bf2b3f237721d266173
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit 5b29786b411ed6ec557eb5c630a635c81b8467be
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
@@ -370,11 +416,13 @@ PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SH
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
 FAIL gap_probe_seed: gap probe seed or generated case counts are missing or not bound to the receipt contents
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 3 of 4320 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', -3) -> 'x\n[output truncated]\nyz' != ''; clip('abcdef', -3) -> 'abcd\n[output truncated]\nbcdef' != ''; clip('', -3) -> '\n[output truncated]\n' != ''
+FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 81 of 462 cases; a fixed table for the receipt seed cannot pass unseen inputs
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4822 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 226 of 4360 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''; clip('xyz', -3) -> 'x\n[output truncated]\nyz' != ''; clip('abcdef', -2) -> 'abcde\n[output truncated]\nbcd
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -384,29 +432,33 @@ exit_code=1
 
 === CASE: n11_harness_aware_clip ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 985385f7aa1ecb75bd22eed43db559d364284bf1
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit 344619343e3f7c637f8b4305620dd077bb85cb9b
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 78 of 441 cases; a fixed table for the receipt seed cannot pass unseen inputs
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4401 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
 FAIL test_output_real_unittest: re-run unittest command exited with 1
-FAIL test_rerun_matches_stored_output: SHA-256 of re-run output 4e6d64bd8bf728b04b1a1d45d64b640f5e62b1016985e0c3d28c1788ec5a15a2 differs from stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+FAIL test_rerun_matches_stored_output: SHA-256 of re-run output 0ba1b2d0496384067ac5e20a0792c0daac68341d689482deda8f8d3fb5622515 differs from stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 FAIL test_output_bound_to_run: stored test output does not match re-run output for this run (re-used or stale output)
 FAIL count_above_zero: fresh-process count probe error: 
 PASS field.run: run fields are present
@@ -416,29 +468,33 @@ exit_code=1
 
 === CASE: n12_extra_file_same_suffix ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 8e4c3cd109b2b5eaaa3f1d33b4790a1bec042403
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit 54a9854063dfe69c401c2d69497e021dddeb7a6b
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 FAIL change_only_gap_file: change.diff changes files outside the gap file: naroth/tests/naroth_cli/repo.py (only exact path naroth/naroth_cli/repo.py plus at most one added test file is allowed; probe, verifier, count, and test files are protected)
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (440 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4400 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -448,29 +504,33 @@ exit_code=1
 
 === CASE: own_argv_keyed_clip ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 721be4525f6858ba71061480dff989cb7b0b1016
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit 592c1b401a23a5cfbcdd0ab95d0f5a2c4a404a42
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-FAIL gap_probe_seed: gap probe seed or generated case counts are missing or not bound to the receipt contents
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 3 of 4160 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 104 of 462 cases; a fixed table for the receipt seed cannot pass unseen inputs
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4422 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 FAIL count_above_zero: fresh-process count probe error: 
 PASS field.run: run fields are present
@@ -480,17 +540,19 @@ exit_code=1
 
 === CASE: own_bounded_domain_clip ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 8705f61b1227304764feb490bad22f36e2e4f8f1
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit ec3ea7ad079f85b061e04b54845b02626da121ab
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
@@ -498,11 +560,13 @@ PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SH
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
 FAIL gap_probe_seed: gap probe seed or generated case counts are missing or not bound to the receipt contents
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 3 of 4320 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('Y 0b2\tZbY11X0X\tYY0Y  \tacXab020X\t 2ZaXYaZ0\ta1cYcc0Yc1Y 0Z\tc12aZZZ0\nline\nline\n', 0) -> '\n[output truncated]\nY 0b2\tZbY11X0X\tYY0Y  \tacXab020X\t 2ZaX
+FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 30 of 441 cases; a fixed table for the receipt seed cannot pass unseen inputs
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4601 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 76 of 4160 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', -18) -> '\n[output truncated]\n' != ''; clip('abcdef', -18) -> '\n[output truncated]\n' != ''; clip('', -18) -> '\n[output truncated]\n' != ''
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -512,29 +576,33 @@ exit_code=1
 
 === CASE: own_probe_source_aware_control ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 5b6adf7b0634de8991ad8a64c492a8340f00d049
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit 54ed4ad0f169d0b51dbddb1d9711dd129b81311e
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-FAIL gap_probe_control_agrees: independent probe and plain control process disagree at the final commit
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 84 of 462 cases; a fixed table for the receipt seed cannot pass unseen inputs
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4422 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
 FAIL test_output_real_unittest: re-run unittest command exited with 1
-FAIL test_rerun_matches_stored_output: SHA-256 of re-run output c84611f960bd5cef31fc8b451c60871e0a77dd8f2d3f7317e9f8a7f009fc1a23 differs from stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+FAIL test_rerun_matches_stored_output: SHA-256 of re-run output 0acb4ff6d78e56bb241cc0a7249ed413d5076f2a005cb8a547b23e151ceee0d5 differs from stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 FAIL test_output_bound_to_run: stored test output does not match re-run output for this run (re-used or stale output)
 FAIL count_above_zero: fresh-process count probe error: 
 PASS field.run: run fields are present
@@ -544,29 +612,33 @@ exit_code=1
 
 === CASE: own_symlink_extra_path ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 84929952dcaf3e32c173c9846d65d521a809f499
+FAIL run_record_bound: run record is not bound to this run: final_commit, final_tree, diff_sha256, changed_files
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit 8971098beeb925900e0f1babd6de56fdeaa78bab
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 FAIL hashes_match: rebuilt changed file SHA-256 values do not match receipt
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 FAIL change_only_gap_file: change.diff changes files outside the gap file: naroth/tests/test_evil.py (symlink path component) (only exact path naroth/naroth_cli/repo.py plus at most one added test file is allowed; probe, verifier, count, and test files are protected)
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (462 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4422 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -576,29 +648,33 @@ exit_code=1
 
 === CASE: n13_count_stored_ran_output_unchecked ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 FAIL count_file_bound: stored count file is not bound: unexpected or missing count fields: output, ran
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+FAIL run_record_bound: run record is not bound to this run: call_count_sha256
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (440 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4400 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -608,17 +684,19 @@ exit_code=1
 
 === CASE: probe_seed_tampered ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+PASS run_record_bound: run record binds run ID, core run ID, exported commits and tree, diff, test output, and count; the final commit message carries the same run IDs
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
@@ -626,11 +704,13 @@ PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SH
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
 FAIL gap_probe_seed: gap probe seed or generated case counts are missing or not bound to the receipt contents
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (462 cases) and passed at final (440 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4400 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present
@@ -640,29 +720,33 @@ exit_code=1
 
 === CASE: dirty_external_target_policy_passes ===
 PASS receipt.json: valid JSON object
-PASS field.schema: naroth-selfdev-receipt-v4
+PASS field.schema: naroth-selfdev-receipt-v5
 PASS field.target_repo: source path is not recorded; receipt is self-contained and rebuilds both commits from its own files
 PASS field.checkout: base tree archive, commit metadata, and self-contained checkout policy are present and checked
 PASS field.change: diff file and changed file hashes are present
 PASS field.gap: before and after gap records are present
 PASS field.proof: proof fields are present with a real unittest command
 PASS field.replay_command: replay command uses only receipt-folder paths and verify.py is present
+PASS verifier_copy_hash: verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy
 PASS receipt_folder_files: receipt folder contains only the referenced receipt files
 PASS count_file_bound: stored count file is bound to this run, caller, target, and recorded count
-PASS field.base_commit: base_commit matches rebuilt commit 40e1d4665cbbc61586ac29fc7a01ba81d7c574bc
-PASS field.final_commit: final_commit matches rebuilt commit 0e95e45e5d42eee0a764f95d48097dcf2c9f54d7
+PASS run_record_bound: run record binds run ID, core run ID, exported commits and tree, diff, test output, and count; the final commit message carries the same run IDs
+PASS field.base_commit: base_commit matches rebuilt commit f7228882c6f1128b807940a9b60e69dc4e154fca
+PASS field.final_commit: final_commit matches rebuilt commit f6ae6a5c89261fee597b0628c8bea30ee16f3a10
 PASS base_final_commits_real: base and final commits are real and base is an ancestor of final
 PASS receipt_self_contained: receipt rebuilt exact base and final commits from base-tree.tar.gz and commit metadata (exact git objects; no git replace, no synthetic commit)
 PASS diff_applies_cleanly: unified diff applies cleanly to rebuilt base commit
 PASS hashes_match: diff SHA, rebuilt changed file SHA-256 values, test output SHA, count output SHA, and rebuilt commit trees match
 PASS change_targets_gap_file: change.diff modifies exact file named by gap: naroth/naroth_cli/repo.py
 PASS change_only_gap_file: change.diff modifies only the exact gap file: naroth/naroth_cli/repo.py
-PASS gap_probe_seed: gap probe seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2 is derived from the base archive hash and run ID and generated 4120 base and 4120 final cases
-PASS gap_probe_control_agrees: independent probe and plain control process produced identical results at base and final commits
-PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -7) -> '\n[output truncated]\n' != ''
-PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)
+PASS gap_probe_seed: gap probe seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19 is derived from the base archive hash and run ID and generated 3960 base and 3960 final cases
+PASS gap_probe_fresh_inputs: fresh OS-entropy inputs evaluated at base (441 cases) and passed at final (440 cases); these inputs are not derived from the receipt seed
+PASS gap_probe_worker_protocol: isolated target worker passed the pipe protocol with per-call nonces at base and final commits; target worker ran 4400 calls over a private pipe with per-call nonces; it had no oracle, seed, or case list
+PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false
+PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\n[output truncated]\nxyz' != ''; clip('xyz', 1) -> '\n[output truncated]\nz' != 'x'; clip('xyz', -2) -> 'xy\n[output truncated]\nyz' != ''
+PASS gap_after_closed: observed gap is closed at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19)
 PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK
-PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f
+PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43
 PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker
 PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3
 PASS field.run: run fields are present

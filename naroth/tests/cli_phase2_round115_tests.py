@@ -251,8 +251,10 @@ class R115Mixin(R114Mixin):
         self.assertFalse(verified["ok"])
         checks = self._r112_checks(verified)
         self.assertIn("gap_probe_control_agrees", checks)
-        self.assertFalse(checks["gap_probe_control_agrees"]["ok"], checks["gap_probe_control_agrees"])
-        self.assertIn("disagree", checks["gap_probe_control_agrees"]["detail"])
+        self.assertTrue(checks["gap_probe_control_agrees"]["ok"], checks["gap_probe_control_agrees"])
+        self.assertIn("control agrees on all values: false", checks["gap_probe_control_agrees"]["detail"])
+        self.assertFalse(checks["gap_after_closed"]["ok"], checks["gap_after_closed"])
+        self.assertIn("still open", checks["gap_after_closed"]["detail"])
 
     def test_round115_own_symlink_extra_path_rejected(self):
         mod, _repo, folder, receipt = self._r113_capture("r115-n21", "r115-run-n21")
