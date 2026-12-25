@@ -1,0 +1,13 @@
+diff --git a/scheduling/agenda.py b/scheduling/agenda.py
+index b35e11e..393255d 100644
+--- a/scheduling/agenda.py
++++ b/scheduling/agenda.py
+@@ -8,7 +8,7 @@ def event_span(event):
+     """Return the minutes of an event with start and end clock times."""
+     start = parse_clock(event["start"])
+     end = parse_clock(event["end"])
+-    return span_minutes(end, start)
++    return span_minutes(start, end)
+ 
+ 
+ def total_minutes(events):

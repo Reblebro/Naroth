@@ -1,0 +1,10 @@
+diff --git a/grades/rules.py b/grades/rules.py
+index 9d3311b..2b69888 100644
+--- a/grades/rules.py
++++ b/grades/rules.py
+@@ -3,4 +3,4 @@
+ 
+ def is_passing(score):
+     """Return True when score is a passing grade (60 or higher)."""
+-    return score > 60
++    return score >= 60

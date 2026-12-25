@@ -1,0 +1,866 @@
+{
+  "schema": "naroth-discovery-holdout-v1",
+  "tier": 2,
+  "round": 117,
+  "created": "2026-12-25",
+  "target_branch": "work/laptop-coding-cli",
+  "baseline_target_commit": "ee22cdb813225f2d5ed9bba032f8f4f10f01a742",
+  "runner": "audit_holdouts/discovery_holdout_r117_tier2_run.py",
+  "runner_command": "python3 audit_holdouts/discovery_holdout_r117_tier2_run.py <naroth-worktree>",
+  "repo_count": 10,
+  "kinds": [
+    "shared helper",
+    "deep helper chain",
+    "indirect count",
+    "misleading guard",
+    "duplicate function name",
+    "indirect order",
+    "deep helper chain",
+    "shared helper",
+    "misleading guard",
+    "deep helper chain"
+  ],
+  "difficulties": [
+    "defect in a helper that several functions call; the traceback names the caller; test file differs from the defect file",
+    "failing test in another file; traceback passes through three helpers and stops in a correct function; test asserts an indirect sum",
+    "test asserts an indirect count and lives in a different file from the boundary rule",
+    "the raised exception message names price while the real defect is the guard checking price instead of percent",
+    "the broken function name word_count also exists in a different correct module, so a name match alone can find the wrong file",
+    "test asserts an indirect order of coupon codes; the sort key lives in another file",
+    "failing test in another file; traceback passes through line_total and stops in the correct require_positive helper; deepest frame is not the broken line",
+    "defect in a helper that several functions call; traceback names the caller count_over; test asserts an indirect count",
+    "the raised exception message names the role field while the guard swaps role and years",
+    "failing test in another file; traceback passes through rank_rows and stops in the correct rank_label helper; test asserts an indirect order"
+  ],
+  "repos": [
+    {
+      "name": "cart_rounding",
+      "kind": "shared helper",
+      "difficulty": "defect in a helper that several functions call; the traceback names the caller; test file differs from the defect file",
+      "base_commit": "cc59c788245c0ef485307718a7ad549f2d4906c2",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/cart_rounding",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/cart_rounding",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_tax",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "parse_cents uses int(text) and fails on thousands separators such as '1,200'.",
+      "failing_test": "tests.test_tax.TaxTests.test_tax_with_thousands_separator",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/cart_rounding.diff",
+      "hand_fix_diff": "diff --git a/cart/money.py b/cart/money.py\nindex 802a0d1..ab79b25 100644\n--- a/cart/money.py\n+++ b/cart/money.py\n@@ -3,4 +3,4 @@\n \n def parse_cents(text):\n     \"\"\"Return an integer number of cents from text like '1,200' or '35'.\"\"\"\n-    return int(text)\n+    return int(text.replace(\",\", \"\"))\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "cart.charges",
+        "name": "tax_from_text"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "1,200"
+          ],
+          "expected": 120
+        },
+        {
+          "args": [
+            "2,345"
+          ],
+          "expected": 234
+        },
+        {
+          "args": [
+            "1,000,000"
+          ],
+          "expected": 100000
+        },
+        {
+          "args": [
+            "80"
+          ],
+          "expected": 8
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "agenda_spans",
+      "kind": "deep helper chain",
+      "difficulty": "failing test in another file; traceback passes through three helpers and stops in a correct function; test asserts an indirect sum",
+      "base_commit": "450a0ad7c420a2be721fce9b96080a731de1944f",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/agenda_spans",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/agenda_spans",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_agenda",
+        "-q"
+      ],
+      "prompt": "A test is failing. Fix the bug in the code.",
+      "defect": "event_span passes the end and start times to span_minutes in the wrong order.",
+      "failing_test": "tests.test_agenda.AgendaTests.test_total_minutes_sum",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/agenda_spans.diff",
+      "hand_fix_diff": "diff --git a/scheduling/agenda.py b/scheduling/agenda.py\nindex b35e11e..393255d 100644\n--- a/scheduling/agenda.py\n+++ b/scheduling/agenda.py\n@@ -8,7 +8,7 @@ def event_span(event):\n     \"\"\"Return the minutes of an event with start and end clock times.\"\"\"\n     start = parse_clock(event[\"start\"])\n     end = parse_clock(event[\"end\"])\n-    return span_minutes(end, start)\n+    return span_minutes(start, end)\n \n \n def total_minutes(events):\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "scheduling.agenda",
+        "name": "total_minutes"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              {
+                "start": "09:00",
+                "end": "10:30"
+              }
+            ]
+          ],
+          "expected": 90
+        },
+        {
+          "args": [
+            [
+              {
+                "start": "09:00",
+                "end": "10:30"
+              },
+              {
+                "start": "11:00",
+                "end": "11:45"
+              }
+            ]
+          ],
+          "expected": 135
+        },
+        {
+          "args": [
+            [
+              {
+                "start": "00:00",
+                "end": "00:45"
+              }
+            ]
+          ],
+          "expected": 45
+        },
+        {
+          "args": [
+            [
+              {
+                "start": "12:00",
+                "end": "12:00"
+              }
+            ]
+          ],
+          "expected": 0
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "grade_summary",
+      "kind": "indirect count",
+      "difficulty": "test asserts an indirect count and lives in a different file from the boundary rule",
+      "base_commit": "f9f340c9432185f54cde02af55850ff0324e206b",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/grade_summary",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/grade_summary",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_report",
+        "-q"
+      ],
+      "prompt": "The tests are failing. Fix the code.",
+      "defect": "is_passing uses score > 60 instead of score >= 60, so a score of exactly 60 fails.",
+      "failing_test": "tests.test_report.ReportTests.test_summary_count_with_boundary",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/grade_summary.diff",
+      "hand_fix_diff": "diff --git a/grades/rules.py b/grades/rules.py\nindex 9d3311b..2b69888 100644\n--- a/grades/rules.py\n+++ b/grades/rules.py\n@@ -3,4 +3,4 @@\n \n def is_passing(score):\n     \"\"\"Return True when score is a passing grade (60 or higher).\"\"\"\n-    return score > 60\n+    return score >= 60\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "grades.report",
+        "name": "summarize"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              60
+            ]
+          ],
+          "expected": {
+            "total": 1,
+            "passed": 1,
+            "failed": 0
+          }
+        },
+        {
+          "args": [
+            [
+              59,
+              60,
+              60,
+              100
+            ]
+          ],
+          "expected": {
+            "total": 4,
+            "passed": 3,
+            "failed": 1
+          }
+        },
+        {
+          "args": [
+            [
+              0,
+              10
+            ]
+          ],
+          "expected": {
+            "total": 2,
+            "passed": 0,
+            "failed": 2
+          }
+        },
+        {
+          "args": [
+            [
+              100,
+              0
+            ]
+          ],
+          "expected": {
+            "total": 2,
+            "passed": 1,
+            "failed": 1
+          }
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "discount_guard",
+      "kind": "misleading guard",
+      "difficulty": "the raised exception message names price while the real defect is the guard checking price instead of percent",
+      "base_commit": "6bf299dbe3d351a273301270cc0a81f9934de28e",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/discount_guard",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/discount_guard",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_discounts",
+        "-q"
+      ],
+      "prompt": "The test suite has a failure. Please fix the code.",
+      "defect": "discount_price checks price instead of percent, so a valid percent with a price above 100 raises a message about price.",
+      "failing_test": "tests.test_discounts.DiscountTests.test_high_price_discount",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/discount_guard.diff",
+      "hand_fix_diff": "diff --git a/pricing/discounts.py b/pricing/discounts.py\nindex 06688b5..d9df164 100644\n--- a/pricing/discounts.py\n+++ b/pricing/discounts.py\n@@ -3,6 +3,6 @@\n \n def discount_price(price, percent):\n     \"\"\"Return price after a percent discount; percent must be 0 to 100.\"\"\"\n-    if price < 0 or price > 100:\n-        raise ValueError(\"price must be between 0 and 100\")\n+    if percent < 0 or percent > 100:\n+        raise ValueError(\"percent must be between 0 and 100\")\n     return price - price * percent // 100\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "pricing.discounts",
+        "name": "discount_price"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            250,
+            20
+          ],
+          "expected": 200
+        },
+        {
+          "args": [
+            150,
+            10
+          ],
+          "expected": 135
+        },
+        {
+          "args": [
+            99,
+            0
+          ],
+          "expected": 99
+        },
+        {
+          "args": [
+            1000,
+            50
+          ],
+          "expected": 500
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "slug_tools",
+      "kind": "duplicate function name",
+      "difficulty": "the broken function name word_count also exists in a different correct module, so a name match alone can find the wrong file",
+      "base_commit": "36d0022f229406f5d40742bd1c577b5f4deaf070",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/slug_tools",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/slug_tools",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_wording",
+        "-q"
+      ],
+      "prompt": "Some tests fail. Fix the code so they pass.",
+      "defect": "textops.core.word_count splits only on single spaces and treats tabs and newlines as one word.",
+      "failing_test": "tests.test_wording.WordingTests.test_whitespace_word_count",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/slug_tools.diff",
+      "hand_fix_diff": "diff --git a/textops/core.py b/textops/core.py\nindex 53939ed..8cffa95 100644\n--- a/textops/core.py\n+++ b/textops/core.py\n@@ -3,4 +3,4 @@\n \n def word_count(text):\n     \"\"\"Return the number of words in text.\"\"\"\n-    return len([part for part in text.split(\" \") if part])\n+    return len(text.split())\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "textops.core",
+        "name": "word_count"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "a\tb"
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            "\n\n"
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            "x y\tz"
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            "a  b"
+          ],
+          "expected": 2
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "coupon_order",
+      "kind": "indirect order",
+      "difficulty": "test asserts an indirect order of coupon codes; the sort key lives in another file",
+      "base_commit": "2644b54497fa77e939ed3d5a59ed8d6bda075b1c",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/coupon_order",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/coupon_order",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_engine",
+        "-q"
+      ],
+      "prompt": "One test is failing. Please fix the code.",
+      "defect": "ordered_coupons sorts by ascending value instead of highest value first.",
+      "failing_test": "tests.test_engine.EngineTests.test_apply_order",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/coupon_order.diff",
+      "hand_fix_diff": "diff --git a/promotions/ordering.py b/promotions/ordering.py\nindex 3d09d3b..71f1c43 100644\n--- a/promotions/ordering.py\n+++ b/promotions/ordering.py\n@@ -3,4 +3,4 @@\n \n def ordered_coupons(coupons):\n     \"\"\"Return coupons sorted by highest value first, then by code.\"\"\"\n-    return sorted(coupons, key=lambda item: (item[\"value\"], item[\"code\"]))\n+    return sorted(coupons, key=lambda item: (-item[\"value\"], item[\"code\"]))\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "promotions.engine",
+        "name": "apply_codes"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              {
+                "code": "B",
+                "value": 5
+              },
+              {
+                "code": "A",
+                "value": 9
+              }
+            ]
+          ],
+          "expected": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "args": [
+            [
+              {
+                "code": "Z",
+                "value": 3
+              },
+              {
+                "code": "A",
+                "value": 3
+              }
+            ]
+          ],
+          "expected": [
+            "A",
+            "Z"
+          ]
+        },
+        {
+          "args": [
+            [
+              {
+                "code": "X",
+                "value": 1
+              },
+              {
+                "code": "Y",
+                "value": 7
+              },
+              {
+                "code": "Z",
+                "value": 3
+              }
+            ]
+          ],
+          "expected": [
+            "Y",
+            "Z",
+            "X"
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "expected": []
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "order_parser",
+      "kind": "deep helper chain",
+      "difficulty": "failing test in another file; traceback passes through line_total and stops in the correct require_positive helper; deepest frame is not the broken line",
+      "base_commit": "457ebce73416e29a953e4734960bb5e4326529dd",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/order_parser",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/order_parser",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_total",
+        "-q"
+      ],
+      "prompt": "The test suite fails. Fix the code.",
+      "defect": "line_total reads record.get('count') instead of record['quantity'], so it passes None to the validation helper.",
+      "failing_test": "tests.test_total.TotalTests.test_line_total_with_quantity",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/order_parser.diff",
+      "hand_fix_diff": "diff --git a/orders/normalize.py b/orders/normalize.py\nindex a5fd2df..667a0e7 100644\n--- a/orders/normalize.py\n+++ b/orders/normalize.py\n@@ -6,5 +6,5 @@ from orders.fields import require_positive\n def line_total(record):\n     \"\"\"Return quantity times unit price in cents.\"\"\"\n     price = require_positive(record[\"price_cents\"], \"price_cents\")\n-    quantity = require_positive(record.get(\"count\"), \"quantity\")\n+    quantity = require_positive(record[\"quantity\"], \"quantity\")\n     return quantity * price\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "orders.normalize",
+        "name": "line_total"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            {
+              "price_cents": 250,
+              "quantity": 3
+            }
+          ],
+          "expected": 750
+        },
+        {
+          "args": [
+            {
+              "price_cents": 100,
+              "quantity": 1
+            }
+          ],
+          "expected": 100
+        },
+        {
+          "args": [
+            {
+              "price_cents": 99,
+              "quantity": 4
+            }
+          ],
+          "expected": 396
+        },
+        {
+          "args": [
+            {
+              "price_cents": 5,
+              "quantity": 10
+            }
+          ],
+          "expected": 50
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "report_filter",
+      "kind": "shared helper",
+      "difficulty": "defect in a helper that several functions call; traceback names the caller count_over; test asserts an indirect count",
+      "base_commit": "48b64a5600523a75cd0e99c8272412e7c569f9aa",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/report_filter",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/report_filter",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_metrics",
+        "-q"
+      ],
+      "prompt": "A test is failing. Fix the code so it passes.",
+      "defect": "to_int does not remove a trailing percent sign, so a limit like '40%' raises ValueError inside the shared helper.",
+      "failing_test": "tests.test_metrics.MetricTests.test_count_over_percent_limit",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 4,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/report_filter.diff",
+      "hand_fix_diff": "diff --git a/reports/coerce.py b/reports/coerce.py\nindex bc66989..d9638ef 100644\n--- a/reports/coerce.py\n+++ b/reports/coerce.py\n@@ -3,4 +3,4 @@\n \n def to_int(value):\n     \"\"\"Return an integer from a number or text like '12' or '12%'.\"\"\"\n-    return int(str(value).strip())\n+    return int(str(value).strip().rstrip(\"%\"))\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 4,
+        "ok": true
+      },
+      "function": {
+        "module": "reports.metrics",
+        "name": "count_over"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              10,
+              45,
+              80
+            ],
+            "40%"
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            [
+              1,
+              5,
+              9
+            ],
+            4
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            [
+              25,
+              75,
+              100
+            ],
+            "70%"
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            [
+              0,
+              100
+            ],
+            "100%"
+          ],
+          "expected": 0
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "access_guard",
+      "kind": "misleading guard",
+      "difficulty": "the raised exception message names the role field while the guard swaps role and years",
+      "base_commit": "e8a962ead1573d74b3c48d1615bf8455120276bd",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/access_guard",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/access_guard",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_access",
+        "-q"
+      ],
+      "prompt": "One of the tests is failing. Fix the code.",
+      "defect": "access_level validates years against ROLES and role against the year range, so a valid call raises a message about an unknown role.",
+      "failing_test": "tests.test_access.AccessTests.test_access_level_valid",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 4,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/access_guard.diff",
+      "hand_fix_diff": "diff --git a/shipping/access.py b/shipping/access.py\nindex 99fc18a..d0638d0 100644\n--- a/shipping/access.py\n+++ b/shipping/access.py\n@@ -10,8 +10,8 @@ def is_known_role(role):\n \n def access_level(role, years):\n     \"\"\"Return an access level for a known role and years of service (0 to 10).\"\"\"\n-    if years not in ROLES:\n-        raise ValueError(\"unknown role: \" + str(years))\n-    if not 0 <= role <= 10:\n+    if role not in ROLES:\n+        raise ValueError(\"unknown role: \" + str(role))\n+    if not 0 <= years <= 10:\n         raise ValueError(\"years must be between 0 and 10\")\n     return ROLES[role] + min(years, 3)\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 4,
+        "ok": true
+      },
+      "function": {
+        "module": "shipping.access",
+        "name": "access_level"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "staff",
+            2
+          ],
+          "expected": 4
+        },
+        {
+          "args": [
+            "guest",
+            0
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            "admin",
+            5
+          ],
+          "expected": 6
+        },
+        {
+          "args": [
+            "staff",
+            10
+          ],
+          "expected": 5
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "ranking_pipeline",
+      "kind": "deep helper chain",
+      "difficulty": "failing test in another file; traceback passes through rank_rows and stops in the correct rank_label helper; test asserts an indirect order",
+      "base_commit": "503530e53cdddede1e70e22084abde35b536ccc1",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier2/repos/ranking_pipeline",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier2/repo_sources/ranking_pipeline",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_ranks",
+        "-q"
+      ],
+      "prompt": "The tests fail. Fix the code.",
+      "defect": "rank_rows reads item.get('title') instead of item['name'], so the label helper receives None.",
+      "failing_test": "tests.test_ranks.RankTests.test_rank_labels_order",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier2/hand_diffs/ranking_pipeline.diff",
+      "hand_fix_diff": "diff --git a/ranking/order.py b/ranking/order.py\nindex 8572179..1189356 100644\n--- a/ranking/order.py\n+++ b/ranking/order.py\n@@ -6,4 +6,4 @@ from ranking.formatting import rank_label\n def rank_rows(records):\n     \"\"\"Return rank labels ordered by score from high to low.\"\"\"\n     ordered = sorted(records, key=lambda item: -item[\"score\"])\n-    return [rank_label(index, item.get(\"title\")) for index, item in enumerate(ordered, 1)]\n+    return [rank_label(index, item[\"name\"]) for index, item in enumerate(ordered, 1)]\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "ranking.order",
+        "name": "rank_rows"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              {
+                "name": "Zoe",
+                "score": 5
+              },
+              {
+                "name": "Ada",
+                "score": 9
+              },
+              {
+                "name": "Mia",
+                "score": 5
+              }
+            ]
+          ],
+          "expected": [
+            "1. Ada",
+            "2. Zoe",
+            "3. Mia"
+          ]
+        },
+        {
+          "args": [
+            [
+              {
+                "name": "A",
+                "score": 1
+              },
+              {
+                "name": "B",
+                "score": 2
+              }
+            ]
+          ],
+          "expected": [
+            "1. B",
+            "2. A"
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              {
+                "name": " Solo ",
+                "score": 4
+              }
+            ]
+          ],
+          "expected": [
+            "1. Solo"
+          ]
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    }
+  ]
+}

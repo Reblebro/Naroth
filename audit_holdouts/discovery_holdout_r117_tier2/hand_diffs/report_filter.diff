@@ -1,0 +1,10 @@
+diff --git a/reports/coerce.py b/reports/coerce.py
+index bc66989..d9638ef 100644
+--- a/reports/coerce.py
++++ b/reports/coerce.py
+@@ -3,4 +3,4 @@
+ 
+ def to_int(value):
+     """Return an integer from a number or text like '12' or '12%'."""
+-    return int(str(value).strip())
++    return int(str(value).strip().rstrip("%"))

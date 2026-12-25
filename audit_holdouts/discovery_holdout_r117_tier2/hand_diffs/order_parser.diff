@@ -1,0 +1,11 @@
+diff --git a/orders/normalize.py b/orders/normalize.py
+index a5fd2df..667a0e7 100644
+--- a/orders/normalize.py
++++ b/orders/normalize.py
+@@ -6,5 +6,5 @@ from orders.fields import require_positive
+ def line_total(record):
+     """Return quantity times unit price in cents."""
+     price = require_positive(record["price_cents"], "price_cents")
+-    quantity = require_positive(record.get("count"), "quantity")
++    quantity = require_positive(record["quantity"], "quantity")
+     return quantity * price

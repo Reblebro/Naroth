@@ -1,0 +1,10 @@
+diff --git a/cart/money.py b/cart/money.py
+index 802a0d1..ab79b25 100644
+--- a/cart/money.py
++++ b/cart/money.py
+@@ -3,4 +3,4 @@
+ 
+ def parse_cents(text):
+     """Return an integer number of cents from text like '1,200' or '35'."""
+-    return int(text)
++    return int(text.replace(",", ""))
