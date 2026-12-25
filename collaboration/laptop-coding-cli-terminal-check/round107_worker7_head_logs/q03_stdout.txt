@@ -1,0 +1,26 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/cli-capability-72f54eb-r3eldy9i/q03/shopkit                             │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/cli-capability-72f54eb-r3eldy9i/q03/shopkit                             │
+│ repo name: shopkit | repo path:                                              │
+│ /tmp/cli-capability-72f54eb-r3eldy9i/q03/shopkit                             │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/cli-capability-72f54eb-r3eldy9i/q03/shopkit |     │
+│ STATE ready                                                                  │
+$ repo …/shopkit │ OMNIVARETH [Simple] > 
+╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮
+│ Repo check: files that call storage.py: report.py line 16 in summarize calls │
+│ storage.load_items (direct call).                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+$ repo …/shopkit │ OMNIVARETH [Simple] > 
+naroth: goodbye.

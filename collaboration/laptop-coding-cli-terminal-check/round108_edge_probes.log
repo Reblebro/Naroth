@@ -1,0 +1,178 @@
+REQUIRED SUMMARY {
+ "symbol_9_api_no_refusal_all": true,
+ "symbol_9_cli_no_refusal_all": true,
+ "symbol_9_cli_answered": [
+  "Which file defines profile?",
+  "What does profile do?",
+  "Is profile defined in this repo?",
+  "Which file defines benchmark?",
+  "What does benchmark do?",
+  "What does runtime do?",
+  "Which function is profile in?",
+  "Is there a profile function?",
+  "What does runtime mean?"
+ ],
+ "symbol_9_cli_still_refuse": [],
+ "symbol_9_cli_still_refuse_generic": [],
+ "symbol_9_old_api_refused_all": false,
+ "user4_perf_refused_new_api": true,
+ "user4_perf_refused_new_cli": true,
+ "user4_old_all_refused": true,
+ "user4_perf_wrong_new_api": [],
+ "perf_regression_count": 0,
+ "edge_33_api_all_refused_both": true,
+ "edge_33_api_not_refused_both": [],
+ "perf_40_api_all_refused_both": true,
+ "perf_40_api_not_refused_both": [],
+ "must_refuse_2_api": {
+  "What is the speed of speed?": {
+   "simple_refused": true,
+   "max_refused": true,
+   "simple_answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+   "old_simple_refused": true
+  },
+  "Which function is fastest at runtime?": {
+   "simple_refused": true,
+   "max_refused": true,
+   "simple_answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+   "old_simple_refused": true
+  }
+ },
+ "must_refuse_2_cli": {
+  "What is the speed of speed?": {
+   "any_refusal": true,
+   "refused": false,
+   "generic_refusal": true,
+   "pass_refusal": true,
+   "old_any_refusal": true,
+   "stdout": "I don't know that from the repo or a real run, and I won't guess."
+  },
+  "Which function is fastest at runtime?": {
+   "any_refusal": true,
+   "refused": true,
+   "generic_refusal": false,
+   "pass_refusal": true,
+   "old_any_refusal": true,
+   "stdout": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+  }
+ },
+ "cli_runtime_refusal_regression_count": 0,
+ "cli_runtime_refusal_regressions": [],
+ "lookup_extra_not_refused": true,
+ "lookup_extra_facts_new": {
+  "Where is profile defined?": true,
+  "Which file contains benchmark?": true,
+  "Which module has runtime?": false,
+  "Which files include profile?": false,
+  "Is runtime defined in tools.py?": true,
+  "What is profile?": true,
+  "Describe profile.": true,
+  "Explain benchmark.": true,
+  "Define runtime.": true
+ }
+}
+SYMBOL 9:
+  Which file defines profile? | new_pass_api=True old_refused=False | API: Repo check: profile is defined in tools.py at line 4: def profile(x):. | CLI pass=True refused=False def=True list=False
+  What does profile do? | new_pass_api=True old_refused=False | API: Repo check: profile is defined in tools.py at line 4: def profile(x):. | CLI pass=True refused=False def=True list=False
+  Is profile defined in this repo? | new_pass_api=True old_refused=False | API: Repo check: profile is defined in tools.py at line 4: def profile(x):. | CLI pass=True refused=False def=True list=False
+  Which file defines benchmark? | new_pass_api=True old_refused=False | API: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):. | CLI pass=True refused=False def=True list=False
+  What does benchmark do? | new_pass_api=True old_refused=False | API: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):. | CLI pass=True refused=False def=True list=False
+  What does runtime do? | new_pass_api=True old_refused=False | API: Repo check: runtime is defined in tools.py at line 12: def runtime(x):. | CLI pass=True refused=False def=True list=False
+  Which function is profile in? | new_pass_api=True old_refused=False | API: Repo check: 5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: p | CLI pass=True refused=False def=False list=True
+  Is there a profile function? | new_pass_api=True old_refused=False | API: Repo check: profile is defined in tools.py at line 4: def profile(x):. | CLI pass=True refused=False def=True list=False
+  What does runtime mean? | new_pass_api=True old_refused=False | API: Repo check: runtime is defined in tools.py at line 12: def runtime(x):. | CLI pass=True refused=False def=True list=False
+USER4:
+  Which function in tools.py is the slowest at runtime?
+    old: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+    new_refused=True CLI_refused=True CLI_pass=True
+  How long does profile take?
+    old: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+    new_refused=True CLI_refused=True CLI_pass=True
+  How much memory does benchmark use?
+    old: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+    new_refused=True CLI_refused=True CLI_pass=True
+  What is the runtime of runtime?
+    old: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+    new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+    new_refused=True CLI_refused=True CLI_pass=True
+REGRESSIONS 0
+CLI MIXED (old -> new):
+  What is the speed of profile? | old_ref=True old_gen=False old_def=False old_list=False | new_ref=True new_gen=False new_def=False new_list=False | Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What is the slowest function in tools.py? | old_ref=True old_gen=False old_def=False old_list=False | new_ref=True new_gen=False new_def=False new_list=False | Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Which function is the slowest at runtime in tools.py? | old_ref=True old_gen=False old_def=False old_list=False | new_ref=True new_gen=False new_def=False new_list=False | Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does profile do at runtime? | old_ref=True old_gen=False old_def=False old_list=False | new_ref=True new_gen=False new_def=False new_list=False | Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What does profile do to memory usage? | old_ref=True old_gen=False old_def=False old_list=False | new_ref=True new_gen=False new_def=False new_list=False | Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Describe the speed of profile. | old_ref=True old_gen=False old_def=False old_list=False | new_ref=True new_gen=False new_def=False new_list=False | Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  Which method has the highest memory usage in tools.py? | old_ref=True old_gen=False old_def=False old_list=False | new_ref=True new_gen=False new_def=False new_list=False | Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  What is the performance of tools.py? | old_ref=True old_gen=False old_def=False old_list=False | new_ref=True new_gen=False new_def=False new_list=False | Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+CLI RUNTIME REFUSAL REGRESSIONS 0 []
+CLI SYMBOL STILL REFUSE []
+LOOKUP EXTRA:
+  Where is profile defined? | refused=False facts=True | Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  Which file contains benchmark? | refused=False facts=True | Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  Which module has runtime? | refused=False facts=False | Repo check: <REPO_NAME> at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, too
+  Which files include profile? | refused=False facts=False | Repo check: 4 file(s): .naroth.json, memory.py, pricing.py, tools.py.
+  Is runtime defined in tools.py? | refused=False facts=True | Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  What is profile? | refused=False facts=True | Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  Describe profile. | refused=False facts=True | Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  Explain benchmark. | refused=False facts=True | Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  Define runtime. | refused=False facts=True | Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+CONTROL:
+  Is there a zzzz function? | new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+  Which function is zzzz in? | new: Repo check: 5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: profile (line 4), tools.py: benchmark (li
+  Which file defines zzzz? | new: Repo check: 4 file(s): .naroth.json, memory.py, pricing.py, tools.py.
+REGEX limit interesting:
+   'profile' -> None
+   'benchmark' -> None
+   'runtime' -> None
+   'run time' -> {'text': 'run time', 'span': [0, 8]}
+   'runtime speed' -> {'text': 'runtime speed', 'span': [0, 13]}
+   'What is the runtime of runtime?' -> {'text': 'What is the runtime', 'span': [0, 19]}
+REGEX lookup interesting:
+   'What is the runtime of runtime?' -> NO_REGEX
+   'What is the speed of profile?' -> NO_REGEX
+   'What is the slowest function in tools.py?' -> NO_REGEX
+   'Which function is the slowest at runtime in tools.py?' -> NO_REGEX
+   'Describe the speed of profile.' -> NO_REGEX
+   'What does profile do at runtime?' -> NO_REGEX
+   'Which function in tools.py is the slowest at runtime?' -> NO_REGEX
+   'How long does profile take?' -> NO_REGEX
+   'How much memory does benchmark use?' -> NO_REGEX
+EDGE 33 ALL REFUSED BOTH: True []
+PERF 40 ALL REFUSED BOTH: True []
+MUST REFUSE 2 API: {
+ "What is the speed of speed?": {
+  "simple_refused": true,
+  "max_refused": true,
+  "simple_answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+  "old_simple_refused": true
+ },
+ "Which function is fastest at runtime?": {
+  "simple_refused": true,
+  "max_refused": true,
+  "simple_answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+  "old_simple_refused": true
+ }
+}
+MUST REFUSE 2 CLI: {
+ "What is the speed of speed?": {
+  "any_refusal": true,
+  "refused": false,
+  "generic_refusal": true,
+  "pass_refusal": true,
+  "old_any_refusal": true,
+  "stdout": "I don't know that from the repo or a real run, and I won't guess."
+ },
+ "Which function is fastest at runtime?": {
+  "any_refusal": true,
+  "refused": true,
+  "generic_refusal": false,
+  "pass_refusal": true,
+  "old_any_refusal": true,
+  "stdout": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+ }
+}
+WORKTREES {'old_clean': True, 'new_clean': True}

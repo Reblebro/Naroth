@@ -1,0 +1,40 @@
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo:                                         │
+│ /tmp/cli-capability-72f54eb-ubwp1zzj/q02/shopkit                             │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo                                    │
+│ /tmp/cli-capability-72f54eb-ubwp1zzj/q02/shopkit                             │
+│ repo name: shopkit | repo path:                                              │
+│ /tmp/cli-capability-72f54eb-ubwp1zzj/q02/shopkit                             │
+│ git: branch master | tree clean | MAX IS READY                               │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/cli-capability-72f54eb-ubwp1zzj/q02/shopkit █ STATE  │
+│ ready                                                                        │
+█ repo /tmp/cli-capability-72f54eb-ubwp1zzj/q02/shopkit │ MAX > 
+╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: CALL SITES FOR TAX_FOR: REPORT.PY LINE 11 IN         │
+│ BUILD_REPORT CALLS TAX_FOR (DIRECT CALL).                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/cli-capability-72f54eb-ubwp1zzj/q02/shopkit │ MAX > 
+naroth: goodbye.

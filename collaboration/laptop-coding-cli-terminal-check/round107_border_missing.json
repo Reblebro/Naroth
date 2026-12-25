@@ -1,0 +1,169 @@
+{
+  "heads": {
+    "o5": "5ebace5",
+    "parent": "21bd513b",
+    "head": "8fbbac3"
+  },
+  "files": [
+    ".naroth.json",
+    "tools.py",
+    "pricing.py",
+    "memory.py",
+    "speedbox.py",
+    "latency.py"
+  ],
+  "prompts": [
+    "Is there a latency function?",
+    "Which file defines latency?",
+    "Where is latency defined?",
+    "What does latency do?",
+    "Describe latency.",
+    "Is there a benchmark function for speed?",
+    "Is there a profile function for speed?",
+    "Is there a runtime function for speed?",
+    "Is there a benchmark function for fast?"
+  ],
+  "results": {
+    "o5": {
+      "Is there a latency function?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "Which file defines latency?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "Where is latency defined?": {
+        "Simple": "Repo check: no function, method, or class named 'latency' was found in the repository Python files.",
+        "MAX": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'LATENCY' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+        "is_repo": true
+      },
+      "What does latency do?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": false
+      },
+      "Describe latency.": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": false
+      },
+      "Is there a benchmark function for speed?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, latency.py, memory.py, pricing.py, speedbox.py, tools.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP10IAB8D4/FIXTURE_REPO HAS 6 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, LATENCY.PY, MEMORY.PY, PRICING.PY, SPEEDBOX.PY, TOOLS.PY.",
+        "is_repo": true
+      },
+      "Is there a profile function for speed?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, latency.py, memory.py, pricing.py, speedbox.py, tools.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP10IAB8D4/FIXTURE_REPO HAS 6 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, LATENCY.PY, MEMORY.PY, PRICING.PY, SPEEDBOX.PY, TOOLS.PY.",
+        "is_repo": true
+      },
+      "Is there a runtime function for speed?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, latency.py, memory.py, pricing.py, speedbox.py, tools.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP10IAB8D4/FIXTURE_REPO HAS 6 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, LATENCY.PY, MEMORY.PY, PRICING.PY, SPEEDBOX.PY, TOOLS.PY.",
+        "is_repo": true
+      },
+      "Is there a benchmark function for fast?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, latency.py, memory.py, pricing.py, speedbox.py, tools.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP10IAB8D4/FIXTURE_REPO HAS 6 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, LATENCY.PY, MEMORY.PY, PRICING.PY, SPEEDBOX.PY, TOOLS.PY.",
+        "is_repo": true
+      }
+    },
+    "parent": {
+      "Is there a latency function?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "Which file defines latency?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "Where is latency defined?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "What does latency do?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": false
+      },
+      "Describe latency.": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": false
+      },
+      "Is there a benchmark function for speed?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "Is there a profile function for speed?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "Is there a runtime function for speed?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "Is there a benchmark function for fast?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      }
+    },
+    "head": {
+      "Is there a latency function?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "Which file defines latency?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "Where is latency defined?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": true
+      },
+      "What does latency do?": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": false
+      },
+      "Describe latency.": {
+        "Simple": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+        "MAX": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+        "is_repo": false
+      },
+      "Is there a benchmark function for speed?": {
+        "Simple": "Repo check: the name benchmark matches 2 symbols: benchmark in tools.py at line 8; speed in speedbox.py at line 4. Which one do you mean?",
+        "MAX": "MAX INSPECTED THE REPO: THE NAME BENCHMARK MATCHES 2 SYMBOLS: BENCHMARK IN TOOLS.PY AT LINE 8; SPEED IN SPEEDBOX.PY AT LINE 4. WHICH ONE DO YOU MEAN?",
+        "is_repo": true
+      },
+      "Is there a profile function for speed?": {
+        "Simple": "Repo check: the name profile matches 2 symbols: profile in tools.py at line 4; speed in speedbox.py at line 4. Which one do you mean?",
+        "MAX": "MAX INSPECTED THE REPO: THE NAME PROFILE MATCHES 2 SYMBOLS: PROFILE IN TOOLS.PY AT LINE 4; SPEED IN SPEEDBOX.PY AT LINE 4. WHICH ONE DO YOU MEAN?",
+        "is_repo": true
+      },
+      "Is there a runtime function for speed?": {
+        "Simple": "Repo check: the name runtime matches 2 symbols: runtime in tools.py at line 12; speed in speedbox.py at line 4. Which one do you mean?",
+        "MAX": "MAX INSPECTED THE REPO: THE NAME RUNTIME MATCHES 2 SYMBOLS: RUNTIME IN TOOLS.PY AT LINE 12; SPEED IN SPEEDBOX.PY AT LINE 4. WHICH ONE DO YOU MEAN?",
+        "is_repo": true
+      },
+      "Is there a benchmark function for fast?": {
+        "Simple": "Repo check: the name benchmark matches 2 symbols: benchmark in tools.py at line 8; fast in speedbox.py at line 8. Which one do you mean?",
+        "MAX": "MAX INSPECTED THE REPO: THE NAME BENCHMARK MATCHES 2 SYMBOLS: BENCHMARK IN TOOLS.PY AT LINE 8; FAST IN SPEEDBOX.PY AT LINE 8. WHICH ONE DO YOU MEAN?",
+        "is_repo": true
+      }
+    }
+  }
+}

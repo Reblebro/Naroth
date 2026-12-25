@@ -1,0 +1,208 @@
+GROUP defined: vs o5 26 same, 1 changed; vs parent changed []
+  CHANGED vs o5: Define runtime.
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.
+GROUP missing: vs o5 11 same, 0 changed; vs parent changed []
+GROUP ambiguous: vs o5 7 same, 1 changed; vs parent changed []
+  CHANGED vs o5: Is there an ember function?
+    old: Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
+    new: Repo check: the name ember matches 2 symbols: ember in one.py at line 1; ember in two.py at line 1. Which one do you mean?
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
+    DIFF +Repo check: the name ember matches 2 symbols: ember in one.py at line 1; ember in two.py at line 1. Which one do you mean?
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_AMBIG AT <REPO> HAS 6 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, CALL_ONE.PY, CALL_TWO.PY, HELPERS.PY, ONE.PY, TWO.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: THE NAME EMBER MATCHES 2 SYMBOLS: EMBER IN ONE.PY AT LINE 1; EMBER IN TWO.PY AT LINE 1. WHICH ONE DO YOU MEAN?
+GROUP ambiguous_extra: vs o5 1 same, 2 changed; vs parent changed []
+  CHANGED vs o5: Is there a helper function?
+    old: Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
+    new: Repo check: helper is defined in helpers.py at line 1: def helper(x):.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
+    DIFF +Repo check: helper is defined in helpers.py at line 1: def helper(x):.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_AMBIG AT <REPO> HAS 6 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, CALL_ONE.PY, CALL_TWO.PY, HELPERS.PY, ONE.PY, TWO.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: HELPER IS DEFINED IN HELPERS.PY AT LINE 1: DEF HELPER(X):.
+  CHANGED vs o5: Is there a zzzz function?
+    old: Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
+    new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
+    DIFF +Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_AMBIG AT <REPO> HAS 6 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, CALL_ONE.PY, CALL_TWO.PY, HELPERS.PY, ONE.PY, TWO.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'ZZZZ' WAS FOUND IN THE REPOSITORY PYTHON FILES.
+GROUP zzzz_control: vs o5 0 same, 9 changed; vs parent changed []
+  CHANGED vs o5: Is there a profile function?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.
+  CHANGED vs o5: Is there a zzzz function?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'ZZZZ' WAS FOUND IN THE REPOSITORY PYTHON FILES.
+  CHANGED vs o5: Is there a function called zzzz?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'ZZZZ' WAS FOUND IN THE REPOSITORY PYTHON FILES.
+  CHANGED vs o5: Is there any zzzz method?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'ZZZZ' WAS FOUND IN THE REPOSITORY PYTHON FILES.
+  CHANGED vs o5: Is there a profile method?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.
+  CHANGED vs o5: Is there a benchmark class?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.
+  CHANGED vs o5: Is there a runtime function?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.
+  CHANGED vs o5: Is there a function named profile?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.
+  CHANGED vs o5: Is there a function called profile?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.
+GROUP is_there_extra: vs o5 6 same, 1 changed; vs parent changed []
+  CHANGED vs o5: Is there a function to profile?
+    old: Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFF --- 5ebace5
+    DIFF +++ 720d775e
+    DIFF @@ -1 +1 @@
+    DIFF -Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
+    DIFF +Repo check: profile is defined in tools.py at line 4: def profile(x):.
+    DIFFMAX --- 5ebace5
+    DIFFMAX +++ 720d775e
+    DIFFMAX @@ -1 +1 @@
+    DIFFMAX -MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.
+    DIFFMAX +MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.
+REVERSE PROBES {
+ "Define runtime.": {
+  "round107_parent_simple": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+  "head_simple": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+  "round107_parent_max": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+  "head_max": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+  "same_simple_as_r107": true,
+  "same_max_as_r107": true
+ },
+ "Is there an ember function?": {
+  "round107_parent_simple": "Repo check: the name ember matches 2 symbols: ember in one.py at line 1; ember in two.py at line 1. Which one do you mean?",
+  "head_simple": "Repo check: the name ember matches 2 symbols: ember in one.py at line 1; ember in two.py at line 1. Which one do you mean?",
+  "round107_parent_max": "MAX INSPECTED THE REPO: THE NAME EMBER MATCHES 2 SYMBOLS: EMBER IN ONE.PY AT LINE 1; EMBER IN TWO.PY AT LINE 1. WHICH ONE DO YOU MEAN?",
+  "head_max": "MAX INSPECTED THE REPO: THE NAME EMBER MATCHES 2 SYMBOLS: EMBER IN ONE.PY AT LINE 1; EMBER IN TWO.PY AT LINE 1. WHICH ONE DO YOU MEAN?",
+  "same_simple_as_r107": true,
+  "same_max_as_r107": true
+ }
+}
+NON-IS-THERE CHANGED vs o5: ['Define runtime.']
+WORKTREES {'o5': True, 'parent': True, 'head': True}

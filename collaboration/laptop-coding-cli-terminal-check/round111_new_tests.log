@@ -1,0 +1,13 @@
+R111 NEW test_round111_definite_article_noun_resolves_one_symbol_api_and_cli PASS 19.5 s RESULT 1 0 0 True
+R111 OLD test_round111_definite_article_noun_resolves_one_symbol_api_and_cli FAIL 18.82 s RESULT 1 55 0 False
+R111 NEW test_round111_missing_explicit_name_refuses_not_listing_api_and_cli PASS 11.17 s RESULT 1 0 0 True
+R111 OLD test_round111_missing_explicit_name_refuses_not_listing_api_and_cli FAIL 9.36 s RESULT 1 27 0 False
+R111 NEW test_round111_noun_after_noun_gives_summary_api_and_cli PASS 7.65 s RESULT 1 0 0 True
+R111 OLD test_round111_noun_after_noun_gives_summary_api_and_cli FAIL 1.45 s RESULT 1 1 0 False
+R111 NEW test_round111_cli_answers_questions_instead_of_planner_failure PASS 10.07 s RESULT 1 0 0 True
+R111 OLD test_round111_cli_answers_questions_instead_of_planner_failure FAIL 1.36 s RESULT 1 11 0 False
+R111 SUMMARY new_all_pass True old_all_fail True old_failures 94 old_errors 0
+LOADER new 635 old 631 expected_new 635 expected_old 631
+LOADER DIFF added ['tests.test_naroth_cli.NarothCliTests.test_round111_cli_answers_questions_instead_of_planner_failure', 'tests.test_naroth_cli.NarothCliTests.test_round111_definite_article_noun_resolves_one_symbol_api_and_cli', 'tests.test_naroth_cli.NarothCliTests.test_round111_missing_explicit_name_refuses_not_listing_api_and_cli', 'tests.test_naroth_cli.NarothCliTests.test_round111_noun_after_noun_gives_summary_api_and_cli'] removed []
+MRO ['NarothCliTests', 'CliChatAuditTestsMixin', 'CliRepoAnswerAuditTestsMixin', 'CliTaskPathAuditTestsMixin', 'CliHoldoutHonestyAuditTestsMixin', 'CliForeignRepoRound79TestsMixin', 'CliNonCodeAnswerAuditTestsMixin', 'CliAnswerScopeRound80TestsMixin', 'CliConversationRound81TestsMixin', 'R82Mixin', 'R87Mixin', 'R88Mixin', 'R89Mixin', 'R90Mixin', 'R91Mixin', 'R92Mixin', 'R93Mixin', 'R94Mixin', 'R95Mixin', 'R97Mixin', 'R111Mixin', 'R110Mixin', 'R109Mixin', 'R108Mixin', 'R107Mixin', 'R106Mixin', 'R105Mixin', 'R104Mixin', 'R103Mixin', 'R102Mixin', 'R101Mixin', 'R100Mixin', 'R99Mixin', 'R98Mixin', 'R96Mixin', 'CliMemoryFixturesMixin', 'TestCase', 'object']
+CLEAN new True old True

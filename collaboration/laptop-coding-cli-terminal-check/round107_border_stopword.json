@@ -1,0 +1,343 @@
+{
+  "heads": {
+    "o5": "5ebace5",
+    "parent": "21bd513b",
+    "head": "8fbbac3"
+  },
+  "files": [
+    ".naroth.json",
+    "extra.py"
+  ],
+  "prompts": [
+    "Where is method defined?",
+    "What does method do?",
+    "Is there a method function?",
+    "Is there a method?",
+    "Describe method.",
+    "Which file defines any?",
+    "Is there an any function?",
+    "Is there a function named any?",
+    "Is there a function called method?",
+    "Where is called defined?",
+    "Describe function.",
+    "What does function do?",
+    "Is there a function called called?",
+    "Is there a named function?",
+    "Which file defines called?",
+    "Where is any defined?",
+    "Which file defines function?",
+    "Is there an any?",
+    "What does called mean?"
+  ],
+  "results": {
+    "o5": {
+      "Where is method defined?": {
+        "Simple": "Which function or class do you mean?",
+        "MAX": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+        "is_repo": true
+      },
+      "What does method do?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a method function?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a method?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Describe method.": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Which file defines any?": {
+        "Simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "MAX": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+        "is_repo": true
+      },
+      "Is there an any function?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a function named any?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a function called method?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Where is called defined?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      },
+      "Describe function.": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "What does function do?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a function called called?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a named function?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Which file defines called?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      },
+      "Where is any defined?": {
+        "Simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "MAX": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+        "is_repo": true
+      },
+      "Which file defines function?": {
+        "Simple": "Repo check: 4 top-level Python function(s): extra.py: method (line 4), extra.py: any (line 8), extra.py: called (line 12), extra.py: function (line 16).",
+        "MAX": "MAX INSPECTED THE REPO: 4 TOP-LEVEL PYTHON FUNCTION(S): EXTRA.PY: METHOD (LINE 4), EXTRA.PY: ANY (LINE 8), EXTRA.PY: CALLED (LINE 12), EXTRA.PY: FUNCTION (LINE 16).",
+        "is_repo": true
+      },
+      "Is there an any?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP9K3OZP1K/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": false
+      },
+      "What does called mean?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": false
+      }
+    },
+    "parent": {
+      "Where is method defined?": {
+        "Simple": "Which function or class do you mean?",
+        "MAX": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+        "is_repo": true
+      },
+      "What does method do?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP_P72DT9T/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a method function?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP_P72DT9T/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a method?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP_P72DT9T/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Describe method.": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP_P72DT9T/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Which file defines any?": {
+        "Simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "MAX": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+        "is_repo": true
+      },
+      "Is there an any function?": {
+        "Simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "MAX": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+        "is_repo": true
+      },
+      "Is there a function named any?": {
+        "Simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "MAX": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+        "is_repo": true
+      },
+      "Is there a function called method?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      },
+      "Where is called defined?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      },
+      "Describe function.": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP_P72DT9T/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "What does function do?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP_P72DT9T/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a function called called?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      },
+      "Is there a named function?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMP_P72DT9T/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Which file defines called?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      },
+      "Where is any defined?": {
+        "Simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "MAX": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+        "is_repo": true
+      },
+      "Which file defines function?": {
+        "Simple": "Repo check: 4 top-level Python function(s): extra.py: method (line 4), extra.py: any (line 8), extra.py: called (line 12), extra.py: function (line 16).",
+        "MAX": "MAX INSPECTED THE REPO: 4 TOP-LEVEL PYTHON FUNCTION(S): EXTRA.PY: METHOD (LINE 4), EXTRA.PY: ANY (LINE 8), EXTRA.PY: CALLED (LINE 12), EXTRA.PY: FUNCTION (LINE 16).",
+        "is_repo": true
+      },
+      "Is there an any?": {
+        "Simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "MAX": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+        "is_repo": false
+      },
+      "What does called mean?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      }
+    },
+    "head": {
+      "Where is method defined?": {
+        "Simple": "Which function or class do you mean?",
+        "MAX": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+        "is_repo": true
+      },
+      "What does method do?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a method function?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a method?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Describe method.": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Which file defines any?": {
+        "Simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "MAX": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+        "is_repo": true
+      },
+      "Is there an any function?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a function named any?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a function called method?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Where is called defined?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      },
+      "Describe function.": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "What does function do?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a function called called?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Is there a named function?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": true
+      },
+      "Which file defines called?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      },
+      "Where is any defined?": {
+        "Simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "MAX": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+        "is_repo": true
+      },
+      "Which file defines function?": {
+        "Simple": "Repo check: 4 top-level Python function(s): extra.py: method (line 4), extra.py: any (line 8), extra.py: called (line 12), extra.py: function (line 16).",
+        "MAX": "MAX INSPECTED THE REPO: 4 TOP-LEVEL PYTHON FUNCTION(S): EXTRA.PY: METHOD (LINE 4), EXTRA.PY: ANY (LINE 8), EXTRA.PY: CALLED (LINE 12), EXTRA.PY: FUNCTION (LINE 16).",
+        "is_repo": true
+      },
+      "Is there an any?": {
+        "Simple": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+        "MAX": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPMA24O48F/FIXTURE_REPO HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY.",
+        "is_repo": false
+      },
+      "What does called mean?": {
+        "Simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "MAX": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+        "is_repo": true
+      }
+    }
+  },
+  "cli": {
+    "Where is method defined?": {
+      "head": "Which function or class do you mean?",
+      "parent": "Which function or class do you mean?"
+    },
+    "Is there an any function?": {
+      "head": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+      "parent": "Repo check: any is defined in extra.py at line 8: def any(x):."
+    },
+    "Describe function.": {
+      "head": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+      "parent": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py."
+    },
+    "Is there a function called called?": {
+      "head": "Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py.",
+      "parent": "Repo check: called is defined in extra.py at line 12: def called(x):."
+    }
+  }
+}

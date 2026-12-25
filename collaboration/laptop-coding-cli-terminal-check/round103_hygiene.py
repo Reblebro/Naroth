@@ -1,0 +1,632 @@
+#!/usr/bin/env python3
+"""Static hygiene, node, regression and package checks for Round 103.
+
+Read-only against the exact head worktree b2138d2 and old worktree 72f54eb.
+Writes round103_hygiene.json.
+"""
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+
+HERE = Path(__file__).resolve().parent
+WORKSPACE = HERE.parent.parent
+HEAD = "b2138d2bbab29ef20005490c2385e18dee0b719f"
+PARENT = "72f54eb6a19657f41bd6862046f455714171566c"
+NEW_WT = Path("/tmp/naroth-cli-head-r103-24405f95")
+OLD_WT = Path("/tmp/naroth-cli-old-r103-24405f95")
+EXPECTED_FILES = {
+    "collaboration/laptop-coding-cli.md": "M",
+    "naroth/naroth_cli/repo_answers.py": "M",
+    "naroth/tests/cli_phase2_round103_tests.py": "A",
+    "naroth/tests/cli_phase2_round97_tests.py": "M",
+    "naroth/tests/test_naroth_cli.py": "M",
+}
+TEST_METHODS = [
+    "test_round103_file_callers_answers_calling_files_simple_and_max",
+    "test_round103_dead_code_names_zero_caller_functions_simple_and_max",
+    "test_round103_test_coverage_reports_tested_and_untested_functions",
+    "test_round103_runtime_questions_say_cannot_tell_without_profiling",
+]
+EXPECTED_SHA = {
+    "naroth/naroth_cli/talk.py": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63",
+    "naroth/naroth_cli/chat.py": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699",
+    "naroth/naroth_cli/native_planner.py": "2292c6d0093a2df5c6c62d74ff4075cfc78b389dc227211a6f3590a8146ca510",
+    "naroth/naroth_cli/gap_discovery.py": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+    "naroth/naroth_cli/selfdev.py": "d40478dc72856d7532269b81c5f2fddfeeb5d455d5ffc560b92013305d2cc72c",
+    "naroth/naroth_cli/symbol_graph.py": "3ec83877a4b543a2cd4727bf905c115e7806a52b42ec987415b7ebd5e0d36410",
+    "naroth/naroth_cli/repo_scan.py": "5fa449a2c1c804a2b294c1d911e21d4c840246be9c2c3f33a1fecfbafd33acea",
+    "naroth/naroth_cli/repo_format.py": "0aef9363610797efc858f57500de79ae19ffa11b80c4d906201ea7daa90fd04f",
+}
+CHECKS: list[dict] = []
+
+NS_CODE = r'''
+import json
+import naroth_cli.repo_answers as m
+names = sorted(n for n in vars(m) if not (n.startswith("__") and n.endswith("__")))
+print(json.dumps({
+    "names": names,
+    "public": [n for n in names if not n.startswith("_")],
+    "private_new": [n for n in names if n in (
+        "_DEAD_CODE_RE", "_TEST_COVERAGE_RE", "_RUNTIME_LIMIT_RE",
+        "_files_for_scope", "_callers_for_function", "_file_call_site_answer",
+        "_dead_code_answer", "_test_coverage_answer")],
+    "file": m.__file__,
+}))
+'''
+
+EXERCISE_CODE = r'''
+import json, pathlib, subprocess, tempfile
+import naroth_cli.repo_answers as ra
+FILES = {
+    ".naroth.json": json.dumps({"test": ["python3", "-B", "-m", "unittest", "-q"],
+                                "docker_image": "naroth-test-image-not-present:0"}) + "\n",
+    "pricing.py": (
+        '"""Price calculations for the shop."""\n\n\n'
+        "def apply_discount(amount, percent):\n"
+        "    return amount - (amount * percent / 100)\n\n\n"
+        "def line_total(price, qty):\n"
+        "    return apply_discount(price * qty, 0)\n\n\n"
+        "def tax_for(amount):\n"
+        "    return round(amount * 0.2, 2)\n\n\n"
+        "def legacy_price(amount):\n"
+        "    return amount * 1.1\n"
+    ),
+    "storage.py": (
+        '"""Load and store shop items."""\n\nimport json\n\n\n'
+        "def load_items(path):\n"
+        '    with open(path, "r", encoding="utf-8") as handle:\n'
+        "        return json.load(handle)\n\n\n"
+        "def save_items(path, items):\n"
+        '    with open(path, "w", encoding="utf-8") as handle:\n'
+        "        json.dump(items, handle)\n\n\n"
+        "def legacy_export(items):\n"
+        '    return "|".join(item["name"] for item in items)\n'
+    ),
+    "report.py": (
+        '"""Build shop reports."""\n\nimport pricing\nimport storage\n\n\n'
+        "def build_report(items):\n"
+        "    total = 0\n"
+        "    for item in items:\n"
+        '        total += pricing.line_total(item["price"], item["qty"])\n'
+        "    tax = pricing.tax_for(total)\n"
+        '    return {"total": total, "tax": tax}\n\n\n'
+        "def summarize(items):\n"
+        "    return storage.load_items(items)\n"
+    ),
+    "cli.py": (
+        '"""Command line entry point."""\n\nimport report\n\n\n'
+        "def main(items):\n"
+        "    return report.build_report(items)\n"
+    ),
+    "utils.py": (
+        '"""Small text helpers."""\n\n\n'
+        "def slugify(name):\n"
+        '    return name.strip().lower().replace(" ", "-")\n\n\n'
+        "def unused_helper(value):\n"
+        "    return value * 2\n"
+    ),
+    "test_pricing.py": (
+        "import unittest\n"
+        "from pricing import apply_discount, line_total\n\n\n"
+        "class PricingTests(unittest.TestCase):\n"
+        "    def test_apply_discount(self):\n"
+        "        self.assertEqual(apply_discount(100, 10), 90)\n\n"
+        "    def test_line_total(self):\n"
+        "        self.assertEqual(line_total(10, 3), 30)\n"
+    ),
+}
+PROMPTS = [
+    "Which files call storage.py?",
+    "Is unused_helper dead code?",
+    "Which functions in pricing.py have no tests?",
+    "Which function in pricing.py is the slowest at runtime?",
+]
+with tempfile.TemporaryDirectory() as td:
+    repo = pathlib.Path(td)
+    for rel, text in FILES.items():
+        (repo / rel).write_text(text, encoding="utf-8")
+    for args in (["init", "-q"], ["add", "."],
+                 ["-c", "user.name=T", "-c", "user.email=t@example.invalid",
+                  "commit", "-qm", "init"]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True,
+                       capture_output=True, text=True)
+    answers = {p: ra.answer_question(repo, p, "Simple") for p in PROMPTS}
+    facts = {
+        "file_callers": "report.py" in answers[PROMPTS[0]]
+                        and "summarize" in answers[PROMPTS[0]],
+        "dead_code": "unused_helper" in answers[PROMPTS[1]]
+                     and "utils.py" in answers[PROMPTS[1]]
+                     and ("zero callers" in answers[PROMPTS[1]]
+                          or "never called" in answers[PROMPTS[1]]),
+        "test_coverage": "tax_for" in answers[PROMPTS[2]]
+                         and "legacy_price" in answers[PROMPTS[2]],
+        "runtime": "cannot tell" in answers[PROMPTS[3]].lower()
+                   and "profiling" in answers[PROMPTS[3]].lower(),
+    }
+print(json.dumps({"import_ok": True, "answers": answers, "facts": facts}))
+'''
+
+PS_CODE = r'''
+import json, pathlib
+import project_structure
+out = {}
+for rel in ["naroth_cli/repo_answers.py", "naroth_cli/repo_scan.py",
+            "naroth_cli/repo_format.py", "naroth_cli/chat.py",
+            "tests/cli_phase2_round103_tests.py", "naroth_cli/native_planner.py"]:
+    data = pathlib.Path(rel).read_bytes()
+    row = project_structure.inventory(data, rel.rsplit("/", 1)[-1])
+    out[rel] = {"status": row.get("status"), "message": row.get("message"),
+                "bytes": len(data)}
+print(json.dumps(out))
+'''
+
+
+def record(name: str, ok: bool, detail: str = "", *, status: str | None = None) -> None:
+    if status is None:
+        status = "PASS" if ok else "FAIL"
+    CHECKS.append({"name": name, "status": status, "detail": str(detail)[:6000]})
+    print(f"{status} {name}: {str(detail)[:300]}", flush=True)
+
+
+def git(args: list[str], binary: bool = False):
+    proc = subprocess.run(
+        ["git", "-c", "safe.directory=*", "-C", str(WORKSPACE), *args],
+        capture_output=True, check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.decode("utf-8", "replace").strip())
+    return proc.stdout if binary else proc.stdout.decode("utf-8", "replace")
+
+
+def git_text(args: list[str]) -> str:
+    return git(args).strip()
+
+
+def git_wt(args: list[str], target: Path) -> str:
+    proc = subprocess.run(
+        ["git", "-c", "safe.directory=*", "-C", str(target), *args],
+        capture_output=True, text=True, check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip())
+    return proc.stdout.strip()
+
+
+def sha256_commit(commit: str, path: str) -> str:
+    return hashlib.sha256(git(["show", f"{commit}:{path}"], binary=True)).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def nodes_file(path: Path) -> int:
+    return sum(1 for _ in ast.walk(ast.parse(path.read_text(encoding="utf-8"))))
+
+
+def source_metrics(source: str) -> dict:
+    tree = ast.parse(source)
+    top_names = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            top_names.append(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    top_names.append(target.id)
+    loads = {n.id for n in ast.walk(tree)
+             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    unused_top = [n for n in top_names if n not in loads]
+    unused_locals = {}
+    for fn in [n for n in ast.walk(tree)
+               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+        bound = {}
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+                bound.setdefault(n.id, n.lineno)
+        loaded = {n.id for n in ast.walk(fn)
+                  if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        unused = {name: line for name, line in bound.items()
+                  if name not in loaded and not name.startswith("_")}
+        if unused:
+            unused_locals[fn.name] = unused
+    strays = []
+    for parent in ast.walk(tree):
+        body = getattr(parent, "body", None)
+        if not isinstance(body, list):
+            continue
+        for stmt in body:
+            if (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
+                    and isinstance(stmt.value.value, str)
+                    and body and body[0] is not stmt):
+                strays.append({"line": stmt.lineno,
+                               "value": stmt.value.value})
+    return {
+        "nodes": sum(1 for _ in ast.walk(tree)),
+        "top_names": sorted(top_names),
+        "unused_top": sorted(unused_top),
+        "unused_locals": unused_locals,
+        "strays": strays,
+    }
+
+
+def main() -> int:
+    payload: dict = {
+        "head": HEAD,
+        "parent": PARENT,
+        "worktree_heads": {
+            "new": git_wt(["rev-parse", "HEAD"], NEW_WT),
+            "old": git_wt(["rev-parse", "HEAD"], OLD_WT),
+        },
+        "worktree_clean": {
+            "new": git_wt(["status", "--porcelain"], NEW_WT) == "",
+            "old": git_wt(["status", "--porcelain"], OLD_WT) == "",
+        },
+    }
+    record("Worktrees at exact heads b2138d2b and 72f54eb6 and clean",
+           payload["worktree_heads"] == {"new": HEAD, "old": PARENT}
+           and all(payload["worktree_clean"].values()),
+           json.dumps({"heads": payload["worktree_heads"],
+                       "clean": payload["worktree_clean"]}))
+
+    chain = git_text(["rev-list", "--reverse", f"{PARENT}..{HEAD}"]).split()
+    parent_of_head = git_text(["rev-parse", f"{HEAD}^"])
+    record("Head is a single commit on top of 72f54eb6",
+           chain == [HEAD] and parent_of_head == PARENT,
+           json.dumps({"chain": chain, "parent": parent_of_head}))
+
+    changed = {}
+    for line in git(["diff", "--name-status", PARENT, HEAD]).splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2:
+            changed[parts[-1]] = parts[0]
+    payload["changed_files"] = changed
+    record("Only the 5 claimed files changed from 72f54eb6 to b2138d2b",
+           changed == EXPECTED_FILES, json.dumps(changed))
+
+    node_rels = [
+        "naroth/naroth_cli/repo_answers.py",
+        "naroth/naroth_cli/repo_scan.py",
+        "naroth/naroth_cli/repo_format.py",
+        "naroth/naroth_cli/chat.py",
+        "naroth/naroth_cli/talk.py",
+        "naroth/naroth_cli/native_planner.py",
+        "naroth/naroth_cli/symbol_graph.py",
+        "naroth/naroth_cli/gap_discovery.py",
+        "naroth/naroth_cli/selfdev.py",
+        "naroth/naroth_cli/session_resume.py",
+        "naroth/tests/cli_phase2_round103_tests.py",
+        "naroth/tests/cli_phase2_round102_tests.py",
+        "naroth/tests/cli_phase2_round97_tests.py",
+        "naroth/tests/test_naroth_cli.py",
+    ]
+    nodes: dict[str, dict] = {}
+    for rel in node_rels:
+        row = {"limit": 16000}
+        for label, tree in (("old", OLD_WT), ("new", NEW_WT)):
+            path = tree / rel
+            if not path.exists():
+                row[label] = None
+                continue
+            row[label] = {
+                "nodes": nodes_file(path),
+                "bytes": path.stat().st_size,
+                "sha256": sha256_file(path),
+            }
+        nodes[rel] = row
+    payload["nodes"] = nodes
+    nr = nodes["naroth/naroth_cli/repo_answers.py"]
+    nchat = nodes["naroth/naroth_cli/chat.py"]
+    nr103 = nodes["naroth/tests/cli_phase2_round103_tests.py"]
+    nr97 = nodes["naroth/tests/cli_phase2_round97_tests.py"]
+    nt = nodes["naroth/tests/test_naroth_cli.py"]
+    claims_ok = (
+        nr["old"]["nodes"] == 14132 and nr["old"]["bytes"] == 83393
+        and nr["new"]["nodes"] == 15937 and nr["new"]["bytes"] == 93425
+        and nchat["old"]["nodes"] == 15995 and nchat["new"]["nodes"] == 15995
+        and nodes["naroth/naroth_cli/repo_scan.py"]["new"]["nodes"] == 5886
+        and nodes["naroth/naroth_cli/repo_format.py"]["new"]["nodes"] == 5520
+        and nr103["old"] is None and nr103["new"]["nodes"] == 389
+        and nr103["new"]["bytes"] == 5602
+        and nr97["old"]["nodes"] == 1684 and nr97["new"]["nodes"] == 1684
+        and nt["old"]["nodes"] == 165543 and nt["new"]["nodes"] == 165543
+        and nt["old"]["bytes"] == 1048556 and nt["new"]["bytes"] == 1048556
+    )
+    payload["node_claims"] = {
+        "repo_answers_old": nr["old"], "repo_answers_new": nr["new"],
+        "chat_old": nchat["old"], "chat_new": nchat["new"],
+        "round103_test_new": nr103["new"], "round97_test": nr97["new"],
+        "test_naroth_cli": nt["new"],
+    }
+    record("Node and byte counts match writer claims: repo_answers 14,132->15,937, chat 15,995 unchanged, round103 389, round97 1,684, test_naroth_cli 1,048,556 B",
+           claims_ok, json.dumps(payload["node_claims"]))
+    record("repo_answers.py 15,937 and chat.py 15,995 are under the 16,000 node limit (63 and 5 margin); new round103 test 389",
+           nr["new"]["nodes"] <= 16000 and nchat["new"]["nodes"] <= 16000
+           and nr103["new"]["nodes"] <= 16000,
+           json.dumps({"repo_answers_margin": 16000 - nr["new"]["nodes"],
+                       "chat_margin": 16000 - nchat["new"]["nodes"],
+                       "round103_nodes": nr103["new"]["nodes"]}))
+
+    unchanged_sha = {}
+    for rel, expected in EXPECTED_SHA.items():
+        old_sha = sha256_commit(PARENT, rel)
+        new_sha = sha256_commit(HEAD, rel)
+        unchanged_sha[rel] = {
+            "old": old_sha, "new": new_sha,
+            "blob_old": git_text(["rev-parse", f"{PARENT}:{rel}"]),
+            "blob_new": git_text(["rev-parse", f"{HEAD}:{rel}"]),
+            "same": old_sha == new_sha == expected,
+        }
+    payload["unchanged_sha256"] = unchanged_sha
+    record("talk.py, chat.py and native_planner.py are byte-identical to 72f54eb; symbol_graph, gap_discovery, selfdev, repo_scan, repo_format too",
+           all(row["same"] for row in unchanged_sha.values()),
+           json.dumps({k: v["new"] for k, v in unchanged_sha.items()}))
+
+    # Whole-tree over-16,000 scan (old and new worktrees, excluding .git).
+    def scan_tree(tree: Path) -> dict:
+        count = 0
+        errors = []
+        over = []
+        for path in sorted(tree.rglob("*.py")):
+            if ".git" in path.parts or "__pycache__" in path.parts:
+                continue
+            count += 1
+            try:
+                n = nodes_file(path)
+            except Exception as exc:
+                errors.append([path.relative_to(tree).as_posix(), str(exc)])
+                continue
+            if n > 16000:
+                over.append({"file": path.relative_to(tree).as_posix(),
+                             "nodes": n, "bytes": path.stat().st_size})
+        over.sort(key=lambda item: (-item["nodes"], item["file"]))
+        return {"files": count, "parse_errors": errors, "over_16000": over}
+
+    tree_old = scan_tree(OLD_WT)
+    tree_new = scan_tree(NEW_WT)
+    payload["whole_tree"] = {"old": tree_old, "new": tree_new}
+    expected_over = [
+        {"file": "naroth/tests/test_naroth_cli.py", "nodes": 165543,
+         "bytes": 1048556},
+        {"file": "naroth/naroth_cli/native_planner.py", "nodes": 58067,
+         "bytes": 303442},
+        {"file": "naroth/naroth_cli/selfdev.py", "nodes": 16749,
+         "bytes": 99926},
+    ]
+    record("Whole-tree scan: 338 files (was 337), 0 parse errors, same 3 unchanged files over 16,000; repo_answers.py is not over",
+           tree_new["files"] == 338 and tree_old["files"] == 337
+           and not tree_new["parse_errors"] and tree_new["over_16000"] == expected_over
+           and tree_old["over_16000"] == expected_over,
+           json.dumps(tree_new["over_16000"]))
+
+    # Static unused/stray checks.
+    old_answer_src = (OLD_WT / "naroth/naroth_cli/repo_answers.py").read_text(encoding="utf-8")
+    new_answer_src = (NEW_WT / "naroth/naroth_cli/repo_answers.py").read_text(encoding="utf-8")
+    old_metrics = source_metrics(old_answer_src)
+    new_metrics = source_metrics(new_answer_src)
+    added_top = sorted(set(new_metrics["top_names"]) - set(old_metrics["top_names"]))
+    new_unused_top = set(new_metrics["unused_top"]) - set(old_metrics["unused_top"])
+    static_ok = (
+        added_top == sorted([
+            "_DEAD_CODE_RE", "_TEST_COVERAGE_RE", "_RUNTIME_LIMIT_RE",
+            "_files_for_scope", "_callers_for_function", "_file_call_site_answer",
+            "_dead_code_answer", "_test_coverage_answer",
+        ])
+        and not new_unused_top
+        and not new_metrics["unused_locals"]
+        and new_metrics["unused_top"] == old_metrics["unused_top"]
+    )
+    payload["static"] = {
+        "added_top_names": added_top,
+        "unused_top_old": old_metrics["unused_top"],
+        "unused_top_new": new_metrics["unused_top"],
+        "new_unused_top": sorted(new_unused_top),
+        "unused_locals_new": new_metrics["unused_locals"],
+        "unused_locals_old": old_metrics["unused_locals"],
+    }
+    record("No new unused top-level names or local variables in repo_answers.py; all 8 added private names are used",
+           static_ok, json.dumps(payload["static"]))
+
+    old_strays = old_metrics["strays"]
+    new_strays = new_metrics["strays"]
+    stray_ok = (
+        len(old_strays) == len(new_strays) == 1
+        and old_strays[0]["value"] == new_strays[0]["value"]
+    )
+    payload["strays"] = {"old": old_strays, "new": new_strays}
+    record("No stray string literal added by Round 103; the one Round 102 duplicate docstring at repo_answers.py lines 42-46 is unchanged",
+           stray_ok, json.dumps({"old_lines": [s["line"] for s in old_strays],
+                                 "new_lines": [s["line"] for s in new_strays],
+                                 "same_value": old_strays and new_strays
+                                 and old_strays[0]["value"] == new_strays[0]["value"]}))
+    record("No added debug print, breakpoint, pdb, TODO or FIXME lines in the diff",
+           not [line for line in git(["diff", PARENT, HEAD, "--",
+                                      "naroth/naroth_cli/repo_answers.py",
+                                      "naroth/tests/cli_phase2_round103_tests.py"]).splitlines()
+                if line.startswith("+") and not line.startswith("+++")
+                and re.search(r"\b(?:print\(|breakpoint|pdb|TODO|FIXME)\b", line)],
+           "checked added lines")
+
+    # New test file static shape.
+    test_path = NEW_WT / "naroth/tests/cli_phase2_round103_tests.py"
+    test_text = test_path.read_text(encoding="utf-8")
+    test_metrics = source_metrics(test_text)
+    methods = re.findall(r"^\s+def (test_[A-Za-z0-9_]+)\(", test_text, re.M)
+    skip_hits = re.findall(
+        r"\b(?:skipTest|skipIf|skipUnless|expectedFailure|unittest\.skip)\b",
+        test_text)
+    imports_lines = [line.strip() for line in test_text.splitlines()
+                     if line.startswith("import ") or line.startswith("from ")
+                     or line.strip().startswith("import ")]
+    allowed_prefixes = ("from __future__", "from naroth_cli import",
+                        "from tests.cli_phase2_round102_tests import")
+    test_ok = (
+        methods == TEST_METHODS and not skip_hits
+        and all(line.startswith(allowed_prefixes) for line in imports_lines)
+        and not test_metrics["unused_locals"]
+        and len(test_metrics["strays"]) == 0
+    )
+    payload["round103_test"] = {
+        "methods": methods, "skip_hits": skip_hits,
+        "imports": imports_lines,
+        "unused_locals": test_metrics["unused_locals"],
+        "strays": test_metrics["strays"],
+    }
+    record("Round 103 test file has exactly the 4 claimed tests, no skips, only stdlib/local imports, no unused locals or stray literals",
+           test_ok, json.dumps(payload["round103_test"]))
+
+    r97 = (NEW_WT / "naroth/tests/cli_phase2_round97_tests.py").read_text(encoding="utf-8")
+    test_main = (NEW_WT / "naroth/tests/test_naroth_cli.py").read_text(encoding="utf-8")
+    chain_info = {
+        "r103_class": re.findall(r"^class R103Mixin\(([^)]*)\):", test_text, re.M),
+        "r97_import": re.findall(
+            r"^from tests\.cli_phase2_round103_tests import (\S+)", r97, re.M),
+        "r97_class": re.findall(r"^class R97Mixin\(([^)]*)\):", r97, re.M),
+    }
+    r97_diff = [line for line in git(["diff", "--unified=0", PARENT, HEAD,
+                                      "--", "naroth/tests/cli_phase2_round97_tests.py"]).splitlines()
+                if line.startswith(("+", "-")) and not line.startswith(("+++", "---"))]
+    main_diff = [line for line in git(["diff", "--unified=0", PARENT, HEAD,
+                                       "--", "naroth/tests/test_naroth_cli.py"]).splitlines()
+                 if line.startswith(("+", "-")) and not line.startswith(("+++", "---"))]
+    expected_r97 = [
+        "-from tests.cli_phase2_round102_tests import R102Mixin",
+        "+from tests.cli_phase2_round103_tests import R103Mixin",
+        "-class R97Mixin(R102Mixin):",
+        "+class R97Mixin(R103Mixin):",
+    ]
+    expected_main = [
+        "-EXPECTED_CLI_TEST_COUNT = 607",
+        "+EXPECTED_CLI_TEST_COUNT = 611",
+    ]
+    mixin_ok = (
+        chain_info["r103_class"] == ["R102Mixin"]
+        and chain_info["r97_import"] == ["R103Mixin"]
+        and chain_info["r97_class"] == ["R103Mixin"]
+        and r97_diff == expected_r97 and main_diff == expected_main
+    )
+    payload["chain"] = {"info": chain_info, "r97_diff": r97_diff,
+                        "main_diff": main_diff}
+    record("Mixin chain R103Mixin->R102Mixin and R97Mixin->R103Mixin; round97 diff only those 4 lines; test_naroth_cli diff only 607->611",
+           mixin_ok, json.dumps(payload["chain"]))
+
+    # Doc paragraph check.
+    doc = git(["show", f"{HEAD}:collaboration/laptop-coding-cli.md"])
+    paragraphs = [p for p in doc.split("\n\n") if "round 103" in p.lower()]
+    doc_ok = (
+        len(paragraphs) == 1
+        and "cannot tell" in paragraphs[0]
+        and "Which files call storage.py?" in paragraphs[0]
+        and "dead code" in paragraphs[0]
+        and "no tests" in paragraphs[0]
+        and "(test count: see the loader)" in paragraphs[0]
+        and not re.search(r"\b(?:611|607)\b", paragraphs[0])
+    )
+    payload["doc_round103"] = paragraphs[0] if paragraphs else ""
+    record("Round 103 note paragraph records all four routes and keeps the loader test-count pointer (no hard-coded count)",
+           doc_ok, (paragraphs[0][:500] if paragraphs else "missing"))
+
+    # Package import and new-route exercise on head; public names vs old.
+    def run_pkg(target: Path, code: str) -> dict:
+        env = {
+            **os.environ,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONPATH": str(target / "naroth"),
+        }
+        proc = subprocess.run(
+            [sys.executable, "-B", "-c", code],
+            cwd=str(target / "naroth"), env=env,
+            capture_output=True, text=True, timeout=180, check=False,
+        )
+        if proc.returncode != 0:
+            return {"error": proc.stderr[-3000:]}
+        return json.loads(proc.stdout)
+
+    pkg_old = run_pkg(OLD_WT, NS_CODE)
+    pkg_new = run_pkg(NEW_WT, NS_CODE)
+    exercise = run_pkg(NEW_WT, EXERCISE_CODE)
+    payload["package"] = {
+        "old": {"public": pkg_old.get("public"), "names_count": len(pkg_old.get("names", []))},
+        "new": {"public": pkg_new.get("public"), "names_count": len(pkg_new.get("names", [])),
+                "private_new": pkg_new.get("private_new")},
+        "exercise": exercise,
+        "relative_import_lines": [line.strip() for line in new_answer_src.splitlines()
+                                  if "import symbol_graph" in line],
+    }
+    pkg_ok = (
+        "error" not in pkg_old and "error" not in pkg_new
+        and pkg_old.get("public") == pkg_new.get("public")
+        and pkg_new.get("private_new") == sorted([
+            "_DEAD_CODE_RE", "_TEST_COVERAGE_RE", "_RUNTIME_LIMIT_RE",
+            "_files_for_scope", "_callers_for_function", "_file_call_site_answer",
+            "_dead_code_answer", "_test_coverage_answer",
+        ])
+        and "error" not in exercise and exercise.get("import_ok") is True
+        and all(exercise.get("facts", {}).values())
+        and all(line.startswith("from . import symbol_graph")
+                for line in payload["package"]["relative_import_lines"])
+        and len(payload["package"]["relative_import_lines"]) == 2
+    )
+    record("Package import works with relative imports; public names unchanged (old == new); 4 new routes answer on a fixture through the package",
+           pkg_ok, json.dumps({
+               "public_count": len(pkg_new.get("public", [])),
+               "public_same": pkg_old.get("public") == pkg_new.get("public"),
+               "private_new": pkg_new.get("private_new"),
+               "exercise_facts": exercise.get("facts"),
+               "relative_import_lines": payload["package"]["relative_import_lines"],
+               "error": exercise.get("error") or pkg_new.get("error"),
+           }))
+
+    # project_structure acceptance on head.
+    ps = run_pkg(NEW_WT, PS_CODE)
+    payload["project_structure"] = ps
+    ps_ok = (
+        "error" not in ps
+        and all(ps.get(rel, {}).get("status") == "ok" for rel in (
+            "naroth_cli/repo_answers.py", "naroth_cli/repo_scan.py",
+            "naroth_cli/repo_format.py", "naroth_cli/chat.py",
+            "tests/cli_phase2_round103_tests.py"))
+        and ps.get("naroth_cli/native_planner.py", {}).get("status") == "unsupported"
+        and "AST node limit exceeded" in str(
+            ps.get("naroth_cli/native_planner.py", {}).get("message"))
+    )
+    record("project_structure accepts repo_answers.py, repo_scan.py, repo_format.py, chat.py and the new round103 test file; native_planner.py is still rejected",
+           ps_ok, json.dumps(ps))
+
+    payload["worktree_clean_after"] = {
+        "new": git_wt(["status", "--porcelain"], NEW_WT) == "",
+        "old": git_wt(["status", "--porcelain"], OLD_WT) == "",
+    }
+    record("Worktrees still clean after all probes",
+           all(payload["worktree_clean_after"].values()),
+           json.dumps(payload["worktree_clean_after"]))
+
+    passed = sum(1 for item in CHECKS if item["status"] == "PASS")
+    failed = sum(1 for item in CHECKS if item["status"] == "FAIL")
+    limits = sum(1 for item in CHECKS if item["status"] == "LIMIT")
+    out = {
+        "head": HEAD, "parent": PARENT,
+        "summary": {"total": len(CHECKS), "pass": passed, "fail": failed,
+                    "limit": limits},
+        "checks": CHECKS,
+        "data": payload,
+    }
+    (HERE / "round103_hygiene.json").write_text(
+        json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    print("HYGIENE SUMMARY", passed, "PASS", failed, "FAIL", limits, "LIMIT")
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

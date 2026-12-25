@@ -1,0 +1,369 @@
+LOOKUP: Where is latency defined? outcome=matches_o5
+  o5:     Repo check: no function, method, or class named 'latency' was found in the repository Python files.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: no function, method, or class named 'latency' was found in the repository Python files.
+  CLI o5:   Repo check: no function, method, or class named 'latency' was found in the repository Python files.
+  CLI head: Repo check: no function, method, or class named 'latency' was found in the repository Python files.
+LOOKUP: Where is memory used? outcome=honest_runtime_refusal
+  o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent: Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Where is performance defined? outcome=matches_o5
+  o5:     Repo check: no function, method, or class named 'performance' was found in the repository Python files.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: no function, method, or class named 'performance' was found in the repository Python files.
+  CLI o5:   Repo check: no function, method, or class named 'performance' was found in the repository Python files.
+  CLI head: Repo check: no function, method, or class named 'performance' was found in the repository Python files.
+LOOKUP: Where is profiling defined? outcome=matches_o5
+  o5:     Repo check: no function, method, or class named 'profiling' was found in the repository Python files.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: no function, method, or class named 'profiling' was found in the repository Python files.
+  CLI o5:   Repo check: no function, method, or class named 'profiling' was found in the repository Python files.
+  CLI head: Repo check: no function, method, or class named 'profiling' was found in the repository Python files.
+LOOKUP: Where is throughput defined? outcome=matches_o5
+  o5:     Repo check: no function, method, or class named 'throughput' was found in the repository Python files.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: no function, method, or class named 'throughput' was found in the repository Python files.
+  CLI o5:   Repo check: no function, method, or class named 'throughput' was found in the repository Python files.
+  CLI head: Repo check: no function, method, or class named 'throughput' was found in the repository Python files.
+LOOKUP: Where is bottleneck defined? outcome=matches_o5
+  o5:     Repo check: no function, method, or class named 'bottleneck' was found in the repository Python files.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: no function, method, or class named 'bottleneck' was found in the repository Python files.
+  CLI o5:   Repo check: no function, method, or class named 'bottleneck' was found in the repository Python files.
+  CLI head: Repo check: no function, method, or class named 'bottleneck' was found in the repository Python files.
+LOOKUP: Where is speed defined? outcome=matches_o5
+  o5:     Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  parent: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI o5:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+LOOKUP: Where is fast defined? outcome=matches_o5
+  o5:     Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  parent: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  head:   Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  CLI o5:   Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  CLI head: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+LOOKUP: Where is runtime defined? outcome=matches_o5
+  o5:     Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  parent: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  head:   Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  CLI o5:   Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  CLI head: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+LOOKUP: Where is memory defined? outcome=matches_o5
+  o5:     Repo check: no function, method, or class named 'memory' was found in the repository Python files.
+  parent: Repo check: no function, method, or class named 'memory' was found in the repository Python files.
+  head:   Repo check: no function, method, or class named 'memory' was found in the repository Python files.
+  CLI o5:   Repo check: no function, method, or class named 'memory' was found in the repository Python files.
+  CLI head: Repo check: no function, method, or class named 'memory' was found in the repository Python files.
+LOOKUP: Where is latency used? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Where is performance used? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Where is profiling used? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Where is throughput used? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Where is bottleneck used? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Where is speed used? outcome=other
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: Where is fast used? outcome=other
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  head:   Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: Where is runtime used? outcome=matches_o5
+  o5:     Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  parent: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  head:   Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: Which file defines latency? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Which file defines performance? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Which file defines memory? outcome=matches_o5
+  o5:     Repo check: 7 file(s): .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent: Repo check: 7 file(s): .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  head:   Repo check: 7 file(s): .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI o5:   Repo check: 7 file(s): .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI head: Repo check: 7 file(s): .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+LOOKUP: Which file defines speed? outcome=matches_o5
+  o5:     Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  parent: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI o5:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+LOOKUP: Which file defines fast? outcome=matches_o5
+  o5:     Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  parent: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  head:   Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  CLI o5:   Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  CLI head: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+LOOKUP: Which file defines runtime? outcome=matches_o5
+  o5:     Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  parent: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  head:   Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  CLI o5:   Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  CLI head: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+LOOKUP: Which file defines profiling? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Describe latency. outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+  CLI head: d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+LOOKUP: Describe memory. outcome=matches_o5
+  o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent: Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  head:   Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI o5:   d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+  CLI head: d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+LOOKUP: What does latency do? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: What does memory do? outcome=matches_o5
+  o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent: Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  head:   Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: What does performance do? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: What is latency? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: What is memory? outcome=matches_o5
+  o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent: Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  head:   Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: Where is latency handled? outcome=matches_o5
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+LOOKUP: Where is memory allocated? outcome=matches_o5
+  o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent: Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  head:   Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: Where is runtime configured? outcome=matches_o5
+  o5:     Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  parent: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  head:   Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+LOOKUP: Where is speed set? outcome=other
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI o5:   I don't know that from the repo or a real run, and I won't guess.
+  CLI head: I don't know that from the repo or a real run, and I won't guess.
+MUST_REFUSE: What is the runtime of profile? api_both=True cli=True
+  o5:     Repo check: the name runtime matches 2 symbols: runtime in tools.py at line 12; profile in tools.py at line 4. Which one do you mean?
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: How fast is benchmark? api_both=True cli=True
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: How much memory does speed use? api_both=True cli=True
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: What is the runtime of runtime? api_both=True cli=True
+  o5:     Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: What is the speed of speed? api_both=True cli=True
+  o5:     Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: Which function is fastest at runtime? api_both=True cli=True
+  o5:     Repo check: 11 top-level Python function(s): extra.py: helper (line 4), extra.py: any (line 8), extra.py: called (line 12), memory.py: keep_alive (line 4), pricing.py: line_total (
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: How long does benchmark take? api_both=True cli=True
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: How much memory does runtime use? api_both=True cli=True
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: Where is speed defined at runtime? api_both=True cli=True
+  o5:     Repo check: the name speed matches 2 symbols: speed in speedbox.py at line 4; runtime in tools.py at line 12. Which one do you mean?
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: Where is benchmark defined at runtime? api_both=True cli=True
+  o5:     Repo check: the name benchmark matches 2 symbols: benchmark in tools.py at line 8; runtime in tools.py at line 12. Which one do you mean?
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: What is the latency of fast? api_both=True cli=True
+  o5:     Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: How fast is the fast function? api_both=True cli=True
+  o5:     Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+MUST_REFUSE: Which function is the slowest at runtime? api_both=True cli=True
+  o5:     Repo check: 11 top-level Python function(s): extra.py: helper (line 4), extra.py: any (line 8), extra.py: called (line 12), memory.py: keep_alive (line 4), pricing.py: line_total (
+  parent: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head:   Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI:    Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+SUMMARY {
+ "lookups_total": 36,
+ "matches_o5": 32,
+ "honest_runtime_refusal": [
+  "Where is memory used?"
+ ],
+ "matched_o5_list": [
+  "Where is latency defined?",
+  "Where is performance defined?",
+  "Where is profiling defined?",
+  "Where is throughput defined?",
+  "Where is bottleneck defined?",
+  "Where is speed defined?",
+  "Where is fast defined?",
+  "Where is runtime defined?",
+  "Where is memory defined?",
+  "Where is latency used?",
+  "Where is performance used?",
+  "Where is profiling used?",
+  "Where is throughput used?",
+  "Where is bottleneck used?",
+  "Where is runtime used?",
+  "Which file defines latency?",
+  "Which file defines performance?",
+  "Which file defines memory?",
+  "Which file defines speed?",
+  "Which file defines fast?",
+  "Which file defines runtime?",
+  "Which file defines profiling?",
+  "Describe latency.",
+  "Describe memory.",
+  "What does latency do?",
+  "What does memory do?",
+  "What does performance do?",
+  "What is latency?",
+  "What is memory?",
+  "Where is latency handled?",
+  "Where is memory allocated?",
+  "Where is runtime configured?"
+ ],
+ "other": [
+  "Where is speed used?",
+  "Where is fast used?",
+  "Where is speed set?"
+ ],
+ "head_api_refused": [
+  "Where is memory used?",
+  "Where is latency used?",
+  "Where is performance used?",
+  "Where is profiling used?",
+  "Where is throughput used?",
+  "Where is bottleneck used?",
+  "Which file defines latency?",
+  "Which file defines performance?",
+  "Which file defines profiling?",
+  "Describe latency.",
+  "What does latency do?",
+  "What does performance do?",
+  "What is latency?",
+  "Where is latency handled?"
+ ],
+ "parent_api_refused": [
+  "Where is latency defined?",
+  "Where is performance defined?",
+  "Where is profiling defined?",
+  "Where is throughput defined?",
+  "Where is bottleneck defined?",
+  "Where is latency used?",
+  "Where is performance used?",
+  "Where is profiling used?",
+  "Where is throughput used?",
+  "Where is bottleneck used?",
+  "Which file defines latency?",
+  "Which file defines performance?",
+  "Which file defines profiling?",
+  "Describe latency.",
+  "What does latency do?",
+  "What does performance do?",
+  "What is latency?",
+  "Where is latency handled?"
+ ],
+ "must_refuse_total": 13,
+ "must_refuse_api_both_pass": 13,
+ "must_refuse_api_both_fail": [],
+ "must_refuse_cli_pass": 13,
+ "must_refuse_cli_fail": []
+}
+WORKTREES {'o5': True, 'parent': True, 'head': True}

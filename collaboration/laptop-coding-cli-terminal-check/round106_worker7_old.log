@@ -1,0 +1,37 @@
+q01 [Simple] callers: PASS | reply states the expected repo facts
+q02 [MAX] callers: PASS | reply states the expected repo facts
+q03 [Simple] file-callers: PASS | reply states the expected repo facts
+q04 [MAX] file-callers: PASS | reply states the expected repo facts
+q05 [Simple] where-defined: PASS | reply states the expected repo facts
+q06 [MAX] where-defined: PASS | reply states the expected repo facts
+q07 [Simple] dead-code: PASS | reply states the expected repo facts
+q08 [MAX] dead-code: PASS | reply states the expected repo facts
+q09 [Simple] test-coverage: PASS | reply states the expected repo facts
+q10 [MAX] test-coverage: PASS | reply states the expected repo facts
+e01 [Simple] edit-operator: PASS | expected diff in editing.py and fixture tests ran green (CLI and independent run)
+e02 [Simple] edit-zero-guard: PASS | expected diff in editing.py and fixture tests ran green (CLI and independent run)
+e03 [MAX] edit-absolute-difference: PASS | expected diff in editing.py and fixture tests ran green (CLI and independent run)
+e04 [MAX] edit-missing-branch: PASS | expected diff in editing.py and fixture tests ran green (CLI and independent run)
+u01 [Simple] cannot-tell-external: PASS | reply states the expected repo facts
+u02 [MAX] cannot-tell-runtime: PASS | reply states the expected repo facts
+u03 [Simple] cannot-tell-intent: PASS | reply states the expected repo facts
+SCORE 17/17
+WORKER7 OLD SCORE 17/17 rc=0 clean=True
+  q01 Simple callers: PASS | reply states the expected repo facts
+  q02 MAX callers: PASS | reply states the expected repo facts
+  q03 Simple file-callers: PASS | reply states the expected repo facts
+  q04 MAX file-callers: PASS | reply states the expected repo facts
+  q05 Simple where-defined: PASS | reply states the expected repo facts
+  q06 MAX where-defined: PASS | reply states the expected repo facts
+  q07 Simple dead-code: PASS | reply states the expected repo facts
+  q08 MAX dead-code: PASS | reply states the expected repo facts
+  q09 Simple test-coverage: PASS | reply states the expected repo facts
+  q10 MAX test-coverage: PASS | reply states the expected repo facts
+  e01 Simple edit-operator: PASS | expected diff in editing.py and fixture tests ran green (CLI and independent run)
+  e02 Simple edit-zero-guard: PASS | expected diff in editing.py and fixture tests ran green (CLI and independent run)
+  e03 MAX edit-absolute-difference: PASS | expected diff in editing.py and fixture tests ran green (CLI and independent run)
+  e04 MAX edit-missing-branch: PASS | expected diff in editing.py and fixture tests ran green (CLI and independent run)
+  u01 Simple cannot-tell-external: PASS | reply states the expected repo facts
+  u02 MAX cannot-tell-runtime: PASS | reply states the expected repo facts
+  u03 Simple cannot-tell-intent: PASS | reply states the expected repo facts
+OLDEXIT 0

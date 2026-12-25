@@ -1,0 +1,965 @@
+{
+  "o5_head": "5ebace512489819ea5cdf1a6fc6b254e5bce1abc",
+  "parent_head": "720d775e7045d62a554b61f2cdf63dd725de1d2d",
+  "head": "4b9d253d553b912af5d7fb52e3ea4e32272279ad",
+  "fixture_files": [
+    ".naroth.json",
+    "tools.py",
+    "pricing.py",
+    "memory.py",
+    "speedbox.py",
+    "runtime.py",
+    "extra.py"
+  ],
+  "blockers": {
+    "Is there an any function?": {
+      "expected": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+      "head_simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+      "head_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there an any function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there an any function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there an any function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    },
+    "Is there a function named any?": {
+      "expected": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+      "head_simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+      "head_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there a function named any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there a function named any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there a function named any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    },
+    "Is there an any?": {
+      "expected": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+      "head_simple": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+      "head_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there an any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there an any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there an any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    },
+    "Is there a function called called?": {
+      "expected": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+      "head_simple": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+      "head_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there a function called called?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there a function called called?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there a function called called?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    },
+    "Is there a benchmark function for speed?": {
+      "expected": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "head_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "head_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there a benchmark function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there a benchmark function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there a benchmark function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    },
+    "Is there a profile function for speed?": {
+      "expected": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+      "head_simple": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+      "head_max": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there a profile function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there a profile function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there a profile function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    },
+    "Is there a runtime function for speed?": {
+      "expected": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "head_simple": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+      "head_max": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there a runtime function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there a runtime function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there a runtime function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    },
+    "Is there a benchmark function for fast?": {
+      "expected": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "head_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "head_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there a benchmark function for fast?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there a benchmark function for fast?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there a benchmark function for fast?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    },
+    "Is there a benchmark function for latency?": {
+      "expected": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "head_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "head_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there a benchmark function for latency?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there a benchmark function for latency?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there a benchmark function for latency?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    },
+    "Is there a benchmark function for memory?": {
+      "expected": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "o5_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "parent_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "head_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "head_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+      "head_simple_exact": true,
+      "head_max_exact": true,
+      "head_intent": "repo_question",
+      "head_is_repo_question": true,
+      "head_matches_parent": true,
+      "cli_head": {
+        "prompt": "Is there a benchmark function for memory?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_parent": {
+        "prompt": "Is there a benchmark function for memory?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_o5": {
+        "prompt": "Is there a benchmark function for memory?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_head_exact": true,
+      "cli_head_intent": null,
+      "api_pass": true,
+      "cli_pass": true
+    }
+  },
+  "r107_probes": {
+    "Where is speed defined?": {
+      "expected_kind": "speed_def",
+      "parent_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Where is speed defined?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "What does speed do?": {
+      "expected_kind": "speed_def",
+      "parent_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "What does speed do?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Is there a speed function?": {
+      "expected_kind": "speed_def",
+      "parent_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Is there a speed function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "What does speed mean?": {
+      "expected_kind": "speed_def",
+      "parent_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "What does speed mean?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Which file defines speed?": {
+      "expected_kind": "speed_def",
+      "parent_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Which file defines speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Describe speed.": {
+      "expected_kind": "speed_def",
+      "parent_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Describe speed.",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Define speed.": {
+      "expected_kind": "speed_def",
+      "parent_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Define speed.",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Is there a function named speed?": {
+      "expected_kind": "speed_def",
+      "parent_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+      "head_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": true,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Is there a function named speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "What does fast do?": {
+      "expected_kind": "fast_def",
+      "parent_simple": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+      "head_simple": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+      "head_max": "MAX INSPECTED THE REPO: FAST IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF FAST(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": true,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": true,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "What does fast do?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Which file defines fast?": {
+      "expected_kind": "fast_def",
+      "parent_simple": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+      "head_simple": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+      "head_max": "MAX INSPECTED THE REPO: FAST IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF FAST(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": true,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": true,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Which file defines fast?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Is there a fast function?": {
+      "expected_kind": "fast_def",
+      "parent_simple": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+      "head_simple": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+      "head_max": "MAX INSPECTED THE REPO: FAST IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF FAST(X):.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": true,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": true,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Is there a fast function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Is there a function in tools.py?": {
+      "expected_kind": "tools_listing",
+      "parent_simple": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+      "head_simple": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+      "head_max": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": false,
+        "tools_listing": true
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": false,
+        "tools_listing": true
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Is there a function in tools.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Is there any function/method/class in tools.py?": {
+      "expected_kind": "tools_listing",
+      "parent_simple": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+      "head_simple": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+      "head_max": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": false,
+        "tools_listing": true
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": false,
+        "tools_listing": true
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Is there any function/method/class in tools.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    },
+    "Is there a function for pricing?": {
+      "expected_kind": "fallback",
+      "parent_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "head_simple": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+      "head_max": "MAX INSPECTED THE REPO: FIXTURE_REPO AT <REPO> HAS 7 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY, MEMORY.PY, PRICING.PY, RUNTIME.PY, SPEEDBOX.PY, TOOLS.PY.",
+      "head_matches_parent": true,
+      "head_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "parent_class": {
+        "runtime_refusal": false,
+        "generic_refusal": false,
+        "any_refusal": false,
+        "named_in": false,
+        "named_for": false,
+        "speed_def": false,
+        "fast_def": false,
+        "tools_listing": false
+      },
+      "api_pass": true,
+      "cli_head": {
+        "prompt": "Is there a function for pricing?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "cli_pass": true
+    }
+  },
+  "summary": {
+    "blockers_total": 10,
+    "blockers_api_pass": 10,
+    "blockers_api_fail": [],
+    "blockers_cli_pass": 10,
+    "blockers_cli_fail": [],
+    "blockers_matches_parent": [
+      "Is there an any function?",
+      "Is there a function named any?",
+      "Is there an any?",
+      "Is there a function called called?",
+      "Is there a benchmark function for speed?",
+      "Is there a profile function for speed?",
+      "Is there a runtime function for speed?",
+      "Is there a benchmark function for fast?",
+      "Is there a benchmark function for latency?",
+      "Is there a benchmark function for memory?"
+    ],
+    "blockers_refusals_head": [],
+    "r107_total": 14,
+    "r107_api_pass": 14,
+    "r107_cli_pass": 14,
+    "r107_matches_parent": 14
+  },
+  "worktrees_clean_after": {
+    "o5": true,
+    "parent": true,
+    "head": true
+  }
+}

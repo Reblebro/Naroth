@@ -1,0 +1,515 @@
+{
+  "head": "4b9d253d553b912af5d7fb52e3ea4e32272279ad",
+  "rows": {
+    "H1": {
+      "Is there any speed function?": {
+        "prompt": "Is there any speed function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any benchmark function?": {
+        "prompt": "Is there any benchmark function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any profile function?": {
+        "prompt": "Is there any profile function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any runtime function?": {
+        "prompt": "Is there any runtime function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any helper function?": {
+        "prompt": "Is there any helper function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: helper is defined in extra.py at line 4: def helper(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any fast function?": {
+        "prompt": "Is there any fast function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fast is defined in speedbox.py at line 8: def fast(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a function called speed?": {
+        "prompt": "Is there a function called speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "What is the function called speed?": {
+        "prompt": "What is the function called speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Which function is called speed?": {
+        "prompt": "Which function is called speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a function called any?": {
+        "prompt": "Is there a function called any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a function called helper?": {
+        "prompt": "Is there a function called helper?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: helper is defined in extra.py at line 4: def helper(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a function called profile?": {
+        "prompt": "Is there a function called profile?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a function called called?": {
+        "prompt": "Is there a function called called?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function called speed?": {
+        "prompt": "Is there any function called speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function called called?": {
+        "prompt": "Is there any function called called?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: called is defined in extra.py at line 12: def called(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function called any?": {
+        "prompt": "Is there any function called any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function in extra.py?": {
+        "prompt": "Is there any function in extra.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any class in extra.py?": {
+        "prompt": "Is there any class in extra.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any file extra.py?": {
+        "prompt": "Is there any file extra.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any zzzz method?": {
+        "prompt": "Is there any zzzz method?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any memory function?": {
+        "prompt": "Is there any memory function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: no function, method, or class named 'memory' was found in the repository Python files.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function?": {
+        "prompt": "Is there any function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function that profiles?": {
+        "prompt": "Is there any function that profiles?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function for pricing?": {
+        "prompt": "Is there any function for pricing?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function in tools.py?": {
+        "prompt": "Is there any function in tools.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function/method/class in tools.py?": {
+        "prompt": "Is there any function/method/class in tools.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any benchmark function for speed?": {
+        "prompt": "Is there any benchmark function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a benchmark function for speed?": {
+        "prompt": "Is there a benchmark function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a function named any?": {
+        "prompt": "Is there a function named any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there an any function?": {
+        "prompt": "Is there an any function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there an any?": {
+        "prompt": "Is there an any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Are there any functions in tools.py?": {
+        "prompt": "Are there any functions in tools.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any test coverage?": {
+        "prompt": "Is there any test coverage?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: none of the functions in the repository Python files have tests; helper in extra.py, any in extra.py, called in extra.py, keep_alive in memory.py, line_total in pricing.py, run_now in runtime.py, speed in speedbox.py, fast in speedbox.py, profile in tools.py, benchmark in tools.py, runtime in tools.py are not tested.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any dead code?": {
+        "prompt": "Is there any dead code?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any in extra.py has zero callers and is never called, so it is dead code.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Where is any defined?": {
+        "prompt": "Where is any defined?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "What does any do?": {
+        "prompt": "What does any do?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Define any.": {
+        "prompt": "Define any.",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Describe any.": {
+        "prompt": "Describe any.",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is any defined?": {
+        "prompt": "Is any defined?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in extra.py at line 8: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any called function?": {
+        "prompt": "Is there any called function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any named function?": {
+        "prompt": "Is there any named function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any method in extra.py?": {
+        "prompt": "Is there any method in extra.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function in memory.py?": {
+        "prompt": "Is there any function in memory.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function in pricing.py?": {
+        "prompt": "Is there any function in pricing.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: pricing.py has 5 lines; 1 function(s): line_total (line 4).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function in speedbox.py?": {
+        "prompt": "Is there any function in speedbox.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speedbox.py has 9 lines; 2 function(s): speed (line 4), fast (line 8).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function in runtime.py?": {
+        "prompt": "Is there any function in runtime.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function in tools.py named any?": {
+        "prompt": "Is there any function in tools.py named any?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      }
+    },
+    "H2": {
+      "Is there a function?": {
+        "prompt": "Is there a function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a method?": {
+        "prompt": "Is there a method?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a defined behavior?": {
+        "prompt": "Is there a defined behavior?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there any function in tools.py?": {
+        "prompt": "Is there any function in tools.py?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Describe the function method.": {
+        "prompt": "Describe the function method.",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: method is defined in stop.py at line 8: def method(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "What does the function speed do?": {
+        "prompt": "What does the function speed do?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there an any function?": {
+        "prompt": "Is there an any function?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: any is defined in stop.py at line 20: def any(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a function called called?": {
+        "prompt": "Is there a function called called?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: called is defined in stop.py at line 24: def called(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      },
+      "Is there a benchmark function for speed?": {
+        "prompt": "Is there a benchmark function for speed?",
+        "returncode": 0,
+        "traceback": false,
+        "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "stderr": "",
+        "checkout_clean": true
+      }
+    }
+  },
+  "summary": {
+    "h1_cli_total": 47,
+    "h2_cli_total": 9,
+    "cli_bad": [],
+    "api_cli_mismatch": [
+      [
+        "H1",
+        "Is there any function?",
+        "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+      ],
+      [
+        "H1",
+        "Is there any function that profiles?",
+        "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+      ],
+      [
+        "H1",
+        "Is there any function for pricing?",
+        "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+      ],
+      [
+        "H1",
+        "Is there any called function?",
+        "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+      ],
+      [
+        "H1",
+        "Is there any named function?",
+        "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+        "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+      ],
+      [
+        "H2",
+        "Is there a function?",
+        "Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.",
+        "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py."
+      ],
+      [
+        "H2",
+        "Is there a method?",
+        "Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.",
+        "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py."
+      ],
+      [
+        "H2",
+        "Is there a defined behavior?",
+        "Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.",
+        "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py."
+      ]
+    ],
+    "h1_expected_total": 27,
+    "h1_expected_cli_pass": 27,
+    "h1_expected_cli_fail": []
+  }
+}

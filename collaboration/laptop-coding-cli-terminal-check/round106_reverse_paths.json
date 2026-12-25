@@ -1,0 +1,70 @@
+{
+  "fixture_files": [
+    ".naroth.json",
+    "speed.py",
+    "performance.py",
+    "latency.py",
+    "profiling.py",
+    "memory.py",
+    "runtime.py"
+  ],
+  "prompts": [
+    "What does speed.py do?",
+    "Where is speed.py?",
+    "Which functions are in speed.py?",
+    "What does performance.py contain?",
+    "Where is performance.py?",
+    "What does latency.py do?",
+    "What does profiling.py do?",
+    "What does memory.py contain?",
+    "What does runtime.py contain?",
+    "Which file has speed.py?",
+    "Is there a speed file?"
+  ],
+  "old": {
+    "What does speed.py do?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "Where is speed.py?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "Which functions are in speed.py?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "What does performance.py contain?": "Repo check: performance.py has 5 lines; 1 function(s): measure (line 4).",
+    "Where is performance.py?": "Repo check: performance.py has 5 lines; 1 function(s): measure (line 4).",
+    "What does latency.py do?": "Repo check: latency.py has 5 lines; 1 function(s): wait_ms (line 4).",
+    "What does profiling.py do?": "Repo check: profiling.py has 5 lines; 1 function(s): trace_it (line 4).",
+    "What does memory.py contain?": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+    "What does runtime.py contain?": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+    "Which file has speed.py?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "Is there a speed file?": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+  },
+  "new": {
+    "What does speed.py do?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "Where is speed.py?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "Which functions are in speed.py?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "What does performance.py contain?": "Repo check: performance.py has 5 lines; 1 function(s): measure (line 4).",
+    "Where is performance.py?": "Repo check: performance.py has 5 lines; 1 function(s): measure (line 4).",
+    "What does latency.py do?": "Repo check: latency.py has 5 lines; 1 function(s): wait_ms (line 4).",
+    "What does profiling.py do?": "Repo check: profiling.py has 5 lines; 1 function(s): trace_it (line 4).",
+    "What does memory.py contain?": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+    "What does runtime.py contain?": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+    "Which file has speed.py?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "Is there a speed file?": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+  },
+  "cli_new": {
+    "What does speed.py do?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "Where is speed.py?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "Which functions are in speed.py?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "What does performance.py contain?": "Repo check: performance.py has 5 lines; 1 function(s): measure (line 4).",
+    "Where is performance.py?": "Repo check: performance.py has 5 lines; 1 function(s): measure (line 4).",
+    "What does latency.py do?": "Repo check: latency.py has 5 lines; 1 function(s): wait_ms (line 4).",
+    "What does profiling.py do?": "Repo check: profiling.py has 5 lines; 1 function(s): trace_it (line 4).",
+    "What does memory.py contain?": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+    "What does runtime.py contain?": "Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).",
+    "Which file has speed.py?": "Repo check: speed.py has 5 lines; 1 function(s): move (line 4).",
+    "Is there a speed file?": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+  },
+  "changed_api": [],
+  "refused_new": [
+    "Is there a speed file?"
+  ],
+  "refused_new_cli": [
+    "Is there a speed file?"
+  ]
+}

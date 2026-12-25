@@ -1,0 +1,1305 @@
+=== H1
+[same] Explain the method.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Describe the method.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Define the method.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Where is the method defined?
+   old: Which function or class do you mean?
+   new: Which function or class do you mean?
+   cli(rc=0,eq=True): Which function or class do you mean?
+[same] Is the method defined?
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] What does the method do?
+   old: Which file or function do you mean?
+   new: Which file or function do you mean?
+   cli(rc=0,eq=True): Which file or function do you mean?
+[same] Explain the function.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Describe the function.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Define the function.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Where is the function defined?
+   old: Which function or class do you mean?
+   new: Which function or class do you mean?
+   cli(rc=0,eq=True): Which function or class do you mean?
+[same] Is the function defined?
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] What does the function do?
+   old: Which file or function do you mean?
+   new: Which file or function do you mean?
+   cli(rc=0,eq=True): Which file or function do you mean?
+[same] Explain the class.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Define the class.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Explain the any.
+   old: Repo check: any is defined in extra.py at line 8: def any(x):.
+   new: Repo check: any is defined in extra.py at line 8: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in extra.py at line 8: def any(x):.
+[same] Where is the any defined?
+   old: Repo check: any is defined in extra.py at line 8: def any(x):.
+   new: Repo check: any is defined in extra.py at line 8: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in extra.py at line 8: def any(x):.
+[same] Define the any.
+   old: Repo check: any is defined in extra.py at line 8: def any(x):.
+   new: Repo check: any is defined in extra.py at line 8: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in extra.py at line 8: def any(x):.
+[same] Explain the called.
+   old: Repo check: called is defined in extra.py at line 12: def called(x):.
+   new: Repo check: called is defined in extra.py at line 12: def called(x):.
+   cli(rc=0,eq=True): Repo check: called is defined in extra.py at line 12: def called(x):.
+[same] Is the any defined?
+   old: Repo check: any is defined in extra.py at line 8: def any(x):.
+   new: Repo check: any is defined in extra.py at line 8: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in extra.py at line 8: def any(x):.
+[same] What does the any do?
+   old: Repo check: any is defined in extra.py at line 8: def any(x):.
+   new: Repo check: any is defined in extra.py at line 8: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in extra.py at line 8: def any(x):.
+[MOVE] Which function is called q?
+   old: Repo check: 11 top-level Python function(s): extra.py: helper (line 4), extra.py: any (line 8), extra.py: called (line 12), memory.py: keep_alive (line 4), pricing.py: line_total (line 4), runtime.py: run_now (line 4), speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): ive (line 4), pricing.py: line_total (line 4), runtime.py: run_now (line 4), speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Which file defines q?
+   old: Repo check: 7 file(s): .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: 7 file(s): .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define q.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define zzzz.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+[MOVE] What is a function called q?
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] What is the function called q?
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[same] Is there a function named q?
+   old: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[same] Which function is called speed?
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   cli(rc=0,eq=True): Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[same] Which function is called any?
+   old: Repo check: any is defined in extra.py at line 8: def any(x):.
+   new: Repo check: any is defined in extra.py at line 8: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in extra.py at line 8: def any(x):.
+[MOVE] Which function is called method?
+   old: Repo check: 11 top-level Python function(s): extra.py: helper (line 4), extra.py: any (line 8), extra.py: called (line 12), memory.py: keep_alive (line 4), pricing.py: line_total (line 4), runtime.py: run_now (line 4), speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   new: Repo check: no function, method, or class named 'method' was found in the repository Python files.
+   old-cli(rc=0): ive (line 4), pricing.py: line_total (line 4), runtime.py: run_now (line 4), speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'method' was found in the repository Python files.
+[same] Describe the function method.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] What does the function method do.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Define the.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Define a class.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Explain a class.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Can you explain speed?
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   cli(rc=0,eq=True): Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[same] Could you define speed?
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   cli(rc=0,eq=True): Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[same] Explain method.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Explain function.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[same] Explain the.
+   old: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+=== H2
+[MOVE] Explain the method.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: method is defined in stop.py at line 8: def method(x):.
+[MOVE] Describe the method.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: method is defined in stop.py at line 8: def method(x):.
+[MOVE] Define the method.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: method is defined in stop.py at line 8: def method(x):.
+[MOVE] Where is the method defined?
+   old: Which function or class do you mean?
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+   old-cli(rc=0): Which function or class do you mean?
+   cli(rc=0,eq=True): Repo check: method is defined in stop.py at line 8: def method(x):.
+[MOVE] Is the method defined?
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: method is defined in stop.py at line 8: def method(x):.
+[MOVE] What does the method do?
+   old: Which file or function do you mean?
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+   old-cli(rc=0): Which file or function do you mean?
+   cli(rc=0,eq=True): Repo check: method is defined in stop.py at line 8: def method(x):.
+[MOVE] Explain the function.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: function is defined in stop.py at line 4: def function(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: function is defined in stop.py at line 4: def function(x):.
+[MOVE] Describe the function.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: function is defined in stop.py at line 4: def function(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: function is defined in stop.py at line 4: def function(x):.
+[MOVE] Define the function.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: function is defined in stop.py at line 4: def function(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: function is defined in stop.py at line 4: def function(x):.
+[MOVE] Where is the function defined?
+   old: Which function or class do you mean?
+   new: Repo check: function is defined in stop.py at line 4: def function(x):.
+   old-cli(rc=0): Which function or class do you mean?
+   cli(rc=0,eq=True): Repo check: function is defined in stop.py at line 4: def function(x):.
+[MOVE] Is the function defined?
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: function is defined in stop.py at line 4: def function(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: function is defined in stop.py at line 4: def function(x):.
+[MOVE] What does the function do?
+   old: Which file or function do you mean?
+   new: Repo check: function is defined in stop.py at line 4: def function(x):.
+   old-cli(rc=0): Which file or function do you mean?
+   cli(rc=0,eq=True): Repo check: function is defined in stop.py at line 4: def function(x):.
+[same] Explain the any.
+   old: Repo check: any is defined in stop.py at line 20: def any(x):.
+   new: Repo check: any is defined in stop.py at line 20: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in stop.py at line 20: def any(x):.
+[same] Explain the called.
+   old: Repo check: called is defined in stop.py at line 24: def called(x):.
+   new: Repo check: called is defined in stop.py at line 24: def called(x):.
+   cli(rc=0,eq=True): Repo check: called is defined in stop.py at line 24: def called(x):.
+[same] Explain the defined.
+   old: Repo check: defined is defined in stop.py at line 12: def defined(x):.
+   new: Repo check: defined is defined in stop.py at line 12: def defined(x):.
+   cli(rc=0,eq=True): Repo check: defined is defined in stop.py at line 12: def defined(x):.
+[same] Explain the named.
+   old: Repo check: named is defined in stop.py at line 16: def named(x):.
+   new: Repo check: named is defined in stop.py at line 16: def named(x):.
+   cli(rc=0,eq=True): Repo check: named is defined in stop.py at line 16: def named(x):.
+[same] Describe the any.
+   old: Repo check: any is defined in stop.py at line 20: def any(x):.
+   new: Repo check: any is defined in stop.py at line 20: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in stop.py at line 20: def any(x):.
+[same] Where is the any defined?
+   old: Repo check: any is defined in stop.py at line 20: def any(x):.
+   new: Repo check: any is defined in stop.py at line 20: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in stop.py at line 20: def any(x):.
+[same] Which function is called method?
+   old: Repo check: method is defined in stop.py at line 8: def method(x):.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+   cli(rc=0,eq=True): Repo check: method is defined in stop.py at line 8: def method(x):.
+[MOVE] Which function is called q?
+   old: Repo check: 12 top-level Python function(s): pricing.py: line_total (line 4), speedbox.py: speed (line 4), speedbox.py: fast (line 8), stop.py: function (line 4), stop.py: method (line 8), stop.py: defined (line 12), stop.py: named (line 16), stop.py: any (line 20), stop.py: called (line 24), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): ), stop.py: method (line 8), stop.py: defined (line 12), stop.py: named (line 16), stop.py: any (line 20), stop.py: called (line 24), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[same] Which function is called any?
+   old: Repo check: any is defined in stop.py at line 20: def any(x):.
+   new: Repo check: any is defined in stop.py at line 20: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in stop.py at line 20: def any(x):.
+[MOVE] Which file defines q?
+   old: Repo check: 5 file(s): .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: 5 file(s): .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define q.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define zzzz.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+[MOVE] Describe the function method.
+   old: Repo check: method is defined in stop.py at line 8: def method(x):.
+   new: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   old-cli(rc=0): Repo check: method is defined in stop.py at line 8: def method(x):.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+[MOVE] What does the function method do.
+   old: Repo check: method is defined in stop.py at line 8: def method(x):.
+   new: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   old-cli(rc=0): Repo check: method is defined in stop.py at line 8: def method(x):.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+[same] Define the.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+[same] Define a class.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+[same] Explain a class.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+[same] Explain the.
+   old: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   new: Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+[same] Can you explain speed?
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   cli(rc=0,eq=True): Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[same] Explain method.
+   old: Repo check: method is defined in stop.py at line 8: def method(x):.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+   cli(rc=0,eq=True): Repo check: method is defined in stop.py at line 8: def method(x):.
+[same] Explain function.
+   old: Repo check: function is defined in stop.py at line 4: def function(x):.
+   new: Repo check: function is defined in stop.py at line 4: def function(x):.
+   cli(rc=0,eq=True): Repo check: function is defined in stop.py at line 4: def function(x):.
+=== B1
+[MOVE] Explain the method.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: method is defined in words.py at line 20: def method(x):.
+[MOVE] Describe the method.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: method is defined in words.py at line 20: def method(x):.
+[MOVE] Define the method.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: method is defined in words.py at line 20: def method(x):.
+[MOVE] Where is the method defined?
+   old: Which function or class do you mean?
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+   old-cli(rc=0): Which function or class do you mean?
+   cli(rc=0,eq=True): Repo check: method is defined in words.py at line 20: def method(x):.
+[MOVE] Is the method defined?
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: method is defined in words.py at line 20: def method(x):.
+[MOVE] What does the method do?
+   old: Which file or function do you mean?
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+   old-cli(rc=0): Which file or function do you mean?
+   cli(rc=0,eq=True): Repo check: method is defined in words.py at line 20: def method(x):.
+[MOVE] Explain the function.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: function is defined in words.py at line 16: def function(x):.
+[MOVE] Describe the function.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: function is defined in words.py at line 16: def function(x):.
+[MOVE] Define the function.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: function is defined in words.py at line 16: def function(x):.
+[MOVE] Where is the function defined?
+   old: Which function or class do you mean?
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+   old-cli(rc=0): Which function or class do you mean?
+   cli(rc=0,eq=True): Repo check: function is defined in words.py at line 16: def function(x):.
+[MOVE] Is the function defined?
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: function is defined in words.py at line 16: def function(x):.
+[MOVE] What does the function do?
+   old: Which file or function do you mean?
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+   old-cli(rc=0): Which file or function do you mean?
+   cli(rc=0,eq=True): Repo check: function is defined in words.py at line 16: def function(x):.
+[same] Explain the any.
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in words.py at line 4: def any(x):.
+[same] Explain the called.
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+   cli(rc=0,eq=True): Repo check: called is defined in words.py at line 8: def called(x):.
+[same] Explain the defined.
+   old: Repo check: defined is defined in words.py at line 24: def defined(x):.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+   cli(rc=0,eq=True): Repo check: defined is defined in words.py at line 24: def defined(x):.
+[same] Explain the named.
+   old: Repo check: named is defined in words.py at line 12: def named(x):.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+   cli(rc=0,eq=True): Repo check: named is defined in words.py at line 12: def named(x):.
+[same] Define the any.
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in words.py at line 4: def any(x):.
+[same] Where is the any defined?
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in words.py at line 4: def any(x):.
+[same] Is the any defined.
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in words.py at line 4: def any(x):.
+[same] What does the any do.
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in words.py at line 4: def any(x):.
+[same] Explain the class.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[MOVE] Describe the function method.
+   old: Repo check: method is defined in words.py at line 20: def method(x):.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   old-cli(rc=0): Repo check: method is defined in words.py at line 20: def method(x):.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[MOVE] What does the function method do.
+   old: Repo check: method is defined in words.py at line 20: def method(x):.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   old-cli(rc=0): Repo check: method is defined in words.py at line 20: def method(x):.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[MOVE] Which function is called q?
+   old: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12), words.py: any (line 4), words.py: called (line 8), words.py: named (line 12), words.py: function (line 16), words.py: method (line 20), words.py: defined (line 24).
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): ls.py: benchmark (line 8), tools.py: runtime (line 12), words.py: any (line 4), words.py: called (line 8), words.py: named (line 12), words.py: function (line 16), words.py: method (line 20), words.py: defined (line 24).
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Which file defines q?
+   old: Repo check: 4 file(s): .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: 4 file(s): .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define q.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define zzzz.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+[MOVE] What is a function called q?
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] What is the function called q?
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[same] Is there a function named q?
+   old: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[same] Which function is called any?
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+   cli(rc=0,eq=True): Repo check: any is defined in words.py at line 4: def any(x):.
+[same] Which function is called method?
+   old: Repo check: method is defined in words.py at line 20: def method(x):.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+   cli(rc=0,eq=True): Repo check: method is defined in words.py at line 20: def method(x):.
+[same] Define the.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[same] Define a class.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[same] Explain a class.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[same] Can you explain speed?
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   cli(rc=0,eq=True): Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[same] Explain method.
+   old: Repo check: method is defined in words.py at line 20: def method(x):.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+   cli(rc=0,eq=True): Repo check: method is defined in words.py at line 20: def method(x):.
+[same] Explain function.
+   old: Repo check: function is defined in words.py at line 16: def function(x):.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+   cli(rc=0,eq=True): Repo check: function is defined in words.py at line 16: def function(x):.
+[same] Explain the.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+=== B2
+[same] Explain a.
+   old: Repo check: a is defined in letters.py at line 4: def a(x):.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+   cli(rc=0,eq=True): Repo check: a is defined in letters.py at line 4: def a(x):.
+[same] Describe a.
+   old: Repo check: a is defined in letters.py at line 4: def a(x):.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+   cli(rc=0,eq=True): Repo check: a is defined in letters.py at line 4: def a(x):.
+[same] Define a.
+   old: Repo check: a is defined in letters.py at line 4: def a(x):.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+   cli(rc=0,eq=True): Repo check: a is defined in letters.py at line 4: def a(x):.
+[same] Where is a defined?
+   old: Repo check: a is defined in letters.py at line 4: def a(x):.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+   cli(rc=0,eq=True): Repo check: a is defined in letters.py at line 4: def a(x):.
+[same] Is a defined.
+   old: Repo check: a is defined in letters.py at line 4: def a(x):.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+   cli(rc=0,eq=True): Repo check: a is defined in letters.py at line 4: def a(x):.
+[same] What does a do.
+   old: Repo check: a is defined in letters.py at line 4: def a(x):.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+   cli(rc=0,eq=True): Repo check: a is defined in letters.py at line 4: def a(x):.
+[same] Which file defines a?
+   old: Repo check: a is defined in letters.py at line 4: def a(x):.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+   cli(rc=0,eq=True): Repo check: a is defined in letters.py at line 4: def a(x):.
+[same] Is there a function named a?
+   old: Repo check: a is defined in letters.py at line 4: def a(x):.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+   cli(rc=0,eq=True): Repo check: a is defined in letters.py at line 4: def a(x):.
+[same] Explain the a.
+   old: Repo check: a is defined in letters.py at line 4: def a(x):.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+   cli(rc=0,eq=True): Repo check: a is defined in letters.py at line 4: def a(x):.
+[same] Explain the f.
+   old: Repo check: f is defined in letters.py at line 8: def f(x):.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+   cli(rc=0,eq=True): Repo check: f is defined in letters.py at line 8: def f(x):.
+[same] Explain f.
+   old: Repo check: f is defined in letters.py at line 8: def f(x):.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+   cli(rc=0,eq=True): Repo check: f is defined in letters.py at line 8: def f(x):.
+[same] What does f do.
+   old: Repo check: f is defined in letters.py at line 8: def f(x):.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+   cli(rc=0,eq=True): Repo check: f is defined in letters.py at line 8: def f(x):.
+[same] Describe z.
+   old: Repo check: z is defined in letters.py at line 12: def z(x):.
+   new: Repo check: z is defined in letters.py at line 12: def z(x):.
+   cli(rc=0,eq=True): Repo check: z is defined in letters.py at line 12: def z(x):.
+[same] Explain z.
+   old: Repo check: z is defined in letters.py at line 12: def z(x):.
+   new: Repo check: z is defined in letters.py at line 12: def z(x):.
+   cli(rc=0,eq=True): Repo check: z is defined in letters.py at line 12: def z(x):.
+[same] Which function is called f?
+   old: Repo check: f is defined in letters.py at line 8: def f(x):.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+   cli(rc=0,eq=True): Repo check: f is defined in letters.py at line 8: def f(x):.
+[same] Which function is called z?
+   old: Repo check: z is defined in letters.py at line 12: def z(x):.
+   new: Repo check: z is defined in letters.py at line 12: def z(x):.
+   cli(rc=0,eq=True): Repo check: z is defined in letters.py at line 12: def z(x):.
+[MOVE] Which function is called q?
+   old: Repo check: 3 top-level Python function(s): letters.py: a (line 4), letters.py: f (line 8), letters.py: z (line 12).
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: 3 top-level Python function(s): letters.py: a (line 4), letters.py: f (line 8), letters.py: z (line 12).
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Which file defines q?
+   old: Repo check: 2 file(s): .naroth.json, letters.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: 2 file(s): .naroth.json, letters.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define q.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define zzzz.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+[MOVE] What is a function called q?
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] What is the function called q?
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[same] Is there a function named q?
+   old: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[same] Define the.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[same] Define a class.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[same] Explain a class.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[same] Describe the function method.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[same] Explain method.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[same] Explain function.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+=== B3
+[MOVE] Explain the method.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[MOVE] Describe the method.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[MOVE] Define the method.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[MOVE] Where is the method defined?
+   old: Which function or class do you mean?
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   old-cli(rc=0): Which function or class do you mean?
+   cli(rc=0,eq=True): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[MOVE] Is the method defined?
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[MOVE] What does the method do?
+   old: Which file or function do you mean?
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   old-cli(rc=0): Which file or function do you mean?
+   cli(rc=0,eq=True): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[same] Explain the any.
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+   cli(rc=0,eq=True): Repo check: any is defined in b3.py at line 4: class any:.
+[same] Where is the any defined?
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+   cli(rc=0,eq=True): Repo check: any is defined in b3.py at line 4: class any:.
+[same] Define the any.
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+   cli(rc=0,eq=True): Repo check: any is defined in b3.py at line 4: class any:.
+[same] Explain the class.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[same] Define a class.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[same] Explain a class.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[same] Explain method.
+   old: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   cli(rc=0,eq=True): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[same] Explain function.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[same] Explain the.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[MOVE] Describe the function method.
+   old: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   old-cli(rc=0): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[MOVE] What does the function method do.
+   old: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   old-cli(rc=0): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[MOVE] Which function is called q?
+   old: Repo check: no top-level Python functions were found in the scanned files.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: no top-level Python functions were found in the scanned files.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[same] Which function is called method?
+   old: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   cli(rc=0,eq=True): Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[same] Which function is called any?
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+   cli(rc=0,eq=True): Repo check: any is defined in b3.py at line 4: class any:.
+[same] Which function is called run?
+   old: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+   new: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+   cli(rc=0,eq=True): Repo check: any.run is defined in b3.py at line 8: def run(self):.
+[same] Which function is called speed?
+   old: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+   new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+   cli(rc=0,eq=True): Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+[same] Define the.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[same] Can you explain speed?
+   old: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+   new: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+   cli(rc=0,eq=True): Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+[same] Explain run.
+   old: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+   new: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+   cli(rc=0,eq=True): Repo check: any.run is defined in b3.py at line 8: def run(self):.
+[same] What does run do.
+   old: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+   new: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+   cli(rc=0,eq=True): Repo check: any.run is defined in b3.py at line 8: def run(self):.
+=== ZERO
+[same] Explain the method.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Describe the method.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Define the method.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Where is the method defined?
+   old: Which function or class do you mean?
+   new: Which function or class do you mean?
+   cli(rc=0,eq=True): Which function or class do you mean?
+[same] Is the method defined?
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] What does the method do?
+   old: Which file or function do you mean?
+   new: Which file or function do you mean?
+   cli(rc=0,eq=True): Which file or function do you mean?
+[same] Explain the function.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Describe the function.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Define the function.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Where is the function defined?
+   old: Which function or class do you mean?
+   new: Which function or class do you mean?
+   cli(rc=0,eq=True): Which function or class do you mean?
+[same] Is the function defined?
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] What does the function do?
+   old: Which file or function do you mean?
+   new: Which file or function do you mean?
+   cli(rc=0,eq=True): Which file or function do you mean?
+[same] Explain the class.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Define a class.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Explain a class.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Define the.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[MOVE] Explain the any.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: no function, method, or class named 'any' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'any' was found in the repository Python files.
+[MOVE] Explain the called.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: no function, method, or class named 'called' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'called' was found in the repository Python files.
+[same] Explain method.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[same] Explain function.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+[MOVE] Which function is called q?
+   old: Repo check: 1 top-level Python function(s): pricing.py: line_total (line 4).
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: 1 top-level Python function(s): pricing.py: line_total (line 4).
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Which function is called zzzz?
+   old: Repo check: 1 top-level Python function(s): pricing.py: line_total (line 4).
+   new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   old-cli(rc=0): Repo check: 1 top-level Python function(s): pricing.py: line_total (line 4).
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+[MOVE] Which file defines q?
+   old: Repo check: 2 file(s): .naroth.json, pricing.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: 2 file(s): .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define q.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[MOVE] Define zzzz.
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+[MOVE] What is a function called q?
+   old: Repo check: ZERO at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+[same] Is there a function named q?
+   old: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'q' was found in the repository Python files.
+=== Q2
+[same] Which function is called q?
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] Which file defines q?
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] Define q.
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] What is a function called q?
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] What is the function called q?
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] Is there a function named q?
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] Describe q.
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] Explain q.
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] Where is q defined?
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] Is q defined?
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[same] What does q do.
+   old: Repo check: q is defined in q.py at line 4: def q(x):.
+   new: Repo check: q is defined in q.py at line 4: def q(x):.
+   cli(rc=0,eq=True): Repo check: q is defined in q.py at line 4: def q(x):.
+[MOVE] Which function is called zzzz?
+   old: Repo check: 1 top-level Python function(s): q.py: q (line 4).
+   new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   old-cli(rc=0): Repo check: 1 top-level Python function(s): q.py: q (line 4).
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+[MOVE] Define zzzz.
+   old: Repo check: Q2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, q.py.
+   new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+=== TWO
+[MOVE] Explain the method.
+   old: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   new: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   cli(rc=0,eq=True): Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+[MOVE] Describe the method.
+   old: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   new: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   cli(rc=0,eq=True): Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+[MOVE] Define the method.
+   old: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   new: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   cli(rc=0,eq=True): Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+[MOVE] Where is the method defined?
+   old: Which function or class do you mean?
+   new: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   old-cli(rc=0): Which function or class do you mean?
+   cli(rc=0,eq=True): Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+[MOVE] Is the method defined?
+   old: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   new: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   cli(rc=0,eq=True): Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+[MOVE] What does the method do?
+   old: Which file or function do you mean?
+   new: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   old-cli(rc=0): Which file or function do you mean?
+   cli(rc=0,eq=True): Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+[MOVE] Explain the function.
+   old: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   new: Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   cli(rc=0,eq=True): Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+[MOVE] Describe the function.
+   old: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   new: Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   cli(rc=0,eq=True): Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+[MOVE] Define the function.
+   old: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   new: Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   cli(rc=0,eq=True): Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+[MOVE] Where is the function defined?
+   old: Which function or class do you mean?
+   new: Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+   old-cli(rc=0): Which function or class do you mean?
+   cli(rc=0,eq=True): Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+[MOVE] Is the function defined?
+   old: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   new: Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   cli(rc=0,eq=True): Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+[MOVE] What does the function do?
+   old: Which file or function do you mean?
+   new: Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+   old-cli(rc=0): Which file or function do you mean?
+   cli(rc=0,eq=True): Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+[same] Which function is called method?
+   old: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   new: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   cli(rc=0,eq=True): Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+[same] Which function is called function?
+   old: Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+   new: Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+   cli(rc=0,eq=True): Repo check: the name function matches 2 symbols: function in a.py at line 8; function in b.py at line 8. Which one do you mean?
+[same] Define the.
+   old: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   new: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+[MOVE] Describe the function method.
+   old: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   new: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   old-cli(rc=0): Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+[MOVE] What does the function method do.
+   old: Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   new: Repo check: TWO at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+   old-cli(rc=0): Repo check: the name method matches 2 symbols: method in a.py at line 4; method in b.py at line 4. Which one do you mean?
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 3 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, a.py, b.py.
+=== OL
+[same] Is there a class named a?
+   old: Repo check: a is defined in ol.py at line 4: class a:.
+   new: Repo check: a is defined in ol.py at line 4: class a:.
+   cli(rc=0,eq=True): Repo check: a is defined in ol.py at line 4: class a:.
+[same] Define a.
+   old: Repo check: a is defined in ol.py at line 4: class a:.
+   new: Repo check: a is defined in ol.py at line 4: class a:.
+   cli(rc=0,eq=True): Repo check: a is defined in ol.py at line 4: class a:.
+[same] Explain a.
+   old: Repo check: a is defined in ol.py at line 4: class a:.
+   new: Repo check: a is defined in ol.py at line 4: class a:.
+   cli(rc=0,eq=True): Repo check: a is defined in ol.py at line 4: class a:.
+[same] Where is a defined?
+   old: Repo check: a is defined in ol.py at line 4: class a:.
+   new: Repo check: a is defined in ol.py at line 4: class a:.
+   cli(rc=0,eq=True): Repo check: a is defined in ol.py at line 4: class a:.
+[same] Describe a.
+   old: Repo check: a is defined in ol.py at line 4: class a:.
+   new: Repo check: a is defined in ol.py at line 4: class a:.
+   cli(rc=0,eq=True): Repo check: a is defined in ol.py at line 4: class a:.
+[same] What does a do.
+   old: Repo check: a is defined in ol.py at line 4: class a:.
+   new: Repo check: a is defined in ol.py at line 4: class a:.
+   cli(rc=0,eq=True): Repo check: a is defined in ol.py at line 4: class a:.
+[same] Which file defines a?
+   old: Repo check: a is defined in ol.py at line 4: class a:.
+   new: Repo check: a is defined in ol.py at line 4: class a:.
+   cli(rc=0,eq=True): Repo check: a is defined in ol.py at line 4: class a:.
+[same] Is a defined.
+   old: Repo check: a is defined in ol.py at line 4: class a:.
+   new: Repo check: a is defined in ol.py at line 4: class a:.
+   cli(rc=0,eq=True): Repo check: a is defined in ol.py at line 4: class a:.
+[same] Is there a method named m?
+   old: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   new: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   cli(rc=0,eq=True): Repo check: a.m is defined in ol.py at line 5: def m(self):.
+[same] Where is m defined?
+   old: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   new: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   cli(rc=0,eq=True): Repo check: a.m is defined in ol.py at line 5: def m(self):.
+[same] Define m.
+   old: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   new: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   cli(rc=0,eq=True): Repo check: a.m is defined in ol.py at line 5: def m(self):.
+[same] What does m do.
+   old: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   new: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   cli(rc=0,eq=True): Repo check: a.m is defined in ol.py at line 5: def m(self):.
+[same] Describe m.
+   old: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   new: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   cli(rc=0,eq=True): Repo check: a.m is defined in ol.py at line 5: def m(self):.
+[same] Explain m.
+   old: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   new: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   cli(rc=0,eq=True): Repo check: a.m is defined in ol.py at line 5: def m(self):.
+[same] Is there a method named z?
+   old: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   new: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   cli(rc=0,eq=True): Repo check: a.z is defined in ol.py at line 8: def z(self):.
+[same] What does z do.
+   old: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   new: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   cli(rc=0,eq=True): Repo check: a.z is defined in ol.py at line 8: def z(self):.
+[same] Describe z.
+   old: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   new: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   cli(rc=0,eq=True): Repo check: a.z is defined in ol.py at line 8: def z(self):.
+[same] Explain the class.
+   old: Repo check: OL at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+   new: Repo check: OL at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+[same] Define the.
+   old: Repo check: OL at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+   new: Repo check: OL at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+[same] Explain the m.
+   old: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   new: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   cli(rc=0,eq=True): Repo check: a.m is defined in ol.py at line 5: def m(self):.
+[same] Explain the z.
+   old: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   new: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   cli(rc=0,eq=True): Repo check: a.z is defined in ol.py at line 8: def z(self):.
+[same] Define the z.
+   old: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   new: Repo check: a.z is defined in ol.py at line 8: def z(self):.
+   cli(rc=0,eq=True): Repo check: a.z is defined in ol.py at line 8: def z(self):.
+[same] Explain the method.
+   old: Repo check: OL at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+   new: Repo check: OL at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+[same] Explain the function.
+   old: Repo check: OL at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+   new: Repo check: OL at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, ol.py.
+[same] Which function is called a?
+   old: Repo check: a is defined in ol.py at line 4: class a:.
+   new: Repo check: a is defined in ol.py at line 4: class a:.
+   cli(rc=0,eq=True): Repo check: a is defined in ol.py at line 4: class a:.
+[same] Which function is called m?
+   old: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   new: Repo check: a.m is defined in ol.py at line 5: def m(self):.
+   cli(rc=0,eq=True): Repo check: a.m is defined in ol.py at line 5: def m(self):.
+=== SW
+[same] Is there a class named function?
+   old: Repo check: function is defined in sw.py at line 4: class function:.
+   new: Repo check: function is defined in sw.py at line 4: class function:.
+   cli(rc=0,eq=True): Repo check: function is defined in sw.py at line 4: class function:.
+[same] Where is function defined?
+   old: Repo check: function is defined in sw.py at line 4: class function:.
+   new: Repo check: function is defined in sw.py at line 4: class function:.
+   cli(rc=0,eq=True): Repo check: function is defined in sw.py at line 4: class function:.
+[same] Explain function.
+   old: Repo check: function is defined in sw.py at line 4: class function:.
+   new: Repo check: function is defined in sw.py at line 4: class function:.
+   cli(rc=0,eq=True): Repo check: function is defined in sw.py at line 4: class function:.
+[MOVE] Explain the function.
+   old: Repo check: SW at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   new: Repo check: function is defined in sw.py at line 4: class function:.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   cli(rc=0,eq=True): Repo check: function is defined in sw.py at line 4: class function:.
+[MOVE] Define the function.
+   old: Repo check: SW at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   new: Repo check: function is defined in sw.py at line 4: class function:.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   cli(rc=0,eq=True): Repo check: function is defined in sw.py at line 4: class function:.
+[MOVE] Where is the function defined?
+   old: Which function or class do you mean?
+   new: Repo check: function is defined in sw.py at line 4: class function:.
+   old-cli(rc=0): Which function or class do you mean?
+   cli(rc=0,eq=True): Repo check: function is defined in sw.py at line 4: class function:.
+[MOVE] Is the function defined.
+   old: Repo check: SW at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   new: Repo check: function is defined in sw.py at line 4: class function:.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   cli(rc=0,eq=True): Repo check: function is defined in sw.py at line 4: class function:.
+[MOVE] What does the function do.
+   old: Which file or function do you mean?
+   new: Repo check: function is defined in sw.py at line 4: class function:.
+   old-cli(rc=0): Which file or function do you mean?
+   cli(rc=0,eq=True): Repo check: function is defined in sw.py at line 4: class function:.
+[MOVE] Describe the function.
+   old: Repo check: SW at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   new: Repo check: function is defined in sw.py at line 4: class function:.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   cli(rc=0,eq=True): Repo check: function is defined in sw.py at line 4: class function:.
+[MOVE] Explain the method.
+   old: Repo check: SW at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   new: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   cli(rc=0,eq=True): Repo check: function.method is defined in sw.py at line 8: def method(self):.
+[MOVE] Where is the method defined?
+   old: Which function or class do you mean?
+   new: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   old-cli(rc=0): Which function or class do you mean?
+   cli(rc=0,eq=True): Repo check: function.method is defined in sw.py at line 8: def method(self):.
+[MOVE] Is the method defined.
+   old: Repo check: SW at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   new: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   old-cli(rc=0): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   cli(rc=0,eq=True): Repo check: function.method is defined in sw.py at line 8: def method(self):.
+[MOVE] What does the method do.
+   old: Which file or function do you mean?
+   new: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   old-cli(rc=0): Which file or function do you mean?
+   cli(rc=0,eq=True): Repo check: function.method is defined in sw.py at line 8: def method(self):.
+[same] Explain the any.
+   old: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   new: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   cli(rc=0,eq=True): Repo check: function.any is defined in sw.py at line 5: def any(self):.
+[same] Define any.
+   old: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   new: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   cli(rc=0,eq=True): Repo check: function.any is defined in sw.py at line 5: def any(self):.
+[same] Where is any defined?
+   old: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   new: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   cli(rc=0,eq=True): Repo check: function.any is defined in sw.py at line 5: def any(self):.
+[same] What does any do.
+   old: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   new: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   cli(rc=0,eq=True): Repo check: function.any is defined in sw.py at line 5: def any(self):.
+[same] Is there a method named any?
+   old: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   new: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   cli(rc=0,eq=True): Repo check: function.any is defined in sw.py at line 5: def any(self):.
+[same] Is there a method named method?
+   old: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   new: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   cli(rc=0,eq=True): Repo check: function.method is defined in sw.py at line 8: def method(self):.
+[same] Which function is called method?
+   old: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   new: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   cli(rc=0,eq=True): Repo check: function.method is defined in sw.py at line 8: def method(self):.
+[same] Which function is called any?
+   old: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   new: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   cli(rc=0,eq=True): Repo check: function.any is defined in sw.py at line 5: def any(self):.
+[same] Explain method.
+   old: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   new: Repo check: function.method is defined in sw.py at line 8: def method(self):.
+   cli(rc=0,eq=True): Repo check: function.method is defined in sw.py at line 8: def method(self):.
+[same] Explain any.
+   old: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   new: Repo check: function.any is defined in sw.py at line 5: def any(self):.
+   cli(rc=0,eq=True): Repo check: function.any is defined in sw.py at line 5: def any(self):.
+[same] Explain the.
+   old: Repo check: SW at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   new: Repo check: SW at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   cli(rc=0,eq=True): Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+[MOVE] Define a meth.
+   old: Repo check: SW at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, sw.py.
+   new: Repo check: no function, method, or class named 'meth' was found in the repository Python files.
+   old-cli(rc=1): d, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.
+   cli(rc=0,eq=True): Repo check: no function, method, or class named 'meth' was found in the repository Python files.
+CHANGED 95
+   ['H1', 'Which function is called q?']
+   ['H1', 'Which file defines q?']
+   ['H1', 'Define q.']
+   ['H1', 'Define zzzz.']
+   ['H1', 'What is a function called q?']
+   ['H1', 'What is the function called q?']
+   ['H1', 'Which function is called method?']
+   ['H2', 'Explain the method.']
+   ['H2', 'Describe the method.']
+   ['H2', 'Define the method.']
+   ['H2', 'Where is the method defined?']
+   ['H2', 'Is the method defined?']
+   ['H2', 'What does the method do?']
+   ['H2', 'Explain the function.']
+   ['H2', 'Describe the function.']
+   ['H2', 'Define the function.']
+   ['H2', 'Where is the function defined?']
+   ['H2', 'Is the function defined?']
+   ['H2', 'What does the function do?']
+   ['H2', 'Which function is called q?']
+   ['H2', 'Which file defines q?']
+   ['H2', 'Define q.']
+   ['H2', 'Define zzzz.']
+   ['H2', 'Describe the function method.']
+   ['H2', 'What does the function method do.']
+   ['B1', 'Explain the method.']
+   ['B1', 'Describe the method.']
+   ['B1', 'Define the method.']
+   ['B1', 'Where is the method defined?']
+   ['B1', 'Is the method defined?']
+   ['B1', 'What does the method do?']
+   ['B1', 'Explain the function.']
+   ['B1', 'Describe the function.']
+   ['B1', 'Define the function.']
+   ['B1', 'Where is the function defined?']
+   ['B1', 'Is the function defined?']
+   ['B1', 'What does the function do?']
+   ['B1', 'Describe the function method.']
+   ['B1', 'What does the function method do.']
+   ['B1', 'Which function is called q?']
+   ['B1', 'Which file defines q?']
+   ['B1', 'Define q.']
+   ['B1', 'Define zzzz.']
+   ['B1', 'What is a function called q?']
+   ['B1', 'What is the function called q?']
+   ['B2', 'Which function is called q?']
+   ['B2', 'Which file defines q?']
+   ['B2', 'Define q.']
+   ['B2', 'Define zzzz.']
+   ['B2', 'What is a function called q?']
+   ['B2', 'What is the function called q?']
+   ['B3', 'Explain the method.']
+   ['B3', 'Describe the method.']
+   ['B3', 'Define the method.']
+   ['B3', 'Where is the method defined?']
+   ['B3', 'Is the method defined?']
+   ['B3', 'What does the method do?']
+   ['B3', 'Describe the function method.']
+   ['B3', 'What does the function method do.']
+   ['B3', 'Which function is called q?']
+   ['ZERO', 'Explain the any.']
+   ['ZERO', 'Explain the called.']
+   ['ZERO', 'Which function is called q?']
+   ['ZERO', 'Which function is called zzzz?']
+   ['ZERO', 'Which file defines q?']
+   ['ZERO', 'Define q.']
+   ['ZERO', 'Define zzzz.']
+   ['ZERO', 'What is a function called q?']
+   ['Q2', 'Which function is called zzzz?']
+   ['Q2', 'Define zzzz.']
+   ['TWO', 'Explain the method.']
+   ['TWO', 'Describe the method.']
+   ['TWO', 'Define the method.']
+   ['TWO', 'Where is the method defined?']
+   ['TWO', 'Is the method defined?']
+   ['TWO', 'What does the method do?']
+   ['TWO', 'Explain the function.']
+   ['TWO', 'Describe the function.']
+   ['TWO', 'Define the function.']
+   ['TWO', 'Where is the function defined?']
+   ['TWO', 'Is the function defined?']
+   ['TWO', 'What does the function do?']
+   ['TWO', 'Describe the function method.']
+   ['TWO', 'What does the function method do.']
+   ['SW', 'Explain the function.']
+   ['SW', 'Define the function.']
+   ['SW', 'Where is the function defined?']
+   ['SW', 'Is the function defined.']
+   ['SW', 'What does the function do.']
+   ['SW', 'Describe the function.']
+   ['SW', 'Explain the method.']
+   ['SW', 'Where is the method defined?']
+   ['SW', 'Is the method defined.']
+   ['SW', 'What does the method do.']
+   ['SW', 'Define a meth.']
+CLI MISMATCHES 0
+CLI UNCLEAN 0
+PLANNER_FAILED 0
+WORKTREES {'old': True, 'new': True}

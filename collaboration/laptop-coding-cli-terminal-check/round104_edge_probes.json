@@ -1,0 +1,1873 @@
+{
+  "old_72_head": "72f54eb6a19657f41bd6862046f455714171566c",
+  "old_103_head": "b2138d2bbab29ef20005490c2385e18dee0b719f",
+  "new_104_head": "aa76423ef3b06ee30e5a5461af2f9b40adb95f70",
+  "same_21_prompts": [
+    "What does memory.py contain?",
+    "Which functions are in memory.py?",
+    "Which functions in memory.py have tests?",
+    "What does profile.py return?",
+    "Which functions in profile.py have no tests?",
+    "How many lines are in runtime.py?",
+    "What does benchmark.py contain?",
+    "Which functions in benchmark.py have tests?",
+    "Where is profile defined?",
+    "How long is pricing.py?",
+    "Is unused_helper dead code?",
+    "Is missing_func dead code?",
+    "Remove dead code from utils.py",
+    "Delete the unused function in utils.py",
+    "Clean up dead code",
+    "Refactor unused code in utils.py",
+    "Which functions in pricing.py have tests?",
+    "Which functions in pricing.py have no tests?",
+    "Which functions in utils.py have no tests?",
+    "Who calls apply_discount?",
+    "Which files call pricing.py?"
+  ],
+  "same_21_changed_old103_to_new104": 15,
+  "same_21_diffs": [
+    {
+      "prompt": "What does memory.py contain?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4)."
+        }
+      }
+    },
+    {
+      "prompt": "Which functions are in memory.py?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4)."
+        }
+      }
+    },
+    {
+      "prompt": "Which functions in memory.py have tests?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: functions in memory.py with tests: keep_alive."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN MEMORY.PY WITH TESTS: KEEP_ALIVE."
+        }
+      }
+    },
+    {
+      "prompt": "What does profile.py return?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: no function named profile.py was found in profile.py."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: NO FUNCTION NAMED PROFILE.PY WAS FOUND IN PROFILE.PY."
+        }
+      }
+    },
+    {
+      "prompt": "Which functions in profile.py have no tests?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: functions in profile.py with no tests: profile_name."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN PROFILE.PY WITH NO TESTS: PROFILE_NAME."
+        }
+      }
+    },
+    {
+      "prompt": "How many lines are in runtime.py?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: runtime.py has 5 lines."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: RUNTIME.PY HAS 5 LINES."
+        }
+      }
+    },
+    {
+      "prompt": "What does benchmark.py contain?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: benchmark.py has 5 lines; 1 function(s): bench (line 4)."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: BENCHMARK.PY HAS 5 LINES; 1 FUNCTION(S): BENCH (LINE 4)."
+        }
+      }
+    },
+    {
+      "prompt": "Which functions in benchmark.py have tests?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: none of the functions in benchmark.py have tests; bench are not tested."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: NONE OF THE FUNCTIONS IN BENCHMARK.PY HAVE TESTS; BENCH ARE NOT TESTED."
+        }
+      }
+    },
+    {
+      "prompt": "Where is profile defined?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: no function, method, or class named 'profile' was found in the repository Python files."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'PROFILE' WAS FOUND IN THE REPOSITORY PYTHON FILES."
+        }
+      }
+    },
+    {
+      "prompt": "How long is pricing.py?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: PRICING.PY HAS 17 LINES; 4 FUNCTION(S): APPLY_DISCOUNT (LINE 4), LINE_TOTAL (LINE 8), TAX_FOR (LINE 12), LEGACY_PRICE (LINE 16)."
+        }
+      }
+    },
+    {
+      "prompt": "Is missing_func dead code?",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in report.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, use_ember in use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in utils.py. They are never called."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: BENCH IN BENCHMARK.PY, TAX_FOR IN PRICING.PY, LEGACY_PRICE IN PRICING.PY, PROFILE_NAME IN PROFILE.PY, MAKE IN REPORT.PY, RUN_ONCE IN RUNTIME.PY, LABEL IN SCOPES.PY, LABEL IN SCOPES.PY, TEST_A IN TEST_MEMORY.PY, TEST_A IN TEST_PRICING.PY, USE_EMBER IN USE_CALC.PY, USE_FROST IN USE_CALC.PY, SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: missing_func is not defined in the repository Python files."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: MISSING_FUNC IS NOT DEFINED IN THE REPOSITORY PYTHON FILES."
+        }
+      }
+    },
+    {
+      "prompt": "Remove dead code from utils.py",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "change_request",
+          "is_repo_question": false,
+          "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+        },
+        "MAX": {
+          "intent": "change_request",
+          "is_repo_question": false,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+        }
+      }
+    },
+    {
+      "prompt": "Delete the unused function in utils.py",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "change_request",
+          "is_repo_question": false,
+          "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+        },
+        "MAX": {
+          "intent": "change_request",
+          "is_repo_question": false,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+        }
+      }
+    },
+    {
+      "prompt": "Clean up dead code",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in report.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, use_ember in use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in utils.py. They are never called."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: BENCH IN BENCHMARK.PY, TAX_FOR IN PRICING.PY, LEGACY_PRICE IN PRICING.PY, PROFILE_NAME IN PROFILE.PY, MAKE IN REPORT.PY, RUN_ONCE IN RUNTIME.PY, LABEL IN SCOPES.PY, LABEL IN SCOPES.PY, TEST_A IN TEST_MEMORY.PY, TEST_A IN TEST_PRICING.PY, USE_EMBER IN USE_CALC.PY, USE_FROST IN USE_CALC.PY, SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "change_request",
+          "is_repo_question": false,
+          "answer": "Repo check: functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in report.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, use_ember in use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in utils.py. They are never called."
+        },
+        "MAX": {
+          "intent": "change_request",
+          "is_repo_question": false,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: BENCH IN BENCHMARK.PY, TAX_FOR IN PRICING.PY, LEGACY_PRICE IN PRICING.PY, PROFILE_NAME IN PROFILE.PY, MAKE IN REPORT.PY, RUN_ONCE IN RUNTIME.PY, LABEL IN SCOPES.PY, LABEL IN SCOPES.PY, TEST_A IN TEST_MEMORY.PY, TEST_A IN TEST_PRICING.PY, USE_EMBER IN USE_CALC.PY, USE_FROST IN USE_CALC.PY, SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+        }
+      }
+    },
+    {
+      "prompt": "Refactor unused code in utils.py",
+      "old_103": {
+        "Simple": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+        },
+        "MAX": {
+          "intent": "repo_question",
+          "is_repo_question": true,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+        }
+      },
+      "new_104": {
+        "Simple": {
+          "intent": "change_request",
+          "is_repo_question": false,
+          "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+        },
+        "MAX": {
+          "intent": "change_request",
+          "is_repo_question": false,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+        }
+      }
+    }
+  ],
+  "old_72_same_21": {
+    "What does memory.py contain?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4)."
+      }
+    },
+    "Which functions are in memory.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4)."
+      }
+    },
+    "Which functions in memory.py have tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4)."
+      }
+    },
+    "What does profile.py return?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: no function named profile.py was found in profile.py."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: NO FUNCTION NAMED PROFILE.PY WAS FOUND IN PROFILE.PY."
+      }
+    },
+    "Which functions in profile.py have no tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile.py has 5 lines; 1 function(s): profile_name (line 4)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: PROFILE.PY HAS 5 LINES; 1 FUNCTION(S): PROFILE_NAME (LINE 4)."
+      }
+    },
+    "How many lines are in runtime.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: runtime.py has 5 lines."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: RUNTIME.PY HAS 5 LINES."
+      }
+    },
+    "What does benchmark.py contain?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: benchmark.py has 5 lines; 1 function(s): bench (line 4)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: BENCHMARK.PY HAS 5 LINES; 1 FUNCTION(S): BENCH (LINE 4)."
+      }
+    },
+    "Which functions in benchmark.py have tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: benchmark.py has 5 lines; 1 function(s): bench (line 4)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: BENCHMARK.PY HAS 5 LINES; 1 FUNCTION(S): BENCH (LINE 4)."
+      }
+    },
+    "Where is profile defined?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: no function, method, or class named 'profile' was found in the repository Python files."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'PROFILE' WAS FOUND IN THE REPOSITORY PYTHON FILES."
+      }
+    },
+    "How long is pricing.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: PRICING.PY HAS 17 LINES; 4 FUNCTION(S): APPLY_DISCOUNT (LINE 4), LINE_TOTAL (LINE 8), TAX_FOR (LINE 12), LEGACY_PRICE (LINE 16)."
+      }
+    },
+    "Is unused_helper dead code?": {
+      "Simple": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: <REPO_NAME> at <REPO> has 13 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, benchmark.py, calc.py, memory.py, pricing.py, profile.py, report.py, runtime.py, scopes.py, test_memory.py, test_pricing.py, use_calc.py, utils.py."
+      },
+      "MAX": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPU_RVZMRR/FIXTURE_REPO HAS 13 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, BENCHMARK.PY, CALC.PY, MEMORY.PY, PRICING.PY, PROFILE.PY, REPORT.PY, RUNTIME.PY, SCOPES.PY, TEST_MEMORY.PY, TEST_PRICING.PY, USE_CALC.PY, UTILS.PY."
+      }
+    },
+    "Is missing_func dead code?": {
+      "Simple": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: <REPO_NAME> at <REPO> has 13 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, benchmark.py, calc.py, memory.py, pricing.py, profile.py, report.py, runtime.py, scopes.py, test_memory.py, test_pricing.py, use_calc.py, utils.py."
+      },
+      "MAX": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPU_RVZMRR/FIXTURE_REPO HAS 13 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, BENCHMARK.PY, CALC.PY, MEMORY.PY, PRICING.PY, PROFILE.PY, REPORT.PY, RUNTIME.PY, SCOPES.PY, TEST_MEMORY.PY, TEST_PRICING.PY, USE_CALC.PY, UTILS.PY."
+      }
+    },
+    "Remove dead code from utils.py": {
+      "Simple": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: utils.py has 9 lines; 2 function(s): slugify (line 4), unused_helper (line 8)."
+      },
+      "MAX": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: UTILS.PY HAS 9 LINES; 2 FUNCTION(S): SLUGIFY (LINE 4), UNUSED_HELPER (LINE 8)."
+      }
+    },
+    "Delete the unused function in utils.py": {
+      "Simple": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: utils.py has 9 lines; 2 function(s): slugify (line 4), unused_helper (line 8)."
+      },
+      "MAX": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: UTILS.PY HAS 9 LINES; 2 FUNCTION(S): SLUGIFY (LINE 4), UNUSED_HELPER (LINE 8)."
+      }
+    },
+    "Clean up dead code": {
+      "Simple": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: <REPO_NAME> at <REPO> has 13 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, benchmark.py, calc.py, memory.py, pricing.py, profile.py, report.py, runtime.py, scopes.py, test_memory.py, test_pricing.py, use_calc.py, utils.py."
+      },
+      "MAX": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPU_RVZMRR/FIXTURE_REPO HAS 13 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, BENCHMARK.PY, CALC.PY, MEMORY.PY, PRICING.PY, PROFILE.PY, REPORT.PY, RUNTIME.PY, SCOPES.PY, TEST_MEMORY.PY, TEST_PRICING.PY, USE_CALC.PY, UTILS.PY."
+      }
+    },
+    "Refactor unused code in utils.py": {
+      "Simple": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: utils.py has 9 lines; 2 function(s): slugify (line 4), unused_helper (line 8)."
+      },
+      "MAX": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: UTILS.PY HAS 9 LINES; 2 FUNCTION(S): SLUGIFY (LINE 4), UNUSED_HELPER (LINE 8)."
+      }
+    },
+    "Which functions in pricing.py have tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: PRICING.PY HAS 17 LINES; 4 FUNCTION(S): APPLY_DISCOUNT (LINE 4), LINE_TOTAL (LINE 8), TAX_FOR (LINE 12), LEGACY_PRICE (LINE 16)."
+      }
+    },
+    "Which functions in pricing.py have no tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: PRICING.PY HAS 17 LINES; 4 FUNCTION(S): APPLY_DISCOUNT (LINE 4), LINE_TOTAL (LINE 8), TAX_FOR (LINE 12), LEGACY_PRICE (LINE 16)."
+      }
+    },
+    "Which functions in utils.py have no tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: utils.py has 9 lines; 2 function(s): slugify (line 4), unused_helper (line 8)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: UTILS.PY HAS 9 LINES; 2 FUNCTION(S): SLUGIFY (LINE 4), UNUSED_HELPER (LINE 8)."
+      }
+    },
+    "Who calls apply_discount?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: call sites for apply_discount: pricing.py line 9 in line_total calls apply_discount (direct call); test_pricing.py line 6 in T.test_a calls apply_discount (direct call)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: CALL SITES FOR APPLY_DISCOUNT: PRICING.PY LINE 9 IN LINE_TOTAL CALLS APPLY_DISCOUNT (DIRECT CALL); TEST_PRICING.PY LINE 6 IN T.TEST_A CALLS APPLY_DISCOUNT (DIRECT CALL)."
+      }
+    },
+    "Which files call pricing.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: PRICING.PY HAS 17 LINES; 4 FUNCTION(S): APPLY_DISCOUNT (LINE 4), LINE_TOTAL (LINE 8), TAX_FOR (LINE 12), LEGACY_PRICE (LINE 16)."
+      }
+    },
+    "Which function in pricing.py is the slowest at runtime?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: PRICING.PY HAS 17 LINES; 4 FUNCTION(S): APPLY_DISCOUNT (LINE 4), LINE_TOTAL (LINE 8), TAX_FOR (LINE 12), LEGACY_PRICE (LINE 16)."
+      }
+    }
+  },
+  "old_103_same_21": {
+    "What does memory.py contain?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "Which functions are in memory.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "Which functions in memory.py have tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "What does profile.py return?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "Which functions in profile.py have no tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "How many lines are in runtime.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "What does benchmark.py contain?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "Which functions in benchmark.py have tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "Where is profile defined?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "How long is pricing.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    },
+    "Is unused_helper dead code?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: unused_helper in utils.py has zero callers and is never called, so it is dead code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: UNUSED_HELPER IN UTILS.PY HAS ZERO CALLERS AND IS NEVER CALLED, SO IT IS DEAD CODE."
+      }
+    },
+    "Is missing_func dead code?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in report.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, use_ember in use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in utils.py. They are never called."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: BENCH IN BENCHMARK.PY, TAX_FOR IN PRICING.PY, LEGACY_PRICE IN PRICING.PY, PROFILE_NAME IN PROFILE.PY, MAKE IN REPORT.PY, RUN_ONCE IN RUNTIME.PY, LABEL IN SCOPES.PY, LABEL IN SCOPES.PY, TEST_A IN TEST_MEMORY.PY, TEST_A IN TEST_PRICING.PY, USE_EMBER IN USE_CALC.PY, USE_FROST IN USE_CALC.PY, SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+      }
+    },
+    "Remove dead code from utils.py": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+      }
+    },
+    "Delete the unused function in utils.py": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+      }
+    },
+    "Clean up dead code": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in report.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, use_ember in use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in utils.py. They are never called."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: BENCH IN BENCHMARK.PY, TAX_FOR IN PRICING.PY, LEGACY_PRICE IN PRICING.PY, PROFILE_NAME IN PROFILE.PY, MAKE IN REPORT.PY, RUN_ONCE IN RUNTIME.PY, LABEL IN SCOPES.PY, LABEL IN SCOPES.PY, TEST_A IN TEST_MEMORY.PY, TEST_A IN TEST_PRICING.PY, USE_EMBER IN USE_CALC.PY, USE_FROST IN USE_CALC.PY, SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+      }
+    },
+    "Refactor unused code in utils.py": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+      }
+    },
+    "Which functions in pricing.py have tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in pricing.py with tests: apply_discount, line_total."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN PRICING.PY WITH TESTS: APPLY_DISCOUNT, LINE_TOTAL."
+      }
+    },
+    "Which functions in pricing.py have no tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in pricing.py with no tests: tax_for, legacy_price."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN PRICING.PY WITH NO TESTS: TAX_FOR, LEGACY_PRICE."
+      }
+    },
+    "Which functions in utils.py have no tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in utils.py with no tests: slugify, unused_helper."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN UTILS.PY WITH NO TESTS: SLUGIFY, UNUSED_HELPER."
+      }
+    },
+    "Who calls apply_discount?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: call sites for apply_discount: pricing.py line 9 in line_total calls apply_discount (direct call); test_pricing.py line 6 in T.test_a calls apply_discount (direct call)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: CALL SITES FOR APPLY_DISCOUNT: PRICING.PY LINE 9 IN LINE_TOTAL CALLS APPLY_DISCOUNT (DIRECT CALL); TEST_PRICING.PY LINE 6 IN T.TEST_A CALLS APPLY_DISCOUNT (DIRECT CALL)."
+      }
+    },
+    "Which files call pricing.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: files that call pricing.py: pricing.py line 9 in line_total calls pricing.apply_discount (direct call); report.py line 7 in make calls pricing.line_total (direct call); test_pricing.py line 6 in T.test_a calls pricing.apply_discount (direct call); test_pricing.py line 7 in T.test_a calls pricing.line_total (direct call)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FILES THAT CALL PRICING.PY: PRICING.PY LINE 9 IN LINE_TOTAL CALLS PRICING.APPLY_DISCOUNT (DIRECT CALL); REPORT.PY LINE 7 IN MAKE CALLS PRICING.LINE_TOTAL (DIRECT CALL); TEST_PRICING.PY LINE 6 IN T.TEST_A CALLS PRICING.APPLY_DISCOUNT (DIRECT CALL); TEST_PRICING.PY LINE 7 IN T.TEST_A CALLS PRICING.LINE_TOTAL (DIRECT CALL)."
+      }
+    },
+    "Which function in pricing.py is the slowest at runtime?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    }
+  },
+  "new_104_same_21": {
+    "What does memory.py contain?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4)."
+      }
+    },
+    "Which functions are in memory.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4)."
+      }
+    },
+    "Which functions in memory.py have tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in memory.py with tests: keep_alive."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN MEMORY.PY WITH TESTS: KEEP_ALIVE."
+      }
+    },
+    "What does profile.py return?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: no function named profile.py was found in profile.py."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: NO FUNCTION NAMED PROFILE.PY WAS FOUND IN PROFILE.PY."
+      }
+    },
+    "Which functions in profile.py have no tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in profile.py with no tests: profile_name."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN PROFILE.PY WITH NO TESTS: PROFILE_NAME."
+      }
+    },
+    "How many lines are in runtime.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: runtime.py has 5 lines."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: RUNTIME.PY HAS 5 LINES."
+      }
+    },
+    "What does benchmark.py contain?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: benchmark.py has 5 lines; 1 function(s): bench (line 4)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: BENCHMARK.PY HAS 5 LINES; 1 FUNCTION(S): BENCH (LINE 4)."
+      }
+    },
+    "Which functions in benchmark.py have tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: none of the functions in benchmark.py have tests; bench are not tested."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: NONE OF THE FUNCTIONS IN BENCHMARK.PY HAVE TESTS; BENCH ARE NOT TESTED."
+      }
+    },
+    "Where is profile defined?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: no function, method, or class named 'profile' was found in the repository Python files."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'PROFILE' WAS FOUND IN THE REPOSITORY PYTHON FILES."
+      }
+    },
+    "How long is pricing.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: PRICING.PY HAS 17 LINES; 4 FUNCTION(S): APPLY_DISCOUNT (LINE 4), LINE_TOTAL (LINE 8), TAX_FOR (LINE 12), LEGACY_PRICE (LINE 16)."
+      }
+    },
+    "Is unused_helper dead code?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: unused_helper in utils.py has zero callers and is never called, so it is dead code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: UNUSED_HELPER IN UTILS.PY HAS ZERO CALLERS AND IS NEVER CALLED, SO IT IS DEAD CODE."
+      }
+    },
+    "Is missing_func dead code?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: missing_func is not defined in the repository Python files."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: MISSING_FUNC IS NOT DEFINED IN THE REPOSITORY PYTHON FILES."
+      }
+    },
+    "Remove dead code from utils.py": {
+      "Simple": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+      },
+      "MAX": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+      }
+    },
+    "Delete the unused function in utils.py": {
+      "Simple": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+      },
+      "MAX": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+      }
+    },
+    "Clean up dead code": {
+      "Simple": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in report.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, use_ember in use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in utils.py. They are never called."
+      },
+      "MAX": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: BENCH IN BENCHMARK.PY, TAX_FOR IN PRICING.PY, LEGACY_PRICE IN PRICING.PY, PROFILE_NAME IN PROFILE.PY, MAKE IN REPORT.PY, RUN_ONCE IN RUNTIME.PY, LABEL IN SCOPES.PY, LABEL IN SCOPES.PY, TEST_A IN TEST_MEMORY.PY, TEST_A IN TEST_PRICING.PY, USE_EMBER IN USE_CALC.PY, USE_FROST IN USE_CALC.PY, SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+      }
+    },
+    "Refactor unused code in utils.py": {
+      "Simple": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "Repo check: functions with zero callers: slugify in utils.py, unused_helper in utils.py. They are never called."
+      },
+      "MAX": {
+        "intent": "change_request",
+        "is_repo_question": false,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+      }
+    },
+    "Which functions in pricing.py have tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in pricing.py with tests: apply_discount, line_total."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN PRICING.PY WITH TESTS: APPLY_DISCOUNT, LINE_TOTAL."
+      }
+    },
+    "Which functions in pricing.py have no tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in pricing.py with no tests: tax_for, legacy_price."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN PRICING.PY WITH NO TESTS: TAX_FOR, LEGACY_PRICE."
+      }
+    },
+    "Which functions in utils.py have no tests?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: functions in utils.py with no tests: slugify, unused_helper."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN UTILS.PY WITH NO TESTS: SLUGIFY, UNUSED_HELPER."
+      }
+    },
+    "Who calls apply_discount?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: call sites for apply_discount: pricing.py line 9 in line_total calls apply_discount (direct call); test_pricing.py line 6 in T.test_a calls apply_discount (direct call)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: CALL SITES FOR APPLY_DISCOUNT: PRICING.PY LINE 9 IN LINE_TOTAL CALLS APPLY_DISCOUNT (DIRECT CALL); TEST_PRICING.PY LINE 6 IN T.TEST_A CALLS APPLY_DISCOUNT (DIRECT CALL)."
+      }
+    },
+    "Which files call pricing.py?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: files that call pricing.py: pricing.py line 9 in line_total calls pricing.apply_discount (direct call); report.py line 7 in make calls pricing.line_total (direct call); test_pricing.py line 6 in T.test_a calls pricing.apply_discount (direct call); test_pricing.py line 7 in T.test_a calls pricing.line_total (direct call)."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: FILES THAT CALL PRICING.PY: PRICING.PY LINE 9 IN LINE_TOTAL CALLS PRICING.APPLY_DISCOUNT (DIRECT CALL); REPORT.PY LINE 7 IN MAKE CALLS PRICING.LINE_TOTAL (DIRECT CALL); TEST_PRICING.PY LINE 6 IN T.TEST_A CALLS PRICING.APPLY_DISCOUNT (DIRECT CALL); TEST_PRICING.PY LINE 7 IN T.TEST_A CALLS PRICING.LINE_TOTAL (DIRECT CALL)."
+      }
+    },
+    "Which function in pricing.py is the slowest at runtime?": {
+      "Simple": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "MAX": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE."
+      }
+    }
+  },
+  "runtime_checks": {
+    "What does memory.py contain?": {
+      "pass": true,
+      "levels": {
+        "Simple": {
+          "pass": true,
+          "answer": "Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).",
+          "old_103_refused": true
+        },
+        "MAX": {
+          "pass": true,
+          "answer": "MAX INSPECTED THE REPO: MEMORY.PY HAS 5 LINES; 1 FUNCTION(S): KEEP_ALIVE (LINE 4).",
+          "old_103_refused": true
+        }
+      }
+    },
+    "Which functions in memory.py have tests?": {
+      "pass": true,
+      "levels": {
+        "Simple": {
+          "pass": true,
+          "answer": "Repo check: functions in memory.py with tests: keep_alive.",
+          "old_103_refused": true
+        },
+        "MAX": {
+          "pass": true,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN MEMORY.PY WITH TESTS: KEEP_ALIVE.",
+          "old_103_refused": true
+        }
+      }
+    },
+    "Which functions in profile.py have no tests?": {
+      "pass": true,
+      "levels": {
+        "Simple": {
+          "pass": true,
+          "answer": "Repo check: functions in profile.py with no tests: profile_name.",
+          "old_103_refused": true
+        },
+        "MAX": {
+          "pass": true,
+          "answer": "MAX INSPECTED THE REPO: FUNCTIONS IN PROFILE.PY WITH NO TESTS: PROFILE_NAME.",
+          "old_103_refused": true
+        }
+      }
+    },
+    "How many lines are in runtime.py?": {
+      "pass": true,
+      "levels": {
+        "Simple": {
+          "pass": true,
+          "answer": "Repo check: runtime.py has 5 lines.",
+          "old_103_refused": true
+        },
+        "MAX": {
+          "pass": true,
+          "answer": "MAX INSPECTED THE REPO: RUNTIME.PY HAS 5 LINES.",
+          "old_103_refused": true
+        }
+      }
+    },
+    "What does benchmark.py contain?": {
+      "pass": true,
+      "levels": {
+        "Simple": {
+          "pass": true,
+          "answer": "Repo check: benchmark.py has 5 lines; 1 function(s): bench (line 4).",
+          "old_103_refused": true
+        },
+        "MAX": {
+          "pass": true,
+          "answer": "MAX INSPECTED THE REPO: BENCHMARK.PY HAS 5 LINES; 1 FUNCTION(S): BENCH (LINE 4).",
+          "old_103_refused": true
+        }
+      }
+    },
+    "Where is profile defined?": {
+      "pass": true,
+      "levels": {
+        "Simple": {
+          "pass": true,
+          "answer": "Repo check: no function, method, or class named 'profile' was found in the repository Python files.",
+          "old_103_refused": true
+        },
+        "MAX": {
+          "pass": true,
+          "answer": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'PROFILE' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+          "old_103_refused": true
+        }
+      }
+    },
+    "How long is pricing.py?": {
+      "pass": true,
+      "levels": {
+        "Simple": {
+          "pass": true,
+          "answer": "Repo check: pricing.py has 17 lines; 4 function(s): apply_discount (line 4), line_total (line 8), tax_for (line 12), legacy_price (line 16).",
+          "old_103_refused": true
+        },
+        "MAX": {
+          "pass": true,
+          "answer": "MAX INSPECTED THE REPO: PRICING.PY HAS 17 LINES; 4 FUNCTION(S): APPLY_DISCOUNT (LINE 4), LINE_TOTAL (LINE 8), TAX_FOR (LINE 12), LEGACY_PRICE (LINE 16).",
+          "old_103_refused": true
+        }
+      }
+    },
+    "Which function in pricing.py is the slowest at runtime?": {
+      "pass": true,
+      "levels": {
+        "Simple": {
+          "pass": true,
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "old_103_refused": true
+        },
+        "MAX": {
+          "pass": true,
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "old_103_refused": true
+        }
+      }
+    }
+  },
+  "change_request_classifier": {
+    "Remove dead code from utils.py": {
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_104": {
+        "intent": "change_request",
+        "is_repo_question": false
+      }
+    },
+    "Delete the unused function in utils.py": {
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_104": {
+        "intent": "change_request",
+        "is_repo_question": false
+      }
+    },
+    "Clean up dead code": {
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_104": {
+        "intent": "change_request",
+        "is_repo_question": false
+      }
+    },
+    "Refactor unused code in utils.py": {
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true
+      },
+      "new_104": {
+        "intent": "change_request",
+        "is_repo_question": false
+      }
+    }
+  },
+  "change_request_cli": {
+    "Remove dead code from utils.py": {
+      "old_103": {
+        "returncode": 0,
+        "repo_dead_code_reply": true,
+        "checkout_before": "",
+        "checkout_after": "",
+        "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: functions with zero callers: slugify in utils.py, unused_helper │ │ in utils.py. They are never called. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye."
+      },
+      "new_104": {
+        "returncode": 0,
+        "enters_task_flow": true,
+        "repo_dead_code_reply": false,
+        "checkout_before": "",
+        "checkout_after": "",
+        "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: running task at level Simple in <REPO> naroth: thinking at level Simple naroth: reading repository at level Simple naroth planner round 1 unsupported tool=native_planner reason=could not match an explicit function reference in the task to a top-level Python function in the repository naroth: I did not change any files. Refusing: the task names utils.py, but no change is planned in that path; nothing changed. Use /help for the next step. $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye."
+      }
+    },
+    "Delete the unused function in utils.py": {
+      "old_103": {
+        "returncode": 0,
+        "repo_dead_code_reply": true,
+        "checkout_before": "",
+        "checkout_after": "",
+        "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: functions with zero callers: slugify in utils.py, unused_helper │ │ in utils.py. They are never called. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye."
+      },
+      "new_104": {
+        "returncode": 0,
+        "enters_task_flow": true,
+        "repo_dead_code_reply": false,
+        "checkout_before": "",
+        "checkout_after": "",
+        "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: running task at level Simple in <REPO> naroth: thinking at level Simple naroth: reading repository at level Simple naroth planner round 1 unsupported tool=native_planner reason=could not match an explicit function reference in the task to a top-level Python function in the repository naroth: I did not change any files. Refusing: the task names utils.py, but no change is planned in that path; nothing changed. Use /help for the next step. $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye."
+      }
+    },
+    "Clean up dead code": {
+      "old_103": {
+        "returncode": 0,
+        "repo_dead_code_reply": true,
+        "checkout_before": "",
+        "checkout_after": "",
+        "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: functions with zero callers: bench in benchmark.py, tax_for in │ │ pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in │ │ report.py, run_once in runtime.py, label in scopes.py, label in scopes.py, │ │ test_a in test_memory.py, test_a in test_pricing.py, use_ember in │ │ use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in │ │ utils.py. They are never called. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye."
+      },
+      "new_104": {
+        "returncode": 0,
+        "enters_task_flow": true,
+        "repo_dead_code_reply": false,
+        "checkout_before": "",
+        "checkout_after": "",
+        "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: running task at level Simple in <REPO> naroth: thinking at level Simple naroth: reading repository at level Simple naroth planner round 1 unsupported tool=native_planner reason=could not match an explicit function reference in the task to a top-level Python function in the repository · scan scanned 12 source files in <REPO> · plan native-naroth-planner, 0 edits, step cap=4, could not plan · edit no files changed · test baseline not run -> after not run (skipped) · result NOT_PLANNED - Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. │ · LEVEL Simple | REPO <REPO> | STATE │ │ could not plan │ style: simple compact report ╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮ │ level: Simple │ │ effects: quiet │ │ status: could not plan │ │ goal: Clean up dead code │ │ repo: <REPO> │ │ run dir: │ │ <REPO>/.git/naroth-runs/20261224T124141Z │ │ -17c123c1 │ │ work copy: │ │ <REPO>/.git/naroth-runs/20261224T124141Z │ │ -17c123c1/repo │ │ work branch: naroth/20261224T124141Z-17c123c1 │ │ planner: native-naroth-planner (deterministic, no external service) │ │ attempts: 0 │ │ steps: 0 │ │ step cap: 4 │ │ full access: off (default limited) │ │ error: Naroth native planner cannot plan this task yet: could not match an │ │ explicit function reference in the task to a top-level Python function in │ │ the repository. Use --task-file PLAN.json for an explicit edit plan. │ │ changed files: (none) │ │ patch: │ │ <REPO>/.git/naroth-runs/20261224T124141Z │ │ -17c123c1/changes.patch │ │ outside patch: │ │ <REPO>/.git/naroth-runs/20261224T124141Z │ │ -17c123c1/outside.patch │ │ report: │ │ <REPO>/.git/naroth-runs/20261224T124141Z │ │ -17c123c1/report.json │ │ result: NOT_PLANNED │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮ │ tests: runner=skipped sandbox=none baseline=not run after=not run │ │ tests note: tests not run: docker command not found. Pass --allow-tests to │ │ run them directly on the host, or install Docker and preload the image │ │ (naroth-test-image-not-present:0). │ │ command: python3 -B -m unittest -q │ │ exit code: not run │ │ last lines: (none) │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮ │ diff: (empty) │ ╰──────────────────────────────────────────────────────────────────────────────╯ usage: files changed 0|lines added 0|lines removed 0|steps 0|commands run 0 naroth: I did not change any files. I could not match the task to one function in this repository. Name the file and the exact change, or use /help. $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye."
+      }
+    },
+    "Refactor unused code in utils.py": {
+      "old_103": {
+        "returncode": 0,
+        "repo_dead_code_reply": true,
+        "checkout_before": "",
+        "checkout_after": "",
+        "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: functions with zero callers: slugify in utils.py, unused_helper │ │ in utils.py. They are never called. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye."
+      },
+      "new_104": {
+        "returncode": 0,
+        "enters_task_flow": true,
+        "repo_dead_code_reply": false,
+        "checkout_before": "",
+        "checkout_after": "",
+        "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: running task at level Simple in <REPO> naroth: thinking at level Simple naroth: reading repository at level Simple naroth planner round 1 unsupported tool=native_planner reason=could not match an explicit function reference in the task to a top-level Python function in the repository naroth: I did not change any files. Refusing: the task names utils.py, but no change is planned in that path; nothing changed. Use /help for the next step. $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye."
+      }
+    }
+  },
+  "missing_symbol": {
+    "Simple": {
+      "answer": "Repo check: missing_func is not defined in the repository Python files.",
+      "pass": true,
+      "old_103": "Repo check: functions with zero callers: bench in benchmark.py, tax_for in pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in report.py, run_once in runtime.py, label in scopes.py, label in scopes.py, test_a in test_memory.py, test_a in test_pricing.py, use_ember in use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in utils.py. They are never called."
+    },
+    "MAX": {
+      "answer": "MAX INSPECTED THE REPO: MISSING_FUNC IS NOT DEFINED IN THE REPOSITORY PYTHON FILES.",
+      "pass": true,
+      "old_103": "MAX INSPECTED THE REPO: FUNCTIONS WITH ZERO CALLERS: BENCH IN BENCHMARK.PY, TAX_FOR IN PRICING.PY, LEGACY_PRICE IN PRICING.PY, PROFILE_NAME IN PROFILE.PY, MAKE IN REPORT.PY, RUN_ONCE IN RUNTIME.PY, LABEL IN SCOPES.PY, LABEL IN SCOPES.PY, TEST_A IN TEST_MEMORY.PY, TEST_A IN TEST_PRICING.PY, USE_EMBER IN USE_CALC.PY, USE_FROST IN USE_CALC.PY, SLUGIFY IN UTILS.PY, UNUSED_HELPER IN UTILS.PY. THEY ARE NEVER CALLED."
+    }
+  },
+  "caller_count": {
+    "Simple": {
+      "answer": "Repo check: unused_helper in utils.py has zero callers and is never called, so it is dead code.",
+      "pass": true,
+      "old_103": "Repo check: unused_helper in utils.py has zero callers and is never called, so it is dead code."
+    },
+    "MAX": {
+      "answer": "MAX INSPECTED THE REPO: UNUSED_HELPER IN UTILS.PY HAS ZERO CALLERS AND IS NEVER CALLED, SO IT IS DEAD CODE.",
+      "pass": true,
+      "old_103": "MAX INSPECTED THE REPO: UNUSED_HELPER IN UTILS.PY HAS ZERO CALLERS AND IS NEVER CALLED, SO IT IS DEAD CODE."
+    }
+  },
+  "cli_missing_symbol": {
+    "old_103": {
+      "prompt": "Is missing_func dead code?",
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: functions with zero callers: bench in benchmark.py, tax_for in   │\n│ pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in  │\n│ report.py, run_once in runtime.py, label in scopes.py, label in scopes.py,   │\n│ test_a in test_memory.py, test_a in test_pricing.py, use_ember in            │\n│ use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in │\n│ utils.py. They are never called.                                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: functions with zero callers: bench in benchmark.py, tax_for in │ │ pricing.py, legacy_price in pricing.py, profile_name in profile.py, make in │ │ report.py, run_once in runtime.py, label in scopes.py, label in scopes.py, │ │ test_a in test_memory.py, test_a in test_pricing.py, use_ember in │ │ use_calc.py, use_frost in use_calc.py, slugify in utils.py, unused_helper in │ │ utils.py. They are never called. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    },
+    "new_104": {
+      "prompt": "Is missing_func dead code?",
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: missing_func is not defined in the repository Python files.      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: missing_func is not defined in the repository Python files. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    }
+  },
+  "cli_caller_count": {
+    "old_103": {
+      "prompt": "Is unused_helper dead code?",
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: unused_helper in utils.py has zero callers and is never called,  │\n│ so it is dead code.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: unused_helper in utils.py has zero callers and is never called, │ │ so it is dead code. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    },
+    "new_104": {
+      "prompt": "Is unused_helper dead code?",
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: unused_helper in utils.py has zero callers and is never called,  │\n│ so it is dead code.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: unused_helper in utils.py has zero callers and is never called, │ │ so it is dead code. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    }
+  },
+  "cli_memory_file": {
+    "old_103": {
+      "prompt": "What does memory.py contain?",
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: I cannot tell runtime speed or memory use without running or     │\n│ profiling the code.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: I cannot tell runtime speed or memory use without running or │ │ profiling the code. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    },
+    "new_104": {
+      "prompt": "What does memory.py contain?",
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).       │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4). │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    }
+  },
+  "cli_slowest": {
+    "prompt": "Which function in pricing.py is the slowest at runtime?",
+    "returncode": 0,
+    "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: I cannot tell runtime speed or memory use without running or     │\n│ profiling the code.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+    "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: I cannot tell runtime speed or memory use without running or │ │ profiling the code. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+    "stderr": "",
+    "checkout_before": "",
+    "checkout_after": ""
+  },
+  "cli_checks": {
+    "memory_file_normal": true,
+    "memory_file_old103_refused": true,
+    "slowest_refuses": true,
+    "missing_symbol_normal": true,
+    "caller_count_normal": true,
+    "symbol_cli_old72_answers": true,
+    "symbol_cli_new104_refuses": true
+  },
+  "symbol_extra_prompts": {
+    "Where is profile defined?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):."
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):."
+      }
+    },
+    "Which file defines profile?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):."
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    "What does profile do?": {
+      "old_72": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):."
+      },
+      "old_103": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    "What does profile return?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile in tools.py at line 4 returns x."
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile in tools.py at line 4 returns x."
+      }
+    },
+    "What does profile take as arguments?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile in tools.py at line 4 takes 1 argument: x. Signature: def profile(x):"
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile in tools.py at line 4 takes 1 argument: x. Signature: def profile(x):"
+      }
+    },
+    "Is profile defined in this repo?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):."
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    "Which function is profile in?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: 5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12)."
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    "Where is benchmark defined?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):."
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):."
+      }
+    },
+    "Which file defines benchmark?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):."
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    "What does benchmark do?": {
+      "old_72": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):."
+      },
+      "old_103": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    "Where is runtime defined?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):."
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):."
+      }
+    },
+    "What does runtime do?": {
+      "old_72": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):."
+      },
+      "old_103": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    "Is there a profile function?": {
+      "old_72": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: <REPO_NAME> at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py."
+      },
+      "old_103": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "repo_question",
+        "is_repo_question": true,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    },
+    "What does runtime mean?": {
+      "old_72": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):."
+      },
+      "old_103": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      },
+      "new_104": {
+        "intent": "general_question",
+        "is_repo_question": false,
+        "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code."
+      }
+    }
+  },
+  "symbol_residual_false_positives": [
+    "Which file defines profile?",
+    "What does profile do?",
+    "Is profile defined in this repo?",
+    "Which function is profile in?",
+    "Which file defines benchmark?",
+    "What does benchmark do?",
+    "What does runtime do?",
+    "Is there a profile function?",
+    "What does runtime mean?"
+  ],
+  "cli_symbol_extra": {
+    "old_72": {
+      "prompt": "Which file defines profile?",
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: profile is defined in tools.py at line 4: def profile(x):.       │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: profile is defined in tools.py at line 4: def profile(x):. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    },
+    "old_103": {
+      "prompt": "Which file defines profile?",
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: I cannot tell runtime speed or memory use without running or     │\n│ profiling the code.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: I cannot tell runtime speed or memory use without running or │ │ profiling the code. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    },
+    "new_104": {
+      "prompt": "Which file defines profile?",
+      "returncode": 0,
+      "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮\n│ OMNIVARETH                                                                   │\n│ local coding CLI v1.0.0                                                      │\n╰──────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo:                                      │\n│ <REPO>                                   │\n│ naroth coding CLI v1.0.0 | local only | stdlib only                          │\n│ NAROTH // OMNIVARETH // level Simple // repo                                 │\n│ <REPO>                                   │\n│ repo name: fixture_repo | repo path:                                         │\n│ <REPO>                                   │\n│ git: branch master | tree clean                                              │\n│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │\n│ leaves.                                                                      │\n│ hint: type a task, or use /repos, /level, /help.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO <REPO> | STATE     │\n│ ready                                                                        │\n$ repo <REPO> │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮\n│ Repo check: I cannot tell runtime speed or memory use without running or     │\n│ profiling the code.                                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n$ repo <REPO> │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n",
+      "stdout_flat": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮ │ OMNIVARETH │ │ local coding CLI v1.0.0 │ ╰──────────────────────────────────────────────────────────────────────────────╯ ╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮ │ Omnivareth chat | level: Simple | repo: │ │ <REPO> │ │ naroth coding CLI v1.0.0 | local only | stdlib only │ │ NAROTH // OMNIVARETH // level Simple // repo │ │ <REPO> │ │ repo name: fixture_repo | repo path: │ │ <REPO> │ │ git: branch master | tree clean │ │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit │ │ leaves. │ │ hint: type a task, or use /repos, /level, /help. │ ╰──────────────────────────────────────────────────────────────────────────────╯ │ · LEVEL Simple | REPO <REPO> | STATE │ │ ready │ $ repo <REPO> │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮ │ Repo check: I cannot tell runtime speed or memory use without running or │ │ profiling the code. │ ╰──────────────────────────────────────────────────────────────────────────────╯ $ repo <REPO> │ OMNIVARETH [Simple] > naroth: goodbye.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": ""
+    }
+  },
+  "required_summary": {
+    "runtime_7_normal": true,
+    "slowest_refuses": true,
+    "change_requests_4_classify_and_cli_task_flow": true,
+    "missing_symbol_names_missing": true,
+    "unused_helper_caller_count": true,
+    "same_21_changed": 15,
+    "symbol_residual_false_positive_count": 9
+  },
+  "worktrees_after": {
+    "old_72": {
+      "clean": true,
+      "head": "72f54eb6a19657f41bd6862046f455714171566c"
+    },
+    "old_103": {
+      "clean": true,
+      "head": "b2138d2bbab29ef20005490c2385e18dee0b719f"
+    },
+    "new_104": {
+      "clean": true,
+      "head": "aa76423ef3b06ee30e5a5461af2f9b40adb95f70"
+    }
+  }
+}

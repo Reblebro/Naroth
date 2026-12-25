@@ -1,0 +1,57 @@
+PROMPT: Is there a function in speed.py?
+  parent API: Repo check: no function, method, or class named 'in' was found in speed.py.
+  head   API: Repo check: speed.py has 5 lines; 1 function(s): run_fast (line 4).
+  head  MAX:  MAX INSPECTED THE REPO: SPEED.PY HAS 5 LINES; 1 FUNCTION(S): RUN_FAST (LINE 4).
+  minimal API: Repo check: the file speed.py is missing from this repository. Near matches: speedbox.py.
+  CLI head:   Repo check: speed.py has 5 lines; 1 function(s): run_fast (line 4).
+  head flags: {"speed_py_listing": true} cli_flags: {"speed_py_listing": true}
+PROMPT: Where is fast defined in speedbox.py?
+  parent API: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head   API: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  head  MAX:  MAX INSPECTED THE REPO: FAST IS DEFINED IN SPEEDBOX.PY AT LINE 8: DEF FAST(X):.
+  minimal API: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  CLI head:   Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  head flags: {"fast_def": true} cli_flags: {"fast_def": true}
+PROMPT: Is there a named function?
+  parent API: Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, latency.py, memory.py, pricing.py, speed.py, speedbox.py, tools.py.
+  head   API: Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, latency.py, memory.py, pricing.py, speed.py, speedbox.py, tools.py.
+  head  MAX:  MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPXJP6J3XL/FIXTURE_REPO HAS 7 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, LATENCY.PY, MEMORY.PY, PRICING.PY, SPEED.PY, SPEEDBOX.PY, TO
+  minimal API: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, speedbox.py, tools.py.
+  CLI head:   Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, latency.py, memory.py, pricing.py, speed.py, speedbox.py, tools.py.
+  head flags: {"repo_summary": true} cli_flags: {"repo_summary": true}
+PROMPT: Is there a function called time?
+  parent API: Repo check: time is defined in speedbox.py at line 20: def time(x):.
+  head   API: Repo check: time is defined in speedbox.py at line 20: def time(x):.
+  head  MAX:  MAX INSPECTED THE REPO: TIME IS DEFINED IN SPEEDBOX.PY AT LINE 20: DEF TIME(X):.
+  minimal API: Repo check: no function, method, or class named 'time' was found in the repository Python files.
+  CLI head:   Repo check: time is defined in speedbox.py at line 20: def time(x):.
+  head flags: {"time_def": true} cli_flags: {"time_def": true}
+PROMPT: What does the function speed do?
+  parent API: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head   API: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  head  MAX:  MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.
+  minimal API: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  head flags: {"speed_def": true} cli_flags: {"speed_def": true}
+PROMPT: Which file defines latency?
+  parent API: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head   API: Repo check: latency is defined in speedbox.py at line 12: def latency(x):.
+  head  MAX:  MAX INSPECTED THE REPO: LATENCY IS DEFINED IN SPEEDBOX.PY AT LINE 12: DEF LATENCY(X):.
+  minimal API: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  CLI head:   Repo check: latency is defined in speedbox.py at line 12: def latency(x):.
+  head flags: {"latency_def": true} cli_flags: {"latency_def": true}
+PROMPT: Is there a benchmark function for speed?
+  parent API: Repo check: I cannot tell runtime speed or memory use without running or profiling the code.
+  head   API: Repo check: the name benchmark matches 2 symbols: benchmark in tools.py at line 8; speed in speedbox.py at line 4. Which one do you mean?
+  head  MAX:  MAX INSPECTED THE REPO: THE NAME BENCHMARK MATCHES 2 SYMBOLS: BENCHMARK IN TOOLS.PY AT LINE 8; SPEED IN SPEEDBOX.PY AT LINE 4. WHICH ONE DO YOU MEAN?
+  minimal API: Repo check: the name benchmark matches 2 symbols: benchmark in tools.py at line 8; speed in speedbox.py at line 4. Which one do you mean?
+  CLI head:   Repo check: the name benchmark matches 2 symbols: benchmark in tools.py at line 8; speed in speedbox.py at line 4. Which one do you mean?
+  head flags: {"ambiguity": true} cli_flags: {"ambiguity": true}
+PROMPT: Describe the memory function.
+  parent API: Repo check: memory is defined in speedbox.py at line 16: def memory(x):.
+  head   API: Repo check: memory is defined in speedbox.py at line 16: def memory(x):.
+  head  MAX:  MAX INSPECTED THE REPO: MEMORY IS DEFINED IN SPEEDBOX.PY AT LINE 16: DEF MEMORY(X):.
+  minimal API: Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, speedbox.py, tools.py.
+  CLI head:   Repo check: memory is defined in speedbox.py at line 16: def memory(x):.
+  head flags: {"memory_def": true} cli_flags: {"memory_def": true}
+WORKTREES {'parent': True, 'head': True}

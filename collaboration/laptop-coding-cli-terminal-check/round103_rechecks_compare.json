@@ -1,0 +1,45 @@
+{
+  "old_head": "72f54eb6a19657f41bd6862046f455714171566c",
+  "new_head": "b2138d2bbab29ef20005490c2385e18dee0b719f",
+  "prompts_in_suite": 37,
+  "raw_keys": 42,
+  "changed_raw_keys": [
+    "ast_nodes_top",
+    "heads",
+    "heads_after",
+    "node_counts",
+    "project_structure_inventory"
+  ],
+  "metadata_keys_changed": [
+    "ast_nodes_top",
+    "heads",
+    "heads_after",
+    "node_counts",
+    "project_structure_inventory"
+  ],
+  "answer_diffs": [],
+  "answer_diff_count": 0,
+  "metadata_diff_summary": {
+    "heads": {
+      "old": {
+        "new": "72f54eb6a19657f41bd6862046f455714171566c"
+      },
+      "new": {
+        "new": "b2138d2bbab29ef20005490c2385e18dee0b719f"
+      }
+    },
+    "node_counts": {
+      "old": {
+        "chat": 15995,
+        "repo_answers": 14132,
+        "repo_delta": 0
+      },
+      "new": {
+        "chat": 15995,
+        "repo_answers": 15937,
+        "repo_delta": 1805
+      }
+    }
+  },
+  "conclusion": "All 37 probe answers are unchanged from 72f54eb to b2138d2; only head SHAs, node counts, bytes and the top-25 node list changed."
+}

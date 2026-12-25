@@ -1,0 +1,277 @@
+H1 ROWS
+[PASS] Is there any speed function? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; speed in speedbox.py at line 4. Which one do you mean?
+   head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   expect: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[PASS] Is there any benchmark function? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; benchmark in tools.py at line 8. Which one do you mean?
+   head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+   expect: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+[PASS] Is there any profile function? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; profile in tools.py at line 4. Which one do you mean?
+   head:   Repo check: profile is defined in tools.py at line 4: def profile(x):.
+   expect: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+[PASS] Is there any runtime function? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; runtime in tools.py at line 12. Which one do you mean?
+   head:   Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+   expect: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+[PASS] Is there any helper function? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; helper in extra.py at line 4. Which one do you mean?
+   head:   Repo check: helper is defined in extra.py at line 4: def helper(x):.
+   expect: Repo check: helper is defined in extra.py at line 4: def helper(x):.
+[PASS] Is there any fast function? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; fast in speedbox.py at line 8. Which one do you mean?
+   head:   Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+   expect: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+[PASS] Is there a function called speed? changed=True
+   parent: Repo check: the name called matches 2 symbols: called in extra.py at line 12; speed in speedbox.py at line 4. Which one do you mean?
+   head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   expect: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[PASS] What is the function called speed? changed=True
+   parent: Repo check: the name called matches 2 symbols: called in extra.py at line 12; speed in speedbox.py at line 4. Which one do you mean?
+   head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   expect: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[----] Which function is called speed? changed=False
+   parent: Repo check: 11 top-level Python function(s): extra.py: helper (line 4), extra.py: any (line 8), extra.py: called (line 12), memory.py: keep_alive (line 4), pricing.py: line_total (line 4), runtime.py: run_now (line 4), speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   head:   Repo check: 11 top-level Python function(s): extra.py: helper (line 4), extra.py: any (line 8), extra.py: called (line 12), memory.py: keep_alive (line 4), pricing.py: line_total (line 4), runtime.py: run_now (line 4), speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+[PASS] Is there a function called any? changed=True
+   parent: Repo check: the name called matches 2 symbols: called in extra.py at line 12; any in extra.py at line 8. Which one do you mean?
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+   expect: Repo check: any is defined in extra.py at line 8: def any(x):.
+[PASS] Is there a function called helper? changed=True
+   parent: Repo check: the name called matches 2 symbols: called in extra.py at line 12; helper in extra.py at line 4. Which one do you mean?
+   head:   Repo check: helper is defined in extra.py at line 4: def helper(x):.
+   expect: Repo check: helper is defined in extra.py at line 4: def helper(x):.
+[PASS] Is there a function called profile? changed=True
+   parent: Repo check: the name called matches 2 symbols: called in extra.py at line 12; profile in tools.py at line 4. Which one do you mean?
+   head:   Repo check: profile is defined in tools.py at line 4: def profile(x):.
+   expect: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+[PASS] Is there a function called called? changed=False
+   parent: Repo check: called is defined in extra.py at line 12: def called(x):.
+   head:   Repo check: called is defined in extra.py at line 12: def called(x):.
+   expect: Repo check: called is defined in extra.py at line 12: def called(x):.
+[PASS] Is there any function called speed? changed=True
+   parent: Repo check: the name any matches 3 symbols: any in extra.py at line 8; called in extra.py at line 12; speed in speedbox.py at line 4. Which one do you mean?
+   head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   expect: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[PASS] Is there any function called called? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; called in extra.py at line 12. Which one do you mean?
+   head:   Repo check: called is defined in extra.py at line 12: def called(x):.
+   expect: Repo check: called is defined in extra.py at line 12: def called(x):.
+[PASS] Is there any function called any? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; called in extra.py at line 12. Which one do you mean?
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+   expect: Repo check: any is defined in extra.py at line 8: def any(x):.
+[PASS] Is there any function in extra.py? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).
+   expect: Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).
+[PASS] Is there any class in extra.py? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).
+   expect: Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).
+[PASS] Is there any file extra.py? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).
+   expect: Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).
+[PASS] Is there any zzzz method? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   expect: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+[PASS] Is there any memory function? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: no function, method, or class named 'memory' was found in the repository Python files.
+   expect: Repo check: no function, method, or class named 'memory' was found in the repository Python files.
+[----] Is there any function? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[----] Is there any function that profiles? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[----] Is there any function for pricing? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[PASS] Is there any function in tools.py? changed=False
+   parent: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+   head:   Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+   expect: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+[PASS] Is there any function/method/class in tools.py? changed=False
+   parent: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+   head:   Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+   expect: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+[PASS] Is there any benchmark function for speed? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; benchmark in tools.py at line 8. Which one do you mean?
+   head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+   expect: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+[PASS] Is there a benchmark function for speed? changed=False
+   parent: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+   head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+   expect: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+[PASS] Is there a function named any? changed=False
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+   expect: Repo check: any is defined in extra.py at line 8: def any(x):.
+[PASS] Is there an any function? changed=False
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+   expect: Repo check: any is defined in extra.py at line 8: def any(x):.
+[PASS] Is there an any? changed=False
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+   expect: Repo check: any is defined in extra.py at line 8: def any(x):.
+[----] Are there any functions in tools.py? changed=False
+   parent: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+   head:   Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+[----] Is there any test coverage? changed=False
+   parent: Repo check: none of the functions in the repository Python files have tests; helper in extra.py, any in extra.py, called in extra.py, keep_alive in memory.py, line_total in pricing.py, run_now in runtime.py, speed in speedbox.py, fast in speedbox.py, profile in tools.py, benchmark in tools.py, runtime in tools.py are not tested.
+   head:   Repo check: none of the functions in the repository Python files have tests; helper in extra.py, any in extra.py, called in extra.py, keep_alive in memory.py, line_total in pricing.py, run_now in runtime.py, speed in speedbox.py, fast in speedbox.py, profile in tools.py, benchmark in tools.py, runtime in tools.py are not tested.
+[----] Is there any dead code? changed=False
+   parent: Repo check: any in extra.py has zero callers and is never called, so it is dead code.
+   head:   Repo check: any in extra.py has zero callers and is never called, so it is dead code.
+[----] Where is any defined? changed=False
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+[----] What does any do? changed=False
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+[----] Define any. changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[----] Describe any. changed=False
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+[----] Is any defined? changed=False
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+[----] Is there any called function? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; called in extra.py at line 12. Which one do you mean?
+   head:   Repo check: called is defined in extra.py at line 12: def called(x):.
+[----] Is there any named function? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+[----] Is there any method in extra.py? changed=True
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).
+[----] Is there any function in memory.py? changed=False
+   parent: Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).
+   head:   Repo check: memory.py has 5 lines; 1 function(s): keep_alive (line 4).
+[----] Is there any function in pricing.py? changed=False
+   parent: Repo check: pricing.py has 5 lines; 1 function(s): line_total (line 4).
+   head:   Repo check: pricing.py has 5 lines; 1 function(s): line_total (line 4).
+[----] Is there any function in speedbox.py? changed=False
+   parent: Repo check: speedbox.py has 9 lines; 2 function(s): speed (line 4), fast (line 8).
+   head:   Repo check: speedbox.py has 9 lines; 2 function(s): speed (line 4), fast (line 8).
+[----] Is there any function in runtime.py? changed=False
+   parent: Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).
+   head:   Repo check: runtime.py has 5 lines; 1 function(s): run_now (line 4).
+[----] Is there any function in tools.py named any? changed=False
+   parent: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+   head:   Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+H2 ROWS
+Is there a function? changed=True
+   parent: Repo check: function is defined in stop.py at line 4: def function(x):.
+   head:   Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+Is there a method? changed=True
+   parent: Repo check: method is defined in stop.py at line 8: def method(x):.
+   head:   Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+Is there a defined behavior? changed=False
+   parent: Repo check: defined is defined in stop.py at line 12: def defined(x):.
+   head:   Repo check: defined is defined in stop.py at line 12: def defined(x):.
+Is there any function in tools.py? changed=False
+   parent: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+   head:   Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+Describe the function method. changed=True
+   parent: Repo check: the name function matches 2 symbols: function in stop.py at line 4; method in stop.py at line 8. Which one do you mean?
+   head:   Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.
+What does the function speed do? changed=True
+   parent: Repo check: the name function matches 2 symbols: function in stop.py at line 4; speed in speedbox.py at line 4. Which one do you mean?
+   head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+Is there an any function? changed=True
+   parent: Repo check: the name any matches 2 symbols: any in stop.py at line 20; function in stop.py at line 4. Which one do you mean?
+   head:   Repo check: any is defined in stop.py at line 20: def any(x):.
+Is there a function called called? changed=True
+   parent: Repo check: the name function matches 2 symbols: function in stop.py at line 4; called in stop.py at line 24. Which one do you mean?
+   head:   Repo check: called is defined in stop.py at line 24: def called(x):.
+Is there a benchmark function for speed? changed=True
+   parent: Repo check: the name benchmark matches 2 symbols: benchmark in tools.py at line 8; function in stop.py at line 4. Which one do you mean?
+   head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+CLI
+Is there any speed function?
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; speed in speedbox.py at line 4. Which one do you mean?
+   head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+Is there any benchmark function?
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; benchmark in tools.py at line 8. Which one do you mean?
+   head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+Is there a function called speed?
+   parent: Repo check: the name called matches 2 symbols: called in extra.py at line 12; speed in speedbox.py at line 4. Which one do you mean?
+   head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+What is the function called speed?
+   parent: Repo check: the name called matches 2 symbols: called in extra.py at line 12; speed in speedbox.py at line 4. Which one do you mean?
+   head:   Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+Is there any function in extra.py?
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).
+Is there any zzzz method?
+   parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+   head:   Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+Is there any function called called?
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; called in extra.py at line 12. Which one do you mean?
+   head:   Repo check: called is defined in extra.py at line 12: def called(x):.
+Is there any function called any?
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; called in extra.py at line 12. Which one do you mean?
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+Is there a function called any?
+   parent: Repo check: the name called matches 2 symbols: called in extra.py at line 12; any in extra.py at line 8. Which one do you mean?
+   head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+Is there any benchmark function for speed?
+   parent: Repo check: the name any matches 2 symbols: any in extra.py at line 8; benchmark in tools.py at line 8. Which one do you mean?
+   head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+SUMMARY {
+ "h1_total": 47,
+ "h1_changed_vs_parent": [
+  "Is there any speed function?",
+  "Is there any benchmark function?",
+  "Is there any profile function?",
+  "Is there any runtime function?",
+  "Is there any helper function?",
+  "Is there any fast function?",
+  "Is there a function called speed?",
+  "What is the function called speed?",
+  "Is there a function called any?",
+  "Is there a function called helper?",
+  "Is there a function called profile?",
+  "Is there any function called speed?",
+  "Is there any function called called?",
+  "Is there any function called any?",
+  "Is there any function in extra.py?",
+  "Is there any class in extra.py?",
+  "Is there any file extra.py?",
+  "Is there any zzzz method?",
+  "Is there any memory function?",
+  "Is there any function?",
+  "Is there any function that profiles?",
+  "Is there any function for pricing?",
+  "Is there any benchmark function for speed?",
+  "Define any.",
+  "Is there any called function?",
+  "Is there any named function?",
+  "Is there any method in extra.py?"
+ ],
+ "h1_expected_total": 27,
+ "h1_expected_pass": 27,
+ "h1_expected_fail": [],
+ "h1_new_ambiguity": [],
+ "h2_total": 9,
+ "h2_changed_vs_parent": [
+  "Is there a function?",
+  "Is there a method?",
+  "Describe the function method.",
+  "What does the function speed do?",
+  "Is there an any function?",
+  "Is there a function called called?",
+  "Is there a benchmark function for speed?"
+ ],
+ "cli_total": 10,
+ "cli_head_equals_parent": 0
+}
+WORKTREES {'o5': True, 'parent': True, 'head': True}

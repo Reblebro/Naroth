@@ -1,0 +1,3494 @@
+{
+  "old_head": "4b9d253d553b912af5d7fb52e3ea4e32272279ad",
+  "new_head": "d661805e2150fad74bde92005169dfcef857aa1a",
+  "fixtures": {
+    "B2": {
+      ".naroth.json": "{\"test\": [\"python3\", \"-B\", \"-m\", \"unittest\", \"-q\"], \"docker_image\": \"naroth-test-image-not-present:0\"}\n",
+      "letters.py": "\"Letter symbols.\"\n\n\ndef a(x):\n    return x\n\n\ndef f(x):\n    return x\n\n\ndef z(x):\n    return x\n"
+    },
+    "B3": {
+      ".naroth.json": "{\"test\": [\"python3\", \"-B\", \"-m\", \"unittest\", \"-q\"], \"docker_image\": \"naroth-test-image-not-present:0\"}\n",
+      "b3.py": "\"Any class.\"\n\n\nclass any:\n    def method(self):\n        return 1\n\n    def run(self):\n        return 2\n"
+    }
+  },
+  "prompt_lists": {
+    "B1": [
+      "Is there any speed function?",
+      "Is there a function called speed?",
+      "What is the function called speed?",
+      "Is there any function called speed?",
+      "Is there any benchmark function?",
+      "Is there any benchmark function for speed?",
+      "Is there a benchmark function for speed?",
+      "Is there any profile function?",
+      "Is there any runtime function?",
+      "Is there any function in words.py?",
+      "Is there any zzzz method?",
+      "Is there any function?",
+      "Is there a function?",
+      "Is there a method?",
+      "Describe the function method.",
+      "What does the function speed do?",
+      "Is there any function that profiles?",
+      "Is there an any function?",
+      "Is there an any?",
+      "Is there a function called called?",
+      "Is there a function named any?",
+      "Is there a function called any?",
+      "Is there a function named called?",
+      "Is there any function called called?",
+      "Is there any function called any?",
+      "Is there a function named function?",
+      "Is there a function called method?",
+      "Is there a function named defined?",
+      "Is there a function named named?",
+      "Is there a defined behavior?",
+      "Is there any defined function?",
+      "Is there any named function?",
+      "Is there any called function?",
+      "Is there a called function?",
+      "Is there a named function?",
+      "Define any.",
+      "Describe any.",
+      "Explain any.",
+      "Where is any defined?",
+      "Is any defined?",
+      "What does any do?",
+      "What does any mean?",
+      "Which file defines any?",
+      "Is there a function named any?",
+      "Define called.",
+      "Describe called.",
+      "Explain called.",
+      "Where is called defined?",
+      "Is called defined?",
+      "What does called do?",
+      "What does called mean?",
+      "Which file defines called?",
+      "Is there a function named called?",
+      "Define named.",
+      "Describe named.",
+      "Explain named.",
+      "Where is named defined?",
+      "Is named defined?",
+      "What does named do?",
+      "What does named mean?",
+      "Which file defines named?",
+      "Is there a function named named?",
+      "Define function.",
+      "Describe function.",
+      "Explain function.",
+      "Where is function defined?",
+      "Is function defined?",
+      "What does function do?",
+      "What does function mean?",
+      "Which file defines function?",
+      "Is there a function named function?",
+      "Define method.",
+      "Describe method.",
+      "Explain method.",
+      "Where is method defined?",
+      "Is method defined?",
+      "What does method do?",
+      "What does method mean?",
+      "Which file defines method?",
+      "Is there a function named method?",
+      "Define defined.",
+      "Describe defined.",
+      "Explain defined.",
+      "Where is defined defined?",
+      "Is defined defined?",
+      "What does defined do?",
+      "What does defined mean?",
+      "Which file defines defined?",
+      "Is there a function named defined?"
+    ],
+    "B2": [
+      "Is there a function named a?",
+      "Is there a function called f?",
+      "Is there a function named z?",
+      "Is there a z function?",
+      "Where is a defined?",
+      "Where is f defined?",
+      "Where is z defined?",
+      "What does a do?",
+      "What does f do?",
+      "What does z do?",
+      "Describe a.",
+      "Describe f.",
+      "Define a.",
+      "Define f.",
+      "Define z.",
+      "Which file defines a?",
+      "Is a defined?",
+      "Is f defined?",
+      "Is there a function named q?"
+    ],
+    "B3": [
+      "Is there an any class?",
+      "Is there a class named any?",
+      "Where is any defined?",
+      "What does any do?",
+      "Describe any.",
+      "Define any.",
+      "Where is method defined?",
+      "Which file defines method?",
+      "Is method defined?",
+      "Is there a method named method?",
+      "Is there a method called method?",
+      "What does method do?",
+      "Describe method.",
+      "Where is run defined?",
+      "What does run do?",
+      "Is there a method in b3.py?"
+    ]
+  },
+  "rows": {
+    "B1": {
+      "Is there any speed function?": {
+        "old_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "old_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "new_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "new_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function called speed?": {
+        "old_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "old_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "new_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "new_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What is the function called speed?": {
+        "old_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "old_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "new_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "new_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any function called speed?": {
+        "old_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "old_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "new_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "new_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any benchmark function?": {
+        "old_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "old_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+        "new_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "new_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any benchmark function for speed?": {
+        "old_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "old_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+        "new_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "new_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a benchmark function for speed?": {
+        "old_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "old_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+        "new_simple": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+        "new_max": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any profile function?": {
+        "old_simple": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+        "old_max": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+        "new_simple": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+        "new_max": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: profile is defined in tools.py at line 4: def profile(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any runtime function?": {
+        "old_simple": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "old_max": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+        "new_simple": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+        "new_max": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any function in words.py?": {
+        "old_simple": "Repo check: words.py has 25 lines; 6 function(s): any (line 4), called (line 8), named (line 12), function (line 16), method (line 20), defined (line 24).",
+        "old_max": "MAX INSPECTED THE REPO: WORDS.PY HAS 25 LINES; 6 FUNCTION(S): ANY (LINE 4), CALLED (LINE 8), NAMED (LINE 12), FUNCTION (LINE 16), METHOD (LINE 20), DEFINED (LINE 24).",
+        "new_simple": "Repo check: words.py has 25 lines; 6 function(s): any (line 4), called (line 8), named (line 12), function (line 16), method (line 20), defined (line 24).",
+        "new_max": "MAX INSPECTED THE REPO: WORDS.PY HAS 25 LINES; 6 FUNCTION(S): ANY (LINE 4), CALLED (LINE 8), NAMED (LINE 12), FUNCTION (LINE 16), METHOD (LINE 20), DEFINED (LINE 24).",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: words.py has 25 lines; 6 function(s): any (line 4), called (line 8), named (line 12), function (line 16), method (line 20), defined (line 24)."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any zzzz method?": {
+        "old_simple": "Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.",
+        "old_max": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'ZZZZ' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+        "new_simple": "Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.",
+        "new_max": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'ZZZZ' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: no function, method, or class named 'zzzz' was found in the repository Python files."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any function?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a method?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe the function method.": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": true,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": false
+      },
+      "What does the function speed do?": {
+        "old_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "old_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "new_simple": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+        "new_max": "MAX INSPECTED THE REPO: SPEED IS DEFINED IN SPEEDBOX.PY AT LINE 4: DEF SPEED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any function that profiles?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there an any function?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there an any?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function called called?": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function named any?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function called any?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function named called?": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any function called called?": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any function called any?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function named function?": {
+        "old_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "old_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "new_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "new_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: function is defined in words.py at line 16: def function(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function called method?": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function named defined?": {
+        "old_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "old_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "new_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "new_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: defined is defined in words.py at line 24: def defined(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function named named?": {
+        "old_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "old_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "new_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "new_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: named is defined in words.py at line 12: def named(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a defined behavior?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any defined function?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any named function?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there any called function?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a called function?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a named function?": {
+        "old_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "old_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "new_simple": "Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+        "new_max": "MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "noncapture"
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define any.": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe any.": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Explain any.": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is any defined?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is any defined?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does any do?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does any mean?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Which file defines any?": {
+        "old_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "new_simple": "Repo check: any is defined in words.py at line 4: def any(x):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: any is defined in words.py at line 4: def any(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define called.": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe called.": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Explain called.": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is called defined?": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is called defined?": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does called do?": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does called mean?": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Which file defines called?": {
+        "old_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "old_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "new_simple": "Repo check: called is defined in words.py at line 8: def called(x):.",
+        "new_max": "MAX INSPECTED THE REPO: CALLED IS DEFINED IN WORDS.PY AT LINE 8: DEF CALLED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: called is defined in words.py at line 8: def called(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define named.": {
+        "old_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "old_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "new_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "new_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: named is defined in words.py at line 12: def named(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe named.": {
+        "old_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "old_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "new_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "new_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: named is defined in words.py at line 12: def named(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Explain named.": {
+        "old_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "old_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "new_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "new_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: named is defined in words.py at line 12: def named(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is named defined?": {
+        "old_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "old_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "new_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "new_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: named is defined in words.py at line 12: def named(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is named defined?": {
+        "old_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "old_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "new_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "new_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: named is defined in words.py at line 12: def named(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does named do?": {
+        "old_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "old_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "new_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "new_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: named is defined in words.py at line 12: def named(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does named mean?": {
+        "old_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "old_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "new_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "new_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: named is defined in words.py at line 12: def named(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Which file defines named?": {
+        "old_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "old_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "new_simple": "Repo check: named is defined in words.py at line 12: def named(x):.",
+        "new_max": "MAX INSPECTED THE REPO: NAMED IS DEFINED IN WORDS.PY AT LINE 12: DEF NAMED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: named is defined in words.py at line 12: def named(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define function.": {
+        "old_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "old_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "new_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "new_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: function is defined in words.py at line 16: def function(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe function.": {
+        "old_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "old_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "new_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "new_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: function is defined in words.py at line 16: def function(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Explain function.": {
+        "old_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "old_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "new_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "new_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: function is defined in words.py at line 16: def function(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is function defined?": {
+        "old_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "old_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "new_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "new_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: function is defined in words.py at line 16: def function(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is function defined?": {
+        "old_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "old_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "new_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "new_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: function is defined in words.py at line 16: def function(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does function do?": {
+        "old_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "old_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "new_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "new_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: function is defined in words.py at line 16: def function(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does function mean?": {
+        "old_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "old_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "new_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "new_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: function is defined in words.py at line 16: def function(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Which file defines function?": {
+        "old_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "old_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "new_simple": "Repo check: function is defined in words.py at line 16: def function(x):.",
+        "new_max": "MAX INSPECTED THE REPO: FUNCTION IS DEFINED IN WORDS.PY AT LINE 16: DEF FUNCTION(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: function is defined in words.py at line 16: def function(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define method.": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe method.": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Explain method.": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is method defined?": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is method defined?": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does method do?": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does method mean?": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Which file defines method?": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function named method?": {
+        "old_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "old_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "new_simple": "Repo check: method is defined in words.py at line 20: def method(x):.",
+        "new_max": "MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: method is defined in words.py at line 20: def method(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define defined.": {
+        "old_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "old_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "new_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "new_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: defined is defined in words.py at line 24: def defined(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe defined.": {
+        "old_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "old_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "new_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "new_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: defined is defined in words.py at line 24: def defined(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Explain defined.": {
+        "old_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "old_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "new_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "new_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: defined is defined in words.py at line 24: def defined(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is defined defined?": {
+        "old_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "old_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "new_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "new_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: defined is defined in words.py at line 24: def defined(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is defined defined?": {
+        "old_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "old_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "new_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "new_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: defined is defined in words.py at line 24: def defined(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does defined do?": {
+        "old_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "old_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "new_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "new_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: defined is defined in words.py at line 24: def defined(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does defined mean?": {
+        "old_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "old_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "new_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "new_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: defined is defined in words.py at line 24: def defined(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Which file defines defined?": {
+        "old_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "old_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "new_simple": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+        "new_max": "MAX INSPECTED THE REPO: DEFINED IS DEFINED IN WORDS.PY AT LINE 24: DEF DEFINED(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "exact",
+          "expected": "Repo check: defined is defined in words.py at line 24: def defined(x):."
+        },
+        "pass_new": true,
+        "pass_old": true
+      }
+    },
+    "B2": {
+      "Is there a function named a?": {
+        "old_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "old_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "new_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "new_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "a",
+            "letters.py at line 4",
+            "def a(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function called f?": {
+        "old_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "old_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "new_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "new_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "f",
+            "letters.py at line 8",
+            "def f(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function named z?": {
+        "old_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "old_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "new_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "new_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "z",
+            "letters.py at line 12",
+            "def z(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a z function?": {
+        "old_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "old_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "new_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "new_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "z",
+            "letters.py at line 12",
+            "def z(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is a defined?": {
+        "old_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "old_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "new_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "new_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "a",
+            "letters.py at line 4",
+            "def a(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is f defined?": {
+        "old_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "old_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "new_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "new_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "f",
+            "letters.py at line 8",
+            "def f(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is z defined?": {
+        "old_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "old_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "new_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "new_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "z",
+            "letters.py at line 12",
+            "def z(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does a do?": {
+        "old_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "old_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "new_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "new_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "a",
+            "letters.py at line 4",
+            "def a(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does f do?": {
+        "old_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "old_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "new_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "new_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "f",
+            "letters.py at line 8",
+            "def f(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does z do?": {
+        "old_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "old_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "new_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "new_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "z",
+            "letters.py at line 12",
+            "def z(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe a.": {
+        "old_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "old_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "new_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "new_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "a",
+            "letters.py at line 4",
+            "def a(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe f.": {
+        "old_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "old_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "new_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "new_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "f",
+            "letters.py at line 8",
+            "def f(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define a.": {
+        "old_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "old_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "new_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "new_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "a",
+            "letters.py at line 4",
+            "def a(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define f.": {
+        "old_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "old_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "new_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "new_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "f",
+            "letters.py at line 8",
+            "def f(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define z.": {
+        "old_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "old_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "new_simple": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+        "new_max": "MAX INSPECTED THE REPO: Z IS DEFINED IN LETTERS.PY AT LINE 12: DEF Z(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "z",
+            "letters.py at line 12",
+            "def z(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Which file defines a?": {
+        "old_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "old_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "new_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "new_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "a",
+            "letters.py at line 4",
+            "def a(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is a defined?": {
+        "old_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "old_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "new_simple": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+        "new_max": "MAX INSPECTED THE REPO: A IS DEFINED IN LETTERS.PY AT LINE 4: DEF A(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "a",
+            "letters.py at line 4",
+            "def a(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is f defined?": {
+        "old_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "old_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "new_simple": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+        "new_max": "MAX INSPECTED THE REPO: F IS DEFINED IN LETTERS.PY AT LINE 8: DEF F(X):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "f",
+            "letters.py at line 8",
+            "def f(x)"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a function named q?": {
+        "old_simple": "Repo check: no function, method, or class named 'q' was found in the repository Python files.",
+        "old_max": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'Q' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+        "new_simple": "Repo check: no function, method, or class named 'q' was found in the repository Python files.",
+        "new_max": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'Q' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "named 'q'"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      }
+    },
+    "B3": {
+      "Is there an any class?": {
+        "old_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "new_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "any",
+            "b3.py at line 4"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a class named any?": {
+        "old_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "new_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "any",
+            "b3.py at line 4"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is any defined?": {
+        "old_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "new_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "any",
+            "b3.py at line 4"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does any do?": {
+        "old_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "new_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "any",
+            "b3.py at line 4"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe any.": {
+        "old_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "new_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "any",
+            "b3.py at line 4"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Define any.": {
+        "old_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "old_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "new_simple": "Repo check: any is defined in b3.py at line 4: class any:.",
+        "new_max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "any",
+            "b3.py at line 4"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is method defined?": {
+        "old_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "new_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "method",
+            "b3.py at line 5"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Which file defines method?": {
+        "old_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "new_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "method",
+            "b3.py at line 5"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is method defined?": {
+        "old_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "new_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "method",
+            "b3.py at line 5"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a method named method?": {
+        "old_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "new_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "method",
+            "b3.py at line 5"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a method called method?": {
+        "old_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "new_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "method",
+            "b3.py at line 5"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does method do?": {
+        "old_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "new_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "method",
+            "b3.py at line 5"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Describe method.": {
+        "old_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "new_simple": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "method",
+            "b3.py at line 5"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Where is run defined?": {
+        "old_simple": "Repo check: any.run is defined in b3.py at line 8: def run(self):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY.RUN IS DEFINED IN B3.PY AT LINE 8: DEF RUN(SELF):.",
+        "new_simple": "Repo check: any.run is defined in b3.py at line 8: def run(self):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY.RUN IS DEFINED IN B3.PY AT LINE 8: DEF RUN(SELF):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "run",
+            "b3.py at line 8"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "What does run do?": {
+        "old_simple": "Repo check: any.run is defined in b3.py at line 8: def run(self):.",
+        "old_max": "MAX INSPECTED THE REPO: ANY.RUN IS DEFINED IN B3.PY AT LINE 8: DEF RUN(SELF):.",
+        "new_simple": "Repo check: any.run is defined in b3.py at line 8: def run(self):.",
+        "new_max": "MAX INSPECTED THE REPO: ANY.RUN IS DEFINED IN B3.PY AT LINE 8: DEF RUN(SELF):.",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "run",
+            "b3.py at line 8"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      },
+      "Is there a method in b3.py?": {
+        "old_simple": "Repo check: b3.py has 9 lines; 0 top-level functions; 1 class(es): any (line 4); 2 method(s): any.method (line 5), any.run (line 8).",
+        "old_max": "MAX INSPECTED THE REPO: B3.PY HAS 9 LINES; 0 TOP-LEVEL FUNCTIONS; 1 CLASS(ES): ANY (LINE 4); 2 METHOD(S): ANY.METHOD (LINE 5), ANY.RUN (LINE 8).",
+        "new_simple": "Repo check: b3.py has 9 lines; 0 top-level functions; 1 class(es): any (line 4); 2 method(s): any.method (line 5), any.run (line 8).",
+        "new_max": "MAX INSPECTED THE REPO: B3.PY HAS 9 LINES; 0 TOP-LEVEL FUNCTIONS; 1 CLASS(ES): ANY (LINE 4); 2 METHOD(S): ANY.METHOD (LINE 5), ANY.RUN (LINE 8).",
+        "changed_vs_old": false,
+        "new_intent": "repo_question",
+        "new_is_repo_question": true,
+        "judge": {
+          "kind": "facts",
+          "facts": [
+            "b3.py",
+            "method"
+          ]
+        },
+        "pass_new": true,
+        "pass_old": true
+      }
+    }
+  },
+  "cli": {
+    "B1": {
+      "Is there any speed function?": {
+        "old": {
+          "prompt": "Is there any speed function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Is there any speed function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function called speed?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function called speed?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What is the function called speed?": {
+        "old": null,
+        "new": {
+          "prompt": "What is the function called speed?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any function called speed?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any function called speed?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any benchmark function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any benchmark function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any benchmark function for speed?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any benchmark function for speed?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a benchmark function for speed?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a benchmark function for speed?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any profile function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any profile function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any runtime function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any runtime function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any function in words.py?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any function in words.py?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: words.py has 25 lines; 6 function(s): any (line 4), called (line 8), named (line 12), function (line 16), method (line 20), defined (line 24).",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any zzzz method?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any zzzz method?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function?": {
+        "old": {
+          "prompt": "Is there a function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Is there a function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a method?": {
+        "old": {
+          "prompt": "Is there a method?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Is there a method?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe the function method.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe the function method.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does the function speed do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does the function speed do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any function that profiles?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any function that profiles?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there an any function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there an any function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there an any?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there an any?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function called called?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function called called?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function named any?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function named any?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function called any?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function called any?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function named called?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function named called?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any function called called?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any function called called?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any function called any?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any function called any?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function named function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function named function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: function is defined in words.py at line 16: def function(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function called method?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function called method?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function named defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function named defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function named named?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function named named?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: named is defined in words.py at line 12: def named(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a defined behavior?": {
+        "old": {
+          "prompt": "Is there a defined behavior?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Is there a defined behavior?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any defined function?": {
+        "old": {
+          "prompt": "Is there any defined function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Is there any defined function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any named function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any named function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there any called function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there any called function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a called function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a called function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a named function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a named function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define any.": {
+        "old": {
+          "prompt": "Define any.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Define any.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe any.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe any.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Explain any.": {
+        "old": null,
+        "new": {
+          "prompt": "Explain any.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is any defined?": {
+        "old": {
+          "prompt": "Where is any defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Where is any defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is any defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is any defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does any do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does any do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does any mean?": {
+        "old": null,
+        "new": {
+          "prompt": "What does any mean?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Which file defines any?": {
+        "old": null,
+        "new": {
+          "prompt": "Which file defines any?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in words.py at line 4: def any(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define called.": {
+        "old": null,
+        "new": {
+          "prompt": "Define called.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe called.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe called.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Explain called.": {
+        "old": null,
+        "new": {
+          "prompt": "Explain called.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is called defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Where is called defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is called defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is called defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does called do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does called do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does called mean?": {
+        "old": null,
+        "new": {
+          "prompt": "What does called mean?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Which file defines called?": {
+        "old": null,
+        "new": {
+          "prompt": "Which file defines called?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: called is defined in words.py at line 8: def called(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define named.": {
+        "old": null,
+        "new": {
+          "prompt": "Define named.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: named is defined in words.py at line 12: def named(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe named.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe named.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: named is defined in words.py at line 12: def named(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Explain named.": {
+        "old": null,
+        "new": {
+          "prompt": "Explain named.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: named is defined in words.py at line 12: def named(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is named defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Where is named defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: named is defined in words.py at line 12: def named(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is named defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is named defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: named is defined in words.py at line 12: def named(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does named do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does named do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: named is defined in words.py at line 12: def named(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does named mean?": {
+        "old": null,
+        "new": {
+          "prompt": "What does named mean?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: named is defined in words.py at line 12: def named(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Which file defines named?": {
+        "old": null,
+        "new": {
+          "prompt": "Which file defines named?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: named is defined in words.py at line 12: def named(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define function.": {
+        "old": null,
+        "new": {
+          "prompt": "Define function.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: function is defined in words.py at line 16: def function(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe function.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe function.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: function is defined in words.py at line 16: def function(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Explain function.": {
+        "old": null,
+        "new": {
+          "prompt": "Explain function.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: function is defined in words.py at line 16: def function(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is function defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Where is function defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: function is defined in words.py at line 16: def function(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is function defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is function defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: function is defined in words.py at line 16: def function(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does function do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does function do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: function is defined in words.py at line 16: def function(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does function mean?": {
+        "old": null,
+        "new": {
+          "prompt": "What does function mean?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: function is defined in words.py at line 16: def function(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Which file defines function?": {
+        "old": null,
+        "new": {
+          "prompt": "Which file defines function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: function is defined in words.py at line 16: def function(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define method.": {
+        "old": null,
+        "new": {
+          "prompt": "Define method.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe method.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe method.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Explain method.": {
+        "old": null,
+        "new": {
+          "prompt": "Explain method.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is method defined?": {
+        "old": {
+          "prompt": "Where is method defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Where is method defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is method defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is method defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does method do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does method do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does method mean?": {
+        "old": null,
+        "new": {
+          "prompt": "What does method mean?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Which file defines method?": {
+        "old": null,
+        "new": {
+          "prompt": "Which file defines method?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function named method?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function named method?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: method is defined in words.py at line 20: def method(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define defined.": {
+        "old": null,
+        "new": {
+          "prompt": "Define defined.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe defined.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe defined.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Explain defined.": {
+        "old": null,
+        "new": {
+          "prompt": "Explain defined.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is defined defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Where is defined defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is defined defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is defined defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does defined do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does defined do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does defined mean?": {
+        "old": null,
+        "new": {
+          "prompt": "What does defined mean?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Which file defines defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Which file defines defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: defined is defined in words.py at line 24: def defined(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      }
+    },
+    "B2": {
+      "Is there a function named a?": {
+        "old": {
+          "prompt": "Is there a function named a?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Is there a function named a?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function called f?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function called f?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function named z?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function named z?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a z function?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a z function?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is a defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Where is a defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is f defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Where is f defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is z defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Where is z defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does a do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does a do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does f do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does f do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does z do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does z do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe a.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe a.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe f.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe f.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define a.": {
+        "old": null,
+        "new": {
+          "prompt": "Define a.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define f.": {
+        "old": null,
+        "new": {
+          "prompt": "Define f.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define z.": {
+        "old": null,
+        "new": {
+          "prompt": "Define z.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: z is defined in letters.py at line 12: def z(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Which file defines a?": {
+        "old": null,
+        "new": {
+          "prompt": "Which file defines a?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is a defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is a defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: a is defined in letters.py at line 4: def a(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is f defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is f defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: f is defined in letters.py at line 8: def f(x):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a function named q?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a function named q?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: no function, method, or class named 'q' was found in the repository Python files.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      }
+    },
+    "B3": {
+      "Is there an any class?": {
+        "old": {
+          "prompt": "Is there an any class?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in b3.py at line 4: class any:.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Is there an any class?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in b3.py at line 4: class any:.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a class named any?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a class named any?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in b3.py at line 4: class any:.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is any defined?": {
+        "old": {
+          "prompt": "Where is any defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in b3.py at line 4: class any:.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Where is any defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in b3.py at line 4: class any:.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does any do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does any do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in b3.py at line 4: class any:.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe any.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe any.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in b3.py at line 4: class any:.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Define any.": {
+        "old": {
+          "prompt": "Define any.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in b3.py at line 4: class any:.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Define any.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any is defined in b3.py at line 4: class any:.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is method defined?": {
+        "old": {
+          "prompt": "Where is method defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        },
+        "new": {
+          "prompt": "Where is method defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Which file defines method?": {
+        "old": null,
+        "new": {
+          "prompt": "Which file defines method?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is method defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Is method defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a method named method?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a method named method?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a method called method?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a method called method?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does method do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does method do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Describe method.": {
+        "old": null,
+        "new": {
+          "prompt": "Describe method.",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.method is defined in b3.py at line 5: def method(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Where is run defined?": {
+        "old": null,
+        "new": {
+          "prompt": "Where is run defined?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.run is defined in b3.py at line 8: def run(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "What does run do?": {
+        "old": null,
+        "new": {
+          "prompt": "What does run do?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: any.run is defined in b3.py at line 8: def run(self):.",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      },
+      "Is there a method in b3.py?": {
+        "old": null,
+        "new": {
+          "prompt": "Is there a method in b3.py?",
+          "returncode": 0,
+          "traceback": false,
+          "stdout_flat": "Repo check: b3.py has 9 lines; 0 top-level functions; 1 class(es): any (line 4); 2 method(s): any.method (line 5), any.run (line 8).",
+          "stderr": "",
+          "checkout_clean": true
+        }
+      }
+    }
+  },
+  "summary": {
+    "B1": {
+      "total": 84,
+      "judged": 84,
+      "new_pass": 84,
+      "new_fail": [],
+      "old_pass": 83,
+      "old_fail": [
+        "Describe the function method."
+      ],
+      "changed_vs_old": [
+        "Describe the function method."
+      ]
+    },
+    "B2": {
+      "total": 19,
+      "judged": 19,
+      "new_pass": 19,
+      "new_fail": [],
+      "old_pass": 19,
+      "old_fail": [],
+      "changed_vs_old": []
+    },
+    "B3": {
+      "total": 16,
+      "judged": 16,
+      "new_pass": 16,
+      "new_fail": [],
+      "old_pass": 16,
+      "old_fail": [],
+      "changed_vs_old": []
+    }
+  },
+  "worktrees_clean_after": {
+    "old": true,
+    "new": true
+  }
+}

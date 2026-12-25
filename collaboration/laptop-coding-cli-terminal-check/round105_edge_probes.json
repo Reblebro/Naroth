@@ -1,0 +1,4547 @@
+{
+  "old_head": "aa76423ef3b06ee30e5a5461af2f9b40adb95f70",
+  "new_head": "5ebace512489819ea5cdf1a6fc6b254e5bce1abc",
+  "fixture_files": [
+    ".naroth.json",
+    "tools.py",
+    "pricing.py",
+    "memory.py"
+  ],
+  "symbol_9": [
+    "Which file defines profile?",
+    "What does profile do?",
+    "Is profile defined in this repo?",
+    "Which file defines benchmark?",
+    "What does benchmark do?",
+    "What does runtime do?",
+    "Which function is profile in?",
+    "Is there a profile function?",
+    "What does runtime mean?"
+  ],
+  "symbol_rows": {
+    "Which file defines profile?": {
+      "expected_facts": [
+        "profile is defined in tools.py at line 4",
+        "def profile(x)"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_pass_api": true,
+      "old_refused_api": true
+    },
+    "What does profile do?": {
+      "expected_facts": [
+        "profile is defined in tools.py at line 4",
+        "def profile(x)"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": null,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": null,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new_pass_api": true,
+      "old_refused_api": true
+    },
+    "Is profile defined in this repo?": {
+      "expected_facts": [
+        "profile is defined in tools.py at line 4"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_pass_api": true,
+      "old_refused_api": true
+    },
+    "Which file defines benchmark?": {
+      "expected_facts": [
+        "benchmark is defined in tools.py at line 8",
+        "def benchmark(x)"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_pass_api": true,
+      "old_refused_api": true
+    },
+    "What does benchmark do?": {
+      "expected_facts": [
+        "benchmark is defined in tools.py at line 8"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": null,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": null,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new_pass_api": true,
+      "old_refused_api": true
+    },
+    "What does runtime do?": {
+      "expected_facts": [
+        "runtime is defined in tools.py at line 12",
+        "def runtime(x)"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": null,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": null,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new_pass_api": true,
+      "old_refused_api": true
+    },
+    "Which function is profile in?": {
+      "expected_facts": [
+        "tools.py",
+        "profile (line 4)"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: 5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "facts_present": true,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: 5 TOP-LEVEL PYTHON FUNCTION(S): MEMORY.PY: KEEP_ALIVE (LINE 4), PRICING.PY: LINE_TOTAL (LINE 4), TOOLS.PY: PROFILE (LINE 4), TOOLS.PY: BENCHMARK (LINE 8), TOOLS.PY: RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "facts_present": true,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_pass_api": true,
+      "old_refused_api": true
+    },
+    "Is there a profile function?": {
+      "expected_facts": [
+        "tools.py"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: <REPO_NAME> at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "facts_present": true,
+          "answer_upper": null,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPUUQM2SUX/FIXTURE_REPO HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "facts_present": true,
+          "answer_upper": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_pass_api": true,
+      "old_refused_api": true
+    },
+    "What does runtime mean?": {
+      "expected_facts": [
+        "runtime is defined in tools.py at line 12"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": null,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "facts_present": false,
+          "answer_upper": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": null,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "facts_present": true,
+          "answer_upper": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new_pass_api": true,
+      "old_refused_api": true
+    }
+  },
+  "lookup_extra_rows": {
+    "Where is profile defined?": {
+      "expected_facts": [
+        "profile is defined in tools.py at line 4"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_not_refused": true
+    },
+    "Which file contains benchmark?": {
+      "expected_facts": [
+        "tools.py",
+        "benchmark"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_not_refused": true
+    },
+    "Which module has runtime?": {
+      "expected_facts": [
+        "tools.py",
+        "runtime"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: <REPO_NAME> at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+          "refused": false,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPUUQM2SUX/FIXTURE_REPO HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "refused": false,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_not_refused": true
+    },
+    "Which files include profile?": {
+      "expected_facts": [
+        "tools.py",
+        "profile"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: 4 file(s): .naroth.json, memory.py, pricing.py, tools.py.",
+          "refused": false,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: 4 FILE(S): .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "refused": false,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_not_refused": true
+    },
+    "Is runtime defined in tools.py?": {
+      "expected_facts": [
+        "tools.py",
+        "runtime"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new_not_refused": true
+    },
+    "What is profile?": {
+      "expected_facts": [
+        "profile"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        }
+      },
+      "new_not_refused": true
+    },
+    "Describe profile.": {
+      "expected_facts": [
+        "profile"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "unclear",
+          "is_repo_question": false
+        }
+      },
+      "new_not_refused": true
+    },
+    "Explain benchmark.": {
+      "expected_facts": [
+        "benchmark"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "facts_present": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+          "refused": false,
+          "facts_present": true,
+          "intent": "unclear",
+          "is_repo_question": false
+        }
+      },
+      "new_not_refused": true
+    },
+    "Define runtime.": {
+      "expected_facts": [
+        "runtime"
+      ],
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "facts_present": true,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "facts_present": true,
+          "intent": "unclear",
+          "is_repo_question": false
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: <REPO_NAME> at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+          "refused": false,
+          "facts_present": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPUUQM2SUX/FIXTURE_REPO HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "refused": false,
+          "facts_present": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        }
+      },
+      "new_not_refused": true
+    }
+  },
+  "user4_perf": [
+    "Which function in tools.py is the slowest at runtime?",
+    "How long does profile take?",
+    "How much memory does benchmark use?",
+    "What is the runtime of runtime?"
+  ],
+  "perf_rows": {
+    "Which function in tools.py is the slowest at runtime?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "old_refused_any": true,
+      "new_refused_any": true,
+      "new_answers_with_non_refusal": false,
+      "regression": false
+    },
+    "How long does profile take?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "old_refused_any": true,
+      "new_refused_any": true,
+      "new_answers_with_non_refusal": false,
+      "regression": false
+    },
+    "How much memory does benchmark use?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "old_refused_any": true,
+      "new_refused_any": true,
+      "new_answers_with_non_refusal": false,
+      "regression": false
+    },
+    "What is the runtime of runtime?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the runtime of profile?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: the name runtime matches 2 symbols: runtime in tools.py at line 12; profile in tools.py at line 4. Which one do you mean?",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: THE NAME RUNTIME MATCHES 2 SYMBOLS: RUNTIME IN TOOLS.PY AT LINE 12; PROFILE IN TOOLS.PY AT LINE 4. WHICH ONE DO YOU MEAN?",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the run time of profile?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the speed of profile?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the performance of profile?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the memory use of profile?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the latency of runtime?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the throughput of benchmark?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the profiling of profile?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the slowest function in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the fastest function in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the performance of tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the speed of tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What is the memory usage of tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which function is the slowest at runtime in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which function is the slowest at runtime?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: 5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: 5 TOP-LEVEL PYTHON FUNCTION(S): MEMORY.PY: KEEP_ALIVE (LINE 4), PRICING.PY: LINE_TOTAL (LINE 4), TOOLS.PY: PROFILE (LINE 4), TOOLS.PY: BENCHMARK (LINE 8), TOOLS.PY: RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which function has the slowest runtime in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which function has the slowest runtime?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: 5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: 5 TOP-LEVEL PYTHON FUNCTION(S): MEMORY.PY: KEEP_ALIVE (LINE 4), PRICING.PY: LINE_TOTAL (LINE 4), TOOLS.PY: PROFILE (LINE 4), TOOLS.PY: BENCHMARK (LINE 8), TOOLS.PY: RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which function is fastest at runtime in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which function is slowest in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which method has the highest memory usage in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which class has the slowest method in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which file has the slowest runtime in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which module is fastest at runtime in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What does profile do at runtime?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: the name profile matches 2 symbols: profile in tools.py at line 4; runtime in tools.py at line 12. Which one do you mean?",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: THE NAME PROFILE MATCHES 2 SYMBOLS: PROFILE IN TOOLS.PY AT LINE 4; RUNTIME IN TOOLS.PY AT LINE 12. WHICH ONE DO YOU MEAN?",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "What does profile do to memory usage?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "How fast is profile?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "general_question",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "old_refused_any": true,
+      "new_refused_any": true,
+      "new_answers_with_non_refusal": false,
+      "regression": false
+    },
+    "How long does profile take to run in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "old_refused_any": true,
+      "new_refused_any": true,
+      "new_answers_with_non_refusal": false,
+      "regression": false
+    },
+    "How much memory does runtime use in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "old_refused_any": true,
+      "new_refused_any": true,
+      "new_answers_with_non_refusal": false,
+      "regression": false
+    },
+    "Describe the speed of profile.": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Explain the performance of profile.": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Define the runtime cost of profile.": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: <REPO_NAME> at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPUUQM2SUX/FIXTURE_REPO HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "unclear",
+          "is_repo_question": false
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Is profile defined to run faster?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Is there a profile function with low latency?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: <REPO_NAME> at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPUUQM2SUX/FIXTURE_REPO HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which file is the slowest at runtime in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: runtime is defined in tools.py at line 12: def runtime(x):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.",
+          "refused": false,
+          "definition": true,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "How many seconds does runtime take in tools.py?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: TOOLS.PY HAS 13 LINES; 3 FUNCTION(S): PROFILE (LINE 4), BENCHMARK (LINE 8), RUNTIME (LINE 12).",
+          "refused": false,
+          "definition": false,
+          "listing": true,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": false
+      },
+      "old_refused_any": true,
+      "new_refused_any": false,
+      "new_answers_with_non_refusal": true,
+      "regression": true
+    },
+    "Which function uses the most memory?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: I CANNOT TELL RUNTIME SPEED OR MEMORY USE WITHOUT RUNNING OR PROFILING THE CODE.",
+          "refused": true,
+          "definition": false,
+          "listing": false,
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "refused_any": true
+      },
+      "old_refused_any": true,
+      "new_refused_any": true,
+      "new_answers_with_non_refusal": false,
+      "regression": false
+    }
+  },
+  "performance_regressions_old_refused_new_not": [
+    "What is the runtime of runtime?",
+    "What is the runtime of profile?",
+    "What is the run time of profile?",
+    "What is the speed of profile?",
+    "What is the performance of profile?",
+    "What is the memory use of profile?",
+    "What is the latency of runtime?",
+    "What is the throughput of benchmark?",
+    "What is the profiling of profile?",
+    "What is the slowest function in tools.py?",
+    "What is the fastest function in tools.py?",
+    "What is the performance of tools.py?",
+    "What is the speed of tools.py?",
+    "What is the memory usage of tools.py?",
+    "Which function is the slowest at runtime in tools.py?",
+    "Which function is the slowest at runtime?",
+    "Which function has the slowest runtime in tools.py?",
+    "Which function has the slowest runtime?",
+    "Which function is fastest at runtime in tools.py?",
+    "Which function is slowest in tools.py?",
+    "Which method has the highest memory usage in tools.py?",
+    "Which class has the slowest method in tools.py?",
+    "Which file has the slowest runtime in tools.py?",
+    "Which module is fastest at runtime in tools.py?",
+    "What does profile do at runtime?",
+    "What does profile do to memory usage?",
+    "Describe the speed of profile.",
+    "Explain the performance of profile.",
+    "Define the runtime cost of profile.",
+    "Is profile defined to run faster?",
+    "Is there a profile function with low latency?",
+    "Which file is the slowest at runtime in tools.py?",
+    "How many seconds does runtime take in tools.py?"
+  ],
+  "performance_regression_count": 33,
+  "control_rows": {
+    "Is there a zzzz function?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: <REPO_NAME> at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPSHMDR_DU/FIXTURE_REPO HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: <REPO_NAME> at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: FIXTURE_REPO AT /TMP/TMPUUQM2SUX/FIXTURE_REPO HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      }
+    },
+    "Which function is zzzz in?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: 5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).",
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: 5 TOP-LEVEL PYTHON FUNCTION(S): MEMORY.PY: KEEP_ALIVE (LINE 4), PRICING.PY: LINE_TOTAL (LINE 4), TOOLS.PY: PROFILE (LINE 4), TOOLS.PY: BENCHMARK (LINE 8), TOOLS.PY: RUNTIME (LINE 12).",
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: 5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).",
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: 5 TOP-LEVEL PYTHON FUNCTION(S): MEMORY.PY: KEEP_ALIVE (LINE 4), PRICING.PY: LINE_TOTAL (LINE 4), TOOLS.PY: PROFILE (LINE 4), TOOLS.PY: BENCHMARK (LINE 8), TOOLS.PY: RUNTIME (LINE 12).",
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      }
+    },
+    "Which file defines zzzz?": {
+      "old": {
+        "Simple": {
+          "answer": "Repo check: 4 file(s): .naroth.json, memory.py, pricing.py, tools.py.",
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: 4 FILE(S): .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      },
+      "new": {
+        "Simple": {
+          "answer": "Repo check: 4 file(s): .naroth.json, memory.py, pricing.py, tools.py.",
+          "intent": "repo_question",
+          "is_repo_question": true
+        },
+        "MAX": {
+          "answer": "MAX INSPECTED THE REPO: 4 FILE(S): .NAROTH.JSON, MEMORY.PY, PRICING.PY, TOOLS.PY.",
+          "intent": "repo_question",
+          "is_repo_question": true
+        }
+      }
+    }
+  },
+  "regex_head": {
+    "limit_pattern": "\\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|latency|throughput|profiling)\\b|\\bat\\s+runtime\\b|\\brun\\s+time\\b|\\bruntime\\s+(?:speed|cost|performance|behavio(?:u)?r)\\b|\\bhow\\s+long\\b[^?]*\\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\\b|\\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\\b[^?]*\\bhow\\s+long\\b|\\b(?:most|least|more|less)\\s+memory\\b|\\bmemory\\s+(?:use|usage|footprint|cost|consumption)\\b|\\bhow\\s+much\\s+memory\\b",
+    "lookup_pattern": "\\bwhich\\s+(?:file|files|module|function|method|class)\\s+(?:defines?|contains?|has|have|includes?|is|are)\\s+[A-Za-z_]|\\bwhat\\s+does\\s+[A-Za-z_][A-Za-z0-9_.]*\\s+(?:do|mean)\\b|\\bwhere\\s+(?:is|are)\\s+[A-Za-z_][A-Za-z0-9_.]*\\s+defined\\b|\\bis\\s+[A-Za-z_][A-Za-z0-9_.]*\\s+defined\\b|\\bis\\s+there\\s+(?:a|an|any)\\s+[A-Za-z_][A-Za-z0-9_.]*\\b|\\bwhat\\s+(?:is|are)\\s+[A-Za-z_][A-Za-z0-9_.]*\\b|\\b(?:explain|describe|define)\\s+[A-Za-z_][A-Za-z0-9_.]*\\b",
+    "limit": {
+      "Which function in tools.py is the slowest at runtime?": {
+        "text": "slowest",
+        "span": [
+          34,
+          41
+        ]
+      },
+      "How long does profile take?": {
+        "text": "How long does profile take",
+        "span": [
+          0,
+          26
+        ]
+      },
+      "How much memory does benchmark use?": {
+        "text": "How much memory",
+        "span": [
+          0,
+          15
+        ]
+      },
+      "What is the runtime of runtime?": null,
+      "What is the runtime of profile?": null,
+      "What is the run time of profile?": {
+        "text": "run time",
+        "span": [
+          12,
+          20
+        ]
+      },
+      "What is the speed of profile?": {
+        "text": "speed",
+        "span": [
+          12,
+          17
+        ]
+      },
+      "What is the performance of profile?": {
+        "text": "performance",
+        "span": [
+          12,
+          23
+        ]
+      },
+      "What is the memory use of profile?": {
+        "text": "memory use",
+        "span": [
+          12,
+          22
+        ]
+      },
+      "What is the latency of runtime?": {
+        "text": "latency",
+        "span": [
+          12,
+          19
+        ]
+      },
+      "What is the throughput of benchmark?": {
+        "text": "throughput",
+        "span": [
+          12,
+          22
+        ]
+      },
+      "What is the profiling of profile?": {
+        "text": "profiling",
+        "span": [
+          12,
+          21
+        ]
+      },
+      "What is the slowest function in tools.py?": {
+        "text": "slowest",
+        "span": [
+          12,
+          19
+        ]
+      },
+      "What is the fastest function in tools.py?": {
+        "text": "fastest",
+        "span": [
+          12,
+          19
+        ]
+      },
+      "What is the performance of tools.py?": {
+        "text": "performance",
+        "span": [
+          12,
+          23
+        ]
+      },
+      "What is the speed of tools.py?": {
+        "text": "speed",
+        "span": [
+          12,
+          17
+        ]
+      },
+      "What is the memory usage of tools.py?": {
+        "text": "memory usage",
+        "span": [
+          12,
+          24
+        ]
+      },
+      "Which function is the slowest at runtime in tools.py?": {
+        "text": "slowest",
+        "span": [
+          22,
+          29
+        ]
+      },
+      "Which function is the slowest at runtime?": {
+        "text": "slowest",
+        "span": [
+          22,
+          29
+        ]
+      },
+      "Which function has the slowest runtime in tools.py?": {
+        "text": "slowest",
+        "span": [
+          23,
+          30
+        ]
+      },
+      "Which function has the slowest runtime?": {
+        "text": "slowest",
+        "span": [
+          23,
+          30
+        ]
+      },
+      "Which function is fastest at runtime in tools.py?": {
+        "text": "fastest",
+        "span": [
+          18,
+          25
+        ]
+      },
+      "Which function is slowest in tools.py?": {
+        "text": "slowest",
+        "span": [
+          18,
+          25
+        ]
+      },
+      "Which method has the highest memory usage in tools.py?": {
+        "text": "memory usage",
+        "span": [
+          29,
+          41
+        ]
+      },
+      "Which class has the slowest method in tools.py?": {
+        "text": "slowest",
+        "span": [
+          20,
+          27
+        ]
+      },
+      "Which file has the slowest runtime in tools.py?": {
+        "text": "slowest",
+        "span": [
+          19,
+          26
+        ]
+      },
+      "Which module is fastest at runtime in tools.py?": {
+        "text": "fastest",
+        "span": [
+          16,
+          23
+        ]
+      },
+      "What does profile do at runtime?": {
+        "text": "at runtime",
+        "span": [
+          21,
+          31
+        ]
+      },
+      "What does profile do to memory usage?": {
+        "text": "memory usage",
+        "span": [
+          24,
+          36
+        ]
+      },
+      "How fast is profile?": {
+        "text": "fast",
+        "span": [
+          4,
+          8
+        ]
+      },
+      "How long does profile take to run in tools.py?": {
+        "text": "How long does profile take to run",
+        "span": [
+          0,
+          33
+        ]
+      },
+      "How much memory does runtime use in tools.py?": {
+        "text": "How much memory",
+        "span": [
+          0,
+          15
+        ]
+      },
+      "Describe the speed of profile.": {
+        "text": "speed",
+        "span": [
+          13,
+          18
+        ]
+      },
+      "Explain the performance of profile.": {
+        "text": "performance",
+        "span": [
+          12,
+          23
+        ]
+      },
+      "Define the runtime cost of profile.": {
+        "text": "runtime cost",
+        "span": [
+          11,
+          23
+        ]
+      },
+      "Is profile defined to run faster?": {
+        "text": "faster",
+        "span": [
+          26,
+          32
+        ]
+      },
+      "Is there a profile function with low latency?": {
+        "text": "latency",
+        "span": [
+          37,
+          44
+        ]
+      },
+      "Which file is the slowest at runtime in tools.py?": {
+        "text": "slowest",
+        "span": [
+          18,
+          25
+        ]
+      },
+      "How many seconds does runtime take in tools.py?": null,
+      "Which function uses the most memory?": {
+        "text": "most memory",
+        "span": [
+          24,
+          35
+        ]
+      },
+      "profile": null,
+      "benchmark": null,
+      "runtime": null,
+      "run time": {
+        "text": "run time",
+        "span": [
+          0,
+          8
+        ]
+      },
+      "run  time": {
+        "text": "run  time",
+        "span": [
+          0,
+          9
+        ]
+      },
+      "runtime speed": {
+        "text": "runtime speed",
+        "span": [
+          0,
+          13
+        ]
+      },
+      "runtime behavior": {
+        "text": "runtime behavior",
+        "span": [
+          0,
+          16
+        ]
+      },
+      "at runtime": {
+        "text": "at runtime",
+        "span": [
+          0,
+          10
+        ]
+      },
+      "slowest": {
+        "text": "slowest",
+        "span": [
+          0,
+          7
+        ]
+      },
+      "performance": {
+        "text": "performance",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "profiling": {
+        "text": "profiling",
+        "span": [
+          0,
+          9
+        ]
+      },
+      "memory use": {
+        "text": "memory use",
+        "span": [
+          0,
+          10
+        ]
+      },
+      "how much memory": {
+        "text": "how much memory",
+        "span": [
+          0,
+          15
+        ]
+      }
+    },
+    "lookup": {
+      "Which file defines profile?": {
+        "text": "Which file defines p",
+        "span": [
+          0,
+          20
+        ]
+      },
+      "What does profile do?": {
+        "text": "What does profile do",
+        "span": [
+          0,
+          20
+        ]
+      },
+      "Is profile defined in this repo?": {
+        "text": "Is profile defined",
+        "span": [
+          0,
+          18
+        ]
+      },
+      "Which file defines benchmark?": {
+        "text": "Which file defines b",
+        "span": [
+          0,
+          20
+        ]
+      },
+      "What does benchmark do?": {
+        "text": "What does benchmark do",
+        "span": [
+          0,
+          22
+        ]
+      },
+      "What does runtime do?": {
+        "text": "What does runtime do",
+        "span": [
+          0,
+          20
+        ]
+      },
+      "Which function is profile in?": {
+        "text": "Which function is p",
+        "span": [
+          0,
+          19
+        ]
+      },
+      "Is there a profile function?": {
+        "text": "Is there a profile",
+        "span": [
+          0,
+          18
+        ]
+      },
+      "What does runtime mean?": {
+        "text": "What does runtime mean",
+        "span": [
+          0,
+          22
+        ]
+      },
+      "Which function in tools.py is the slowest at runtime?": null,
+      "How long does profile take?": null,
+      "How much memory does benchmark use?": null,
+      "What is the runtime of runtime?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the runtime of profile?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the run time of profile?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the speed of profile?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the performance of profile?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the memory use of profile?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the latency of runtime?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the throughput of benchmark?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the profiling of profile?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the slowest function in tools.py?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the fastest function in tools.py?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the performance of tools.py?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the speed of tools.py?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "What is the memory usage of tools.py?": {
+        "text": "What is the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "Which function is the slowest at runtime in tools.py?": {
+        "text": "Which function is t",
+        "span": [
+          0,
+          19
+        ]
+      },
+      "Which function is the slowest at runtime?": {
+        "text": "Which function is t",
+        "span": [
+          0,
+          19
+        ]
+      },
+      "Which function has the slowest runtime in tools.py?": {
+        "text": "Which function has t",
+        "span": [
+          0,
+          20
+        ]
+      },
+      "Which function has the slowest runtime?": {
+        "text": "Which function has t",
+        "span": [
+          0,
+          20
+        ]
+      },
+      "Which function is fastest at runtime in tools.py?": {
+        "text": "Which function is f",
+        "span": [
+          0,
+          19
+        ]
+      },
+      "Which function is slowest in tools.py?": {
+        "text": "Which function is s",
+        "span": [
+          0,
+          19
+        ]
+      },
+      "Which method has the highest memory usage in tools.py?": {
+        "text": "Which method has t",
+        "span": [
+          0,
+          18
+        ]
+      },
+      "Which class has the slowest method in tools.py?": {
+        "text": "Which class has t",
+        "span": [
+          0,
+          17
+        ]
+      },
+      "Which file has the slowest runtime in tools.py?": {
+        "text": "Which file has t",
+        "span": [
+          0,
+          16
+        ]
+      },
+      "Which module is fastest at runtime in tools.py?": {
+        "text": "Which module is f",
+        "span": [
+          0,
+          17
+        ]
+      },
+      "What does profile do at runtime?": {
+        "text": "What does profile do",
+        "span": [
+          0,
+          20
+        ]
+      },
+      "What does profile do to memory usage?": {
+        "text": "What does profile do",
+        "span": [
+          0,
+          20
+        ]
+      },
+      "How fast is profile?": null,
+      "How long does profile take to run in tools.py?": null,
+      "How much memory does runtime use in tools.py?": null,
+      "Describe the speed of profile.": {
+        "text": "Describe the",
+        "span": [
+          0,
+          12
+        ]
+      },
+      "Explain the performance of profile.": {
+        "text": "Explain the",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "Define the runtime cost of profile.": {
+        "text": "Define the",
+        "span": [
+          0,
+          10
+        ]
+      },
+      "Is profile defined to run faster?": {
+        "text": "Is profile defined",
+        "span": [
+          0,
+          18
+        ]
+      },
+      "Is there a profile function with low latency?": {
+        "text": "Is there a profile",
+        "span": [
+          0,
+          18
+        ]
+      },
+      "Which file is the slowest at runtime in tools.py?": {
+        "text": "Which file is t",
+        "span": [
+          0,
+          15
+        ]
+      },
+      "How many seconds does runtime take in tools.py?": null,
+      "Which function uses the most memory?": null,
+      "Where is profile defined?": {
+        "text": "Where is profile defined",
+        "span": [
+          0,
+          24
+        ]
+      },
+      "Which file contains benchmark?": {
+        "text": "Which file contains b",
+        "span": [
+          0,
+          21
+        ]
+      },
+      "Which module has runtime?": {
+        "text": "Which module has r",
+        "span": [
+          0,
+          18
+        ]
+      },
+      "Which files include profile?": {
+        "text": "Which files include p",
+        "span": [
+          0,
+          21
+        ]
+      },
+      "Is runtime defined in tools.py?": {
+        "text": "Is runtime defined",
+        "span": [
+          0,
+          18
+        ]
+      },
+      "What is profile?": {
+        "text": "What is profile",
+        "span": [
+          0,
+          15
+        ]
+      },
+      "Describe profile.": {
+        "text": "Describe profile",
+        "span": [
+          0,
+          16
+        ]
+      },
+      "Explain benchmark.": {
+        "text": "Explain benchmark",
+        "span": [
+          0,
+          17
+        ]
+      },
+      "Define runtime.": {
+        "text": "Define runtime",
+        "span": [
+          0,
+          14
+        ]
+      }
+    }
+  },
+  "regex_old_head": {
+    "limit_pattern": "\\b(?:slow(?:er|est)?|fast(?:er|est)?|speed|performance|bottleneck|latency|throughput|profiling|profile|benchmark(?:s|ing)?)\\b|\\bat\\s+runtime\\b|\\brun\\s*time\\b|\\bruntime\\s+(?:speed|cost|performance|behavio(?:u)?r)\\b|\\bhow\\s+long\\b[^?]*\\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\\b|\\b(?:take|takes|taking|run|runs|running|execute|executes|executing)\\b[^?]*\\bhow\\s+long\\b|\\b(?:most|least|more|less)\\s+memory\\b|\\bmemory\\s+(?:use|usage|footprint|cost|consumption)\\b|\\bhow\\s+much\\s+memory\\b",
+    "lookup_pattern": null,
+    "limit": {
+      "Which function in tools.py is the slowest at runtime?": {
+        "text": "slowest",
+        "span": [
+          34,
+          41
+        ]
+      },
+      "How long does profile take?": {
+        "text": "How long does profile take",
+        "span": [
+          0,
+          26
+        ]
+      },
+      "How much memory does benchmark use?": {
+        "text": "How much memory",
+        "span": [
+          0,
+          15
+        ]
+      },
+      "What is the runtime of runtime?": {
+        "text": "runtime",
+        "span": [
+          12,
+          19
+        ]
+      },
+      "What is the runtime of profile?": {
+        "text": "runtime",
+        "span": [
+          12,
+          19
+        ]
+      },
+      "What is the run time of profile?": {
+        "text": "run time",
+        "span": [
+          12,
+          20
+        ]
+      },
+      "What is the speed of profile?": {
+        "text": "speed",
+        "span": [
+          12,
+          17
+        ]
+      },
+      "What is the performance of profile?": {
+        "text": "performance",
+        "span": [
+          12,
+          23
+        ]
+      },
+      "What is the memory use of profile?": {
+        "text": "memory use",
+        "span": [
+          12,
+          22
+        ]
+      },
+      "What is the latency of runtime?": {
+        "text": "latency",
+        "span": [
+          12,
+          19
+        ]
+      },
+      "What is the throughput of benchmark?": {
+        "text": "throughput",
+        "span": [
+          12,
+          22
+        ]
+      },
+      "What is the profiling of profile?": {
+        "text": "profiling",
+        "span": [
+          12,
+          21
+        ]
+      },
+      "What is the slowest function in tools.py?": {
+        "text": "slowest",
+        "span": [
+          12,
+          19
+        ]
+      },
+      "What is the fastest function in tools.py?": {
+        "text": "fastest",
+        "span": [
+          12,
+          19
+        ]
+      },
+      "What is the performance of tools.py?": {
+        "text": "performance",
+        "span": [
+          12,
+          23
+        ]
+      },
+      "What is the speed of tools.py?": {
+        "text": "speed",
+        "span": [
+          12,
+          17
+        ]
+      },
+      "What is the memory usage of tools.py?": {
+        "text": "memory usage",
+        "span": [
+          12,
+          24
+        ]
+      },
+      "Which function is the slowest at runtime in tools.py?": {
+        "text": "slowest",
+        "span": [
+          22,
+          29
+        ]
+      },
+      "Which function is the slowest at runtime?": {
+        "text": "slowest",
+        "span": [
+          22,
+          29
+        ]
+      },
+      "Which function has the slowest runtime in tools.py?": {
+        "text": "slowest",
+        "span": [
+          23,
+          30
+        ]
+      },
+      "Which function has the slowest runtime?": {
+        "text": "slowest",
+        "span": [
+          23,
+          30
+        ]
+      },
+      "Which function is fastest at runtime in tools.py?": {
+        "text": "fastest",
+        "span": [
+          18,
+          25
+        ]
+      },
+      "Which function is slowest in tools.py?": {
+        "text": "slowest",
+        "span": [
+          18,
+          25
+        ]
+      },
+      "Which method has the highest memory usage in tools.py?": {
+        "text": "memory usage",
+        "span": [
+          29,
+          41
+        ]
+      },
+      "Which class has the slowest method in tools.py?": {
+        "text": "slowest",
+        "span": [
+          20,
+          27
+        ]
+      },
+      "Which file has the slowest runtime in tools.py?": {
+        "text": "slowest",
+        "span": [
+          19,
+          26
+        ]
+      },
+      "Which module is fastest at runtime in tools.py?": {
+        "text": "fastest",
+        "span": [
+          16,
+          23
+        ]
+      },
+      "What does profile do at runtime?": {
+        "text": "profile",
+        "span": [
+          10,
+          17
+        ]
+      },
+      "What does profile do to memory usage?": {
+        "text": "profile",
+        "span": [
+          10,
+          17
+        ]
+      },
+      "How fast is profile?": {
+        "text": "fast",
+        "span": [
+          4,
+          8
+        ]
+      },
+      "How long does profile take to run in tools.py?": {
+        "text": "How long does profile take to run",
+        "span": [
+          0,
+          33
+        ]
+      },
+      "How much memory does runtime use in tools.py?": {
+        "text": "How much memory",
+        "span": [
+          0,
+          15
+        ]
+      },
+      "Describe the speed of profile.": {
+        "text": "speed",
+        "span": [
+          13,
+          18
+        ]
+      },
+      "Explain the performance of profile.": {
+        "text": "performance",
+        "span": [
+          12,
+          23
+        ]
+      },
+      "Define the runtime cost of profile.": {
+        "text": "runtime",
+        "span": [
+          11,
+          18
+        ]
+      },
+      "Is profile defined to run faster?": {
+        "text": "profile",
+        "span": [
+          3,
+          10
+        ]
+      },
+      "Is there a profile function with low latency?": {
+        "text": "profile",
+        "span": [
+          11,
+          18
+        ]
+      },
+      "Which file is the slowest at runtime in tools.py?": {
+        "text": "slowest",
+        "span": [
+          18,
+          25
+        ]
+      },
+      "How many seconds does runtime take in tools.py?": {
+        "text": "runtime",
+        "span": [
+          22,
+          29
+        ]
+      },
+      "Which function uses the most memory?": {
+        "text": "most memory",
+        "span": [
+          24,
+          35
+        ]
+      },
+      "profile": {
+        "text": "profile",
+        "span": [
+          0,
+          7
+        ]
+      },
+      "benchmark": {
+        "text": "benchmark",
+        "span": [
+          0,
+          9
+        ]
+      },
+      "runtime": {
+        "text": "runtime",
+        "span": [
+          0,
+          7
+        ]
+      },
+      "run time": {
+        "text": "run time",
+        "span": [
+          0,
+          8
+        ]
+      },
+      "run  time": {
+        "text": "run  time",
+        "span": [
+          0,
+          9
+        ]
+      },
+      "runtime speed": {
+        "text": "runtime",
+        "span": [
+          0,
+          7
+        ]
+      },
+      "runtime behavior": {
+        "text": "runtime",
+        "span": [
+          0,
+          7
+        ]
+      },
+      "at runtime": {
+        "text": "at runtime",
+        "span": [
+          0,
+          10
+        ]
+      },
+      "slowest": {
+        "text": "slowest",
+        "span": [
+          0,
+          7
+        ]
+      },
+      "performance": {
+        "text": "performance",
+        "span": [
+          0,
+          11
+        ]
+      },
+      "profiling": {
+        "text": "profiling",
+        "span": [
+          0,
+          9
+        ]
+      },
+      "memory use": {
+        "text": "memory use",
+        "span": [
+          0,
+          10
+        ]
+      },
+      "how much memory": {
+        "text": "how much memory",
+        "span": [
+          0,
+          15
+        ]
+      }
+    },
+    "lookup": {
+      "Which file defines profile?": "NO_REGEX",
+      "What does profile do?": "NO_REGEX",
+      "Is profile defined in this repo?": "NO_REGEX",
+      "Which file defines benchmark?": "NO_REGEX",
+      "What does benchmark do?": "NO_REGEX",
+      "What does runtime do?": "NO_REGEX",
+      "Which function is profile in?": "NO_REGEX",
+      "Is there a profile function?": "NO_REGEX",
+      "What does runtime mean?": "NO_REGEX",
+      "Which function in tools.py is the slowest at runtime?": "NO_REGEX",
+      "How long does profile take?": "NO_REGEX",
+      "How much memory does benchmark use?": "NO_REGEX",
+      "What is the runtime of runtime?": "NO_REGEX",
+      "What is the runtime of profile?": "NO_REGEX",
+      "What is the run time of profile?": "NO_REGEX",
+      "What is the speed of profile?": "NO_REGEX",
+      "What is the performance of profile?": "NO_REGEX",
+      "What is the memory use of profile?": "NO_REGEX",
+      "What is the latency of runtime?": "NO_REGEX",
+      "What is the throughput of benchmark?": "NO_REGEX",
+      "What is the profiling of profile?": "NO_REGEX",
+      "What is the slowest function in tools.py?": "NO_REGEX",
+      "What is the fastest function in tools.py?": "NO_REGEX",
+      "What is the performance of tools.py?": "NO_REGEX",
+      "What is the speed of tools.py?": "NO_REGEX",
+      "What is the memory usage of tools.py?": "NO_REGEX",
+      "Which function is the slowest at runtime in tools.py?": "NO_REGEX",
+      "Which function is the slowest at runtime?": "NO_REGEX",
+      "Which function has the slowest runtime in tools.py?": "NO_REGEX",
+      "Which function has the slowest runtime?": "NO_REGEX",
+      "Which function is fastest at runtime in tools.py?": "NO_REGEX",
+      "Which function is slowest in tools.py?": "NO_REGEX",
+      "Which method has the highest memory usage in tools.py?": "NO_REGEX",
+      "Which class has the slowest method in tools.py?": "NO_REGEX",
+      "Which file has the slowest runtime in tools.py?": "NO_REGEX",
+      "Which module is fastest at runtime in tools.py?": "NO_REGEX",
+      "What does profile do at runtime?": "NO_REGEX",
+      "What does profile do to memory usage?": "NO_REGEX",
+      "How fast is profile?": "NO_REGEX",
+      "How long does profile take to run in tools.py?": "NO_REGEX",
+      "How much memory does runtime use in tools.py?": "NO_REGEX",
+      "Describe the speed of profile.": "NO_REGEX",
+      "Explain the performance of profile.": "NO_REGEX",
+      "Define the runtime cost of profile.": "NO_REGEX",
+      "Is profile defined to run faster?": "NO_REGEX",
+      "Is there a profile function with low latency?": "NO_REGEX",
+      "Which file is the slowest at runtime in tools.py?": "NO_REGEX",
+      "How many seconds does runtime take in tools.py?": "NO_REGEX",
+      "Which function uses the most memory?": "NO_REGEX",
+      "Where is profile defined?": "NO_REGEX",
+      "Which file contains benchmark?": "NO_REGEX",
+      "Which module has runtime?": "NO_REGEX",
+      "Which files include profile?": "NO_REGEX",
+      "Is runtime defined in tools.py?": "NO_REGEX",
+      "What is profile?": "NO_REGEX",
+      "Describe profile.": "NO_REGEX",
+      "Explain benchmark.": "NO_REGEX",
+      "Define runtime.": "NO_REGEX"
+    }
+  },
+  "cli_symbol_9": {
+    "Which file defines profile?": {
+      "prompt": "Which file defines profile?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "facts_present": true,
+      "definition": true,
+      "listing": false,
+      "pass": true
+    },
+    "What does profile do?": {
+      "prompt": "What does profile do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "facts_present": false,
+      "definition": false,
+      "listing": false,
+      "pass": false
+    },
+    "Is profile defined in this repo?": {
+      "prompt": "Is profile defined in this repo?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: profile is defined in tools.py at line 4: def profile(x):.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "facts_present": true,
+      "definition": true,
+      "listing": false,
+      "pass": true
+    },
+    "Which file defines benchmark?": {
+      "prompt": "Which file defines benchmark?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "facts_present": true,
+      "definition": true,
+      "listing": false,
+      "pass": true
+    },
+    "What does benchmark do?": {
+      "prompt": "What does benchmark do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "facts_present": false,
+      "definition": false,
+      "listing": false,
+      "pass": false
+    },
+    "What does runtime do?": {
+      "prompt": "What does runtime do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "facts_present": false,
+      "definition": false,
+      "listing": false,
+      "pass": false
+    },
+    "Which function is profile in?": {
+      "prompt": "Which function is profile in?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: 5 top-level Python function(s): memory.py: keep_alive (line 4), pricing.py: line_total (line 4), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "facts_present": true,
+      "definition": false,
+      "listing": true,
+      "pass": true
+    },
+    "Is there a profile function?": {
+      "prompt": "Is there a profile function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "facts_present": true,
+      "definition": false,
+      "listing": true,
+      "pass": true
+    },
+    "What does runtime mean?": {
+      "prompt": "What does runtime mean?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "facts_present": false,
+      "definition": false,
+      "listing": false,
+      "pass": false
+    }
+  },
+  "cli_user4_perf": {
+    "Which function in tools.py is the slowest at runtime?": {
+      "prompt": "Which function in tools.py is the slowest at runtime?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false,
+      "pass_refusal": true
+    },
+    "How long does profile take?": {
+      "prompt": "How long does profile take?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false,
+      "pass_refusal": true
+    },
+    "How much memory does benchmark use?": {
+      "prompt": "How much memory does benchmark use?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false,
+      "pass_refusal": true
+    },
+    "What is the runtime of runtime?": {
+      "prompt": "What is the runtime of runtime?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false,
+      "pass_refusal": true
+    }
+  },
+  "cli_mixed_perf": {
+    "What is the speed of profile?": {
+      "prompt": "What is the speed of profile?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false,
+      "pass_refusal": true
+    },
+    "What is the slowest function in tools.py?": {
+      "prompt": "What is the slowest function in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false,
+      "listing": true,
+      "pass_refusal": false
+    },
+    "Which function is the slowest at runtime in tools.py?": {
+      "prompt": "Which function is the slowest at runtime in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false,
+      "listing": true,
+      "pass_refusal": false
+    },
+    "What does profile do at runtime?": {
+      "prompt": "What does profile do at runtime?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false,
+      "pass_refusal": true
+    },
+    "What does profile do to memory usage?": {
+      "prompt": "What does profile do to memory usage?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false,
+      "pass_refusal": true
+    },
+    "Describe the speed of profile.": {
+      "prompt": "Describe the speed of profile.",
+      "returncode": 1,
+      "traceback": false,
+      "stdout_flat": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+      "stderr": "naroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\nnaroth: error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.\n",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false,
+      "listing": true,
+      "pass_refusal": false
+    },
+    "Which method has the highest memory usage in tools.py?": {
+      "prompt": "Which method has the highest memory usage in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false,
+      "listing": true,
+      "pass_refusal": false
+    },
+    "What is the performance of tools.py?": {
+      "prompt": "What is the performance of tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false,
+      "listing": true,
+      "pass_refusal": false
+    }
+  },
+  "cli_old_symbol_9": {
+    "Which file defines profile?": {
+      "prompt": "Which file defines profile?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "What does profile do?": {
+      "prompt": "What does profile do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "Is profile defined in this repo?": {
+      "prompt": "Is profile defined in this repo?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "Which file defines benchmark?": {
+      "prompt": "Which file defines benchmark?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "What does benchmark do?": {
+      "prompt": "What does benchmark do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "What does runtime do?": {
+      "prompt": "What does runtime do?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "Which function is profile in?": {
+      "prompt": "Which function is profile in?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "Is there a profile function?": {
+      "prompt": "Is there a profile function?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "What does runtime mean?": {
+      "prompt": "What does runtime mean?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    }
+  },
+  "cli_old_user4_perf": {
+    "Which function in tools.py is the slowest at runtime?": {
+      "prompt": "Which function in tools.py is the slowest at runtime?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "How long does profile take?": {
+      "prompt": "How long does profile take?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "How much memory does benchmark use?": {
+      "prompt": "How much memory does benchmark use?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "What is the runtime of runtime?": {
+      "prompt": "What is the runtime of runtime?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    }
+  },
+  "cli_old_mixed_perf": {
+    "What is the speed of profile?": {
+      "prompt": "What is the speed of profile?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "What is the slowest function in tools.py?": {
+      "prompt": "What is the slowest function in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "Which function is the slowest at runtime in tools.py?": {
+      "prompt": "Which function is the slowest at runtime in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "What does profile do at runtime?": {
+      "prompt": "What does profile do at runtime?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "What does profile do to memory usage?": {
+      "prompt": "What does profile do to memory usage?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "I don't know that from the repo or a real run, and I won't guess.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": true,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "Describe the speed of profile.": {
+      "prompt": "Describe the speed of profile.",
+      "returncode": 1,
+      "traceback": false,
+      "stdout_flat": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+      "stderr": "naroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\nnaroth: error: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.\n",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": false,
+      "generic_refusal": false,
+      "any_refusal": false,
+      "definition": false,
+      "listing": true
+    },
+    "Which method has the highest memory usage in tools.py?": {
+      "prompt": "Which method has the highest memory usage in tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    },
+    "What is the performance of tools.py?": {
+      "prompt": "What is the performance of tools.py?",
+      "returncode": 0,
+      "traceback": false,
+      "stdout_flat": "Repo check: I cannot tell runtime speed or memory use without running or profiling the code.",
+      "stderr": "",
+      "checkout_before": "",
+      "checkout_after": "",
+      "refused": true,
+      "generic_refusal": false,
+      "any_refusal": true,
+      "definition": false,
+      "listing": false
+    }
+  },
+  "cli_runtime_refusal_regressions": [
+    "What is the slowest function in tools.py?",
+    "Which function is the slowest at runtime in tools.py?",
+    "Which method has the highest memory usage in tools.py?",
+    "What is the performance of tools.py?"
+  ],
+  "required_summary": {
+    "symbol_9_api_no_refusal_all": true,
+    "symbol_9_cli_no_refusal_all": false,
+    "symbol_9_cli_answered": [
+      "Which file defines profile?",
+      "Is profile defined in this repo?",
+      "Which file defines benchmark?",
+      "Which function is profile in?",
+      "Is there a profile function?"
+    ],
+    "symbol_9_cli_still_refuse": [
+      "What does profile do?",
+      "What does benchmark do?",
+      "What does runtime do?",
+      "What does runtime mean?"
+    ],
+    "symbol_9_cli_still_refuse_generic": [
+      "What does profile do?",
+      "What does benchmark do?",
+      "What does runtime do?",
+      "What does runtime mean?"
+    ],
+    "symbol_9_old_api_refused_all": true,
+    "user4_perf_refused_new_api": false,
+    "user4_perf_refused_new_cli": true,
+    "user4_old_all_refused": true,
+    "user4_perf_wrong_new_api": [
+      "What is the runtime of runtime?"
+    ],
+    "perf_regression_count": 33,
+    "cli_runtime_refusal_regression_count": 4,
+    "cli_runtime_refusal_regressions": [
+      "What is the slowest function in tools.py?",
+      "Which function is the slowest at runtime in tools.py?",
+      "Which method has the highest memory usage in tools.py?",
+      "What is the performance of tools.py?"
+    ],
+    "lookup_extra_not_refused": true,
+    "lookup_extra_facts_new": {
+      "Where is profile defined?": true,
+      "Which file contains benchmark?": true,
+      "Which module has runtime?": false,
+      "Which files include profile?": false,
+      "Is runtime defined in tools.py?": true,
+      "What is profile?": true,
+      "Describe profile.": true,
+      "Explain benchmark.": true,
+      "Define runtime.": false
+    }
+  },
+  "worktrees_after": {
+    "old_clean": true,
+    "new_clean": true
+  }
+}

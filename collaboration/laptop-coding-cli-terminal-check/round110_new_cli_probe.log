@@ -1,0 +1,303 @@
+CHANGES 24
+[H2] Define a method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: Repo check: method is defined in stop.py at line 8: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[H2] Explain method mid_vs_old=True new_vs_mid=False
+  old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: Repo check: method is defined in stop.py at line 8: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[H2] Explain method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: Repo check: method is defined in stop.py at line 8: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[H2] Explain a method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: Repo check: method is defined in stop.py at line 8: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[H2] Explain a function. mid_vs_old=True new_vs_mid=False
+  old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: Repo check: function is defined in stop.py at line 4: def function(x):.
+  new: Repo check: function is defined in stop.py at line 4: def function(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[H2] Describe a method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: Repo check: method is defined in stop.py at line 8: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[H2] What does the function method do? mid_vs_old=True new_vs_mid=False
+  old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: Repo check: method is defined in stop.py at line 8: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[H2] Describe the function method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: Repo check: method is defined in stop.py at line 8: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B1] Define a method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: Repo check: method is defined in words.py at line 20: def method(x):.
+  new: Repo check: method is defined in words.py at line 20: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B1] Explain method mid_vs_old=True new_vs_mid=False
+  old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: Repo check: method is defined in words.py at line 20: def method(x):.
+  new: Repo check: method is defined in words.py at line 20: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B1] Explain method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: Repo check: method is defined in words.py at line 20: def method(x):.
+  new: Repo check: method is defined in words.py at line 20: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B1] Explain a method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: Repo check: method is defined in words.py at line 20: def method(x):.
+  new: Repo check: method is defined in words.py at line 20: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B1] Explain a function. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: Repo check: function is defined in words.py at line 16: def function(x):.
+  new: Repo check: function is defined in words.py at line 16: def function(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B1] Describe a method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: Repo check: method is defined in words.py at line 20: def method(x):.
+  new: Repo check: method is defined in words.py at line 20: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B1] What does the function method do? mid_vs_old=True new_vs_mid=False
+  old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: Repo check: method is defined in words.py at line 20: def method(x):.
+  new: Repo check: method is defined in words.py at line 20: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B1] Describe the function method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: Repo check: method is defined in words.py at line 20: def method(x):.
+  new: Repo check: method is defined in words.py at line 20: def method(x):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B2] Is there a class named any? mid_vs_old=True new_vs_mid=False
+  old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  mid: Repo check: no function, method, or class named 'any' was found in the repository Python files.
+  new: Repo check: no function, method, or class named 'any' was found in the repository Python files.
+  intent old/mid/new: general_question/general_question/general_question repo_q False/False/False
+[B3] Define a method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B3] Explain method mid_vs_old=True new_vs_mid=False
+  old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B3] Explain method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B3] Explain a method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B3] Describe a method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B3] What does the function method do? mid_vs_old=True new_vs_mid=False
+  old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+[B3] Describe the function method. mid_vs_old=True new_vs_mid=False
+  old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  intent old/mid/new: repo_question/repo_question/repo_question repo_q True/True/True
+CLI KEY
+[H1] Define the.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[H1] Define a method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+[H1] Explain the method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+[H1] Explain method
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+[H1] Explain method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+[H1] Explain the code.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[H1] Explain recursion.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[H1] Explain how tests work.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+[H1] Define a class.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[H2] Define the.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[H2] Define a method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: rc=0 Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: rc=0 Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] Explain the method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+[H2] Explain method
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: rc=0 Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: rc=0 Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] Explain method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: rc=0 Repo check: method is defined in stop.py at line 8: def method(x):.
+  new: rc=0 Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] Explain the code.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[H2] Explain recursion.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[H2] Explain how tests work.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+[H2] Define a class.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B1] Define the.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B1] Define a method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: rc=0 Repo check: method is defined in words.py at line 20: def method(x):.
+  new: rc=0 Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] Explain the method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[B1] Explain method
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: rc=0 Repo check: method is defined in words.py at line 20: def method(x):.
+  new: rc=0 Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] Explain method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: rc=0 Repo check: method is defined in words.py at line 20: def method(x):.
+  new: rc=0 Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] Explain the code.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B1] Explain recursion.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B1] Explain how tests work.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[B1] Define a class.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B2] Define the.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B2] Define a method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[B2] Explain the method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[B2] Explain method
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[B2] Explain method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[B2] Explain the code.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B2] Explain recursion.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B2] Explain how tests work.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+[B2] Define a class.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B3] Define the.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B3] Define a method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: rc=0 Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: rc=0 Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Explain the method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[B3] Explain method
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: rc=0 Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: rc=0 Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Explain method.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: rc=0 Repo check: any.method is defined in b3.py at line 5: def method(self):.
+  new: rc=0 Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Explain the code.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B3] Explain recursion.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+[B3] Explain how tests work.
+  old: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  mid: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+  new: rc=0 Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+[B3] Define a class.
+  old: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  mid: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+  new: rc=1 Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a
+CLEAN {'old': True, 'mid': True, 'new': True}
