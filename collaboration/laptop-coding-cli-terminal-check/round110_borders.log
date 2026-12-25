@@ -1,0 +1,521 @@
+=== B1
+[PASS] Is there any speed function? changed=False
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[PASS] Is there a function called speed? changed=False
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[PASS] What is the function called speed? changed=False
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[PASS] Is there any function called speed? changed=False
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[PASS] Is there any benchmark function? changed=False
+   old: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+   new: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+[PASS] Is there any benchmark function for speed? changed=False
+   old: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+   new: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+[PASS] Is there a benchmark function for speed? changed=False
+   old: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+   new: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+[PASS] Is there any profile function? changed=False
+   old: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+   new: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+[PASS] Is there any runtime function? changed=False
+   old: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+   new: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+[PASS] Is there any function in words.py? changed=False
+   old: Repo check: words.py has 25 lines; 6 function(s): any (line 4), called (line 8), named (line 12), function (line 16), method (line 20), defined (line 24).
+   new: Repo check: words.py has 25 lines; 6 function(s): any (line 4), called (line 8), named (line 12), function (line 16), method (line 20), defined (line 24).
+[PASS] Is there any zzzz method? changed=False
+   old: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+   new: Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.
+[PASS] Is there any function? changed=False
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[PASS] Is there a function? changed=False
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[PASS] Is there a method? changed=False
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[FAIL] Describe the function method. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] What does the function speed do? changed=False
+   old: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[PASS] Is there any function that profiles? changed=False
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[PASS] Is there an any function? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Is there an any? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Is there a function called called? changed=False
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] Is there a function named any? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Is there a function called any? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Is there a function named called? changed=False
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] Is there any function called called? changed=False
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] Is there any function called any? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Is there a function named function? changed=False
+   old: Repo check: function is defined in words.py at line 16: def function(x):.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+[PASS] Is there a function called method? changed=False
+   old: Repo check: method is defined in words.py at line 20: def method(x):.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] Is there a function named defined? changed=False
+   old: Repo check: defined is defined in words.py at line 24: def defined(x):.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+[PASS] Is there a function named named? changed=False
+   old: Repo check: named is defined in words.py at line 12: def named(x):.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+[PASS] Is there a defined behavior? changed=True
+   old: Repo check: defined is defined in words.py at line 24: def defined(x):.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[PASS] Is there any defined function? changed=True
+   old: Repo check: defined is defined in words.py at line 24: def defined(x):.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[PASS] Is there any named function? changed=True
+   old: Repo check: the name named matches 2 symbols: named in words.py at line 12; function in words.py at line 16. Which one do you mean?
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[PASS] Is there any called function? changed=True
+   old: Repo check: the name called matches 2 symbols: called in words.py at line 8; function in words.py at line 16. Which one do you mean?
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[PASS] Is there a called function? changed=True
+   old: Repo check: the name called matches 2 symbols: called in words.py at line 8; function in words.py at line 16. Which one do you mean?
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[PASS] Is there a named function? changed=True
+   old: Repo check: the name named matches 2 symbols: named in words.py at line 12; function in words.py at line 16. Which one do you mean?
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[PASS] Define any. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Describe any. changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Explain any. changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Where is any defined? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Is any defined? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] What does any do? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] What does any mean? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Which file defines any? changed=False
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+[PASS] Define called. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] Describe called. changed=False
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] Explain called. changed=False
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] Where is called defined? changed=True
+   old: Repo check: defined is defined in words.py at line 24: def defined(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] Is called defined? changed=True
+   old: Repo check: defined is defined in words.py at line 24: def defined(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] What does called do? changed=False
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] What does called mean? changed=False
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] Which file defines called? changed=False
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: called is defined in words.py at line 8: def called(x):.
+[PASS] Define named. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+[PASS] Describe named. changed=False
+   old: Repo check: named is defined in words.py at line 12: def named(x):.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+[PASS] Explain named. changed=False
+   old: Repo check: named is defined in words.py at line 12: def named(x):.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+[PASS] Where is named defined? changed=True
+   old: Repo check: defined is defined in words.py at line 24: def defined(x):.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+[PASS] Is named defined? changed=True
+   old: Repo check: defined is defined in words.py at line 24: def defined(x):.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+[PASS] What does named do? changed=False
+   old: Repo check: named is defined in words.py at line 12: def named(x):.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+[PASS] What does named mean? changed=False
+   old: Repo check: named is defined in words.py at line 12: def named(x):.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+[PASS] Which file defines named? changed=False
+   old: Repo check: named is defined in words.py at line 12: def named(x):.
+   new: Repo check: named is defined in words.py at line 12: def named(x):.
+[PASS] Define function. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+[PASS] Describe function. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+[PASS] Explain function. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+[PASS] Where is function defined? changed=True
+   old: Which function or class do you mean?
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+[PASS] Is function defined? changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+[PASS] What does function do? changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+[PASS] What does function mean? changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+[PASS] Which file defines function? changed=True
+   old: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12), words.py: any (line 4), words.py: called (line 8), words.py: named (line 12), words.py: function (line 16), words.py: method (line 20), words.py: defined (line 24).
+   new: Repo check: function is defined in words.py at line 16: def function(x):.
+[PASS] Define method. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] Describe method. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] Explain method. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] Where is method defined? changed=True
+   old: Which function or class do you mean?
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] Is method defined? changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] What does method do? changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] What does method mean? changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] Which file defines method? changed=True
+   old: Repo check: 4 file(s): .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] Is there a function named method? changed=False
+   old: Repo check: method is defined in words.py at line 20: def method(x):.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[PASS] Define defined. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+[PASS] Describe defined. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+[PASS] Explain defined. changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+[PASS] Where is defined defined? changed=True
+   old: Repo check: no function, method, or class named 'defined' was found in the repository Python files.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+[PASS] Is defined defined? changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+[PASS] What does defined do? changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+[PASS] What does defined mean? changed=True
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+[PASS] Which file defines defined? changed=True
+   old: Repo check: 4 file(s): .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: defined is defined in words.py at line 24: def defined(x):.
+=== B2
+[PASS] Is there a function named a? changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+[PASS] Is there a function called f? changed=True
+   old: Repo check: no function, method, or class named 'f' was found in the repository Python files.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+[PASS] Is there a function named z? changed=True
+   old: Repo check: no function, method, or class named 'z' was found in the repository Python files.
+   new: Repo check: z is defined in letters.py at line 12: def z(x):.
+[PASS] Is there a z function? changed=True
+   old: Repo check: no function, method, or class named 'z' was found in the repository Python files.
+   new: Repo check: z is defined in letters.py at line 12: def z(x):.
+[PASS] Where is a defined? changed=True
+   old: Repo check: no function, method, or class named 'a' was found in the repository Python files.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+[PASS] Where is f defined? changed=True
+   old: Repo check: no function, method, or class named 'f' was found in the repository Python files.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+[PASS] Where is z defined? changed=True
+   old: Repo check: no function, method, or class named 'z' was found in the repository Python files.
+   new: Repo check: z is defined in letters.py at line 12: def z(x):.
+[PASS] What does a do? changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+[PASS] What does f do? changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+[PASS] What does z do? changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: z is defined in letters.py at line 12: def z(x):.
+[PASS] Describe a. changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+[PASS] Describe f. changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+[PASS] Define a. changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+[PASS] Define f. changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+[PASS] Define z. changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: z is defined in letters.py at line 12: def z(x):.
+[PASS] Which file defines a? changed=True
+   old: Repo check: 2 file(s): .naroth.json, letters.py.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+[PASS] Is a defined? changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: a is defined in letters.py at line 4: def a(x):.
+[PASS] Is f defined? changed=True
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: f is defined in letters.py at line 8: def f(x):.
+[PASS] Is there a function named q? changed=False
+   old: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+   new: Repo check: no function, method, or class named 'q' was found in the repository Python files.
+=== B3
+[PASS] Is there an any class? changed=False
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+[PASS] Is there a class named any? changed=False
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+[PASS] Where is any defined? changed=False
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+[PASS] What does any do? changed=False
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+[PASS] Describe any. changed=False
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+[PASS] Define any. changed=True
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+[PASS] Where is method defined? changed=True
+   old: Which function or class do you mean?
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[PASS] Which file defines method? changed=True
+   old: Repo check: 2 file(s): .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[PASS] Is method defined? changed=True
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[PASS] Is there a method named method? changed=False
+   old: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[PASS] Is there a method called method? changed=False
+   old: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[PASS] What does method do? changed=True
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[PASS] Describe method. changed=True
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[PASS] Where is run defined? changed=False
+   old: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+   new: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+[PASS] What does run do? changed=False
+   old: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+   new: Repo check: any.run is defined in b3.py at line 8: def run(self):.
+[PASS] Is there a method in b3.py? changed=False
+   old: Repo check: b3.py has 9 lines; 0 top-level functions; 1 class(es): any (line 4); 2 method(s): any.method (line 5), any.run (line 8).
+   new: Repo check: b3.py has 9 lines; 0 top-level functions; 1 class(es): any (line 4); 2 method(s): any.method (line 5), any.run (line 8).
+SUMMARY {
+ "B1": {
+  "total": 84,
+  "judged": 84,
+  "new_pass": 83,
+  "new_fail": [
+   "Describe the function method."
+  ],
+  "old_pass": 47,
+  "old_fail": [
+   "Is there a defined behavior?",
+   "Is there any defined function?",
+   "Is there any named function?",
+   "Is there any called function?",
+   "Is there a called function?",
+   "Is there a named function?",
+   "Define any.",
+   "Define called.",
+   "Where is called defined?",
+   "Is called defined?",
+   "Define named.",
+   "Where is named defined?",
+   "Is named defined?",
+   "Define function.",
+   "Describe function.",
+   "Explain function.",
+   "Where is function defined?",
+   "Is function defined?",
+   "What does function do?",
+   "What does function mean?",
+   "Which file defines function?",
+   "Define method.",
+   "Describe method.",
+   "Explain method.",
+   "Where is method defined?",
+   "Is method defined?",
+   "What does method do?",
+   "What does method mean?",
+   "Which file defines method?",
+   "Define defined.",
+   "Describe defined.",
+   "Explain defined.",
+   "Where is defined defined?",
+   "Is defined defined?",
+   "What does defined do?",
+   "What does defined mean?",
+   "Which file defines defined?"
+  ],
+  "changed_vs_old": [
+   "Describe the function method.",
+   "Is there a defined behavior?",
+   "Is there any defined function?",
+   "Is there any named function?",
+   "Is there any called function?",
+   "Is there a called function?",
+   "Is there a named function?",
+   "Define any.",
+   "Define called.",
+   "Where is called defined?",
+   "Is called defined?",
+   "Define named.",
+   "Where is named defined?",
+   "Is named defined?",
+   "Define function.",
+   "Describe function.",
+   "Explain function.",
+   "Where is function defined?",
+   "Is function defined?",
+   "What does function do?",
+   "What does function mean?",
+   "Which file defines function?",
+   "Define method.",
+   "Describe method.",
+   "Explain method.",
+   "Where is method defined?",
+   "Is method defined?",
+   "What does method do?",
+   "What does method mean?",
+   "Which file defines method?",
+   "Define defined.",
+   "Describe defined.",
+   "Explain defined.",
+   "Where is defined defined?",
+   "Is defined defined?",
+   "What does defined do?",
+   "What does defined mean?",
+   "Which file defines defined?"
+  ]
+ },
+ "B2": {
+  "total": 19,
+  "judged": 19,
+  "new_pass": 19,
+  "new_fail": [],
+  "old_pass": 1,
+  "old_fail": [
+   "Is there a function named a?",
+   "Is there a function called f?",
+   "Is there a function named z?",
+   "Is there a z function?",
+   "Where is a defined?",
+   "Where is f defined?",
+   "Where is z defined?",
+   "What does a do?",
+   "What does f do?",
+   "What does z do?",
+   "Describe a.",
+   "Describe f.",
+   "Define a.",
+   "Define f.",
+   "Define z.",
+   "Which file defines a?",
+   "Is a defined?",
+   "Is f defined?"
+  ],
+  "changed_vs_old": [
+   "Is there a function named a?",
+   "Is there a function called f?",
+   "Is there a function named z?",
+   "Is there a z function?",
+   "Where is a defined?",
+   "Where is f defined?",
+   "Where is z defined?",
+   "What does a do?",
+   "What does f do?",
+   "What does z do?",
+   "Describe a.",
+   "Describe f.",
+   "Define a.",
+   "Define f.",
+   "Define z.",
+   "Which file defines a?",
+   "Is a defined?",
+   "Is f defined?"
+  ]
+ },
+ "B3": {
+  "total": 16,
+  "judged": 16,
+  "new_pass": 16,
+  "new_fail": [],
+  "old_pass": 10,
+  "old_fail": [
+   "Define any.",
+   "Where is method defined?",
+   "Which file defines method?",
+   "Is method defined?",
+   "What does method do?",
+   "Describe method."
+  ],
+  "changed_vs_old": [
+   "Define any.",
+   "Where is method defined?",
+   "Which file defines method?",
+   "Is method defined?",
+   "What does method do?",
+   "Describe method."
+  ]
+ }
+}
+CLEAN {'old': True, 'new': True}

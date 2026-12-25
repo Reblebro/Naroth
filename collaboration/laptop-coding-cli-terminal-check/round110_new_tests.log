@@ -1,0 +1,15 @@
+R110 NEW test_round110_direct_symbol_asks_bypass_syntax_words_api_and_cli PASS 15.06 s RESULT 1 0 0 True
+R110 OLD test_round110_direct_symbol_asks_bypass_syntax_words_api_and_cli FAIL 12.76 s RESULT 1 7 0 False
+R110 NEW test_round110_b1_direct_syntax_symbols_answer_api_and_cli PASS 28.27 s RESULT 1 0 0 True
+R110 OLD test_round110_b1_direct_syntax_symbols_answer_api_and_cli FAIL 24.99 s RESULT 1 81 0 False
+R110 NEW test_round110_one_letter_explicit_names_api_and_cli PASS 17.57 s RESULT 1 0 0 True
+R110 OLD test_round110_one_letter_explicit_names_api_and_cli FAIL 10.12 s RESULT 1 54 0 False
+R110 NEW test_round110_method_class_symbol_beats_pronoun_api_and_cli PASS 13.98 s RESULT 1 0 0 True
+R110 OLD test_round110_method_class_symbol_beats_pronoun_api_and_cli FAIL 12.59 s RESULT 1 34 0 False
+R110 NEW test_round110_b1_adjective_names_stay_generic_api_and_cli PASS 6.62 s RESULT 1 0 0 True
+R110 OLD test_round110_b1_adjective_names_stay_generic_api_and_cli FAIL 1.28 s RESULT 1 1 0 False
+R110 SUMMARY new_all_pass True old_all_fail True old_failures 177 old_errors 0
+LOADER new 631 old 626 expected_new 631 expected_old 626
+LOADER DIFF added ['tests.test_naroth_cli.NarothCliTests.test_round110_b1_adjective_names_stay_generic_api_and_cli', 'tests.test_naroth_cli.NarothCliTests.test_round110_b1_direct_syntax_symbols_answer_api_and_cli', 'tests.test_naroth_cli.NarothCliTests.test_round110_direct_symbol_asks_bypass_syntax_words_api_and_cli', 'tests.test_naroth_cli.NarothCliTests.test_round110_method_class_symbol_beats_pronoun_api_and_cli', 'tests.test_naroth_cli.NarothCliTests.test_round110_one_letter_explicit_names_api_and_cli'] removed []
+MRO ['NarothCliTests', 'CliChatAuditTestsMixin', 'CliRepoAnswerAuditTestsMixin', 'CliTaskPathAuditTestsMixin', 'CliHoldoutHonestyAuditTestsMixin', 'CliForeignRepoRound79TestsMixin', 'CliNonCodeAnswerAuditTestsMixin', 'CliAnswerScopeRound80TestsMixin', 'CliConversationRound81TestsMixin', 'R82Mixin', 'R87Mixin', 'R88Mixin', 'R89Mixin', 'R90Mixin', 'R91Mixin', 'R92Mixin', 'R93Mixin', 'R94Mixin', 'R95Mixin', 'R97Mixin', 'R110Mixin', 'R109Mixin', 'R108Mixin', 'R107Mixin', 'R106Mixin', 'R105Mixin', 'R104Mixin', 'R103Mixin', 'R102Mixin', 'R101Mixin', 'R100Mixin', 'R99Mixin', 'R98Mixin', 'R96Mixin', 'CliMemoryFixturesMixin', 'TestCase', 'object']
+CLEAN new True old True

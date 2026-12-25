@@ -1,0 +1,419 @@
+USER PROBES ON H1 AND B3
+[H1] Define the.
+   old: Repo check: H1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+   max: MAX INSPECTED THE REPO: H1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY, SPEEDBOX.PY, TOOLS.PY.
+   intent=unclear repo_q=False
+[B3] Define the.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   max: MAX INSPECTED THE REPO: B3 AT <REPO> HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, B3.PY.
+   intent=unclear repo_q=False
+[B1] Define the.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   max: MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.
+   intent=unclear repo_q=False
+[B2] Define the.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   max: MAX INSPECTED THE REPO: B2 AT <REPO> HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, LETTERS.PY.
+   intent=unclear repo_q=False
+[H2] Define the.
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   max: MAX INSPECTED THE REPO: H2 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, STOP.PY, TOOLS.PY.
+   intent=unclear repo_q=False
+[H1] What does it do?
+   old: Which file or function do you mean?
+   new: Which file or function do you mean?
+   max: MAX ASKS: WHICH FILE OR FUNCTION DO YOU MEAN?
+   intent=repo_question repo_q=True
+[B3] What does it do?
+   old: Which file or function do you mean?
+   new: Which file or function do you mean?
+   max: MAX ASKS: WHICH FILE OR FUNCTION DO YOU MEAN?
+   intent=repo_question repo_q=True
+[B1] What does it do?
+   old: Which file or function do you mean?
+   new: Which file or function do you mean?
+   max: MAX ASKS: WHICH FILE OR FUNCTION DO YOU MEAN?
+   intent=repo_question repo_q=True
+[B2] What does it do?
+   old: Which file or function do you mean?
+   new: Which file or function do you mean?
+   max: MAX ASKS: WHICH FILE OR FUNCTION DO YOU MEAN?
+   intent=repo_question repo_q=True
+[H2] What does it do?
+   old: Which file or function do you mean?
+   new: Which file or function do you mean?
+   max: MAX ASKS: WHICH FILE OR FUNCTION DO YOU MEAN?
+   intent=repo_question repo_q=True
+[H1] Where is it defined?
+   old: Which function or class do you mean?
+   new: Which function or class do you mean?
+   max: MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?
+   intent=repo_question repo_q=True
+[B3] Where is it defined?
+   old: Which function or class do you mean?
+   new: Which function or class do you mean?
+   max: MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?
+   intent=repo_question repo_q=True
+[B1] Where is it defined?
+   old: Which function or class do you mean?
+   new: Which function or class do you mean?
+   max: MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?
+   intent=repo_question repo_q=True
+[B2] Where is it defined?
+   old: Which function or class do you mean?
+   new: Which function or class do you mean?
+   max: MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?
+   intent=repo_question repo_q=True
+[H2] Where is it defined?
+   old: Which function or class do you mean?
+   new: Which function or class do you mean?
+   max: MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?
+   intent=repo_question repo_q=True
+[H1] Is there a class named any?
+   old: Repo check: any is defined in extra.py at line 8: def any(x):.
+   new: Repo check: any is defined in extra.py at line 8: def any(x):.
+   max: MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.
+   intent=repo_question repo_q=True
+[B3] Is there a class named any?
+   old: Repo check: any is defined in b3.py at line 4: class any:.
+   new: Repo check: any is defined in b3.py at line 4: class any:.
+   max: MAX INSPECTED THE REPO: ANY IS DEFINED IN B3.PY AT LINE 4: CLASS ANY:.
+   intent=repo_question repo_q=True
+[B1] Is there a class named any?
+   old: Repo check: any is defined in words.py at line 4: def any(x):.
+   new: Repo check: any is defined in words.py at line 4: def any(x):.
+   max: MAX INSPECTED THE REPO: ANY IS DEFINED IN WORDS.PY AT LINE 4: DEF ANY(X):.
+   intent=repo_question repo_q=True
+[B2] Is there a class named any?
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: no function, method, or class named 'any' was found in the repository Python files.
+   max: MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'ANY' WAS FOUND IN THE REPOSITORY PYTHON FILES.
+   intent=general_question repo_q=False
+[H2] Is there a class named any?
+   old: Repo check: any is defined in stop.py at line 20: def any(x):.
+   new: Repo check: any is defined in stop.py at line 20: def any(x):.
+   max: MAX INSPECTED THE REPO: ANY IS DEFINED IN STOP.PY AT LINE 20: DEF ANY(X):.
+   intent=repo_question repo_q=True
+[H1] Which function is called q?
+   old: Repo check: 8 top-level Python function(s): extra.py: helper (line 4), extra.py: any (line 8), extra.py: called (line 12), speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   new: Repo check: 8 top-level Python function(s): extra.py: helper (line 4), extra.py: any (line 8), extra.py: called (line 12), speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   max: MAX INSPECTED THE REPO: 8 TOP-LEVEL PYTHON FUNCTION(S): EXTRA.PY: HELPER (LINE 4), EXTRA.PY: ANY (LINE 8), EXTRA.PY: CALLED (LINE 12), SPEEDBOX.PY: SPEED (LINE 4), SPEEDBOX.PY: FAST (LINE 8), TOOLS.PY: PROFILE (LINE 4), TOOLS.PY: BENCHMARK (LINE 8), TOOLS.PY: RUNTIME (LINE 12).
+   intent=repo_question repo_q=True
+[B3] Which function is called q?
+   old: Repo check: no top-level Python functions were found in the scanned files.
+   new: Repo check: no top-level Python functions were found in the scanned files.
+   max: MAX INSPECTED THE REPO: NO TOP-LEVEL PYTHON FUNCTIONS WERE FOUND IN THE SCANNED FILES.
+   intent=repo_question repo_q=True
+[B1] Which function is called q?
+   old: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12), words.py: any (line 4), words.py: called (line 8), words.py: named (line 12), words.py: function (line 16), words.py: method (line 20), words.py: defined (line 24).
+   new: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12), words.py: any (line 4), words.py: called (line 8), words.py: named (line 12), words.py: function (line 16), words.py: method (line 20), words.py: defined (line 24).
+   max: MAX INSPECTED THE REPO: 11 TOP-LEVEL PYTHON FUNCTION(S): SPEEDBOX.PY: SPEED (LINE 4), SPEEDBOX.PY: FAST (LINE 8), TOOLS.PY: PROFILE (LINE 4), TOOLS.PY: BENCHMARK (LINE 8), TOOLS.PY: RUNTIME (LINE 12), WORDS.PY: ANY (LINE 4), WORDS.PY: CALLED (LINE 8), WORDS.PY: NAMED (LINE 12), WORDS.PY: FUNCTION (LINE 16), WORDS.PY: METHOD (LINE 20), WORDS.PY: DEFINED (LINE 24).
+   intent=repo_question repo_q=True
+[B2] Which function is called q?
+   old: Repo check: 3 top-level Python function(s): letters.py: a (line 4), letters.py: f (line 8), letters.py: z (line 12).
+   new: Repo check: 3 top-level Python function(s): letters.py: a (line 4), letters.py: f (line 8), letters.py: z (line 12).
+   max: MAX INSPECTED THE REPO: 3 TOP-LEVEL PYTHON FUNCTION(S): LETTERS.PY: A (LINE 4), LETTERS.PY: F (LINE 8), LETTERS.PY: Z (LINE 12).
+   intent=repo_question repo_q=True
+[H2] Which function is called q?
+   old: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), stop.py: function (line 4), stop.py: method (line 8), stop.py: defined (line 12), stop.py: named (line 16), stop.py: any (line 20), stop.py: called (line 24), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   new: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), stop.py: function (line 4), stop.py: method (line 8), stop.py: defined (line 12), stop.py: named (line 16), stop.py: any (line 20), stop.py: called (line 24), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   max: MAX INSPECTED THE REPO: 11 TOP-LEVEL PYTHON FUNCTION(S): SPEEDBOX.PY: SPEED (LINE 4), SPEEDBOX.PY: FAST (LINE 8), STOP.PY: FUNCTION (LINE 4), STOP.PY: METHOD (LINE 8), STOP.PY: DEFINED (LINE 12), STOP.PY: NAMED (LINE 16), STOP.PY: ANY (LINE 20), STOP.PY: CALLED (LINE 24), TOOLS.PY: PROFILE (LINE 4), TOOLS.PY: BENCHMARK (LINE 8), TOOLS.PY: RUNTIME (LINE 12).
+   intent=repo_question repo_q=True
+[H1] Define a method.
+   old: Repo check: H1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+   max: MAX INSPECTED THE REPO: H1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY, SPEEDBOX.PY, TOOLS.PY.
+   intent=repo_question repo_q=True
+[B3] Define a method.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+   max: MAX INSPECTED THE REPO: ANY.METHOD IS DEFINED IN B3.PY AT LINE 5: DEF METHOD(SELF):.
+   intent=repo_question repo_q=True
+[B1] Define a method.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+   max: MAX INSPECTED THE REPO: METHOD IS DEFINED IN WORDS.PY AT LINE 20: DEF METHOD(X):.
+   intent=repo_question repo_q=True
+[B2] Define a method.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   max: MAX INSPECTED THE REPO: B2 AT <REPO> HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, LETTERS.PY.
+   intent=repo_question repo_q=True
+[H2] Define a method.
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+   max: MAX INSPECTED THE REPO: METHOD IS DEFINED IN STOP.PY AT LINE 8: DEF METHOD(X):.
+   intent=repo_question repo_q=True
+[H1] Explain the method.
+   old: Repo check: H1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+   new: Repo check: H1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+   max: MAX INSPECTED THE REPO: H1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, EXTRA.PY, SPEEDBOX.PY, TOOLS.PY.
+   intent=repo_question repo_q=True
+[B3] Explain the method.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   max: MAX INSPECTED THE REPO: B3 AT <REPO> HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, B3.PY.
+   intent=repo_question repo_q=True
+[B1] Explain the method.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   max: MAX INSPECTED THE REPO: B1 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, TOOLS.PY, WORDS.PY.
+   intent=repo_question repo_q=True
+[B2] Explain the method.
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   max: MAX INSPECTED THE REPO: B2 AT <REPO> HAS 2 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, LETTERS.PY.
+   intent=repo_question repo_q=True
+[H2] Explain the method.
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   max: MAX INSPECTED THE REPO: H2 AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, SPEEDBOX.PY, STOP.PY, TOOLS.PY.
+   intent=repo_question repo_q=True
+CHANGED ROWS
+[H1] Is there a function named the?
+   old: Repo check: H1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+   new: Repo check: no function, method, or class named 'the' was found in the repository Python files.
+[H1] Which function is called speed?
+   old: Repo check: 8 top-level Python function(s): extra.py: helper (line 4), extra.py: any (line 8), extra.py: called (line 12), speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[H1] What is a function called q?
+   old: Repo check: called is defined in extra.py at line 12: def called(x):.
+   new: Repo check: H1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+[H1] What is the function called q?
+   old: Repo check: called is defined in extra.py at line 12: def called(x):.
+   new: Repo check: H1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.
+[H1] Where is a method defined?
+   old: Repo check: no function, method, or class named 'that symbol' was found in the repository Python files.
+   new: Repo check: no function, method, or class named 'method' was found in the repository Python files.
+[H2] Define a method.
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] Describe the function method.
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] What does the function method do?
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] Explain method
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] Explain method.
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] Is there a function named the?
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: no function, method, or class named 'the' was found in the repository Python files.
+[H2] Which function is called speed?
+   old: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), stop.py: function (line 4), stop.py: method (line 8), stop.py: defined (line 12), stop.py: named (line 16), stop.py: any (line 20), stop.py: called (line 24), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[H2] Which function is called method?
+   old: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), stop.py: function (line 4), stop.py: method (line 8), stop.py: defined (line 12), stop.py: named (line 16), stop.py: any (line 20), stop.py: called (line 24), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12).
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] What is a function called q?
+   old: Repo check: called is defined in stop.py at line 24: def called(x):.
+   new: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+[H2] What is the function called q?
+   old: Repo check: called is defined in stop.py at line 24: def called(x):.
+   new: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+[H2] Describe a method.
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] Where is a method defined?
+   old: Repo check: no function, method, or class named 'that symbol' was found in the repository Python files.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] What does a method do?
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] What does method mean?
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[H2] Is method defined?
+   old: Repo check: H2 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.
+   new: Repo check: method is defined in stop.py at line 8: def method(x):.
+[B1] Define a method.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] Describe the function method.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] What does the function method do?
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] Explain method
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] Explain method.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] Is there a function named the?
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: no function, method, or class named 'the' was found in the repository Python files.
+[B1] Which function is called speed?
+   old: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12), words.py: any (line 4), words.py: called (line 8), words.py: named (line 12), words.py: function (line 16), words.py: method (line 20), words.py: defined (line 24).
+   new: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+[B1] Which function is called method?
+   old: Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), speedbox.py: fast (line 8), tools.py: profile (line 4), tools.py: benchmark (line 8), tools.py: runtime (line 12), words.py: any (line 4), words.py: called (line 8), words.py: named (line 12), words.py: function (line 16), words.py: method (line 20), words.py: defined (line 24).
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] What is a function called q?
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[B1] What is the function called q?
+   old: Repo check: called is defined in words.py at line 8: def called(x):.
+   new: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+[B1] Describe a method.
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] Where is a method defined?
+   old: Repo check: no function, method, or class named 'that symbol' was found in the repository Python files.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] What does a method do?
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] What does method mean?
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B1] Is method defined?
+   old: Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.
+   new: Repo check: method is defined in words.py at line 20: def method(x):.
+[B2] Is there a class named any?
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: no function, method, or class named 'any' was found in the repository Python files.
+[B2] Is there a function named the?
+   old: Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.
+   new: Repo check: no function, method, or class named 'the' was found in the repository Python files.
+[B2] Where is a method defined?
+   old: Repo check: no function, method, or class named 'that symbol' was found in the repository Python files.
+   new: Repo check: no function, method, or class named 'method' was found in the repository Python files.
+[B3] Define a method.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Describe the function method.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] What does the function method do?
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Explain method
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Explain method.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Is there a function named the?
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: no function, method, or class named 'the' was found in the repository Python files.
+[B3] Which function is called method?
+   old: Repo check: no top-level Python functions were found in the scanned files.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Describe a method.
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Where is a method defined?
+   old: Repo check: no function, method, or class named 'that symbol' was found in the repository Python files.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] What does a method do?
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] What does method mean?
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+[B3] Is method defined?
+   old: Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.
+   new: Repo check: any.method is defined in b3.py at line 5: def method(self):.
+CLI MISMATCHES 10
+{'fx': 'H1', 'prompt': 'Define the.', 'api': 'Repo check: FX at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.', 'cli': 'Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.', 'rc': 1}
+{'fx': 'H1', 'prompt': 'Can you explain speed?', 'api': 'Repo check: speed is defined in speedbox.py at line 4: def speed(x):.', 'cli': "I don't know that from the repo or a real run, and I won't guess.", 'rc': 0}
+{'fx': 'B1', 'prompt': 'Define the.', 'api': 'Repo check: FX at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.', 'cli': 'Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.', 'rc': 1}
+{'fx': 'B1', 'prompt': 'Define a class.', 'api': 'Repo check: FX at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.', 'cli': 'Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.', 'rc': 1}
+{'fx': 'B2', 'prompt': 'Define the.', 'api': 'Repo check: FX at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.', 'cli': 'Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.', 'rc': 1}
+{'fx': 'B2', 'prompt': 'Is there a class named any?', 'api': "Repo check: no function, method, or class named 'any' was found in the repository Python files.", 'cli': "I don't know that from the repo or a real run, and I won't guess.", 'rc': 0}
+{'fx': 'B3', 'prompt': 'Define the.', 'api': 'Repo check: FX at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.', 'cli': 'Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.', 'rc': 1}
+{'fx': 'B3', 'prompt': 'Define a class.', 'api': 'Repo check: FX at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.', 'cli': 'Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.', 'rc': 1}
+{'fx': 'B3', 'prompt': 'Explain a class.', 'api': 'Repo check: FX at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.', 'cli': 'Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.', 'rc': 1}
+{'fx': 'H2', 'prompt': 'Define the.', 'api': 'Repo check: FX at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.', 'cli': 'Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.', 'rc': 1}
+SUMMARY {
+ "changed_count": 50,
+ "cli_total": 60,
+ "cli_mismatch_count": 10,
+ "cli_mismatches": [
+  {
+   "fx": "H1",
+   "prompt": "Define the.",
+   "api": "Repo check: FX at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, speedbox.py, tools.py.",
+   "cli": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+   "rc": 1
+  },
+  {
+   "fx": "H1",
+   "prompt": "Can you explain speed?",
+   "api": "Repo check: speed is defined in speedbox.py at line 4: def speed(x):.",
+   "cli": "I don't know that from the repo or a real run, and I won't guess.",
+   "rc": 0
+  },
+  {
+   "fx": "B1",
+   "prompt": "Define the.",
+   "api": "Repo check: FX at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+   "cli": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+   "rc": 1
+  },
+  {
+   "fx": "B1",
+   "prompt": "Define a class.",
+   "api": "Repo check: FX at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.",
+   "cli": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+   "rc": 1
+  },
+  {
+   "fx": "B2",
+   "prompt": "Define the.",
+   "api": "Repo check: FX at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.",
+   "cli": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+   "rc": 1
+  },
+  {
+   "fx": "B2",
+   "prompt": "Is there a class named any?",
+   "api": "Repo check: no function, method, or class named 'any' was found in the repository Python files.",
+   "cli": "I don't know that from the repo or a real run, and I won't guess.",
+   "rc": 0
+  },
+  {
+   "fx": "B3",
+   "prompt": "Define the.",
+   "api": "Repo check: FX at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.",
+   "cli": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+   "rc": 1
+  },
+  {
+   "fx": "B3",
+   "prompt": "Define a class.",
+   "api": "Repo check: FX at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.",
+   "cli": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+   "rc": 1
+  },
+  {
+   "fx": "B3",
+   "prompt": "Explain a class.",
+   "api": "Repo check: FX at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.",
+   "cli": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+   "rc": 1
+  },
+  {
+   "fx": "H2",
+   "prompt": "Define the.",
+   "api": "Repo check: FX at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, stop.py, tools.py.",
+   "cli": "Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+   "rc": 1
+  }
+ ],
+ "worktrees_clean_after": {
+  "old": true,
+  "new": true
+ }
+}

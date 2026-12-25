@@ -1,0 +1,58 @@
+SUMMARY {
+ "h1_cli_total": 47,
+ "h2_cli_total": 9,
+ "cli_bad": [],
+ "api_cli_mismatch": [
+  [
+   "H1",
+   "Is there any function?",
+   "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+   "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+  ],
+  [
+   "H1",
+   "Is there any function that profiles?",
+   "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+   "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+  ],
+  [
+   "H1",
+   "Is there any function for pricing?",
+   "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+   "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+  ],
+  [
+   "H1",
+   "Is there any called function?",
+   "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+   "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+  ],
+  [
+   "H1",
+   "Is there any named function?",
+   "Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.",
+   "Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py."
+  ],
+  [
+   "H2",
+   "Is there a function?",
+   "Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.",
+   "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py."
+  ],
+  [
+   "H2",
+   "Is there a method?",
+   "Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.",
+   "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py."
+  ],
+  [
+   "H2",
+   "Is there a defined behavior?",
+   "Repo check: H2 at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py.",
+   "Repo check: fixture_repo at <REPO> has 5 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, pricing.py, speedbox.py, stop.py, tools.py."
+  ]
+ ],
+ "h1_expected_total": 27,
+ "h1_expected_cli_pass": 27,
+ "h1_expected_cli_fail": []
+}
