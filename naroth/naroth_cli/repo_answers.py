@@ -38,7 +38,9 @@ from .repo_format import (
     _json_answer, _markdown_body, _markdown_answer, _count_answer, _join_bodies,
     _directory_answer, _RETURN_QUESTION_RE, _PRONOUN_SUBJECTS, _strip_voice_prefix,
     _is_repo_reply, _symbol_from_reply, _reply_intent, _copy_item, _return_answer,
-    _symbol_answer, _symbol_candidates, _RELATION_BOUNDARY_RE, _mask_paths,
+    _symbol_answer, _symbol_candidates, _subject_symbol_candidates,
+    _asked_symbol_name, _is_there_symbol_name, _explicit_symbol_names,
+    _SYNTAX_SYMBOL_WORDS, _RELATION_BOUNDARY_RE, _mask_paths,
     _runtime_refuses, _RUNTIME_LIMIT_RE, _RUNTIME_WORD_RE, _RUNTIME_MEASURE_RE,
     _RUNTIME_DEFINED_RE, _RUNTIME_CONTEXT_RE
 )
@@ -1218,6 +1220,9 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
             if (re.search(r"\bis\s+there\b", value)
                     and _symbol_candidates(inventory, _mask_paths(raw, scan))):
                 return True
+            if (_asked_symbol_name(raw)
+                    and _symbol_candidates(inventory, _mask_paths(raw, scan))):
+                return True
             if (re.search(
                     r"\bwhat\s+does\s+(?:the\s+)?[A-Za-z_][A-Za-z0-9_.]*"
                     r"(?:\s+(?:function|method|class))?\s+(?:do|mean)\b"
@@ -1466,6 +1471,29 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
             level, root, scan, inventory, value, files_current, current_dir,
         )
         return set_context_answer(answer, raw_text)
+
+    if _asked_symbol_name(raw_text) is not None:
+        explicit_matches = _subject_symbol_candidates(
+            inventory, raw_text, files_current,
+        )
+        if explicit_matches:
+            if len(explicit_matches) > 1:
+                name = explicit_matches[0]["name"]
+                if context is not None:
+                    context["pending_choice"] = {
+                        "intent": "symbol", "name": name, "question": raw_text,
+                        "matches": [_copy_item(item) for item in explicit_matches],
+                    }
+                    context["resolved_question"] = None
+                return _format_voice(
+                    level, _ambiguity_body(name, explicit_matches),
+                )
+            item = explicit_matches[0]
+            qual = item.get("qualname") or item["name"]
+            return set_context_answer(
+                _format_voice(level, _symbol_body(item)),
+                f"Where is {qual} defined?",
+            )
 
     if _is_argument_question(value):
         subject_name = _argument_subject_name(raw_text, value)
@@ -1873,6 +1901,7 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
     tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", str(text or ""))
     symbol_hits = []
     raw_text = str(text or "")
+    explicit_names = _explicit_symbol_names(raw_text)
     for item in all_symbols:
         qual = item.get("qualname") or item["name"]
         if "." in qual and re.search(
@@ -1880,7 +1909,12 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
             if item not in symbol_hits:
                 symbol_hits.append(item)
     for token in tokens:
-        if token.casefold() in _STOP_SYMBOLS or len(token) < 2:
+        folded = token.casefold()
+        if folded in _SYNTAX_SYMBOL_WORDS and folded not in explicit_names:
+            continue
+        if folded in _STOP_SYMBOLS and folded not in explicit_names:
+            continue
+        if len(token) < 2 and folded not in explicit_names:
             continue
         for item in all_symbols:
             if item["name"] == token and item not in symbol_hits:
@@ -1893,8 +1927,8 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
             body += f" Doc: {item['doc']}"
         return _format_voice(level, body if body.endswith((".", "!", "?")) else body + ".")
     if re.search(r"\bwhere\s+(?:is|are)\b", value) and re.search(r"\bdefined\b", value):
-        wanted = re.search(r"\bwhere\s+is\s+([A-Za-z_][A-Za-z0-9_]*)\s+defined\b", value)
-        name = wanted.group(1) if wanted else "that symbol"
+        wanted = _asked_symbol_name(raw_text)
+        name = wanted if wanted else "that symbol"
         if mentions:
             return _format_voice(
                 level, f"no function, method, or class named '{name}' was found in {mentions[0]}."

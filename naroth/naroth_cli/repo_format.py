@@ -50,19 +50,111 @@ _SYNTAX_SYMBOL_WORDS = frozenset(
     "any called named function method class defined there is a an the in for "
     "with using by about at to from do does what where which one it".split()
 )
+_SYMBOL_NOUNS = frozenset({"function", "method", "class"})
+_PRIVATE_ASK = frozenset({
+    "it", "its", "itself", "they", "them", "their", "that", "this", "one",
+    "the function", "the method", "the class", "the file",
+    "the same function", "the same method", "the same class",
+})
+def _pick_asked_name(text: str) -> str | None:
+    raw = " ".join(str(text or "").split()).strip().rstrip(" ?!.,")
+    if not raw or raw.casefold() in _PRIVATE_ASK:
+        return None
+    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", raw)
+    if not tokens:
+        return None
+    index = 0
+    if tokens[index].casefold() in ("the", "a", "an") and len(tokens) > 1:
+        index += 1
+    if (tokens[index].casefold() in _SYMBOL_NOUNS
+            and len(tokens) > index + 1):
+        if any(tok.casefold() not in ("called", "named")
+               for tok in tokens[index + 1:]):
+            index += 1
+    if (index < len(tokens)
+            and tokens[index].casefold() in ("called", "named")
+            and len(tokens) > index + 1):
+        index += 1
+    if (index < len(tokens) and tokens[index].casefold() in _SYMBOL_NOUNS
+            and len(tokens) > index + 1):
+        index += 1
+    if index >= len(tokens):
+        return None
+    return tokens[index]
+def _asked_symbol_name(raw_text: str) -> str | None:
+    text = str(raw_text or "")
+    patterns = (
+        r"\b(?:define|describe|explain)\s+(?P<rest>[^?!.,]+)",
+        r"\bwhat\s+does\s+(?P<rest>.+?)\s+(?:do|mean)\b",
+        r"\bwhere\s+(?:is|are)\s+(?P<rest>.+?)\s+defined\b",
+        r"\bwhich\s+file\s+defines?\s+(?P<rest>[^?!.,]+)",
+        r"\bis\s+(?P<rest>.+?)\s+defined\b",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.I)
+        if match is None:
+            continue
+        rest = match.group("rest")
+        if re.match(r"^\s*there(?:\s|$)", rest, re.I):
+            continue
+        name = _pick_asked_name(rest)
+        if name is not None:
+            return name
+    for pattern in (
+        r"\bwhich\s+(?:function|method|class)\s+is\s+(?:called|named)\s+"
+        r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)",
+        r"\bwhat\s+is\s+(?:the\s+)?(?:function|method|class)\s+"
+        r"(?:called|named)\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)",
+    ):
+        match = re.search(pattern, text, re.I)
+        if match is not None:
+            return match.group("name")
+    return None
+def _is_there_symbol_name(raw_text: str) -> str | None:
+    match = re.search(r"\bis\s+there\s+(?P<rest>[^?!.,]+)", str(raw_text or ""), re.I)
+    if match is None:
+        return None
+    rest = match.group("rest")
+    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", rest)
+    if not tokens:
+        return None
+    index = 0
+    determiner = ""
+    if tokens[index].casefold() in ("a", "an", "any"):
+        determiner = tokens[index].casefold()
+        index += 1
+    if index >= len(tokens):
+        return None
+    token = tokens[index].casefold()
+    if token in ("called", "named") and len(tokens) > index + 1:
+        if tokens[index + 1].casefold() in _SYMBOL_NOUNS:
+            return None
+        return tokens[index + 1]
+    if token in _SYMBOL_NOUNS:
+        if ("/" in rest and len(tokens) > index + 1
+                and tokens[index + 1].casefold() in _SYMBOL_NOUNS):
+            return None
+        if (len(tokens) > index + 2
+                and tokens[index + 1].casefold() in ("called", "named")):
+            return tokens[index + 2]
+        if len(tokens) > index + 1 and tokens[index + 1].casefold() in _SYMBOL_NOUNS:
+            return tokens[index]
+        return None
+    if token in ("defined", "called", "named", "it", "its", "itself",
+                 "they", "them", "their", "that", "this", "one", "there"):
+        return None
+    if determiner == "any" and token in _SYNTAX_SYMBOL_WORDS:
+        return None
+    return tokens[index]
 def _explicit_symbol_names(raw_text: str) -> set[str]:
     names: set[str] = set()
+    for name in (_asked_symbol_name(raw_text), _is_there_symbol_name(raw_text)):
+        if name:
+            names.add(name.casefold())
     for match in re.finditer(
-            r"\b(?:called|named)\s+([A-Za-z_][A-Za-z0-9_]*)", raw_text, re.I):
+            r"\b(?:function|method|class)\s+(?:called|named)\s+"
+            r"([A-Za-z_][A-Za-z0-9_]*)", raw_text, re.I):
         names.add(match.group(1).casefold())
-    ask = re.search(
-        r"\bis\s+there\s+(?:(?:a|an|any)\s+)?"
-        r"(?:(?P<noun>function|method|class)\b|"
-        r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)\b)",
-        raw_text, re.I,
-    )
-    if ask is not None and ask.group("name"):
-        names.add(ask.group("name").casefold())
     return names
 def _symbol_candidates(inventory: dict[str, dict], raw_text: str,
                        mentions=None) -> list[dict]:
@@ -97,7 +189,7 @@ def _symbol_candidates(inventory: dict[str, dict], raw_text: str,
             return hits
     matches: list[dict] = []
     for token in tokens:
-        if len(token) < 2:
+        if len(token) < 2 and token.casefold() not in explicit:
             continue
         for item in symbols:
             if item["name"] == token and item not in matches:
@@ -362,26 +454,17 @@ def _symbol_answer(level: str, raw_text: str, value: str,
         return None
     matches = _subject_symbol_candidates(inventory, raw_text, mentions)
     if not matches:
-        defined = re.search(
-            r"\bwhere\s+(?:is|are)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
-            r"(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\s+defined\b",
-            raw_text, re.I,
-        )
-        if defined is None and re.search(r"\bis\s+there\b.*\b(?:function|method|class)\b", raw_text, re.I):
-            defined = re.search(
-                r"\bis\s+there\s+(?:a|an|any)\s+(?:(?:function|method|class)\s+)?"
-                r"(?:(?:called|named)\s+)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\b",
-                raw_text, re.I,
+        name = None
+        if re.search(r"\bwhere\s+(?:is|are)\b.*\bdefined\b", raw_text, re.I):
+            name = _asked_symbol_name(raw_text)
+        elif re.search(r"\bis\s+there\b.*\b(?:function|method|class)\b", raw_text, re.I):
+            name = _is_there_symbol_name(raw_text)
+        if name is not None and name.casefold() not in _PRONOUN_SUBJECTS:
+            label = ", ".join(mentions) if mentions else "the repository Python files"
+            return _format_voice(
+                level,
+                f"no function, method, or class named '{name}' was found in {label}.",
             )
-        if defined is not None:
-            name = defined.group("name")
-            if (name.casefold() not in _PRONOUN_SUBJECTS
-                    and name.casefold() not in _SYMBOL_CAPTURE_STOP):
-                label = ", ".join(mentions) if mentions else "the repository Python files"
-                return _format_voice(
-                    level,
-                    f"no function, method, or class named '{name}' was found in {label}.",
-                )
         return None
     if len(matches) > 1:
         name = matches[0]["name"]
