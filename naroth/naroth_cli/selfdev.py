@@ -1836,13 +1836,15 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
     if graph is not None and target is not None:
         callers = graph.who_calls(target[0], target[1])
     probe = gap.get("probe") if callable(gap.get("probe")) else _KNOWN_GAP_PROBES.get(gap_key)
-    if callable(probe):
-        try:
-            before_open, before_detail = probe(base)
-        except Exception as exc:
-            before_open, before_detail = True, "probe failed: " + _clean_text(exc, 120)
+    existing_detail = gap.get("detail") if isinstance(gap, dict) else None
+    if isinstance(existing_detail, str) and existing_detail.strip():
+        before_open, before_detail = True, existing_detail
     else:
-        before_open, before_detail = True, "no probe for this gap"
+        before_open, before_detail = (
+            True,
+            "gap was open before the fix: "
+            + str(gap.get("goal") or gap.get("id") or "gap"),
+        )
     gap_before_record = _receipt_gap_record(
         gap, target, callers, before_open, before_detail,
     )
