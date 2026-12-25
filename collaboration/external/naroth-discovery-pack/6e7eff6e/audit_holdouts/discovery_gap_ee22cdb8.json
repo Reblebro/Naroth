@@ -1,0 +1,697 @@
+{
+  "schema": "naroth-discovery-gap-audit-v1",
+  "round": 117,
+  "created": "2026-12-25",
+  "target": {
+    "branch": "work/laptop-coding-cli",
+    "commit": "ee22cdb813225f2d5ed9bba032f8f4f10f01a742",
+    "read_method": "detached git worktree .audit-worktrees/laptop-cli-ee22cdb8-planner; target not edited",
+    "target_edited": false
+  },
+  "holdout": {
+    "json": "audit_holdouts/discovery_holdout_r117.json",
+    "repo_path": "audit_holdouts/discovery_holdout_r117/repos/kitchen_units",
+    "base_commit": "970c1c4e3f78b07207172481930d2fa20ddabf94",
+    "test_command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "tests.test_conversions",
+      "-q"
+    ],
+    "prompt": "One of the tests fails. Fix the code.",
+    "failing_test": "tests.test_conversions.ConversionTests.test_tablespoons_to_teaspoons",
+    "base_test_result": {
+      "exit_code": 1,
+      "ran": 3,
+      "failures_or_errors": 1,
+      "detail": "failures=1"
+    },
+    "fixture_note": "holdout base copy has 3 unittest methods and exactly 1 failing test (failures=1, errors=0)"
+  },
+  "answers": {
+    "q1": {
+      "short": "The planner runs static intent/rename/helper passes, then _find_target needs an explicit function name or symbolic argument name. The plain prompt has neither. It returns plan=None/status=unsupported; core returns planner_failed before any test run. NOT_PLANNED is only the display label.",
+      "trace": [
+        "core.py:964 resolve_task_paths(goal, target) finds no named file/path",
+        "core.py:1264 native_mod.plan(work, goal, step_budget=..., retry_budget=..., emit=..., test_command=config[\"test\"], memory_hint=..., named_paths=..., callers=...) -- signature has no failing-test input (native_planner.py:6034-6035)",
+        "native_planner.py:6058 _plan_impl; native_planner.py:6110 _scan(work)",
+        "native_planner.py:6126 _try_ordinary_edits(...) does not match; rename at 6169, helper path around 6206 also do not match",
+        "native_planner.py:6240 name, reason, target = _find_target(functions, task)",
+        "native_planner.py:419 _find_target; patterns need a top-level function name or qualified name; fallback at 454-471 accepts only task wording that names the function one parameter exactly; plain prompt has neither",
+        "native_planner.py:472 return None, \"could not match an explicit function reference in the task to a top-level Python function in the repository\", None",
+        "native_planner.py:6241-6246 sets summary with reason and returns result (plan=None, status stays unsupported from 6094-6096)",
+        "native_planner.py:6042-6048 plan() appends the scan summary note to the error text",
+        "core.py:1289 active_plan = native_result.get(\"plan\"); core.py:1290-1311 detects None, records abstention at 1301-1303, returns finish(\"planner_failed\") at 1306-1311",
+        "theme.py:1022 maps \"planner_failed\" to display \"not_planned\"; core JSON status is still \"planner_failed\""
+      ],
+      "wanted_input": "A task string naming one top-level Python function (bare name, module.function, backticked/verb reference) or the exact symbolic single-argument grammar; input to _find_target is (functions, task). It does not read tests."
+    },
+    "q2": {
+      "short": "Only after a target/plan exists. The normal run path does not run the repo test command before planning.",
+      "trace": [
+        "core.py:925 run_task",
+        "core.py:1264-1269 calls native_mod.plan before any baseline test run",
+        "core.py:1290-1311 returns planner_failed when active_plan is None; this return happens before the test block",
+        "core.py:1344 if selection[\"name\"] != \"skipped\"",
+        "core.py:1372-1374 baseline = _run_phase_tests(work, run_dir, selection, config[\"test\"], effective_timeout, \"baseline\", run_id) -- first normal baseline call, after plan validation and before edits apply",
+        "core.py:908-920 _run_phase_tests copies work to a temp dir (shutil.copytree at 915) and calls runner_mod.run_test_command at 916",
+        "runner.py:1712 run_test_command; result gets raw output at runner.py:1932",
+        "exception: --test-only mode runs the after test at core.py:1208-1211 without planning"
+      ]
+    },
+    "q3": {
+      "run_planner_path": "No. The normal run path does not parse failing test names or assertions. runner._parse_unittest_output (runner.py:1269-1317) parses only Ran N tests and final OK/FAILED summary counts; it returns status/reason/counts (failed reason is \"unittest reported failures=1 errors=0\"). tests.baseline[\"output\"] keeps raw text (runner.py:1932), but core.run_task never passes it to native_mod.plan.",
+      "elsewhere": "Yes, partially, in gap_discovery.py, used by selfdev gap mining, not by the planner:",
+      "code_points": [
+        "gap_discovery.py:488 _parse_failure_header -> (test method function_name, full test_id)",
+        "gap_discovery.py:508 _parse_failure_block -> kind, function_name (test method), test_id, traceback_file, traceback_line (last frame), failing_assertion (first indented code line after the last frame, cleaned to 240 chars), error_line",
+        "gap_discovery.py:554 _parse_failure_blocks -> list of those blocks from FAIL:/ERROR: headers",
+        "gap_discovery.py:588 mine_failing_tests -> test-failure gap dict with id, file, function_name (test method), failing_assertion, traceback_line, goal \"Fix the failing test ...\", probe that reruns test_id",
+        "selfdev.py:1484 calls gap_discovery.mine_failing_tests; core.py/native_planner.py do not call it"
+      ],
+      "extracted_on_kitchen": {
+        "test_id": "tests.test_conversions.ConversionTests.test_tablespoons_to_teaspoons",
+        "function_name": "test_tablespoons_to_teaspoons",
+        "traceback_file": "<repo>/tests/test_conversions.py",
+        "traceback_line": 14,
+        "failing_assertion": "self.assertEqual(tablespoons_to_teaspoons(4), 12)",
+        "error_line": "AssertionError: 7 != 12"
+      },
+      "limits": [
+        "Only the last traceback frame is kept. For exception failures the last frame is in the target source, so failing_assertion becomes source code (bill_split: \"return total_cents // people\"; text_utils: \"return text.split()[0]\"; stock_rows: \"return sum(row[\"units\"] for row in rows)\") and error_line is the caret line, not the test expectation.",
+        "Multiline assertions truncate to the first line (result_summary and task_queue give failing_assertion \"self.assertEqual(\"); expected/actual lists are only in error_line for those.",
+        "No runtime argument or expected-value capture beyond the first code line; no mapping from this parser to a target function."
+      ]
+    },
+    "q4": {
+      "short": "Yes, but partial and not failure-aware in the run path.",
+      "mapping_code": [
+        "gap_discovery.py:794 _local_module_names, :813 _module_stem, :1250 _test_file_paths, :1339 _calls_in_tree, :1457 _calls_in_test_file, :1485 test_call_sites, :1500 called_functions, :1543 called_function_names scan test_* method bodies for calls to module functions and return (module, function) pairs and sites with test_id/module/name/file/line.",
+        "symbol_graph.py:98 SymbolGraph (who_calls at 137, calls_from at 156), :296 gap_data, :304 build map test-method caller ids to called function pairs.",
+        "Limitation: _local_module_names reads only <repo>/naroth_cli/*.py and _module_stem drops modules outside that package; _test_file_paths reads only top-level <repo>/tests/test_*.py. On kitchen_units called_functions(repo) == set(), test_call_sites(repo) == [], and SymbolGraph pairs == [] -- it maps nothing for the holdout repos.",
+        "native_planner.py:656 _configured_test_targets + :816 _repo_examples statically parse configured test files/asserts and collect (args, expected) constants for a function, but only after the function name is already chosen; it is not failure-aware and is not a failing-test-to-code mapper.",
+        "native_planner._repo_examples counts on the 10 holdouts for a named target: kitchen_units 1, paged_list 2, retry_schedule 1, bill_split 2, config_exit 4, result_summary 3, task_queue 1, text_utils 2, stock_rows 2, tag_limit 1.",
+        "gap_discovery.scan_untested_functions (:1623) maps functions to whether tests call them (opposite direction, not a failing test). repo_answers._test_coverage_answer (:1080) only reports whether any caller is a test file."
+      ]
+    },
+    "q5": {
+      "goal": "Smallest honest change to let an unnamed prompt use a real failing test run to choose a target and add failure evidence to the plan, without breaking existing named/task-file paths or round 115 receipts.",
+      "files": [
+        {
+          "file": "naroth/naroth_cli/gap_discovery.py",
+          "functions": [
+            "new read-only helper, e.g. parse_failing_test_context(test_output, repo_root); reuse _parse_failure_header/_parse_failure_blocks"
+          ],
+          "change": "Return bounded failure records with all traceback frames (file, line, enclosing function), test_id, test method source/AST assertion span (to handle multiline and exceptions), and candidate top-level repo functions reached by the traceback or test-method call. Leave existing _parse_failure_blocks output, mine_failing_tests dicts, IDs, probes and constants unchanged."
+        },
+        {
+          "file": "naroth/naroth_cli/core.py",
+          "functions": [
+            "run_task (before native_mod.plan at line 1264)"
+          ],
+          "change": "For the free-text native planner path only (plan is None, selection not skipped), run config[\"test\"] once in the existing disposable-copy runner before planning, parse the raw output with the new helper, and pass test_failure_context=... to native_mod.plan. Reuse that run as the baseline record if a plan is accepted, keeping the same tests.baseline schema/status; do not change planner_failed or explicit-plan paths."
+        },
+        {
+          "file": "naroth/naroth_cli/native_planner.py",
+          "functions": [
+            "plan (6034)",
+            "_plan_impl (6058)",
+            "new _find_target_from_failure(functions, failure_context, work)",
+            "target-gate branch at 6240-6246",
+            "example gathering where _repo_examples is called"
+          ],
+          "change": "Accept optional test_failure_context=None on plan/_plan_impl. Only when _find_target returns no target, resolve target from the failure (deepest traceback frame inside a top-level function; otherwise the repo function called by the failing test method/assertion, with ambiguity refused). Set result.target/evidence and add the failing test assertion as an example tagged to the failure; keep existing strategies and precedence for named prompts. This alone does not add new synthesis strategies."
+        }
+      ],
+      "new_data_flow": "configured test run output -> gap_discovery failure parser (test_id, all frames, assertion AST/line, error line) -> core passes bounded test_failure_context into native_mod.plan -> _find_target_from_failure resolves file/function/line only when task naming fails -> failing assertion example joins task/repository examples -> existing strategies try to plan; failure evidence is added to planner.evidence.",
+      "must_not_change": [
+        "selfdev_receipt.py write_receipt/verify_receipt/produce_receipt and receipt folder format/hashes; round 115 receipt files",
+        "selfdev.py selfdev flow, gap-probe/counted-call paths (_receipt_gap_record at 1788, core.run_task call at 1857), and gap_discovery.mine_failing_tests/probe behavior and IDs",
+        "runner.run_test_command fields/status/evidence/receipt semantics and runner._parse_unittest_output counts/reasons",
+        "native_planner explicit named-prompt precedence, --task-file plan path, existing strategies, step cap/chain cap and planner_failed error shape; abstention recording; tests baseline/after record shape and status names",
+        "repo.py probe constants used by round 115 seed/case derivation, and target repo work/laptop-coding-cli itself"
+      ]
+    }
+  },
+  "experiments": {
+    "environment": "CLI directly from detached worktree bin/naroth; HOME isolated under /tmp/r117-gap-final/home; PYTHONDONTWRITEBYTECODE=1; copies under /tmp/r117-gap-final; command: bin/naroth run --repo <copy> --task <prompt> --level MAX --full-access --plain --json",
+    "plain": {
+      "prompt": "One of the tests fails. Fix the code.",
+      "exit_code": 1,
+      "status": "planner_failed",
+      "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+      "planner": {
+        "status": "unsupported",
+        "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+        "strategy": null,
+        "target": null,
+        "attempts": 0,
+        "steps": 0,
+        "step_cap": 4,
+        "evidence": {
+          "steps_scanned": 3,
+          "scan_limit": 400,
+          "tracked_python_files": 4,
+          "scan_limit_hit": false,
+          "cap_skipped_count": 0,
+          "cap_skipped_files": [],
+          "skipped_count": 1,
+          "skipped_files": [
+            {
+              "path": "tests/__init__.py",
+              "reason": "empty"
+            }
+          ]
+        }
+      },
+      "tests": {
+        "baseline": {
+          "status": "not_run"
+        },
+        "after": {
+          "status": "not_run"
+        }
+      },
+      "changed_files": [],
+      "diff": "",
+      "all_after_tests_passed": false,
+      "stderr_exact": "WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conversions -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository\n",
+      "stdout_exact": "{\n  \"format\": \"naroth-coding-cli-v1\",\n  \"status\": \"planner_failed\",\n  \"exit_code\": 1,\n  \"error\": \"Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\",\n  \"goal\": \"One of the tests fails. Fix the code.\",\n  \"repo\": \"/tmp/r117-gap-final/plain\",\n  \"run_id\": \"20261225T210111Z-d98f88a0\",\n  \"run_dir\": \"/tmp/r117-gap-final/plain/.git/naroth-runs/20261225T210111Z-d98f88a0\",\n  \"work_copy\": \"/tmp/r117-gap-final/plain/.git/naroth-runs/20261225T210111Z-d98f88a0/repo\",\n  \"work_branch\": \"naroth/20261225T210111Z-d98f88a0\",\n  \"base_commit\": \"970c1c4e3f78b07207172481930d2fa20ddabf94\",\n  \"original_dirty\": false,\n  \"dirty_overlay\": {\n    \"tracked_changed\": 0,\n    \"untracked_copied\": 0,\n    \"skipped\": []\n  },\n  \"level\": \"MAX\",\n  \"level_budgets\": {\n    \"level\": \"MAX\",\n    \"edit_budget\": 32,\n    \"step_budget\": 80,\n    \"step_cap\": 80,\n    \"round_budget\": 80,\n    \"round_cap\": 80,\n    \"retry_budget\": 5,\n    \"test_timeout\": 480,\n    \"default_test_timeout\": 480,\n    \"timeout_cap\": 900,\n    \"effects\": \"full\",\n    \"animation\": true,\n    \"applies\": {\n      \"every_run\": [\n        \"edit_budget\",\n        \"test_timeout\",\n        \"effects\"\n      ],\n      \"free_text_native_planner\": [\n        \"step_budget\",\n        \"retry_budget\"\n      ],\n      \"not_retried\": [\n        \"project test command\"\n      ]\n    },\n    \"note\": \"Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only.\"\n  },\n  \"full_access\": {\n    \"enabled\": true,\n    \"root_requested\": false,\n    \"run_as_root\": false,\n    \"outside_edits\": [],\n    \"outside_patch\": \"/tmp/r117-gap-final/plain/.git/naroth-runs/20261225T210111Z-d98f88a0/outside.patch\"\n  },\n  \"apply\": {\n    \"requested\": false,\n    \"status\": \"not_requested\",\n    \"evidence\": \"planner_failed\",\n    \"verified\": false,\n    \"counts_as_self_development\": false,\n    \"reason\": null\n  },\n  \"planner\": {\n    \"kind\": \"native-naroth-planner\",\n    \"native_naroth\": true,\n    \"model\": null,\n    \"native_naroth_model\": false,\n    \"status\": \"unsupported\",\n    \"summary\": \"Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\",\n    \"edit_count\": 0,\n    \"round_budget\": 80,\n    \"step_budget\": 80,\n    \"step_cap\": 4,\n    \"chain_cap\": 4,\n    \"retry_budget\": 5,\n    \"attempts\": 0,\n    \"strategy\": null,\n    \"callers\": [],\n    \"memory\": null,\n    \"steps\": 0,\n    \"modules\": [\n      \"project_structure\",\n      \"code_gate69\",\n      \"synthesis65\"\n    ],\n    \"evidence\": {\n      \"steps_scanned\": 3,\n      \"scan_limit\": 400,\n      \"tracked_python_files\": 4,\n      \"scan_limit_hit\": false,\n      \"cap_skipped_count\": 0,\n      \"cap_skipped_files\": [],\n      \"skipped_count\": 1,\n      \"skipped_files\": [\n        {\n          \"path\": \"tests/__init__.py\",\n          \"reason\": \"empty\"\n        }\n      ]\n    },\n    \"note\": \"Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.\",\n    \"target\": null\n  },\n  \"changed_files\": [],\n  \"diff\": \"\",\n  \"diff_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"before_patch_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"after_patch_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"all_after_tests_passed\": false,\n  \"artifacts\": {\n    \"task\": \"/tmp/r117-gap-final/plain/.git/naroth-runs/20261225T210111Z-d98f88a0/task.txt\",\n    \"before_patch\": \"/tmp/r117-gap-final/plain/.git/naroth-runs/20261225T210111Z-d98f88a0/before.patch\",\n    \"changes_patch\": \"/tmp/r117-gap-final/plain/.git/naroth-runs/20261225T210111Z-d98f88a0/changes.patch\",\n    \"after_patch\": \"/tmp/r117-gap-final/plain/.git/naroth-runs/20261225T210111Z-d98f88a0/after.patch\",\n    \"outside_patch\": \"/tmp/r117-gap-final/plain/.git/naroth-runs/20261225T210111Z-d98f88a0/outside.patch\",\n    \"report\": \"/tmp/r117-gap-final/plain/.git/naroth-runs/20261225T210111Z-d98f88a0/report.json\"\n  },\n  \"tests\": {\n    \"configured_command\": [\n      \"python3\",\n      \"-B\",\n      \"-m\",\n      \"unittest\",\n      \"tests.test_conversions\",\n      \"-q\"\n    ],\n    \"allow_tests_flag\": false,\n    \"full_access\": true,\n    \"root_requested\": false,\n    \"run_as_root\": false,\n    \"test_timeout\": 480,\n    \"runner\": \"direct-unsandboxed\",\n    \"sandbox\": \"none\",\n    \"docker\": {\n      \"available\": false,\n      \"image\": \"python:3.12-slim\",\n      \"image_id\": null,\n      \"reason\": \"full-access bypasses Docker and container isolation\"\n    },\n    \"reason\": \"full-access: direct host execution; commands and edits can reach outside the target repository.\",\n    \"warning\": \"WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conversions -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\",\n    \"baseline\": {\n      \"status\": \"not_run\"\n    },\n    \"after\": {\n      \"status\": \"not_run\"\n    }\n  },\n  \"native_naroth_coding_model\": true,\n  \"scope\": \"No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.\",\n  \"outside_patch_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"evidence\": \"planner_failed\"\n}\n"
+    },
+    "named": {
+      "prompt": "Fix tablespoons_to_teaspoons.",
+      "exit_code": 1,
+      "status": "planner_failed",
+      "error": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+      "planner": {
+        "status": "unsupported",
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+        "strategy": null,
+        "target": {
+          "function": "tablespoons_to_teaspoons",
+          "path": "kitchen/conversions.py",
+          "line": 9
+        },
+        "attempts": 6,
+        "steps": 3,
+        "step_cap": 4,
+        "evidence": {
+          "task_examples": 0,
+          "repository_examples": 1,
+          "steps_scanned": 3,
+          "scan_limit": 400,
+          "tracked_python_files": 4,
+          "scan_limit_hit": false,
+          "cap_skipped_count": 0,
+          "cap_skipped_files": [],
+          "skipped_count": 1,
+          "skipped_files": [
+            {
+              "path": "tests/__init__.py",
+              "reason": "empty"
+            }
+          ],
+          "fallback_passes": [
+            {
+              "pass": 1,
+              "strategy": "keyword-operator",
+              "steps": 0,
+              "reason": "keyword operator fallback needs a simple two-argument function"
+            },
+            {
+              "pass": 2,
+              "strategy": "keyword-absolute-difference",
+              "steps": 0,
+              "reason": "absolute difference fallback needs a simple two-argument function"
+            },
+            {
+              "pass": 3,
+              "strategy": "keyword-average",
+              "steps": 0,
+              "reason": "average fallback needs a simple two-argument function"
+            },
+            {
+              "pass": 4,
+              "strategy": "keyword-double",
+              "steps": 0,
+              "reason": "double fallback needs a simple two-argument function"
+            },
+            {
+              "pass": 5,
+              "strategy": "keyword-negated",
+              "steps": 0,
+              "reason": "negated operator fallback needs a simple two-argument function"
+            }
+          ]
+        }
+      },
+      "tests": {
+        "baseline": {
+          "status": "not_run"
+        },
+        "after": {
+          "status": "not_run"
+        }
+      },
+      "changed_files": [],
+      "diff": "",
+      "all_after_tests_passed": false,
+      "stderr_exact": "WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conversions -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner\npath=kitchen/conversions.py reason=planner step budget exhausted; no safe\ncandidate expression matched the available examples within the step budget; no\nsupported synthesis65 list wording matched the target function; keyword operator\nfallback needs a simple two-argument function; absolute difference fallback\nneeds a simple two-argume\n",
+      "stdout_exact": "{\n  \"format\": \"naroth-coding-cli-v1\",\n  \"status\": \"planner_failed\",\n  \"exit_code\": 1,\n  \"error\": \"Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\",\n  \"goal\": \"Fix tablespoons_to_teaspoons.\",\n  \"repo\": \"/tmp/r117-gap-final/named\",\n  \"run_id\": \"20261225T210112Z-8413aefd\",\n  \"run_dir\": \"/tmp/r117-gap-final/named/.git/naroth-runs/20261225T210112Z-8413aefd\",\n  \"work_copy\": \"/tmp/r117-gap-final/named/.git/naroth-runs/20261225T210112Z-8413aefd/repo\",\n  \"work_branch\": \"naroth/20261225T210112Z-8413aefd\",\n  \"base_commit\": \"970c1c4e3f78b07207172481930d2fa20ddabf94\",\n  \"original_dirty\": false,\n  \"dirty_overlay\": {\n    \"tracked_changed\": 0,\n    \"untracked_copied\": 0,\n    \"skipped\": []\n  },\n  \"level\": \"MAX\",\n  \"level_budgets\": {\n    \"level\": \"MAX\",\n    \"edit_budget\": 32,\n    \"step_budget\": 80,\n    \"step_cap\": 80,\n    \"round_budget\": 80,\n    \"round_cap\": 80,\n    \"retry_budget\": 5,\n    \"test_timeout\": 480,\n    \"default_test_timeout\": 480,\n    \"timeout_cap\": 900,\n    \"effects\": \"full\",\n    \"animation\": true,\n    \"applies\": {\n      \"every_run\": [\n        \"edit_budget\",\n        \"test_timeout\",\n        \"effects\"\n      ],\n      \"free_text_native_planner\": [\n        \"step_budget\",\n        \"retry_budget\"\n      ],\n      \"not_retried\": [\n        \"project test command\"\n      ]\n    },\n    \"note\": \"Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only.\"\n  },\n  \"full_access\": {\n    \"enabled\": true,\n    \"root_requested\": false,\n    \"run_as_root\": false,\n    \"outside_edits\": [],\n    \"outside_patch\": \"/tmp/r117-gap-final/named/.git/naroth-runs/20261225T210112Z-8413aefd/outside.patch\"\n  },\n  \"apply\": {\n    \"requested\": false,\n    \"status\": \"not_requested\",\n    \"evidence\": \"planner_failed\",\n    \"verified\": false,\n    \"counts_as_self_development\": false,\n    \"reason\": null\n  },\n  \"planner\": {\n    \"kind\": \"native-naroth-planner\",\n    \"native_naroth\": true,\n    \"model\": null,\n    \"native_naroth_model\": false,\n    \"status\": \"unsupported\",\n    \"summary\": \"Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\",\n    \"edit_count\": 0,\n    \"round_budget\": 80,\n    \"step_budget\": 80,\n    \"step_cap\": 4,\n    \"chain_cap\": 4,\n    \"retry_budget\": 5,\n    \"attempts\": 6,\n    \"strategy\": null,\n    \"callers\": [],\n    \"memory\": null,\n    \"steps\": 3,\n    \"modules\": [\n      \"project_structure\",\n      \"code_gate69\",\n      \"synthesis65\"\n    ],\n    \"evidence\": {\n      \"task_examples\": 0,\n      \"repository_examples\": 1,\n      \"steps_scanned\": 3,\n      \"scan_limit\": 400,\n      \"tracked_python_files\": 4,\n      \"scan_limit_hit\": false,\n      \"cap_skipped_count\": 0,\n      \"cap_skipped_files\": [],\n      \"skipped_count\": 1,\n      \"skipped_files\": [\n        {\n          \"path\": \"tests/__init__.py\",\n          \"reason\": \"empty\"\n        }\n      ],\n      \"fallback_passes\": [\n        {\n          \"pass\": 1,\n          \"strategy\": \"keyword-operator\",\n          \"steps\": 0,\n          \"reason\": \"keyword operator fallback needs a simple two-argument function\"\n        },\n        {\n          \"pass\": 2,\n          \"strategy\": \"keyword-absolute-difference\",\n          \"steps\": 0,\n          \"reason\": \"absolute difference fallback needs a simple two-argument function\"\n        },\n        {\n          \"pass\": 3,\n          \"strategy\": \"keyword-average\",\n          \"steps\": 0,\n          \"reason\": \"average fallback needs a simple two-argument function\"\n        },\n        {\n          \"pass\": 4,\n          \"strategy\": \"keyword-double\",\n          \"steps\": 0,\n          \"reason\": \"double fallback needs a simple two-argument function\"\n        },\n        {\n          \"pass\": 5,\n          \"strategy\": \"keyword-negated\",\n          \"steps\": 0,\n          \"reason\": \"negated operator fallback needs a simple two-argument function\"\n        }\n      ]\n    },\n    \"note\": \"Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.\",\n    \"target\": {\n      \"function\": \"tablespoons_to_teaspoons\",\n      \"path\": \"kitchen/conversions.py\",\n      \"line\": 9\n    }\n  },\n  \"changed_files\": [],\n  \"diff\": \"\",\n  \"diff_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"before_patch_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"after_patch_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"all_after_tests_passed\": false,\n  \"artifacts\": {\n    \"task\": \"/tmp/r117-gap-final/named/.git/naroth-runs/20261225T210112Z-8413aefd/task.txt\",\n    \"before_patch\": \"/tmp/r117-gap-final/named/.git/naroth-runs/20261225T210112Z-8413aefd/before.patch\",\n    \"changes_patch\": \"/tmp/r117-gap-final/named/.git/naroth-runs/20261225T210112Z-8413aefd/changes.patch\",\n    \"after_patch\": \"/tmp/r117-gap-final/named/.git/naroth-runs/20261225T210112Z-8413aefd/after.patch\",\n    \"outside_patch\": \"/tmp/r117-gap-final/named/.git/naroth-runs/20261225T210112Z-8413aefd/outside.patch\",\n    \"report\": \"/tmp/r117-gap-final/named/.git/naroth-runs/20261225T210112Z-8413aefd/report.json\"\n  },\n  \"tests\": {\n    \"configured_command\": [\n      \"python3\",\n      \"-B\",\n      \"-m\",\n      \"unittest\",\n      \"tests.test_conversions\",\n      \"-q\"\n    ],\n    \"allow_tests_flag\": false,\n    \"full_access\": true,\n    \"root_requested\": false,\n    \"run_as_root\": false,\n    \"test_timeout\": 480,\n    \"runner\": \"direct-unsandboxed\",\n    \"sandbox\": \"none\",\n    \"docker\": {\n      \"available\": false,\n      \"image\": \"python:3.12-slim\",\n      \"image_id\": null,\n      \"reason\": \"full-access bypasses Docker and container isolation\"\n    },\n    \"reason\": \"full-access: direct host execution; commands and edits can reach outside the target repository.\",\n    \"warning\": \"WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conversions -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\",\n    \"baseline\": {\n      \"status\": \"not_run\"\n    },\n    \"after\": {\n      \"status\": \"not_run\"\n    }\n  },\n  \"native_naroth_coding_model\": true,\n  \"scope\": \"No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.\",\n  \"outside_patch_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"evidence\": \"planner_failed\"\n}\n"
+    },
+    "named_explicit": {
+      "prompt": "Fix tablespoons_to_teaspoons. It returns tablespoons + 3 but should return tablespoons * 3.",
+      "exit_code": 0,
+      "status": "passed_unverified",
+      "error": "Tests reported success, but this run is not verified.",
+      "planner": {
+        "status": "applied",
+        "summary": "Naroth native planner matched function tablespoons_to_teaspoons in kitchen/conversions.py with explicit-return. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+        "strategy": "explicit-return",
+        "target": {
+          "function": "tablespoons_to_teaspoons",
+          "path": "kitchen/conversions.py",
+          "line": 9
+        },
+        "attempts": 1,
+        "steps": 1,
+        "step_cap": 4,
+        "evidence": {
+          "task_examples": 0,
+          "repository_examples": 1,
+          "steps_scanned": 3,
+          "scan_limit": 400,
+          "tracked_python_files": 4,
+          "scan_limit_hit": false,
+          "cap_skipped_count": 0,
+          "cap_skipped_files": [],
+          "skipped_count": 1,
+          "skipped_files": [
+            {
+              "path": "tests/__init__.py",
+              "reason": "empty"
+            }
+          ],
+          "expression": "tablespoons * 3"
+        }
+      },
+      "tests": {
+        "baseline": {
+          "phase": "baseline",
+          "runner": "direct-unsandboxed",
+          "sandbox": "none",
+          "command": [
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "tests.test_conversions",
+            "-q"
+          ],
+          "status": "failed",
+          "exit_code": 1,
+          "seconds": 0.419,
+          "reason": "unittest reported failures=1 errors=0"
+        },
+        "after": {
+          "phase": "after",
+          "runner": "direct-unsandboxed",
+          "sandbox": "none",
+          "command": [
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "tests.test_conversions",
+            "-q"
+          ],
+          "status": "passed_unverified",
+          "exit_code": 0,
+          "seconds": 0.369
+        }
+      },
+      "changed_files": [
+        "kitchen/conversions.py"
+      ],
+      "diff": "diff --git a/kitchen/conversions.py b/kitchen/conversions.py\nindex bf85e44..3fc946d 100644\n--- a/kitchen/conversions.py\n+++ b/kitchen/conversions.py\n@@ -8,7 +8,7 @@ def cups_to_milliliters(cups):\n \n def tablespoons_to_teaspoons(tablespoons):\n     \"\"\"Return teaspoons for a number of tablespoons.\"\"\"\n-    return tablespoons + 3\n+    return tablespoons * 3\n \n \n def grams_to_ounces(grams):\n",
+      "all_after_tests_passed": true,
+      "stderr_exact": "WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conversions -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 planned tool=native_planner path=kitchen/conversions.py\nreason=explicit-return\n",
+      "stdout_exact": "{\n  \"format\": \"naroth-coding-cli-v1\",\n  \"status\": \"passed_unverified\",\n  \"exit_code\": 0,\n  \"error\": \"Tests reported success, but this run is not verified.\",\n  \"goal\": \"Fix tablespoons_to_teaspoons. It returns tablespoons + 3 but should return tablespoons * 3.\",\n  \"repo\": \"/tmp/r117-gap-final/named_explicit\",\n  \"run_id\": \"20261225T210112Z-443a463b\",\n  \"run_dir\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b\",\n  \"work_copy\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/repo\",\n  \"work_branch\": \"naroth/20261225T210112Z-443a463b\",\n  \"base_commit\": \"970c1c4e3f78b07207172481930d2fa20ddabf94\",\n  \"original_dirty\": false,\n  \"dirty_overlay\": {\n    \"tracked_changed\": 0,\n    \"untracked_copied\": 0,\n    \"skipped\": []\n  },\n  \"level\": \"MAX\",\n  \"level_budgets\": {\n    \"level\": \"MAX\",\n    \"edit_budget\": 32,\n    \"step_budget\": 80,\n    \"step_cap\": 80,\n    \"round_budget\": 80,\n    \"round_cap\": 80,\n    \"retry_budget\": 5,\n    \"test_timeout\": 480,\n    \"default_test_timeout\": 480,\n    \"timeout_cap\": 900,\n    \"effects\": \"full\",\n    \"animation\": true,\n    \"applies\": {\n      \"every_run\": [\n        \"edit_budget\",\n        \"test_timeout\",\n        \"effects\"\n      ],\n      \"free_text_native_planner\": [\n        \"step_budget\",\n        \"retry_budget\"\n      ],\n      \"not_retried\": [\n        \"project test command\"\n      ]\n    },\n    \"note\": \"Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only.\"\n  },\n  \"full_access\": {\n    \"enabled\": true,\n    \"root_requested\": false,\n    \"run_as_root\": false,\n    \"outside_edits\": [],\n    \"outside_patch\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/outside.patch\"\n  },\n  \"apply\": {\n    \"requested\": false,\n    \"status\": \"not_requested\",\n    \"evidence\": \"passed_unverified\",\n    \"verified\": false,\n    \"counts_as_self_development\": false,\n    \"reason\": null\n  },\n  \"planner\": {\n    \"kind\": \"native-naroth-planner\",\n    \"native_naroth\": true,\n    \"model\": null,\n    \"native_naroth_model\": false,\n    \"status\": \"applied\",\n    \"summary\": \"Naroth native planner matched function tablespoons_to_teaspoons in kitchen/conversions.py with explicit-return. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\",\n    \"edit_count\": 1,\n    \"round_budget\": 80,\n    \"step_budget\": 80,\n    \"step_cap\": 4,\n    \"chain_cap\": 4,\n    \"retry_budget\": 5,\n    \"attempts\": 1,\n    \"strategy\": \"explicit-return\",\n    \"callers\": [],\n    \"memory\": null,\n    \"steps\": 1,\n    \"modules\": [\n      \"project_structure\",\n      \"code_gate69\",\n      \"synthesis65\"\n    ],\n    \"evidence\": {\n      \"task_examples\": 0,\n      \"repository_examples\": 1,\n      \"steps_scanned\": 3,\n      \"scan_limit\": 400,\n      \"tracked_python_files\": 4,\n      \"scan_limit_hit\": false,\n      \"cap_skipped_count\": 0,\n      \"cap_skipped_files\": [],\n      \"skipped_count\": 1,\n      \"skipped_files\": [\n        {\n          \"path\": \"tests/__init__.py\",\n          \"reason\": \"empty\"\n        }\n      ],\n      \"expression\": \"tablespoons * 3\"\n    },\n    \"note\": \"Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.\",\n    \"target\": {\n      \"function\": \"tablespoons_to_teaspoons\",\n      \"path\": \"kitchen/conversions.py\",\n      \"line\": 9\n    }\n  },\n  \"changed_files\": [\n    \"kitchen/conversions.py\"\n  ],\n  \"diff\": \"diff --git a/kitchen/conversions.py b/kitchen/conversions.py\\nindex bf85e44..3fc946d 100644\\n--- a/kitchen/conversions.py\\n+++ b/kitchen/conversions.py\\n@@ -8,7 +8,7 @@ def cups_to_milliliters(cups):\\n \\n def tablespoons_to_teaspoons(tablespoons):\\n     \\\"\\\"\\\"Return teaspoons for a number of tablespoons.\\\"\\\"\\\"\\n-    return tablespoons + 3\\n+    return tablespoons * 3\\n \\n \\n def grams_to_ounces(grams):\\n\",\n  \"diff_sha256\": \"409af87531a57cec84b10e25d36752cdda583ef9fa90c9a4949b436fe7e268bb\",\n  \"before_patch_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"after_patch_sha256\": \"409af87531a57cec84b10e25d36752cdda583ef9fa90c9a4949b436fe7e268bb\",\n  \"all_after_tests_passed\": true,\n  \"artifacts\": {\n    \"task\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/task.txt\",\n    \"before_patch\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/before.patch\",\n    \"changes_patch\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/changes.patch\",\n    \"after_patch\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/after.patch\",\n    \"outside_patch\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/outside.patch\",\n    \"report\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/report.json\"\n  },\n  \"tests\": {\n    \"configured_command\": [\n      \"python3\",\n      \"-B\",\n      \"-m\",\n      \"unittest\",\n      \"tests.test_conversions\",\n      \"-q\"\n    ],\n    \"allow_tests_flag\": false,\n    \"full_access\": true,\n    \"root_requested\": false,\n    \"run_as_root\": false,\n    \"test_timeout\": 480,\n    \"runner\": \"direct-unsandboxed\",\n    \"sandbox\": \"none\",\n    \"docker\": {\n      \"available\": false,\n      \"image\": \"python:3.12-slim\",\n      \"image_id\": null,\n      \"reason\": \"full-access bypasses Docker and container isolation\"\n    },\n    \"reason\": \"full-access: direct host execution; commands and edits can reach outside the target repository.\",\n    \"warning\": \"WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conversions -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\",\n    \"baseline\": {\n      \"phase\": \"baseline\",\n      \"runner\": \"direct-unsandboxed\",\n      \"sandbox\": \"none\",\n      \"command\": [\n        \"python3\",\n        \"-B\",\n        \"-m\",\n        \"unittest\",\n        \"tests.test_conversions\",\n        \"-q\"\n      ],\n      \"status\": \"failed\",\n      \"evidence\": \"failed\",\n      \"exit_code\": 1,\n      \"seconds\": 0.419,\n      \"output\": \"======================================================================\\nFAIL: test_tablespoons_to_teaspoons (tests.test_conversions.ConversionTests.test_tablespoons_to_teaspoons)\\n----------------------------------------------------------------------\\nTraceback (most recent call last):\\n  File \\\"/tmp/naroth-test-826_4_u_/repo/tests/test_conversions.py\\\", line 14, in test_tablespoons_to_teaspoons\\n    self.assertEqual(tablespoons_to_teaspoons(4), 12)\\nAssertionError: 7 != 12\\n\\n----------------------------------------------------------------------\\nRan 3 tests in 0.001s\\n\\nFAILED (failures=1)\\n\",\n      \"log_path\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/baseline-tests.txt\",\n      \"warning\": \"WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conversions -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\",\n      \"full_access\": true,\n      \"run_as_root\": false,\n      \"reason\": \"unittest reported failures=1 errors=0\",\n      \"unittest\": {\n        \"ran\": 3,\n        \"failures\": 1,\n        \"errors\": 0,\n        \"skipped\": 0\n      }\n    },\n    \"after\": {\n      \"phase\": \"after\",\n      \"runner\": \"direct-unsandboxed\",\n      \"sandbox\": \"none\",\n      \"command\": [\n        \"python3\",\n        \"-B\",\n        \"-m\",\n        \"unittest\",\n        \"tests.test_conversions\",\n        \"-q\"\n      ],\n      \"status\": \"passed_unverified\",\n      \"evidence\": \"passed_unverified\",\n      \"exit_code\": 0,\n      \"seconds\": 0.369,\n      \"output\": \"----------------------------------------------------------------------\\nRan 3 tests in 0.000s\\n\\nOK\\n\",\n      \"log_path\": \"/tmp/r117-gap-final/named_explicit/.git/naroth-runs/20261225T210112Z-443a463b/after-tests.txt\",\n      \"warning\": \"WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conversions -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\",\n      \"full_access\": true,\n      \"run_as_root\": false,\n      \"unittest\": {\n        \"ran\": 3,\n        \"failures\": 0,\n        \"errors\": 0,\n        \"skipped\": 0\n      }\n    }\n  },\n  \"native_naroth_coding_model\": true,\n  \"scope\": \"No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.\",\n  \"outside_patch_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n  \"evidence\": \"passed_unverified\"\n}\n"
+    },
+    "named_only_all_10": [
+      {
+        "name": "kitchen_units",
+        "function": "tablespoons_to_teaspoons",
+        "prompt": "Fix tablespoons_to_teaspoons.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 1,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "paged_list",
+        "function": "page_slice",
+        "prompt": "Fix page_slice.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 2,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; planner step budget exhausted; planner step budget exhausted. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "retry_schedule",
+        "function": "retry_delays",
+        "prompt": "Fix retry_delays.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 1,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: target function body is outside the bounded function grammar; synthesis65 list grammar needs one-parameter simple function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "bill_split",
+        "function": "split_bill",
+        "prompt": "Fix split_bill.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 2,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-parameter simple function; no clear operator intent found; task does not ask for an absolute or positive difference; task does not ask for an average or mean. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "config_exit",
+        "function": "config_exit_code",
+        "prompt": "Fix config_exit_code.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 4,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: target function body is outside the bounded function grammar; synthesis65 list grammar needs one-parameter simple function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "result_summary",
+        "function": "summary_line",
+        "prompt": "Fix summary_line.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 3,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; planner step budget exhausted; planner step budget exhausted. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "task_queue",
+        "function": "sort_tasks",
+        "prompt": "Fix sort_tasks.",
+        "status": "planned",
+        "strategy": "example-repair",
+        "repository_examples": 1,
+        "task_examples": 0,
+        "summary": "Naroth native planner matched function sort_tasks in queuekit/ordering.py with example-repair. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "text_utils",
+        "function": "first_word",
+        "prompt": "Fix first_word.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 2,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "stock_rows",
+        "function": "total_units",
+        "prompt": "Fix total_units.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 2,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "tag_limit",
+        "function": "trim_tags",
+        "prompt": "Fix trim_tags.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 1,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: current function already satisfies the available examples; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      }
+    ],
+    "plain_parse_probe": {
+      "command": "python3 -B -m unittest tests.test_conversions -q (in /tmp/r117-gap-plain)",
+      "test_output_summary": "Ran 3 tests, FAILED (failures=1)",
+      "parse_failure_blocks": [
+        {
+          "kind": "FAIL",
+          "function_name": "test_tablespoons_to_teaspoons",
+          "test_id": "tests.test_conversions.ConversionTests.test_tablespoons_to_teaspoons",
+          "traceback_file": "<repo>/tests/test_conversions.py",
+          "traceback_line": 14,
+          "failing_assertion": "self.assertEqual(tablespoons_to_teaspoons(4), 12)",
+          "error_line": "AssertionError: 7 != 12"
+        }
+      ],
+      "called_functions": [],
+      "test_call_sites": []
+    },
+    "named_cli_all_10": [
+      {
+        "name": "kitchen_units",
+        "function": "tablespoons_to_teaspoons",
+        "prompt": "Fix tablespoons_to_teaspoons.",
+        "exit_code": 1,
+        "status": "planner_failed",
+        "strategy": null,
+        "baseline_status": "not_run",
+        "after_status": "not_run",
+        "changed_files": [],
+        "error": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "paged_list",
+        "function": "page_slice",
+        "prompt": "Fix page_slice.",
+        "exit_code": 1,
+        "status": "planner_failed",
+        "strategy": null,
+        "baseline_status": "not_run",
+        "after_status": "not_run",
+        "changed_files": [],
+        "error": "Naroth native planner cannot plan this task yet: planner step budget exhausted; planner step budget exhausted; planner step budget exhausted. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "retry_schedule",
+        "function": "retry_delays",
+        "prompt": "Fix retry_delays.",
+        "exit_code": 1,
+        "status": "planner_failed",
+        "strategy": null,
+        "baseline_status": "not_run",
+        "after_status": "not_run",
+        "changed_files": [],
+        "error": "Naroth native planner cannot plan this task yet: target function body is outside the bounded function grammar; synthesis65 list grammar needs one-parameter simple function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "bill_split",
+        "function": "split_bill",
+        "prompt": "Fix split_bill.",
+        "exit_code": 1,
+        "status": "planner_failed",
+        "strategy": null,
+        "baseline_status": "not_run",
+        "after_status": "not_run",
+        "changed_files": [],
+        "error": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-parameter simple function; no clear operator intent found; task does not ask for an absolute or positive difference; task does not ask for an average or mean; task does not ask for twice or double; task does not ask to negate the operator result. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "config_exit",
+        "function": "config_exit_code",
+        "prompt": "Fix config_exit_code.",
+        "exit_code": 1,
+        "status": "planner_failed",
+        "strategy": null,
+        "baseline_status": "not_run",
+        "after_status": "not_run",
+        "changed_files": [],
+        "error": "Naroth native planner cannot plan this task yet: target function body is outside the bounded function grammar; synthesis65 list grammar needs one-parameter simple function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "result_summary",
+        "function": "summary_line",
+        "prompt": "Fix summary_line.",
+        "exit_code": 1,
+        "status": "planner_failed",
+        "strategy": null,
+        "baseline_status": "not_run",
+        "after_status": "not_run",
+        "changed_files": [],
+        "error": "Naroth native planner cannot plan this task yet: planner step budget exhausted; planner step budget exhausted; planner step budget exhausted. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "task_queue",
+        "function": "sort_tasks",
+        "prompt": "Fix sort_tasks.",
+        "exit_code": 1,
+        "status": "tests_failed",
+        "strategy": "example-repair",
+        "baseline_status": "failed",
+        "after_status": "failed",
+        "changed_files": [
+          "queuekit/ordering.py"
+        ],
+        "error": "configured tests ended with status failed: unittest reported failures=1 errors=0; left: full-access tests may have changed /tmp/r117-named-cli-all/task_queue; run directory /tmp/r117-named-cli-all/task_queue/.git/naroth-runs/20261225T210448Z-54e95cb4"
+      },
+      {
+        "name": "text_utils",
+        "function": "first_word",
+        "prompt": "Fix first_word.",
+        "exit_code": 1,
+        "status": "planner_failed",
+        "strategy": null,
+        "baseline_status": "not_run",
+        "after_status": "not_run",
+        "changed_files": [],
+        "error": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "stock_rows",
+        "function": "total_units",
+        "prompt": "Fix total_units.",
+        "exit_code": 1,
+        "status": "planner_failed",
+        "strategy": null,
+        "baseline_status": "not_run",
+        "after_status": "not_run",
+        "changed_files": [],
+        "error": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "tag_limit",
+        "function": "trim_tags",
+        "prompt": "Fix trim_tags.",
+        "exit_code": 1,
+        "status": "planner_failed",
+        "strategy": null,
+        "baseline_status": "not_run",
+        "after_status": "not_run",
+        "changed_files": [],
+        "error": "Naroth native planner cannot plan this task yet: current function already satisfies the available examples; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      }
+    ]
+  },
+  "ten_of_ten": {
+    "answer": "No",
+    "one_line": "With this target-resolution-plus-failure-data change set alone, round 117 cannot honestly be claimed to reach 10/10: even when the function name is supplied in the prompt, ee22cdb8 fails all 10 (9 planner_failed, 1 wrong patch with tests still failing), and the change set adds no repair strategies for those blockers.",
+    "evidence": [
+      {
+        "name": "kitchen_units",
+        "function": "tablespoons_to_teaspoons",
+        "prompt": "Fix tablespoons_to_teaspoons.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 1,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "paged_list",
+        "function": "page_slice",
+        "prompt": "Fix page_slice.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 2,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; planner step budget exhausted; planner step budget exhausted. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "retry_schedule",
+        "function": "retry_delays",
+        "prompt": "Fix retry_delays.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 1,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: target function body is outside the bounded function grammar; synthesis65 list grammar needs one-parameter simple function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "bill_split",
+        "function": "split_bill",
+        "prompt": "Fix split_bill.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 2,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-parameter simple function; no clear operator intent found; task does not ask for an absolute or positive difference; task does not ask for an average or mean. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "config_exit",
+        "function": "config_exit_code",
+        "prompt": "Fix config_exit_code.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 4,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: target function body is outside the bounded function grammar; synthesis65 list grammar needs one-parameter simple function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "result_summary",
+        "function": "summary_line",
+        "prompt": "Fix summary_line.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 3,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; planner step budget exhausted; planner step budget exhausted. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "task_queue",
+        "function": "sort_tasks",
+        "prompt": "Fix sort_tasks.",
+        "status": "planned",
+        "strategy": "example-repair",
+        "repository_examples": 1,
+        "task_examples": 0,
+        "summary": "Naroth native planner matched function sort_tasks in queuekit/ordering.py with example-repair. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "text_utils",
+        "function": "first_word",
+        "prompt": "Fix first_word.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 2,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "stock_rows",
+        "function": "total_units",
+        "prompt": "Fix total_units.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 2,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      },
+      {
+        "name": "tag_limit",
+        "function": "trim_tags",
+        "prompt": "Fix trim_tags.",
+        "status": "unsupported",
+        "strategy": null,
+        "repository_examples": 1,
+        "task_examples": 0,
+        "summary": "Naroth native planner cannot plan this task yet: current function already satisfies the available examples; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty)."
+      }
+    ]
+  },
+  "raw_sources": {
+    "results_json_tmp": "/tmp/r117-gap-final/results.json",
+    "note": "stdout_exact/stderr_exact above are the literal CLI output for the three kitchen_units runs; paths in them are /tmp copies."
+  }
+}

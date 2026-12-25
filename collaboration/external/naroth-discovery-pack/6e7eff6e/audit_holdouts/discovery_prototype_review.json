@@ -1,0 +1,116 @@
+{
+  "branch": "work/selfdev-champ",
+  "commit": "02218e69f22fa524671a19ccc281ab83079a4c07",
+  "base_commit": "c38375ed6",
+  "reviewed_files": [
+    "naroth/naroth_cli/discovery_prototype.py",
+    "collaboration/run_discovery_prototype.py",
+    "collaboration/discovery-prototype.md",
+    "naroth/naroth_cli/native_planner.py"
+  ],
+  "constraints": {
+    "used_tier_1_or_tier_2_holdouts": false,
+    "edited_selfdev_branch": false,
+    "pushed_selfdev_branch": false,
+    "fresh_detached_copy": true
+  },
+  "harness": {
+    "command": "PYTHONPATH=naroth python3 -B collaboration/run_discovery_prototype.py",
+    "prompt": "One test fails. Fix the code.",
+    "runs": [
+      {
+        "run": 1,
+        "passed": 4,
+        "total": 5,
+        "score": "4/5",
+        "results": [
+          {"repo": "shop_total", "status": "passed", "target": "shop/cart.py:line_total", "strategy": "example-repair", "baseline": "failed", "after": "passed"},
+          {"repo": "page_order", "status": "passed", "target": "paging/pages.py:page_items", "strategy": "slice-boundary", "baseline": "failed", "after": "passed"},
+          {"repo": "access_level", "status": "passed", "target": "access/levels.py:can_enter", "strategy": "comparison-boundary", "baseline": "failed", "after": "passed"},
+          {"repo": "sale_price", "status": "passed", "target": "pricing/discount.py:sale_price", "strategy": "argument-default", "baseline": "failed", "after": "passed"},
+          {"repo": "scores_average", "status": "planner_failed", "target": "grades/stats.py:average_score", "strategy": null, "planner_status": "unsupported", "baseline": "failed", "after": "not_run"}
+        ]
+      },
+      {
+        "run": 2,
+        "passed": 4,
+        "total": 5,
+        "score": "4/5",
+        "results": [
+          {"repo": "shop_total", "status": "passed", "target": "shop/cart.py:line_total", "strategy": "example-repair", "baseline": "failed", "after": "passed"},
+          {"repo": "page_order", "status": "passed", "target": "paging/pages.py:page_items", "strategy": "slice-boundary", "baseline": "failed", "after": "passed"},
+          {"repo": "access_level", "status": "passed", "target": "access/levels.py:can_enter", "strategy": "comparison-boundary", "baseline": "failed", "after": "passed"},
+          {"repo": "sale_price", "status": "passed", "target": "pricing/discount.py:sale_price", "strategy": "argument-default", "baseline": "failed", "after": "passed"},
+          {"repo": "scores_average", "status": "planner_failed", "target": "grades/stats.py:average_score", "strategy": null, "planner_status": "unsupported", "baseline": "failed", "after": "not_run"}
+        ]
+      }
+    ],
+    "identical_runs": true
+  },
+  "target_from_failure": {
+    "verdict": true,
+    "mechanism": [
+      "run_discovery_task runs the configured tests in a disposable copy before planning.",
+      "parse_unittest_failure parses the first unittest FAIL/ERROR block and collects non-test traceback frames as target_candidates.",
+      "_test_method_assertion extracts a literal call example from the failing test method when the assertion shape is supported.",
+      "_find_target_from_failure resolves traceback functions and the assertion example function against top-level repository functions; it refuses when names do not collapse to one.",
+      "native_planner.plan consults the failure target only after explicit prompt-named target lookup fails."
+    ],
+    "hidden_cheat_checks": {
+      "hardcoded_repo_names": false,
+      "hardcoded_fixture_paths": false,
+      "prompt_keyword_for_target": false,
+      "fixture_specific_test_name_pattern": false,
+      "generic_test_path_patterns": ["test_*.py", "*_test.py", "tests/", "test/"]
+    },
+    "independent_probe": {
+      "repo_layout": "hours/window.py defines is_open(hour); tests/test_window.py calls assertTrue(is_open(9)) and assertFalse(is_open(8))",
+      "prompt": "One test fails. Fix the code.",
+      "failure_test": "test_window.T.test_open_at_nine",
+      "target": {"function": "is_open", "path": "hours/window.py", "line": 1},
+      "planner_status": "unsupported",
+      "planner_refusal": "another repair could also work (comparison operator == also passes tests); refusing comparison-boundary repair",
+      "conclusion": "Target came from the failure on new names; the planner refused because the test evidence was ambiguous, not because of a fixture name."
+    },
+    "hidden_cheat_risk": "Fixture-shape overfit: all five repos use unittest text output, one directly called top-level function, literal assertions, and mostly single-return bodies. The parser only supports unittest FAIL/ERROR blocks and a few literal assertion forms, and picks the assertion nearest the failing test line. It can miss or mis-bind failures on pytest, helper assertions, multiple calls, or non-literal arguments."
+  },
+  "scores_average": {
+    "discovery_worked": true,
+    "parsed_failure": "ERROR: test_average_of_no_scores_is_zero",
+    "error_line": "ZeroDivisionError: division by zero",
+    "target": {"function": "average_score", "path": "grades/stats.py", "line": 4},
+    "example": {"function": "average_score", "args": [[]], "expected": 0, "source": "failure:tests/test_stats.py:14"},
+    "failure_examples": 1,
+    "repository_examples": 3,
+    "planner_status": "unsupported",
+    "after": "not_run",
+    "planner_summary": "Naroth native planner cannot plan this task yet: target function is not a simple single-return function; synthesis65 list grammar needs one-parameter simple function; keyword operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan.",
+    "assessment": "The claim of a repair-strategy gap is directionally accurate but incomplete. Discovery found the target and example. The generic example-repair path requires a single-return body, while average_score has an assignment plus a return; the symbolic fallback also requires a one-parameter single-return function, and no strategy covers an empty-list zero guard. This is a repair limitation, not weak discovery."
+  },
+  "all_pass_edge": {
+    "original_harness_has_case": false,
+    "added_in_own_copy": true,
+    "fixture": "calc/ops.py defines add(a, b); one test passes; prompt is One test fails. Fix the code.",
+    "baseline_status": "passed",
+    "baseline_exit_code": 0,
+    "failure": null,
+    "planner_status": "unsupported",
+    "planner_summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan.",
+    "status": "planner_failed",
+    "exit_code": 1,
+    "changed_files": [],
+    "diff": "",
+    "source_unchanged": true,
+    "assessment": "It changes nothing and reports baseline passed, but it does not clearly state that all tests pass and no change is needed; it returns a generic planner failure."
+  },
+  "proves": [
+    "On five small self-built unittest repos with a plain prompt, tests-first discovery selects the target function without a name in the prompt.",
+    "The existing planner completes four simple repairs end to end, with identical 4/5 results in two fresh runs."
+  ],
+  "does_not_prove": [
+    "A real self-development run on unseen work: the worker built its own repos and fixture shapes.",
+    "Generalization to pytest output, multi-statement repairs, zero guards, multiple failing tests, or ambiguous failures.",
+    "That the shipped CLI path uses this shape; the normal CLI path does not call the prototype."
+  ],
+  "recommendation": "Copy the shape (run tests before planning, parse the failure, pass target and failure context into the planner), but keep it provisional: add a clear all-pass no-op outcome, broaden failure parsing, and validate on independent unseen repos before relying on the score."
+}
