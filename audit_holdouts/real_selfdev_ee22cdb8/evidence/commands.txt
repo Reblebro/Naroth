@@ -1,0 +1,57 @@
+Target CLI worktree: .audit-worktrees/laptop-cli-ee22cdb8-real at ee22cdb813225f2d5ed9bba032f8f4f10f01a742
+CLI entry point: .audit-worktrees/laptop-cli-ee22cdb8-real/bin/naroth
+BASE=/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8
+CLI=/workspace/chats/eb582d49656218e72cab2998/.audit-worktrees/laptop-cli-ee22cdb8-real/bin/naroth
+
+Build the repo (git):
+  cd $BASE/repo
+  git init -q
+  git add .
+  git -c user.name="Ledger Owner" -c user.email="owner@example.invalid" commit -qm "Initial ledger library"
+  git rev-parse HEAD   # e4dde84e00a7bc8111eb2067b80b20b6ab3108be
+
+Baseline tests (plain Python, no Naroth code):
+  cd $BASE/repo
+  python3 -B -m unittest discover -s tests -v
+  # Ran 6 tests, FAILED (failures=1): test_discounted_price 2200 != 1800
+
+Run 1 (main run; original repo):
+  cd $BASE/repo
+  printf 'Fix the failing tests in this repository.\n/exit\n' | HOME=/tmp/real-selfdev-home-run1 PYTHONDONTWRITEBYTECODE=1 "$CLI" --level MAX --full-access > $BASE/evidence/run1_stdout.txt 2> $BASE/evidence/run1_stderr.txt
+
+Run 2 (same run on a fresh copy):
+  cp -a $BASE/repo $BASE/runs/run2/repo && rm -rf $BASE/runs/run2/repo/.git/naroth-runs
+  cd $BASE/runs/run2/repo
+  printf 'Fix the failing tests in this repository.\n/exit\n' | HOME=/tmp/real-selfdev-home-run2 PYTHONDONTWRITEBYTECODE=1 "$CLI" --level MAX --full-access > $BASE/evidence/run2_stdout.txt 2> $BASE/evidence/run2_stderr.txt
+
+Run 3 (function named; failing test present):
+  cp -a $BASE/repo $BASE/runs/run3_named/repo && rm -rf $BASE/runs/run3_named/repo/.git/naroth-runs
+  cd $BASE/runs/run3_named/repo
+  printf 'Fix discounted_price so the failing test passes.\n/exit\n' | HOME=/tmp/real-selfdev-home-run3 PYTHONDONTWRITEBYTECODE=1 "$CLI" --level MAX --full-access > $BASE/evidence/run3_named_stdout.txt 2> $BASE/evidence/run3_named_stderr.txt
+
+Run 4 (function named; failing test withheld by removing test_discounted_price and committing):
+  cp -a $BASE/repo $BASE/runs/run4_no_failing_test/repo && rm -rf $BASE/runs/run4_no_failing_test/repo/.git/naroth-runs
+  (remove the test_discounted_price method from tests/test_cart.py, git add -A, commit)
+  cd $BASE/runs/run4_no_failing_test/repo
+  printf 'Fix discounted_price.\n/exit\n' | HOME=/tmp/real-selfdev-home-run4 PYTHONDONTWRITEBYTECODE=1 "$CLI" --level MAX --full-access > $BASE/evidence/run4_no_failing_test_stdout.txt 2> $BASE/evidence/run4_no_failing_test_stderr.txt
+
+Run 5 (function named; .naroth.json removed and committed):
+  cp -a $BASE/repo $BASE/runs/run5_no_config/repo && rm -rf $BASE/runs/run5_no_config/repo/.git/naroth-runs
+  rm .naroth.json && git add -A && commit
+  cd $BASE/runs/run5_no_config/repo
+  printf 'Fix discounted_price so the failing test passes.\n/exit\n' | HOME=/tmp/real-selfdev-home-run5 PYTHONDONTWRITEBYTECODE=1 "$CLI" --level MAX --full-access > $BASE/evidence/run5_no_config_stdout.txt 2> $BASE/evidence/run5_no_config_stderr.txt
+
+Run 6 (function named only; failing test present):
+  cp -a $BASE/repo $BASE/runs/run6_function_only/repo && rm -rf $BASE/runs/run6_function_only/repo/.git/naroth-runs
+  cd $BASE/runs/run6_function_only/repo
+  printf 'Fix discounted_price.\n/exit\n' | HOME=/tmp/real-selfdev-home-run6 PYTHONDONTWRITEBYTECODE=1 "$CLI" --level MAX --full-access > $BASE/evidence/run6_function_only_stdout.txt 2> $BASE/evidence/run6_function_only_stderr.txt
+
+Hand check (no Naroth code):
+  cp -a $BASE/repo $BASE/runs/hand_check_run3/repo && rm -rf $BASE/runs/hand_check_run3/repo/.git/naroth-runs
+  cd $BASE/runs/hand_check_run3/repo
+  python3 -B -m unittest discover -s tests -v
+  git apply --check $BASE/evidence/run3_named_changes.patch
+  git apply $BASE/evidence/run3_named_changes.patch
+  python3 -B -m unittest discover -s tests -v
+  PYTHONPATH=. python3 -B -c 'from ledger.cart import discounted_price; print(discounted_price(5000, 25))'
+  # full output: evidence/hand_check_run3.txt

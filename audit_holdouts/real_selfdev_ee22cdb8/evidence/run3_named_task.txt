@@ -1,0 +1,1 @@
+Fix discounted_price so the failing test passes.

@@ -1,0 +1,1 @@
+WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest discover -s tests -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.

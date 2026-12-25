@@ -1,0 +1,13 @@
+diff --git a/ledger/cart.py b/ledger/cart.py
+index aee3971..d537814 100644
+--- a/ledger/cart.py
++++ b/ledger/cart.py
+@@ -13,7 +13,7 @@ def line_total(unit_price_cents, quantity):
+ 
+ def discounted_price(price_cents, discount_percent):
+     """Return the price in cents after a percentage discount."""
+-    return price_cents + (price_cents * discount_percent // 100)
++    return price_cents - price_cents * discount_percent // 100
+ 
+ 
+ def shipping_fee(subtotal_cents):

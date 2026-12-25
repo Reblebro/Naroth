@@ -1,0 +1,230 @@
+{
+  "format": "naroth-coding-cli-v1",
+  "status": "passed_unverified",
+  "exit_code": 0,
+  "error": "Tests reported success, but this run is not verified.",
+  "goal": "Fix discounted_price.",
+  "repo": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo",
+  "run_id": "20261225T201300Z-20415f22",
+  "run_dir": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22",
+  "work_copy": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/repo",
+  "work_branch": "naroth/20261225T201300Z-20415f22",
+  "base_commit": "e4dde84e00a7bc8111eb2067b80b20b6ab3108be",
+  "original_dirty": false,
+  "dirty_overlay": {
+    "tracked_changed": 0,
+    "untracked_copied": 0,
+    "skipped": []
+  },
+  "level": "MAX",
+  "level_budgets": {
+    "level": "MAX",
+    "edit_budget": 32,
+    "step_budget": 80,
+    "step_cap": 80,
+    "round_budget": 80,
+    "round_cap": 80,
+    "retry_budget": 5,
+    "test_timeout": 480,
+    "default_test_timeout": 480,
+    "timeout_cap": 900,
+    "effects": "full",
+    "animation": true,
+    "applies": {
+      "every_run": [
+        "edit_budget",
+        "test_timeout",
+        "effects"
+      ],
+      "free_text_native_planner": [
+        "step_budget",
+        "retry_budget"
+      ],
+      "not_retried": [
+        "project test command"
+      ]
+    },
+    "note": "Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only."
+  },
+  "full_access": {
+    "enabled": true,
+    "root_requested": false,
+    "run_as_root": false,
+    "outside_edits": [],
+    "outside_patch": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/outside.patch"
+  },
+  "apply": {
+    "requested": false,
+    "status": "not_requested",
+    "evidence": "passed_unverified",
+    "verified": false,
+    "counts_as_self_development": false,
+    "reason": null
+  },
+  "planner": {
+    "kind": "native-naroth-planner",
+    "native_naroth": true,
+    "model": null,
+    "native_naroth_model": false,
+    "status": "applied",
+    "summary": "Naroth native planner matched function discounted_price in ledger/cart.py with example-repair. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+    "edit_count": 1,
+    "round_budget": 80,
+    "step_budget": 80,
+    "step_cap": 4,
+    "chain_cap": 4,
+    "retry_budget": 5,
+    "attempts": 1,
+    "strategy": "example-repair",
+    "callers": [],
+    "memory": null,
+    "steps": 3,
+    "modules": [
+      "project_structure",
+      "code_gate69",
+      "synthesis65"
+    ],
+    "evidence": {
+      "task_examples": 0,
+      "repository_examples": 1,
+      "steps_scanned": 5,
+      "scan_limit": 400,
+      "tracked_python_files": 6,
+      "scan_limit_hit": false,
+      "cap_skipped_count": 0,
+      "cap_skipped_files": [],
+      "skipped_count": 1,
+      "skipped_files": [
+        {
+          "path": "tests/__init__.py",
+          "reason": "empty"
+        }
+      ],
+      "expression": "price_cents - price_cents * discount_percent // 100",
+      "examples": [
+        {
+          "args": [
+            2000,
+            10
+          ],
+          "expected": 1800,
+          "source": "repository:tests/test_cart.py"
+        }
+      ]
+    },
+    "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
+    "target": {
+      "function": "discounted_price",
+      "path": "ledger/cart.py",
+      "line": 14
+    }
+  },
+  "changed_files": [
+    "ledger/cart.py"
+  ],
+  "diff": "diff --git a/ledger/cart.py b/ledger/cart.py\nindex aee3971..d537814 100644\n--- a/ledger/cart.py\n+++ b/ledger/cart.py\n@@ -13,7 +13,7 @@ def line_total(unit_price_cents, quantity):\n \n def discounted_price(price_cents, discount_percent):\n     \"\"\"Return the price in cents after a percentage discount.\"\"\"\n-    return price_cents + (price_cents * discount_percent // 100)\n+    return price_cents - price_cents * discount_percent // 100\n \n \n def shipping_fee(subtotal_cents):\n",
+  "diff_sha256": "2ec2831f8eeba03d4eaa7ab747422da58c9fb00ee3664a8aaca53de5740b1e24",
+  "before_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "after_patch_sha256": "2ec2831f8eeba03d4eaa7ab747422da58c9fb00ee3664a8aaca53de5740b1e24",
+  "all_after_tests_passed": true,
+  "artifacts": {
+    "task": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/task.txt",
+    "before_patch": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/before.patch",
+    "changes_patch": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/changes.patch",
+    "after_patch": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/after.patch",
+    "outside_patch": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/outside.patch",
+    "report": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/report.json"
+  },
+  "tests": {
+    "configured_command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "tests",
+      "-q"
+    ],
+    "allow_tests_flag": false,
+    "full_access": true,
+    "root_requested": false,
+    "run_as_root": false,
+    "test_timeout": 480,
+    "runner": "direct-unsandboxed",
+    "sandbox": "none",
+    "docker": {
+      "available": false,
+      "image": "python:3.12-slim",
+      "image_id": null,
+      "reason": "full-access bypasses Docker and container isolation"
+    },
+    "reason": "full-access: direct host execution; commands and edits can reach outside the target repository.",
+    "warning": "WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest discover -s tests -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+    "baseline": {
+      "phase": "baseline",
+      "runner": "direct-unsandboxed",
+      "sandbox": "none",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-q"
+      ],
+      "status": "failed",
+      "evidence": "failed",
+      "exit_code": 1,
+      "seconds": 0.47,
+      "output": "======================================================================\nFAIL: test_discounted_price (test_cart.CartTests.test_discounted_price)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-twr_gu30/repo/tests/test_cart.py\", line 11, in test_discounted_price\n    self.assertEqual(discounted_price(2000, 10), 1800)\nAssertionError: 2200 != 1800\n\n----------------------------------------------------------------------\nRan 6 tests in 0.000s\n\nFAILED (failures=1)\n",
+      "log_path": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/baseline-tests.txt",
+      "warning": "WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest discover -s tests -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "full_access": true,
+      "run_as_root": false,
+      "reason": "unittest reported failures=1 errors=0",
+      "unittest": {
+        "ran": 6,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "after": {
+      "phase": "after",
+      "runner": "direct-unsandboxed",
+      "sandbox": "none",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-q"
+      ],
+      "status": "passed_unverified",
+      "evidence": "passed_unverified",
+      "exit_code": 0,
+      "seconds": 0.371,
+      "output": "----------------------------------------------------------------------\nRan 6 tests in 0.000s\n\nOK\n",
+      "log_path": "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo/.git/naroth-runs/20261225T201300Z-20415f22/after-tests.txt",
+      "warning": "WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest discover -s tests -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "full_access": true,
+      "run_as_root": false,
+      "unittest": {
+        "ran": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    }
+  },
+  "native_naroth_coding_model": true,
+  "scope": "No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.",
+  "outside_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "evidence": "passed_unverified"
+}

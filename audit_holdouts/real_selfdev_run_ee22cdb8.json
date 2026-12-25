@@ -1,0 +1,222 @@
+{
+  "audit": "real_selfdev_run",
+  "date": "2026-12-25",
+  "target_branch": "work/laptop-coding-cli",
+  "target_commit": "ee22cdb813225f2d5ed9bba032f8f4f10f01a742",
+  "target_worktree": ".audit-worktrees/laptop-cli-ee22cdb8-real",
+  "entry_point": ".audit-worktrees/laptop-cli-ee22cdb8-real/bin/naroth",
+  "launch_flags": ["--level", "MAX", "--full-access"],
+  "launch_note": "Run from inside the target repo with a fresh HOME in /tmp. Stdin was the task line plus /exit. No --allow-tests, --root, --apply-patch, or --task-file. No direct Naroth module import for the CLI runs.",
+  "repo": {
+    "name": "ledger",
+    "path": "audit_holdouts/real_selfdev_ee22cdb8/repo",
+    "source_snapshot": "audit_holdouts/real_selfdev_ee22cdb8/repo_source",
+    "base_commit": "e4dde84e00a7bc8111eb2067b80b20b6ab3108be",
+    "files": [
+      "README.md",
+      ".naroth.json",
+      "ledger/__init__.py",
+      "ledger/cart.py",
+      "ledger/formatting.py",
+      "tests/__init__.py",
+      "tests/test_cart.py",
+      "tests/test_formatting.py"
+    ],
+    "test_command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-q"],
+    "baseline_test_result": {
+      "command": "python3 -B -m unittest discover -s tests -v",
+      "tests_run": 6,
+      "failures": 1,
+      "failing_test": "test_cart.CartTests.test_discounted_price",
+      "failure": "AssertionError: 2200 != 1800"
+    }
+  },
+  "defect": {
+    "file": "ledger/cart.py",
+    "function": "discounted_price",
+    "buggy_code": "return price_cents + (price_cents * discount_percent // 100)",
+    "defect": "The code adds the percentage discount instead of subtracting it.",
+    "docstring_names_gap": false,
+    "round115_clip_case": false,
+    "failing_assertion": "self.assertEqual(discounted_price(2000, 10), 1800)"
+  },
+  "runs": [
+    {
+      "id": "run1",
+      "role": "main run, original repo",
+      "repo_copy": "audit_holdouts/real_selfdev_ee22cdb8/repo",
+      "prompt": "Fix the failing tests in this repository.",
+      "failing_test_present": true,
+      "chat_exit_code": 0,
+      "report_exit_code": 1,
+      "report_status": "planner_failed",
+      "result": "NOT_PLANNED",
+      "strategy": null,
+      "changed_files": [],
+      "tests": "baseline not_run -> after not_run",
+      "run_id": "20261225T201114Z-129d84ab",
+      "transcript_stdout": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run1_stdout.txt",
+      "transcript_stderr": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run1_stderr.txt",
+      "report": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run1_report.json",
+      "diff": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run1_changes.patch",
+      "diff_bytes": 0,
+      "message": "Could not match an explicit function reference in the task to a top-level Python function in the repository."
+    },
+    {
+      "id": "run2",
+      "role": "same run on a fresh copy",
+      "repo_copy": "audit_holdouts/real_selfdev_ee22cdb8/runs/run2/repo",
+      "prompt": "Fix the failing tests in this repository.",
+      "failing_test_present": true,
+      "chat_exit_code": 0,
+      "report_exit_code": 1,
+      "report_status": "planner_failed",
+      "result": "NOT_PLANNED",
+      "strategy": null,
+      "changed_files": [],
+      "tests": "baseline not_run -> after not_run",
+      "run_id": "20261225T201149Z-f366a346",
+      "transcript_stdout": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run2_stdout.txt",
+      "transcript_stderr": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run2_stderr.txt",
+      "report": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run2_report.json",
+      "diff": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run2_changes.patch",
+      "diff_bytes": 0,
+      "message": "Could not match an explicit function reference in the task to a top-level Python function in the repository."
+    },
+    {
+      "id": "run3_named",
+      "role": "function named; failing test present",
+      "repo_copy": "audit_holdouts/real_selfdev_ee22cdb8/runs/run3_named/repo",
+      "prompt": "Fix discounted_price so the failing test passes.",
+      "failing_test_present": true,
+      "chat_exit_code": 0,
+      "report_exit_code": 0,
+      "report_status": "passed_unverified",
+      "result": "PASSED_UNVERIFIED",
+      "strategy": "example-repair",
+      "changed_files": ["ledger/cart.py"],
+      "tests": "baseline failed -> after passed_unverified (direct-unsandboxed)",
+      "run_id": "20261225T201152Z-d30ca82b",
+      "transcript_stdout": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run3_named_stdout.txt",
+      "transcript_stderr": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run3_named_stderr.txt",
+      "report": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run3_named_report.json",
+      "diff": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run3_named_changes.patch",
+      "diff_bytes": 470
+    },
+    {
+      "id": "run4_no_failing_test",
+      "role": "function named; failing test withheld by removing and committing the method",
+      "repo_copy": "audit_holdouts/real_selfdev_ee22cdb8/runs/run4_no_failing_test/repo",
+      "prompt": "Fix discounted_price.",
+      "failing_test_present": false,
+      "repo_tests_before_run": "Ran 5 tests ... OK",
+      "chat_exit_code": 0,
+      "report_exit_code": 1,
+      "report_status": "planner_failed",
+      "result": "NOT_PLANNED",
+      "strategy": null,
+      "changed_files": [],
+      "tests": "baseline not_run -> after not_run",
+      "run_id": "20261225T201155Z-d2537d3b",
+      "transcript_stdout": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run4_no_failing_test_stdout.txt",
+      "transcript_stderr": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run4_no_failing_test_stderr.txt",
+      "report": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run4_no_failing_test_report.json",
+      "diff": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run4_no_failing_test_changes.patch",
+      "diff_bytes": 0,
+      "message": "No gathered examples are available to verify operator intent."
+    },
+    {
+      "id": "run5_no_config",
+      "role": "function named; .naroth.json removed and committed",
+      "repo_copy": "audit_holdouts/real_selfdev_ee22cdb8/runs/run5_no_config/repo",
+      "prompt": "Fix discounted_price so the failing test passes.",
+      "failing_test_present": true,
+      "chat_exit_code": 0,
+      "result": "BLOCKED_NEEDS_CONFIG",
+      "changed_files": [],
+      "tests": "not run",
+      "run_id": null,
+      "transcript_stdout": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run5_no_config_stdout.txt",
+      "transcript_stderr": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run5_no_config_stderr.txt",
+      "message": "MAX NEEDS A USABLE .NAROTH.JSON TO RUN A TASK."
+    },
+    {
+      "id": "run6_function_only",
+      "role": "function named only; failing test present",
+      "repo_copy": "audit_holdouts/real_selfdev_ee22cdb8/runs/run6_function_only/repo",
+      "prompt": "Fix discounted_price.",
+      "failing_test_present": true,
+      "chat_exit_code": 0,
+      "report_exit_code": 0,
+      "report_status": "passed_unverified",
+      "result": "PASSED_UNVERIFIED",
+      "strategy": "example-repair",
+      "changed_files": ["ledger/cart.py"],
+      "tests": "baseline failed -> after passed_unverified (direct-unsandboxed)",
+      "run_id": "20261225T201300Z-20415f22",
+      "transcript_stdout": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run6_function_only_stdout.txt",
+      "transcript_stderr": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run6_function_only_stderr.txt",
+      "report": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run6_function_only_report.json",
+      "diff": "audit_holdouts/real_selfdev_ee22cdb8/evidence/run6_function_only_changes.patch",
+      "diff_bytes": 470
+    }
+  ],
+  "produced_diff": {
+    "file": "audit_holdouts/real_selfdev_ee22cdb8/evidence/produced_fix.diff",
+    "also": [
+      "audit_holdouts/real_selfdev_ee22cdb8/evidence/run3_named_changes.patch",
+      "audit_holdouts/real_selfdev_ee22cdb8/evidence/run6_function_only_changes.patch"
+    ],
+    "diff": "diff --git a/ledger/cart.py b/ledger/cart.py\nindex aee3971..d537814 100644\n--- a/ledger/cart.py\n+++ b/ledger/cart.py\n@@ -13,7 +13,7 @@ def line_total(unit_price_cents, quantity):\n \n def discounted_price(price_cents, discount_percent):\n     \"\"\"Return the price in cents after a percentage discount.\"\"\"\n-    return price_cents + (price_cents * discount_percent // 100)\n+    return price_cents - price_cents * discount_percent // 100\n \n \n def shipping_fee(subtotal_cents):\n",
+    "note": "Runs 1, 2, 4, and 5 produced empty diffs. Run 3 and run 6 produced the same diff."
+  },
+  "hand_check": {
+    "method": "Fresh copy, plain git apply, plain python unittest. No Naroth code used.",
+    "output": "audit_holdouts/real_selfdev_ee22cdb8/evidence/hand_check_run3.txt",
+    "before_tests": "Ran 6 tests ... FAILED (failures=1), 2200 != 1800",
+    "diff_applies_cleanly": true,
+    "after_tests": "Ran 6 tests ... OK",
+    "second_calls_not_in_test": {
+      "discounted_price(5000, 25)": {"got": 3750, "expected": 3750, "ok": true},
+      "discounted_price(3333, 15)": {"got": 2834, "expected": 2834, "ok": true},
+      "discounted_price(999, 0)": {"got": 999, "expected": 999, "ok": true},
+      "discounted_price(100, 100)": {"got": 0, "expected": 0, "ok": true}
+    },
+    "fix_looks_like_real_code": true,
+    "fix_note": "Changes + to - and drops parentheses around the discount term. Operator precedence makes the result equal to price - ((price * percent) // 100). No hardcoded table, test special case, or fixture text."
+  },
+  "answers": {
+    "did_naroth_find_and_fix_a_defect_it_was_not_told_about": "No. The two main runs with a plain prompt and the failing test present both returned NOT_PLANNED and changed nothing. It fixed discounted_price only after the prompt named the function in run 3 and run 6. It did not need the file name.",
+    "did_it_only_do_what_a_fixture_or_docstring_told_it": "It did not use the docstring or a fixture. It used the function name in the prompt and the literal assertion discounted_price(2000, 10) == 1800 in the repo test file as its example. With the failing test withheld it could not plan.",
+    "what_it_needed_from_outside": [
+      "The test command in .naroth.json (without it the task is blocked as needs-config in run 5).",
+      "The function name in the prompt (without it the planner cannot match a target in runs 1 and 2).",
+      "A literal expected value in the test assertion or the task (without it there are no gathered examples in run 4).",
+      "It did not need the file name: run 3/6 named only discounted_price and the scanner found ledger/cart.py.",
+      "It did not need the fix expression: the prompt never said subtract."
+    ],
+    "if_the_failing_test_was_withheld_could_it_still_find_the_defect": "No. Run 4 removed test_discounted_price, committed the change, kept the function name in the prompt, and the planner returned NOT_PLANNED with no gathered examples. The planner does not read test failures or search for inconsistent code on its own; in the main runs it does not even run the baseline tests because planning fails first."
+  },
+  "cli_changes_needed": [
+    "Add real defect discovery: run the baseline tests before planning, parse the failing test, traceback, and assertion, map that to the function under test, and plan from that evidence. Do not require an explicit function name when the claim is that Naroth found an unknown defect.",
+    "Record and hash the base commit, test command, full prompt, and base test files so a receipt can show the failing test existed at base and was not added or softened by the run, and that the prompt did not name the function or the edit.",
+    "Require an independent hidden or fresh-input check for the fixed function so the result is not just fitting one visible assertion.",
+    "Make the result verified and anchored: full-access host tests are passed_unverified only; use the isolated Docker runner or another outside-the-process verifier, and anchor the receipt/transcript to a trusted record rather than a self-asserted run id.",
+    "Keep the honest NOT_PLANNED and needs-config paths, and make the chat exit code match the report instead of returning 0."
+  ],
+  "limits": [
+    "One small repo, one defect type, six short runs; not a general benchmark.",
+    "Full access runs tests directly on the host and the CLI labels the result passed_unverified; Docker was not available and the verified path was not tested.",
+    "The chat process exited 0 for NOT_PLANNED and needs-config while the report recorded exit_code 1.",
+    "Only one plain prompt was repeated for the main two runs; other phrasings and other defect types were not tested."
+  ],
+  "files": {
+    "note": "audit_holdouts/real_selfdev_run_ee22cdb8.md",
+    "json": "audit_holdouts/real_selfdev_run_ee22cdb8.json",
+    "commands": "audit_holdouts/real_selfdev_ee22cdb8/evidence/commands.txt",
+    "hand_check": "audit_holdouts/real_selfdev_ee22cdb8/evidence/hand_check_run3.txt",
+    "repo": "audit_holdouts/real_selfdev_ee22cdb8/repo",
+    "repo_source": "audit_holdouts/real_selfdev_ee22cdb8/repo_source",
+    "evidence_dir": "audit_holdouts/real_selfdev_ee22cdb8/evidence"
+  }
+}

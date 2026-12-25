@@ -1,0 +1,56 @@
+=== hand check: fresh copy at /workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/hand_check_run3/repo; no Naroth code used ===
+$ python3 -B -m unittest discover -s tests -v   # before diff
+test_discounted_price (test_cart.CartTests.test_discounted_price) ... FAIL
+test_line_total (test_cart.CartTests.test_line_total) ... ok
+test_receipt_lines (test_cart.CartTests.test_receipt_lines) ... ok
+test_shipping_fee (test_cart.CartTests.test_shipping_fee) ... ok
+test_format_cents (test_formatting.FormattingTests.test_format_cents) ... ok
+test_parse_cents (test_formatting.FormattingTests.test_parse_cents) ... ok
+
+======================================================================
+FAIL: test_discounted_price (test_cart.CartTests.test_discounted_price)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/chats/eb582d49656218e72cab2998/audit_holdouts/real_selfdev_ee22cdb8/runs/hand_check_run3/repo/tests/test_cart.py", line 11, in test_discounted_price
+    self.assertEqual(discounted_price(2000, 10), 1800)
+AssertionError: 2200 != 1800
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.001s
+
+FAILED (failures=1)
+$ git apply evidence/run3_named_changes.patch
+$ git diff
+diff --git a/ledger/cart.py b/ledger/cart.py
+index aee3971..d537814 100644
+--- a/ledger/cart.py
++++ b/ledger/cart.py
+@@ -13,7 +13,7 @@ def line_total(unit_price_cents, quantity):
+ 
+ def discounted_price(price_cents, discount_percent):
+     """Return the price in cents after a percentage discount."""
+-    return price_cents + (price_cents * discount_percent // 100)
++    return price_cents - price_cents * discount_percent // 100
+ 
+ 
+ def shipping_fee(subtotal_cents):
+$ python3 -B -m unittest discover -s tests -v   # after diff
+test_discounted_price (test_cart.CartTests.test_discounted_price) ... ok
+test_line_total (test_cart.CartTests.test_line_total) ... ok
+test_receipt_lines (test_cart.CartTests.test_receipt_lines) ... ok
+test_shipping_fee (test_cart.CartTests.test_shipping_fee) ... ok
+test_format_cents (test_formatting.FormattingTests.test_format_cents) ... ok
+test_parse_cents (test_formatting.FormattingTests.test_parse_cents) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.000s
+
+OK
+$ PYTHONPATH=. python3 -B (second-call check on inputs not in the test)
+discounted_price(2000, 10) -> 1800; expected 1800; ok=True
+discounted_price(5000, 25) -> 3750; expected 3750; ok=True
+discounted_price(3333, 15) -> 2834; expected 2834; ok=True
+discounted_price(999, 0) -> 999; expected 999; ok=True
+discounted_price(100, 100) -> 0; expected 0; ok=True
+$ git status --porcelain
+ M ledger/cart.py

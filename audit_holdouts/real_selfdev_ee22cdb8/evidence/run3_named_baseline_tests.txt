@@ -1,0 +1,12 @@
+======================================================================
+FAIL: test_discounted_price (test_cart.CartTests.test_discounted_price)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/naroth-test-agoznqv9/repo/tests/test_cart.py", line 11, in test_discounted_price
+    self.assertEqual(discounted_price(2000, 10), 1800)
+AssertionError: 2200 != 1800
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.000s
+
+FAILED (failures=1)
