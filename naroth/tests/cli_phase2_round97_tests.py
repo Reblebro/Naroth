@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from naroth_cli import gap_discovery, selfdev, symbol_graph
-from tests.cli_phase2_round111_tests import R111Mixin as R110Mixin
+from tests.cli_phase2_round112_tests import R112Mixin as R110Mixin
 
 _TEST_ONE = (
     "import unittest\n"

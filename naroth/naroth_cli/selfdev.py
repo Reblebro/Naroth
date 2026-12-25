@@ -1785,6 +1785,24 @@ def record_self_develop(home, gap: dict, strategy: str, status: str,
     return save_memory(state, home)
 
 
+def _receipt_gap_record(gap: dict, target, callers, is_open: bool, detail: str) -> dict:
+    """Return one stable gap record for a self-development receipt."""
+    record = {
+        "id": gap.get("id") if isinstance(gap, dict) else "",
+        "source": gap.get("source") if isinstance(gap, dict) and isinstance(gap.get("source"), str) else "",
+        "description": _clean_text(gap.get("description") if isinstance(gap, dict) else "", 400),
+        "goal": _clean_text(gap.get("goal") if isinstance(gap, dict) else "", MAX_GOAL_CHARS),
+        "strategy": _clean_text(gap.get("strategy") if isinstance(gap, dict) else "", 60),
+        "file": _clean_text(gap.get("file") if isinstance(gap, dict) else "", 300),
+        "function_name": _clean_text(gap.get("function_name") if isinstance(gap, dict) else "", 120),
+        "target": list(target) if target else [],
+        "callers": list(callers),
+        "open": bool(is_open),
+        "probe_detail": _clean_text(detail, 300),
+    }
+    return record
+
+
 def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
                        *, allow_tests: bool = True, known_ids: list[str] | None = None,
                        graph=None, library=None) -> dict:
@@ -1817,6 +1835,17 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
     callers = []
     if graph is not None and target is not None:
         callers = graph.who_calls(target[0], target[1])
+    probe = gap.get("probe") if callable(gap.get("probe")) else _KNOWN_GAP_PROBES.get(gap_key)
+    if callable(probe):
+        try:
+            before_open, before_detail = probe(base)
+        except Exception as exc:
+            before_open, before_detail = True, "probe failed: " + _clean_text(exc, 120)
+    else:
+        before_open, before_detail = True, "no probe for this gap"
+    gap_before_record = _receipt_gap_record(
+        gap, target, callers, before_open, before_detail,
+    )
     report = None
     strategy = str(gap.get("strategy") or "known-gap-fix")
     error = ""
@@ -1853,15 +1882,16 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
             "gap_description": gap.get("description"), "goal": gap.get("goal"),
             "strategy": strategy, "real_pass": False, "gap_closed": False,
             "applied": False, "tests_status": "not_run", "changed_files": [],
-            "report_status": "error", "error": error or None, "known_gaps": [],
+            "report_status": "error",             "error": error or None, "known_gaps": [],
             "callers": list(callers), "probe_detail": None, "call_count_detail": None,
+            "run_id": None, "report_path": None, "gap_target": list(target) if target else None,
+            "gap_before": gap_before_record, "gap_after": None,
             "skills": library.skills, "recorded_skills": [],
         }
     planner = report.get("planner") if isinstance(report.get("planner"), dict) else {}
     actual_strategy = planner.get("strategy")
     if isinstance(actual_strategy, str) and actual_strategy:
         strategy = actual_strategy
-    probe = gap.get("probe") if callable(gap.get("probe")) else _KNOWN_GAP_PROBES.get(gap_key)
     if callable(probe):
         try:
             still_open, detail = probe(base)
@@ -1869,6 +1899,9 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
             still_open, detail = True, "probe failed: " + _clean_text(exc, 120)
     else:
         still_open, detail = True, "no probe for this gap"
+    gap_after_record = _receipt_gap_record(
+        gap, target, callers, still_open, detail,
+    )
     call_count_detail = ""
     call_count_open = False
     if callers and target is not None:
@@ -1915,6 +1948,12 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
         "callers": list(callers),
         "probe_detail": _clean_text(detail, 240) if detail else None,
         "call_count_detail": _clean_text(call_count_detail, 600) if call_count_detail else None,
+        "run_id": report.get("run_id") if isinstance(report.get("run_id"), str) else None,
+        "report_path": ((report.get("artifacts") or {}).get("report")
+                        if isinstance(report.get("artifacts"), dict) else None),
+        "gap_target": list(target) if target else None,
+        "gap_before": gap_before_record,
+        "gap_after": gap_after_record,
         "skills": library.skills,
         "recorded_skills": list(recorded),
     }
