@@ -649,7 +649,7 @@ class SmallLocalGuardTests(unittest.TestCase):
     def test_code_gate_rejects_unsupported_syntax(self):
         import ast
         import code_gate69
-        node = ast.parse('{1: 2}', mode='eval').body
+        node = ast.parse('lambda x: x', mode='eval').body
         with self.assertRaisesRegex(ValueError, 'unsupported syntax'):
             code_gate69.evaluate(node, {'a': 1}, [10])
 
