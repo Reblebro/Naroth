@@ -1,0 +1,11 @@
+diff --git a/textkit/words.py b/textkit/words.py
+index ebbc7e5..957333f 100644
+--- a/textkit/words.py
++++ b/textkit/words.py
+@@ -8,4 +8,5 @@ def word_count(text):
+ 
+ def first_word(text):
+     """Return the first word of text, or an empty string when there is none."""
+-    return text.split()[0]
++    words = text.split()
++    return words[0] if words else ""

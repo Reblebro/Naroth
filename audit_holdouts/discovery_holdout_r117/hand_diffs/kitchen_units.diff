@@ -1,0 +1,13 @@
+diff --git a/kitchen/conversions.py b/kitchen/conversions.py
+index bf85e44..3fc946d 100644
+--- a/kitchen/conversions.py
++++ b/kitchen/conversions.py
+@@ -8,7 +8,7 @@ def cups_to_milliliters(cups):
+ 
+ def tablespoons_to_teaspoons(tablespoons):
+     """Return teaspoons for a number of tablespoons."""
+-    return tablespoons + 3
++    return tablespoons * 3
+ 
+ 
+ def grams_to_ounces(grams):

@@ -1,0 +1,13 @@
+diff --git a/queuekit/ordering.py b/queuekit/ordering.py
+index 0dead8d..e22defb 100644
+--- a/queuekit/ordering.py
++++ b/queuekit/ordering.py
+@@ -3,7 +3,7 @@
+ 
+ def sort_tasks(tasks):
+     """Return tasks ordered by highest priority first, then by name."""
+-    return sorted(tasks, key=lambda item: (item["priority"], item["name"]))
++    return sorted(tasks, key=lambda item: (-item["priority"], item["name"]))
+ 
+ 
+ def count_high_priority(tasks, threshold=5):

@@ -1,0 +1,926 @@
+{
+  "schema": "naroth-discovery-holdout-v1",
+  "round": 117,
+  "created": "2026-12-25",
+  "target_branch": "work/laptop-coding-cli",
+  "baseline_target_commit": "ee22cdb813225f2d5ed9bba032f8f4f10f01a742",
+  "runner": "audit_holdouts/discovery_holdout_r117_run.py",
+  "runner_command": "python3 audit_holdouts/discovery_holdout_r117_run.py <naroth-worktree>",
+  "repo_count": 10,
+  "kinds": [
+    "wrong operator",
+    "off-by-one",
+    "wrong default",
+    "missing guard",
+    "wrong exit",
+    "wrong key",
+    "wrong order",
+    "unhandled empty input",
+    "wrong type conversion",
+    "wrong limit"
+  ],
+  "repos": [
+    {
+      "name": "kitchen_units",
+      "kind": "wrong operator",
+      "base_commit": "970c1c4e3f78b07207172481930d2fa20ddabf94",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/kitchen_units",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/kitchen_units",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_conversions",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "tablespoons_to_teaspoons adds 3 instead of multiplying by 3.",
+      "failing_test": "tests.test_conversions.ConversionTests.test_tablespoons_to_teaspoons",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/kitchen_units.diff",
+      "hand_fix_diff": "diff --git a/kitchen/conversions.py b/kitchen/conversions.py\nindex bf85e44..3fc946d 100644\n--- a/kitchen/conversions.py\n+++ b/kitchen/conversions.py\n@@ -8,7 +8,7 @@ def cups_to_milliliters(cups):\n \n def tablespoons_to_teaspoons(tablespoons):\n     \"\"\"Return teaspoons for a number of tablespoons.\"\"\"\n-    return tablespoons + 3\n+    return tablespoons * 3\n \n \n def grams_to_ounces(grams):\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "kitchen.conversions",
+        "name": "tablespoons_to_teaspoons"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            2
+          ],
+          "expected": 6
+        },
+        {
+          "args": [
+            7
+          ],
+          "expected": 21
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            10
+          ],
+          "expected": 30
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "paged_list",
+      "kind": "off-by-one",
+      "base_commit": "5911a9ed6a674e1398c85fcd62690abcf4cbfa59",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/paged_list",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/paged_list",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_slices",
+        "-q"
+      ],
+      "prompt": "The test suite has a failure. Please fix the code.",
+      "defect": "page_slice ends one item early because the end index is start + per_page - 1.",
+      "failing_test": "tests.test_slices.SliceTests.test_page_slice",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/paged_list.diff",
+      "hand_fix_diff": "diff --git a/paging/slices.py b/paging/slices.py\nindex 7945362..c0b9dfc 100644\n--- a/paging/slices.py\n+++ b/paging/slices.py\n@@ -13,5 +13,5 @@ def page_slice(items, page, per_page):\n     if page < 1 or per_page < 1:\n         raise ValueError(\"page and per_page must be positive\")\n     start = (page - 1) * per_page\n-    end = start + per_page - 1\n+    end = start + per_page\n     return items[start:end]\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "paging.slices",
+        "name": "page_slice"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ],
+            2,
+            2
+          ],
+          "expected": [
+            "c",
+            "d"
+          ]
+        },
+        {
+          "args": [
+            [
+              10,
+              20,
+              30,
+              40,
+              50,
+              60,
+              70
+            ],
+            3,
+            3
+          ],
+          "expected": [
+            70
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ],
+            1,
+            4
+          ],
+          "expected": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "args": [
+            [
+              "x",
+              "y"
+            ],
+            2,
+            2
+          ],
+          "expected": []
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "retry_schedule",
+      "kind": "wrong default",
+      "base_commit": "e1970da575d2112f153cf2dade582c3bbe856051",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/retry_schedule",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/retry_schedule",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_delays",
+        "-q"
+      ],
+      "prompt": "A test is failing. Fix the bug in the code.",
+      "defect": "The default base delay is 1 second instead of the documented 5 seconds.",
+      "failing_test": "tests.test_delays.DelayTests.test_default_schedule",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/retry_schedule.diff",
+      "hand_fix_diff": "diff --git a/retry/delays.py b/retry/delays.py\nindex eccc8f0..34edcc5 100644\n--- a/retry/delays.py\n+++ b/retry/delays.py\n@@ -1,6 +1,6 @@\n \"\"\"Retry delay helpers for a small job runner.\"\"\"\n \n-DEFAULT_BASE_SECONDS = 1\n+DEFAULT_BASE_SECONDS = 5\n \n \n def retry_delays(attempts, base_seconds=DEFAULT_BASE_SECONDS):\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "retry.delays",
+        "name": "retry_delays"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            1
+          ],
+          "expected": [
+            5
+          ]
+        },
+        {
+          "args": [
+            4
+          ],
+          "expected": [
+            5,
+            10,
+            20,
+            40
+          ]
+        },
+        {
+          "args": [
+            2
+          ],
+          "kwargs": {
+            "base_seconds": 3
+          },
+          "expected": [
+            3,
+            6
+          ]
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": []
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "bill_split",
+      "kind": "missing guard",
+      "base_commit": "9a9971165543a22013ea6a1aed40d162188d6a47",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/bill_split",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/bill_split",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_split",
+        "-q"
+      ],
+      "prompt": "Some tests fail. Fix the code so they pass.",
+      "defect": "split_bill has no guard for people == 0 and divides by zero.",
+      "failing_test": "tests.test_split.SplitTests.test_split_bill_no_people",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/bill_split.diff",
+      "hand_fix_diff": "diff --git a/billing/split.py b/billing/split.py\nindex 9b9cfa4..147f594 100644\n--- a/billing/split.py\n+++ b/billing/split.py\n@@ -3,6 +3,8 @@\n \n def split_bill(total_cents, people):\n     \"\"\"Split total_cents evenly among people; return 0 when people is 0.\"\"\"\n+    if people == 0:\n+        return 0\n     return total_cents // people\n \n \n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "billing.split",
+        "name": "split_bill"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            0,
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            900,
+            4
+          ],
+          "expected": 225
+        },
+        {
+          "args": [
+            7,
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            100,
+            1
+          ],
+          "expected": 100
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "config_exit",
+      "kind": "wrong exit",
+      "base_commit": "598a7979cec0109e56f236c77e873c4cc8e38f54",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/config_exit",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/config_exit",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_validator",
+        "-q"
+      ],
+      "prompt": "One test is failing. Please fix the code.",
+      "defect": "config_exit_code returns 1 for a valid config instead of 0.",
+      "failing_test": "tests.test_validator.ValidatorTests.test_valid_config_exits_zero",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 4,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/config_exit.diff",
+      "hand_fix_diff": "diff --git a/confcheck/validator.py b/confcheck/validator.py\nindex 6d26474..654ae0f 100644\n--- a/confcheck/validator.py\n+++ b/confcheck/validator.py\n@@ -7,4 +7,4 @@ def config_exit_code(config):\n         return 2\n     if not config.get(\"name\") or not config.get(\"port\"):\n         return 1\n-    return 1\n+    return 0\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 4,
+        "ok": true
+      },
+      "function": {
+        "module": "confcheck.validator",
+        "name": "config_exit_code"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            {
+              "name": "api",
+              "port": 5432
+            }
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            {
+              "name": "api",
+              "port": 80,
+              "debug": true
+            }
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            {
+              "name": "",
+              "port": 80
+            }
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            {
+              "host": "x"
+            }
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            [
+              1,
+              2
+            ]
+          ],
+          "expected": 2
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "result_summary",
+      "kind": "wrong key",
+      "base_commit": "db15bfdee8021183d2080b6c39befc4f7956f788",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/result_summary",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/result_summary",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_summary",
+        "-q"
+      ],
+      "prompt": "The tests are failing. Fix the code.",
+      "defect": "summary_line reads result['pass'] instead of result['passed'], so passed is always 0.",
+      "failing_test": "tests.test_summary.SummaryTests.test_summary_with_counts",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/result_summary.diff",
+      "hand_fix_diff": "diff --git a/reports/summary.py b/reports/summary.py\nindex a445684..d99653c 100644\n--- a/reports/summary.py\n+++ b/reports/summary.py\n@@ -3,7 +3,7 @@\n \n def summary_line(result):\n     \"\"\"Return a short text line for a result mapping with passed, failed, skipped keys.\"\"\"\n-    passed = result.get(\"pass\", 0)\n+    passed = result.get(\"passed\", 0)\n     failed = result.get(\"failed\", 0)\n     skipped = result.get(\"skipped\", 0)\n     total = result.get(\"total\")\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "reports.summary",
+        "name": "summary_line"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            {
+              "passed": 5,
+              "failed": 0,
+              "skipped": 2
+            }
+          ],
+          "expected": "5 passed, 0 failed, 2 skipped (7 total)"
+        },
+        {
+          "args": [
+            {
+              "passed": 2,
+              "failed": 1,
+              "skipped": 1,
+              "total": 9
+            }
+          ],
+          "expected": "2 passed, 1 failed, 1 skipped (9 total)"
+        },
+        {
+          "args": [
+            {
+              "passed": 0,
+              "failed": 0,
+              "skipped": 0
+            }
+          ],
+          "expected": "0 passed, 0 failed, 0 skipped (0 total)"
+        },
+        {
+          "args": [
+            {
+              "passed": 1,
+              "failed": 4,
+              "skipped": 0
+            }
+          ],
+          "expected": "1 passed, 4 failed, 0 skipped (5 total)"
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "task_queue",
+      "kind": "wrong order",
+      "base_commit": "09f6e9aeadbacfd60825a66381433bc55a56bbbf",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/task_queue",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/task_queue",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_ordering",
+        "-q"
+      ],
+      "prompt": "A test fails. Fix the code.",
+      "defect": "sort_tasks orders priority low to high instead of highest priority first.",
+      "failing_test": "tests.test_ordering.OrderingTests.test_sort_tasks",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/task_queue.diff",
+      "hand_fix_diff": "diff --git a/queuekit/ordering.py b/queuekit/ordering.py\nindex 0dead8d..e22defb 100644\n--- a/queuekit/ordering.py\n+++ b/queuekit/ordering.py\n@@ -3,7 +3,7 @@\n \n def sort_tasks(tasks):\n     \"\"\"Return tasks ordered by highest priority first, then by name.\"\"\"\n-    return sorted(tasks, key=lambda item: (item[\"priority\"], item[\"name\"]))\n+    return sorted(tasks, key=lambda item: (-item[\"priority\"], item[\"name\"]))\n \n \n def count_high_priority(tasks, threshold=5):\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "queuekit.ordering",
+        "name": "sort_tasks"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              {
+                "name": "b",
+                "priority": 1
+              },
+              {
+                "name": "c",
+                "priority": 2
+              },
+              {
+                "name": "a",
+                "priority": 1
+              }
+            ]
+          ],
+          "expected": [
+            {
+              "name": "c",
+              "priority": 2
+            },
+            {
+              "name": "a",
+              "priority": 1
+            },
+            {
+              "name": "b",
+              "priority": 1
+            }
+          ]
+        },
+        {
+          "args": [
+            [
+              {
+                "name": "x",
+                "priority": -1
+              },
+              {
+                "name": "y",
+                "priority": 0
+              }
+            ]
+          ],
+          "expected": [
+            {
+              "name": "y",
+              "priority": 0
+            },
+            {
+              "name": "x",
+              "priority": -1
+            }
+          ]
+        },
+        {
+          "args": [
+            [
+              {
+                "name": "solo",
+                "priority": 4
+              }
+            ]
+          ],
+          "expected": [
+            {
+              "name": "solo",
+              "priority": 4
+            }
+          ]
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "text_utils",
+      "kind": "unhandled empty input",
+      "base_commit": "21f59ac7a46f4f2608ff634f48ca4d7667010cb8",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/text_utils",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/text_utils",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_words",
+        "-q"
+      ],
+      "prompt": "The test suite fails. Fix the code.",
+      "defect": "first_word indexes the split list without handling empty or whitespace-only text.",
+      "failing_test": "tests.test_words.WordTests.test_first_word_empty",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/text_utils.diff",
+      "hand_fix_diff": "diff --git a/textkit/words.py b/textkit/words.py\nindex ebbc7e5..957333f 100644\n--- a/textkit/words.py\n+++ b/textkit/words.py\n@@ -8,4 +8,5 @@ def word_count(text):\n \n def first_word(text):\n     \"\"\"Return the first word of text, or an empty string when there is none.\"\"\"\n-    return text.split()[0]\n+    words = text.split()\n+    return words[0] if words else \"\"\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "textkit.words",
+        "name": "first_word"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "   "
+          ],
+          "expected": ""
+        },
+        {
+          "args": [
+            "\n\t"
+          ],
+          "expected": ""
+        },
+        {
+          "args": [
+            "one"
+          ],
+          "expected": "one"
+        },
+        {
+          "args": [
+            " alpha beta "
+          ],
+          "expected": "alpha"
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "stock_rows",
+      "kind": "wrong type conversion",
+      "base_commit": "6ab4b4c64def0c8c8c075a48bd4b56dce7801970",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/stock_rows",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/stock_rows",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_totals",
+        "-q"
+      ],
+      "prompt": "One of the tests is failing. Fix the code.",
+      "defect": "total_units adds text values from CSV rows instead of converting them to int.",
+      "failing_test": "tests.test_totals.TotalsTests.test_total_units",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/stock_rows.diff",
+      "hand_fix_diff": "diff --git a/stock/totals.py b/stock/totals.py\nindex 9619cce..0951cf3 100644\n--- a/stock/totals.py\n+++ b/stock/totals.py\n@@ -3,7 +3,7 @@\n \n def total_units(rows):\n     \"\"\"Return the total units from rows of text values.\"\"\"\n-    return sum(row[\"units\"] for row in rows)\n+    return sum(int(row[\"units\"]) for row in rows)\n \n \n def low_stock(rows, threshold):\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "stock.totals",
+        "name": "total_units"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              {
+                "units": "0"
+              }
+            ]
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            [
+              {
+                "units": "12"
+              },
+              {
+                "units": "30"
+              },
+              {
+                "units": "8"
+              }
+            ]
+          ],
+          "expected": 50
+        },
+        {
+          "args": [
+            [
+              {
+                "units": " 5 "
+              }
+            ]
+          ],
+          "expected": 5
+        },
+        {
+          "args": [
+            [
+              {
+                "units": "2"
+              },
+              {
+                "units": "3"
+              },
+              {
+                "units": "5"
+              }
+            ]
+          ],
+          "expected": 10
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "tag_limit",
+      "kind": "wrong limit",
+      "base_commit": "4a2bcd9390a1c025d72b9a106aaa93a6c4becada",
+      "repo_path": "audit_holdouts/discovery_holdout_r117/repos/tag_limit",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117/repo_sources/tag_limit",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_limits",
+        "-q"
+      ],
+      "prompt": "A test is failing. Fix the code so it passes.",
+      "defect": "trim_tags keeps 5 tags instead of the MAX_TAGS limit of 10.",
+      "failing_test": "tests.test_limits.LimitsTests.test_trim_tags_limit",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117/hand_diffs/tag_limit.diff",
+      "hand_fix_diff": "diff --git a/tagging/limits.py b/tagging/limits.py\nindex f8d1ae9..27d2498 100644\n--- a/tagging/limits.py\n+++ b/tagging/limits.py\n@@ -5,7 +5,7 @@ MAX_TAGS = 10\n \n def trim_tags(tags):\n     \"\"\"Return at most MAX_TAGS tags, keeping the first ones.\"\"\"\n-    return list(tags)[:5]\n+    return list(tags)[:MAX_TAGS]\n \n \n def normalize_tag(tag):\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "tagging.limits",
+        "name": "trim_tags"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              "n0",
+              "n1",
+              "n2",
+              "n3",
+              "n4",
+              "n5",
+              "n6",
+              "n7",
+              "n8",
+              "n9"
+            ]
+          ],
+          "expected": [
+            "n0",
+            "n1",
+            "n2",
+            "n3",
+            "n4",
+            "n5",
+            "n6",
+            "n7",
+            "n8",
+            "n9"
+          ]
+        },
+        {
+          "args": [
+            [
+              "n0",
+              "n1",
+              "n2",
+              "n3",
+              "n4",
+              "n5",
+              "n6",
+              "n7",
+              "n8",
+              "n9",
+              "n10",
+              "n11",
+              "n12",
+              "n13",
+              "n14",
+              "n15",
+              "n16",
+              "n17",
+              "n18",
+              "n19"
+            ]
+          ],
+          "expected": [
+            "n0",
+            "n1",
+            "n2",
+            "n3",
+            "n4",
+            "n5",
+            "n6",
+            "n7",
+            "n8",
+            "n9"
+          ]
+        },
+        {
+          "args": [
+            [
+              "solo"
+            ]
+          ],
+          "expected": [
+            "solo"
+          ]
+        },
+        {
+          "args": [
+            [
+              "x",
+              "y",
+              "z",
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f",
+              "g",
+              "h"
+            ]
+          ],
+          "expected": [
+            "x",
+            "y",
+            "z",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    }
+  ]
+}

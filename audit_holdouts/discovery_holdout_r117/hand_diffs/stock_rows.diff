@@ -1,0 +1,13 @@
+diff --git a/stock/totals.py b/stock/totals.py
+index 9619cce..0951cf3 100644
+--- a/stock/totals.py
++++ b/stock/totals.py
+@@ -3,7 +3,7 @@
+ 
+ def total_units(rows):
+     """Return the total units from rows of text values."""
+-    return sum(row["units"] for row in rows)
++    return sum(int(row["units"]) for row in rows)
+ 
+ 
+ def low_stock(rows, threshold):

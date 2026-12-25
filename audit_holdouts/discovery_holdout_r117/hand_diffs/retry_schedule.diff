@@ -1,0 +1,12 @@
+diff --git a/retry/delays.py b/retry/delays.py
+index eccc8f0..34edcc5 100644
+--- a/retry/delays.py
++++ b/retry/delays.py
+@@ -1,6 +1,6 @@
+ """Retry delay helpers for a small job runner."""
+ 
+-DEFAULT_BASE_SECONDS = 1
++DEFAULT_BASE_SECONDS = 5
+ 
+ 
+ def retry_delays(attempts, base_seconds=DEFAULT_BASE_SECONDS):

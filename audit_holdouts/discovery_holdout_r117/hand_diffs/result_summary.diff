@@ -1,0 +1,13 @@
+diff --git a/reports/summary.py b/reports/summary.py
+index a445684..d99653c 100644
+--- a/reports/summary.py
++++ b/reports/summary.py
+@@ -3,7 +3,7 @@
+ 
+ def summary_line(result):
+     """Return a short text line for a result mapping with passed, failed, skipped keys."""
+-    passed = result.get("pass", 0)
++    passed = result.get("passed", 0)
+     failed = result.get("failed", 0)
+     skipped = result.get("skipped", 0)
+     total = result.get("total")

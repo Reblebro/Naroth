@@ -1,0 +1,13 @@
+diff --git a/tagging/limits.py b/tagging/limits.py
+index f8d1ae9..27d2498 100644
+--- a/tagging/limits.py
++++ b/tagging/limits.py
+@@ -5,7 +5,7 @@ MAX_TAGS = 10
+ 
+ def trim_tags(tags):
+     """Return at most MAX_TAGS tags, keeping the first ones."""
+-    return list(tags)[:5]
++    return list(tags)[:MAX_TAGS]
+ 
+ 
+ def normalize_tag(tag):

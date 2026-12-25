@@ -1,0 +1,10 @@
+diff --git a/confcheck/validator.py b/confcheck/validator.py
+index 6d26474..654ae0f 100644
+--- a/confcheck/validator.py
++++ b/confcheck/validator.py
+@@ -7,4 +7,4 @@ def config_exit_code(config):
+         return 2
+     if not config.get("name") or not config.get("port"):
+         return 1
+-    return 1
++    return 0
