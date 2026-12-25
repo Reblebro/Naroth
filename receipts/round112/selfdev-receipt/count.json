@@ -5,7 +5,5 @@
   "function": "clip",
   "module": "repo",
   "ok": true,
-  "output": "----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n",
-  "ran": 1,
-  "run_id": "r114-selfdev-real-20261225"
+  "run_id": "r115-selfdev-real-20261225"
 }

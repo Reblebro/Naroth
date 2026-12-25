@@ -1,5 +1,5 @@
 {
-  "base_commit": "9fbd11687c3d186c6a489b3505714f0de399a98c",
+  "base_commit": "40e1d4665cbbc61586ac29fc7a01ba81d7c574bc",
   "change": {
     "diff_file": "change.diff",
     "diff_sha256": "85137551ab53a687e229c72ec6e76eb2865d646e666250e0f8ecaba58126e0c1",
@@ -15,32 +15,32 @@
     "base_commit_metadata": {
       "author_email": "receipt-test@example.invalid",
       "author_name": "Naroth Receipt Test",
-      "author_time": "1798208219 +0000",
+      "author_time": "1798219457 +0000",
       "committer_email": "receipt-test@example.invalid",
       "committer_name": "Naroth Receipt Test",
-      "committer_time": "1798208219 +0000",
-      "message": "Round 114 real receipt throwaway Naroth copy at 57d54d7e\n",
+      "committer_time": "1798219457 +0000",
+      "message": "Round 115 real receipt throwaway Naroth copy\n",
       "parents": [],
-      "tree": "4e35d878a255e1bb6d05c02e8fb884b765535125"
+      "tree": "14c72ee35e0893aa0fe534de88a5dbd616cd1c08"
     },
     "base_commit_note": "base commit is a root commit of a throwaway Naroth copy; it is not an upstream Naroth release commit",
     "base_tree_file": "base-tree.tar.gz",
-    "base_tree_sha256": "50094e26db1d9ebd3ac4b1e0c696dd73479832bf9559d32c4f7945f38d43ecc7",
+    "base_tree_sha256": "ac1753906ec09ac5c75ab896b4d4c38345e7be8ed9a141155e524fb00b2d3333",
     "external_target_ignored": true,
     "external_target_note": "verify.py never reads target_repo; a missing or dirty external target cannot change the result",
     "external_target_state_checked": false,
     "final_commit_metadata": {
       "author_email": "naroth-receipt@example.invalid",
       "author_name": "Naroth Receipt",
-      "author_time": "1798208236 +0000",
+      "author_time": "1798219482 +0000",
       "committer_email": "naroth-receipt@example.invalid",
       "committer_name": "Naroth Receipt",
-      "committer_time": "1798208236 +0000",
+      "committer_time": "1798219482 +0000",
       "message": "Apply self-development fix for repo-clip-nonpositive-limit\n",
       "parents": [
-        "9fbd11687c3d186c6a489b3505714f0de399a98c"
+        "40e1d4665cbbc61586ac29fc7a01ba81d7c574bc"
       ],
-      "tree": "9cdad311eaf51c9cbeb21638d563666e38363045"
+      "tree": "fdfd97315a8187c71efe17bb199104430f461e32"
     },
     "git_replace_used": false,
     "producer_requires_clean_target_before_run": true,
@@ -49,7 +49,7 @@
     "verification_mode": "self_contained_rebuild",
     "working_tree_policy": "verify.py never reads an external working tree; it extracts base-tree.tar.gz, rebuilds the exact base and final Git commits, applies change.diff, and requires the final tree to equal final_commit_metadata.tree"
   },
-  "final_commit": "3510f9fefeb0ab8e308e6ca6b1ccbdf9c913f8cc",
+  "final_commit": "0e95e45e5d42eee0a764f95d48097dcf2c9f54d7",
   "gap": {
     "after": {
       "callers": [
@@ -62,7 +62,9 @@
       "goal": "Fix repo.clip so a limit of zero or less returns an empty string and a limit of one returns only the first character.",
       "id": "repo-clip-nonpositive-limit",
       "open": false,
-      "probe_detail": "repo.clip passed all 106 independent contract cases",
+      "probe_case_count": 4120,
+      "probe_detail": "repo.clip passed all 4120 independent contract cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2)",
+      "probe_seed": "e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2",
       "source": "",
       "strategy": "selfdev-clip-boundary-guard",
       "target": [
@@ -81,7 +83,9 @@
       "goal": "Fix repo.clip so a limit of zero or less returns an empty string and a limit of one returns only the first character.",
       "id": "repo-clip-nonpositive-limit",
       "open": true,
-      "probe_detail": "repo.clip violated the contract in 3 of 4 independent cases: clip('xyz', -7) -> '\\n[output truncated]\\n' != ''; clip('xyz', -1) -> 'xy\\n[output truncated]\\nxyz' != ''; clip('xyz', 0) -> '\\n[output truncated]\\nxyz' != ''",
+      "probe_case_count": 4120,
+      "probe_detail": "repo.clip violated the contract in 3 of 4120 independent cases (seed e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2): clip('xyz', 0) -> '\\n[output truncated]\\nxyz' != ''; clip('xyz', 1) -> '\\n[output truncated]\\nz' != 'x'; clip('xyz', -7) -> '\\n[output truncated]\\n' != ''",
+      "probe_seed": "e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2",
       "source": "",
       "strategy": "selfdev-clip-boundary-guard",
       "target": [
@@ -90,12 +94,15 @@
       ]
     },
     "call_count_detail": "clip is called by tests.test_r112_clip_receipt.R112ClipReceiptTest.test_clip_nonpositive_and_one and the test passes with 3 counted calls; tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop ignored: did not pass: FAIL: test_self_check_known_gap_and_self_develop_real_copy_loop (tests.test_naroth_cli.NarothCliTests.test_self_check_known_gap_and_self_develop_real_copy_loop)",
-    "judged_missing": "repo.clip(text, n) returns the whole text plus a truncation marker for n <= 0 and n == 1 because text[-0:] is the whole string."
+    "judged_missing": "repo.clip(text, n) returns the whole text plus a truncation marker for n <= 0 and n == 1 because text[-0:] is the whole string.",
+    "probe_case_count_after": 4120,
+    "probe_case_count_before": 4120,
+    "probe_seed": "e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2"
   },
   "proof": {
     "call_count": 3,
     "call_count_file": "count.json",
-    "call_count_sha256": "41eef1c2befe1364089cf0881d8910374e211c8fa5b46aa2cd923dde7db03b28",
+    "call_count_sha256": "04013d5bf8b87d2e04ffbd9692d453e55aaffbd8328f0495f224dfe539dd62df",
     "command": [
       "env",
       "PYTHONPATH=naroth",
@@ -114,31 +121,31 @@
     "count_function": "clip",
     "count_module": "repo",
     "exit_code": 0,
-    "normalized_output_sha256": "51ac829bcff8edd3a2ff157328ea352731f861cc65dcbb06fc9e765d45f38271",
+    "normalized_output_sha256": "47f60c40ea5cc5c39c37c58a5d0969289953c63774812fe2f380c3aadea2af74",
     "output_file": "test-output.txt",
-    "output_sha256": "7bd3d1611a82bafae52e17c8091d37568391bba32f8f9f8a010ee27e76f0e817",
+    "output_sha256": "5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f",
     "test_count": 1
   },
   "replay_command": "python3 -B verify.py .",
   "repo_origin": {
-    "base_commit": "9fbd11687c3d186c6a489b3505714f0de399a98c",
-    "final_commit": "3510f9fefeb0ab8e308e6ca6b1ccbdf9c913f8cc",
+    "base_commit": "40e1d4665cbbc61586ac29fc7a01ba81d7c574bc",
+    "final_commit": "0e95e45e5d42eee0a764f95d48097dcf2c9f54d7",
     "kind": "throwaway-naroth-copy",
     "note": "source path is not stored; verify.py rebuilds both commits from receipt files only",
     "path_recorded": false,
     "remote": ""
   },
   "run": {
-    "core_run_id": "20261225T141706Z-b930a936",
-    "ended_at": "2026-12-25T14:17:16.641384+00:00",
+    "core_run_id": "20261225T172433Z-a106fe1e",
+    "ended_at": "2026-12-25T17:24:42.489337+00:00",
     "level": "Smart",
-    "naroth_commit": "9fbd11687c3d186c6a489b3505714f0de399a98c",
+    "naroth_commit": "40e1d4665cbbc61586ac29fc7a01ba81d7c574bc",
     "naroth_commit_kind": "receipt_base_commit",
     "naroth_commit_note": "commit the throwaway Naroth copy was at when the run started; equals base_commit",
     "naroth_version": "1.0.0",
-    "run_id": "r114-selfdev-real-20261225",
-    "started_at": "2026-12-25T14:17:00.134683+00:00"
+    "run_id": "r115-selfdev-real-20261225",
+    "started_at": "2026-12-25T17:24:27.450397+00:00"
   },
-  "schema": "naroth-selfdev-receipt-v3",
+  "schema": "naroth-selfdev-receipt-v4",
   "target_repo": "not-recorded-self-contained-receipt"
 }

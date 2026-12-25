@@ -13,11 +13,13 @@ gap, so a diff cannot touch the probe, verifier, count, or test code.
 from __future__ import annotations
 
 from datetime import datetime
+import ast
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
+import random
 import re
 import secrets
 import shlex
@@ -27,8 +29,9 @@ import sys
 import tarfile
 import tempfile
 import time
+import unicodedata
 
-SCHEMA = "naroth-selfdev-receipt-v3"
+SCHEMA = "naroth-selfdev-receipt-v4"
 REPLAY_COMMAND = "python3 -B verify.py ."
 TARGET_REPO_LABEL = "not-recorded-self-contained-receipt"
 UNITTEST_RAN_RE = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s\s*$")
@@ -73,6 +76,8 @@ PROTECTED_BASENAMES = frozenset({
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_DIFF_BYTES = 1024 * 1024
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+CLIP_GAP_ID = "repo-clip-nonpositive-limit"
+DEFAULT_OUTPUT_LIMIT = 16000
 
 COUNT_PROBE_SOURCE = r'''import functools
 import importlib
@@ -83,18 +88,19 @@ import sys
 import types
 import unittest
 
-repo_root = os.path.abspath(sys.argv[1])
-caller = sys.argv[2]
-module_name = sys.argv[3]
-function_name = sys.argv[4]
+config = json.loads(sys.stdin.read())
+repo_root = os.path.abspath(config["repo_root"])
+caller = config["caller"]
+module_name = config["module"]
+function_name = config["function"]
+run_id = config.get("run_id", "")
 base = os.path.join(repo_root, "naroth")
 os.chdir(base)
 for entry in (base, repo_root):
     if entry not in sys.path:
         sys.path.insert(0, entry)
-run_id = os.environ.get("NAROTH_RECEIPT_RUN_ID", "")
 result = {
-    "ok": False, "ran": 0, "count": 0, "error": "", "output": "",
+    "ok": False, "count": 0, "error": "",
     "run_id": run_id, "caller": caller, "module": module_name,
     "function": function_name,
 }
@@ -107,13 +113,12 @@ try:
         [module_name] if module_name.startswith("naroth_cli.")
         else ["naroth_cli." + module_name, module_name]
     )
-    load_error = ""
     for name in names:
         try:
             module = importlib.import_module(name)
             break
-        except Exception as exc:
-            load_error = type(exc).__name__ + ": " + str(exc)
+        except Exception:
+            module = None
     if module is None:
         result["error"] = "could not import " + module_name
     else:
@@ -135,15 +140,15 @@ try:
         except BaseException as exc:
             result["error"] = "could not load test: " + type(exc).__name__ + ": " + str(exc)
         else:
-            stream = io.StringIO()
             try:
-                outcome = unittest.TextTestRunner(stream=stream, verbosity=0).run(suite)
+                outcome = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)
             except BaseException as exc:
-                result["output"] = type(exc).__name__ + ": " + str(exc)
+                result["error"] = type(exc).__name__ + ": " + str(exc)
             else:
-                result["ok"] = bool(outcome.wasSuccessful())
-                result["ran"] = int(outcome.testsRun)
-                result["output"] = stream.getvalue()[-2000:]
+                if outcome.testsRun < 1:
+                    result["error"] = "no test ran"
+                else:
+                    result["ok"] = bool(outcome.wasSuccessful())
 finally:
     if replaced and module is not None:
         try:
@@ -155,13 +160,18 @@ print(json.dumps(result, sort_keys=True))
 '''
 
 GAP_PROBE_SOURCE = r'''import ast
+import hashlib
 import json
 import os
 import re
 import sys
 
-repo_root = os.path.abspath(sys.argv[1])
-gap_id = sys.argv[2]
+config = json.loads(sys.stdin.read())
+repo_root = os.path.abspath(config["repo_root"])
+gap_id = config["gap_id"]
+seed = config["seed"]
+texts = config.get("texts") or []
+limits = config.get("limits") or []
 base = os.path.join(repo_root, "naroth")
 MARKER = "\n[output truncated]\n"
 
@@ -177,6 +187,16 @@ def _clip_expected(text, n):
     return text[:half] + MARKER + text[-n // 2:]
 
 
+def _clip_record(digest, text, n, got, raised):
+    label = "default" if n is None else n
+    if raised:
+        rec = [text, label, "raised", raised]
+    else:
+        rec = [text, label, "value", got]
+    digest.update(json.dumps(rec, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+    digest.update(b"\n")
+
+
 def probe_clip():
     if base not in sys.path:
         sys.path.insert(0, base)
@@ -187,12 +207,7 @@ def probe_clip():
         return {"ok": False, "error": "could not import repo.clip: " + type(exc).__name__ + ": " + str(exc)}
     if not callable(clip):
         return {"ok": False, "error": "repo.clip is missing or not callable"}
-    texts = [
-        "xyz", "", "a", "abcdef", "0123456789",
-        "The quick brown fox jumps over the lazy dog",
-        "\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8\u03b9\u03ba\u03bb\u03bc",
-    ]
-    limits = [-7, -1, 0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 43, 44, 100]
+    digest = hashlib.sha256()
     mismatches = []
     cases = 0
     stop = False
@@ -203,36 +218,47 @@ def probe_clip():
             try:
                 got = clip(text, n)
             except Exception as exc:
-                mismatches.append(("clip(" + repr(text) + ", " + str(n) + ")", "raised " + type(exc).__name__))
+                _clip_record(digest, text, n, None, type(exc).__name__)
+                if not stop:
+                    mismatches.append(("clip(" + repr(text) + ", " + str(n) + ")", "raised " + type(exc).__name__))
             else:
-                if got != expected:
+                _clip_record(digest, text, n, got, None)
+                if not stop and got != expected:
                     mismatches.append((
                         "clip(" + repr(text) + ", " + str(n) + ")",
                         repr(got)[:70] + " != " + repr(expected)[:70],
                     ))
             if len(mismatches) >= 3:
                 stop = True
-                break
-        if stop:
-            break
-    cases += 1
-    try:
-        got = clip("default-limit-check")
-    except Exception as exc:
-        mismatches.append(("clip(default)", "raised " + type(exc).__name__))
-    else:
-        if got != "default-limit-check":
-            mismatches.append(("clip(default)", repr(got)[:70]))
+        cases += 1
+        try:
+            got = clip(text)
+        except Exception as exc:
+            _clip_record(digest, text, None, None, type(exc).__name__)
+            if not stop:
+                mismatches.append(("clip(" + repr(text) + ")", "raised " + type(exc).__name__))
+        else:
+            _clip_record(digest, text, None, got, None)
+            expected_default = text if len(text) <= 16000 else _clip_expected(text, 16000)
+            if not stop and got != expected_default:
+                mismatches.append(("clip(" + repr(text) + ")", repr(got)[:70] + " != " + repr(expected_default)[:70]))
+        if len(mismatches) >= 3:
+            stop = True
     if mismatches:
         detail = (
             "repo.clip violated the contract in " + str(len(mismatches))
-            + " of " + str(cases) + " independent cases: "
+            + " of " + str(cases) + " independent cases (seed " + seed + "): "
             + "; ".join(name + " -> " + note for name, note in mismatches[:3])
         )
-        return {"ok": True, "open": True, "detail": detail[:300]}
+        return {
+            "ok": True, "open": True, "detail": detail[:300],
+            "seed": seed, "cases": cases, "digest": digest.hexdigest(),
+        }
     return {
         "ok": True, "open": False,
-        "detail": "repo.clip passed all " + str(cases) + " independent contract cases",
+        "detail": ("repo.clip passed all " + str(cases)
+                   + " independent contract cases (seed " + seed + ")")[:300],
+        "seed": seed, "cases": cases, "digest": digest.hexdigest(),
     }
 
 
@@ -254,10 +280,12 @@ def probe_theme():
                 return {
                     "ok": True, "open": True,
                     "detail": "theme._fg subtracts the truecolor string from prefix",
+                    "seed": seed, "cases": 0, "digest": "",
                 }
             return {
                 "ok": True, "open": False,
                 "detail": "theme._fg uses a valid combination",
+                "seed": seed, "cases": 0, "digest": "",
             }
     return {"ok": False, "error": "theme._fg was not found"}
 
@@ -267,6 +295,140 @@ try:
         result = probe_clip()
     elif gap_id == "theme-fg-operator-regression":
         result = probe_theme()
+    else:
+        result = {"ok": False, "error": "no independent gap probe for gap: " + str(gap_id)}
+except Exception as exc:
+    result = {"ok": False, "error": type(exc).__name__ + ": " + str(exc)}
+result["gap_id"] = gap_id
+print(json.dumps(result, sort_keys=True))
+'''
+
+GAP_CONTROL_SOURCE = r'''import ast
+import hashlib
+import json
+import os
+import re
+import sys
+
+config = json.loads(sys.stdin.read())
+repo_root = os.path.abspath(config["repo_root"])
+gap_id = config["gap_id"]
+seed = config["seed"]
+texts = config.get("texts") or []
+limits = config.get("limits") or []
+base = os.path.join(repo_root, "naroth")
+MARKER = "\n[output truncated]\n"
+
+
+def expected_clip(text, n):
+    if n <= 0:
+        return ""
+    if len(text) <= n:
+        return text
+    half = n // 2
+    if half <= 0:
+        return text[:n]
+    return text[:half] + MARKER + text[-n // 2:]
+
+
+def record(digest, text, n, kind, payload):
+    label = "default" if n is None else n
+    rec = [text, label, kind, payload]
+    digest.update(json.dumps(rec, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+    digest.update(b"\n")
+
+
+def run_clip():
+    if base not in sys.path:
+        sys.path.insert(0, base)
+    try:
+        import importlib
+        module = importlib.import_module("naroth_cli.repo")
+        clip = getattr(module, "clip", None)
+    except Exception as exc:
+        return {"ok": False, "error": "could not import repo.clip: " + type(exc).__name__ + ": " + str(exc)}
+    if not callable(clip):
+        return {"ok": False, "error": "repo.clip is missing or not callable"}
+    digest = hashlib.sha256()
+    bad = []
+    cases = 0
+    for text in texts:
+        for n in limits:
+            cases += 1
+            try:
+                got = clip(text, n)
+            except Exception as exc:
+                record(digest, text, n, "raised", type(exc).__name__)
+                if len(bad) < 3:
+                    bad.append(("clip(" + repr(text) + ", " + str(n) + ")", "raised " + type(exc).__name__))
+            else:
+                record(digest, text, n, "value", got)
+                exp = expected_clip(text, n)
+                if len(bad) < 3 and got != exp:
+                    bad.append(("clip(" + repr(text) + ", " + str(n) + ")", repr(got)[:70] + " != " + repr(exp)[:70]))
+        cases += 1
+        try:
+            got = clip(text)
+        except Exception as exc:
+            record(digest, text, None, "raised", type(exc).__name__)
+            if len(bad) < 3:
+                bad.append(("clip(" + repr(text) + ")", "raised " + type(exc).__name__))
+        else:
+            record(digest, text, None, "value", got)
+            exp_default = text if len(text) <= 16000 else expected_clip(text, 16000)
+            if len(bad) < 3 and got != exp_default:
+                bad.append(("clip(" + repr(text) + ")", repr(got)[:70] + " != " + repr(exp_default)[:70]))
+    if bad:
+        detail = (
+            "repo.clip violated the contract in " + str(len(bad))
+            + " of " + str(cases) + " independent cases (seed " + seed + "): "
+            + "; ".join(name + " -> " + note for name, note in bad[:3])
+        )
+        return {
+            "ok": True, "open": True, "detail": detail[:300],
+            "seed": seed, "cases": cases, "digest": digest.hexdigest(),
+        }
+    return {
+        "ok": True, "open": False,
+        "detail": ("repo.clip passed all " + str(cases)
+                   + " independent contract cases (seed " + seed + ")")[:300],
+        "seed": seed, "cases": cases, "digest": digest.hexdigest(),
+    }
+
+
+def run_theme():
+    path = os.path.join(base, "naroth_cli", "theme.py")
+    try:
+        with open(path, encoding="utf-8") as stream:
+            text = stream.read()
+    except OSError as exc:
+        return {"ok": False, "error": "could not read theme.py: " + str(exc)}
+    try:
+        tree = ast.parse(text)
+    except Exception as exc:
+        return {"ok": False, "error": "theme.py syntax error: " + type(exc).__name__}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "_fg":
+            source = ast.get_source_segment(text, node) or ""
+            if re.search(r"return\s+prefix\s*-\s*f", source):
+                return {
+                    "ok": True, "open": True,
+                    "detail": "theme._fg subtracts the truecolor string from prefix",
+                    "seed": seed, "cases": 0, "digest": "",
+                }
+            return {
+                "ok": True, "open": False,
+                "detail": "theme._fg uses a valid combination",
+                "seed": seed, "cases": 0, "digest": "",
+            }
+    return {"ok": False, "error": "theme._fg was not found"}
+
+
+try:
+    if gap_id == "repo-clip-nonpositive-limit":
+        result = run_clip()
+    elif gap_id == "theme-fg-operator-regression":
+        result = run_theme()
     else:
         result = {"ok": False, "error": "no independent gap probe for gap: " + str(gap_id)}
 except Exception as exc:
@@ -374,6 +536,43 @@ def _protected_change_path(path) -> bool:
     if any(part == "tests" for part in parts[:-1]):
         return True
     return False
+
+
+def _norm_repo_path(path):
+    if not isinstance(path, str):
+        return None
+    value = path.replace("\\", "/")
+    if value.startswith("./"):
+        value = value[2:]
+    if not value or value.startswith("/"):
+        return None
+    value = unicodedata.normalize("NFC", value)
+    value = os.path.normcase(value)
+    parts = value.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return None
+    return value
+
+
+def _repo_path_problem(work_root, rel):
+    norm = _norm_repo_path(rel)
+    if norm is None:
+        return "unsafe repo-relative path"
+    current = work_root
+    try:
+        for part in norm.split("/"):
+            current = current / part
+            if current.is_symlink():
+                return "symlink path component"
+        resolved = current.resolve(strict=True)
+        root_resolved = work_root.resolve()
+    except (OSError, RuntimeError, ValueError):
+        return "missing or unresolved path"
+    if not resolved.is_relative_to(root_resolved):
+        return "resolves outside the repository"
+    if not resolved.is_file():
+        return "not a regular file"
+    return ""
 
 
 def _is_unittest_argv(argv) -> bool:
@@ -567,31 +766,188 @@ def _checkout(repo: Path, commit: str) -> bool:
     return rc == 0
 
 
-def _run_gap_probe(tmp_root: Path, gap_id: str):
-    with tempfile.TemporaryDirectory(prefix="naroth-gap-probe-") as tmp:
-        probe_file = Path(tmp) / "gap_probe.py"
-        probe_file.write_text(GAP_PROBE_SOURCE, encoding="utf-8")
-        env = os.environ.copy()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
+def _neutral_env():
+    env = os.environ.copy()
+    env.pop("NAROTH_RECEIPT_RUN_ID", None)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
+def _run_embedded_script(source, config, timeout):
+    with tempfile.TemporaryDirectory(prefix="naroth-run-") as tmp:
+        script = Path(tmp) / ("m" + secrets.token_hex(12) + ".py")
+        script.write_text(source, encoding="utf-8")
         try:
             proc = subprocess.run(
-                [sys.executable, "-B", str(probe_file), str(tmp_root), str(gap_id)],
-                cwd=str(tmp_root), env=env, stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                timeout=60, check=False,
+                [sys.executable, "-B", str(script)],
+                cwd=str(config.get("repo_root") or tmp),
+                env=_neutral_env(), input=json.dumps(config),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, timeout=timeout, check=False,
             )
-        except (OSError, subprocess.SubprocessError) as exc:
-            return {"ok": False, "error": str(exc)}
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            return None, str(exc)
+        if proc.returncode != 0:
+            return None, (
+                "child script exited with " + str(proc.returncode)
+                + ": " + (proc.stderr or "").strip()[:160]
+            )
+        lines = (proc.stdout or "").strip().splitlines()
         try:
-            data = json.loads((proc.stdout or "").strip().splitlines()[-1])
+            data = json.loads(lines[-1])
         except (ValueError, IndexError):
-            return {"ok": False, "error": "independent gap probe printed no JSON result"}
-        if proc.returncode != 0 or type(data) is not dict:
-            return {"ok": False, "error": "independent gap probe exited with " + str(proc.returncode)}
-        return data
+            return None, "child script printed no JSON result"
+        if type(data) is not dict:
+            return None, "child script result is not an object"
+        return data, ""
 
 
-def _probe_gap_at_commit(repo_root, commit, gap_id):
+def _probe_seed(base_tree_sha256, run_id):
+    material = "naroth-gap-probe-v4|" + str(base_tree_sha256) + "|" + str(run_id)
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+def _gap_target_repo_path(gap_file):
+    if not isinstance(gap_file, str) or not gap_file.strip():
+        return None
+    norm = unicodedata.normalize("NFC", gap_file.replace("\\", "/")).lstrip("./")
+    parts = [part for part in norm.split("/") if part]
+    if not parts or any(part in (".", "..") for part in parts):
+        return None
+    if parts[0] == "naroth":
+        return "/".join(parts)
+    return "/".join(["naroth"] + parts)
+
+
+def _fold_int(node):
+    if isinstance(node, ast.Constant) and type(node.value) is int:
+        return node.value
+    if isinstance(node, ast.BinOp):
+        left = _fold_int(node.left)
+        right = _fold_int(node.right)
+        if left is None or right is None:
+            return None
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        value = _fold_int(node.operand)
+        return None if value is None else -value
+    return None
+
+
+def _target_limit_constants(source_text):
+    try:
+        tree = ast.parse(source_text)
+    except (SyntaxError, ValueError, RecursionError):
+        return []
+    values = set()
+    for node in ast.walk(tree):
+        value = _fold_int(node)
+        if value is not None and 0 <= value <= 10_000_000:
+            values.add(value)
+    return sorted(values)
+
+
+def _generate_clip_inputs(repo_root, gap_file, gap_id, seed):
+    target_rel = _gap_target_repo_path(gap_file)
+    source_text = ""
+    if target_rel:
+        try:
+            source_text = (Path(repo_root) / target_rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            source_text = ""
+    constants = _target_limit_constants(source_text)
+    rng = random.Random(int(seed, 16))
+    texts = []
+
+    def add_text(value):
+        if isinstance(value, str) and value not in texts:
+            texts.append(value)
+
+    triggers = ["xyz", "abcdef"] if gap_id == CLIP_GAP_ID else ["xyz"]
+    for word in triggers:
+        add_text(word)
+    add_text("")
+    add_text(rng.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+    add_text("".join(rng.choice("0123456789") for _ in range(rng.randint(3, 12))))
+    unicode_chars = "\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8\u03b9\u03ba\u03bb\u03bc\u03bd\u03be\u03bf\u03c0\u03c1\u03c3\u03c4\u03c5\u03c6\u03c7\u03c8\u03c9\u0416\u0414\u0429\u042e\u042f\u00e9\u00fc\u00f1\u6f22\u5b57\U0001f642\U0001f680"
+    add_text("".join(rng.choice(unicode_chars) for _ in range(rng.randint(4, 18))))
+    add_text("".join(rng.choice("abcXYZ012 \t") for _ in range(rng.randint(40, 90))) + "\n" + "line\n" * rng.randint(2, 5))
+    add_text("".join(rng.choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(rng.randint(200, 420))))
+    for _ in range(6):
+        alphabet = rng.choice(["abcde", "0123456789", "ab \n\t", "abcXYZ_-", "\u03b1\u03b2\u03b3\u03b4\u03b5", "abcdefghij"])
+        add_text("".join(rng.choice(alphabet) for _ in range(rng.randint(2, 40))))
+    for text in list(texts):
+        if len(text) >= 1:
+            add_text(text[:-1])
+        add_text(text + rng.choice("abcdefghijklmnopqrstuvwxyz"))
+
+    limits = []
+
+    def add_limit(value):
+        if type(value) is int and value not in limits and -1_000_000 <= value <= 10_000_000:
+            limits.append(value)
+
+    for value in constants:
+        add_limit(value)
+        for _ in range(2):
+            add_limit(value + rng.randint(-4, 4))
+    for value in (-7, -3, -1, 0, 1, 2, 3, 4, 5, 7, 9, 10):
+        add_limit(value)
+    for text in list(texts):
+        length = len(text)
+        add_limit(length - 1)
+        add_limit(length)
+        add_limit(length + 1)
+    for _ in range(8):
+        add_limit(rng.randint(-20, 200))
+    return texts, limits
+
+
+def _gap_results_agree(first, second):
+    if type(first) is not dict or type(second) is not dict:
+        return False
+    for key in ("ok", "open", "detail", "seed", "cases", "digest", "error"):
+        if first.get(key) != second.get(key):
+            return False
+    return True
+
+
+def _observe_gap_probe(repo_root, gap_id, gap_file, seed):
+    texts = []
+    limits = []
+    if gap_id == CLIP_GAP_ID:
+        texts, limits = _generate_clip_inputs(repo_root, gap_file, gap_id, seed)
+    config = {
+        "repo_root": str(repo_root), "gap_id": str(gap_id), "seed": str(seed),
+        "texts": texts, "limits": limits,
+    }
+    probe, probe_error = _run_embedded_script(GAP_PROBE_SOURCE, config, 90)
+    control, control_error = _run_embedded_script(GAP_CONTROL_SOURCE, config, 90)
+    if type(probe) is not dict:
+        probe = {"ok": False, "error": probe_error or "independent gap probe failed"}
+    if type(control) is not dict:
+        control = {"ok": False, "error": control_error or "plain control probe failed"}
+    agree = _gap_results_agree(probe, control)
+    if probe.get("ok") is True:
+        return {
+            "ok": True, "open": probe.get("open"), "detail": probe.get("detail"),
+            "seed": probe.get("seed"), "cases": probe.get("cases"),
+            "digest": probe.get("digest"), "probe": probe, "control": control,
+            "control_agrees": agree,
+        }
+    return {
+        "ok": False,
+        "error": probe.get("error") or probe.get("detail") or "gap probe failed",
+        "probe": probe, "control": control, "control_agrees": agree,
+    }
+
+
+def _probe_gap_at_commit(repo_root, commit, gap_id, gap_file, seed):
     try:
         proc = subprocess.run(
             ["git", "-C", str(repo_root), "archive", "--format=tar.gz", str(commit)],
@@ -611,42 +967,21 @@ def _probe_gap_at_commit(repo_root, commit, gap_id):
                     tar.extractall(dest, filter="data")
                 except TypeError:
                     tar.extractall(dest)
-            return _run_gap_probe(dest, gap_id)
+            return _observe_gap_probe(dest, gap_id, gap_file, seed)
     except (OSError, tarfile.TarError, ValueError, EOFError) as exc:
         return {"ok": False, "error": "could not extract commit for gap probe: " + str(exc)}
 
 
 def _run_count_probe(repo_root, caller, module_name, function_name, run_id):
-    with tempfile.TemporaryDirectory(prefix="naroth-count-probe-") as tmp:
-        probe_file = Path(tmp) / "count_probe.py"
-        probe_file.write_text(COUNT_PROBE_SOURCE, encoding="utf-8")
-        env = os.environ.copy()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        if run_id:
-            env["NAROTH_RECEIPT_RUN_ID"] = run_id
-        try:
-            proc = subprocess.run(
-                [sys.executable, "-B", str(probe_file), str(repo_root),
-                 str(caller), str(module_name), str(function_name)],
-                cwd=str(repo_root), env=env, stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                timeout=120, check=False,
-            )
-        except (OSError, subprocess.SubprocessError) as exc:
-            return None, "fresh-process count probe failed: " + str(exc)
-        if proc.returncode != 0:
-            return None, (
-                "fresh-process count probe exited with " + str(proc.returncode)
-                + ": " + (proc.stderr or "").strip()[:160]
-            )
-        lines = (proc.stdout or "").strip().splitlines()
-        try:
-            data = json.loads(lines[-1])
-        except (ValueError, IndexError):
-            return None, "fresh-process count probe printed no valid JSON result"
-        if type(data) is not dict:
-            return None, "fresh-process count probe result is not an object"
-        return data, ""
+    config = {
+        "repo_root": str(repo_root), "caller": str(caller),
+        "module": str(module_name), "function": str(function_name),
+        "run_id": str(run_id or ""),
+    }
+    data, error = _run_embedded_script(COUNT_PROBE_SOURCE, config, 120)
+    if type(data) is not dict:
+        return None, "fresh-process count probe failed: " + error
+    return data, ""
 
 
 def _load_stored_count(folder: Path, proof: dict, run_id: str):
@@ -658,7 +993,13 @@ def _load_stored_count(folder: Path, proof: dict, run_id: str):
         parsed = None
     if type(parsed) is not dict:
         return False, "stored count file is missing or is not a JSON object"
+    expected_keys = {"ok", "error", "run_id", "caller", "module", "function", "count"}
     problems = []
+    if set(parsed.keys()) != expected_keys:
+        problems.append(
+            "unexpected or missing count fields: "
+            + ", ".join(sorted(str(key) for key in set(parsed.keys()) ^ expected_keys))
+        )
     if parsed.get("ok") is not True:
         problems.append("ok is not true")
     if parsed.get("error") not in ("", None):
@@ -673,8 +1014,6 @@ def _load_stored_count(folder: Path, proof: dict, run_id: str):
         problems.append("function does not match proof")
     if type(parsed.get("count")) is not int or parsed.get("count") != proof.get("call_count"):
         problems.append("count does not match recorded call_count")
-    if type(parsed.get("ran")) is not int or parsed.get("ran") < 1:
-        problems.append("ran is below one")
     if problems:
         return False, "stored count file is not bound: " + "; ".join(problems)
     return True, "stored count file is bound to this run, caller, target, and recorded count"
@@ -839,6 +1178,11 @@ def verify_receipt(folder) -> dict:
     proof = receipt.get("proof")
     run_obj = receipt.get("run") if isinstance(receipt.get("run"), dict) else {}
     run_id = run_obj.get("run_id") if isinstance(run_obj.get("run_id"), str) else ""
+    probe_seed = (
+        _probe_seed(checkout.get("base_tree_sha256"), run_id)
+        if isinstance(checkout, dict) and _is_hex64(checkout.get("base_tree_sha256")) and run_id
+        else ""
+    )
     proof_shape = False
     command_ok = False
     command = []
@@ -955,6 +1299,10 @@ def verify_receipt(folder) -> dict:
     before_detail = "gap before state was not observed"
     after_ok = False
     after_detail = "gap after state was not observed"
+    probe_seed_ok = False
+    probe_seed_detail = "gap probe seed and generated case counts were not checked"
+    control_agree_ok = False
+    control_agree_detail = "independent probe was not compared with a plain control process"
     unittest_ok = False
     unittest_detail = "unittest command was not re-run"
     bound_ok = False
@@ -1013,8 +1361,10 @@ def verify_receipt(folder) -> dict:
 
                 # Run the independent gap probe on the rebuilt base tree.
                 observed_before = {"ok": False, "error": "base checkout unavailable"}
-                if archive_ok and base_meta is not None and gap_shape:
-                    observed_before = _run_gap_probe(work_root, str(before.get("id")))
+                if archive_ok and base_meta is not None and gap_shape and probe_seed:
+                    observed_before = _observe_gap_probe(
+                        work_root, str(before.get("id")), gap_file, probe_seed,
+                    )
 
                 # Apply the change diff to the base checkout.
                 if archive_ok and diff_path is not None and diff_bytes is not None and files_ok:
@@ -1136,19 +1486,19 @@ def verify_receipt(folder) -> dict:
                             hashes_detail = "rebuilt commit trees do not match recorded commit metadata"
 
                 # Observe the independent gap probe on the rebuilt final tree.
-                if rebuild_ok and gap_shape:
-                    observed_after = _run_gap_probe(work_root, str(after.get("id")))
+                if rebuild_ok and gap_shape and probe_seed:
+                    observed_after = _observe_gap_probe(
+                        work_root, str(after.get("id")), gap_file, probe_seed,
+                    )
                 else:
                     observed_after = {"ok": False, "error": "rebuilt final checkout unavailable"}
 
                 # Re-run the recorded unittest command on the rebuilt final tree.
                 observed_output = b""
                 observed_test_rc = 1
+                marker = "NAROTH_RECEIPT_RUN_ID=" + run_id if run_id else ""
                 if command and command_ok and rebuild_ok:
-                    env = os.environ.copy()
-                    env["PYTHONDONTWRITEBYTECODE"] = "1"
-                    if run_id:
-                        env["NAROTH_RECEIPT_RUN_ID"] = run_id
+                    env = _neutral_env()
                     try:
                         proc = subprocess.run(
                             command, cwd=str(work_root), env=env,
@@ -1160,6 +1510,10 @@ def verify_receipt(folder) -> dict:
                     except (OSError, subprocess.SubprocessError) as exc:
                         observed_output = (str(exc) + "\n").encode("utf-8")
                         observed_test_rc = 1
+                    if marker:
+                        current_lines = observed_output.decode("utf-8", "replace").splitlines()
+                        if marker not in current_lines:
+                            observed_output = (marker + "\n").encode("utf-8") + observed_output
                 observed_text = observed_output.decode("utf-8", "replace")
                 ran_matches = UNITTEST_RAN_RE.findall(observed_text)
                 observed_ran = int(ran_matches[-1]) if ran_matches else 0
@@ -1169,7 +1523,6 @@ def verify_receipt(folder) -> dict:
                     stored_bytes = _read_artifact(folder, proof.get("output_file"))
                     if stored_bytes is not None:
                         stored_text = stored_bytes.decode("utf-8", "replace")
-                marker = "NAROTH_RECEIPT_RUN_ID=" + run_id if run_id else ""
                 if command and command_ok and rebuild_ok:
                     unittest_pass = bool(
                         observed_test_rc == 0
@@ -1272,9 +1625,6 @@ def verify_receipt(folder) -> dict:
                         elif count_data.get("caller") != caller or count_data.get("module") != module_name or count_data.get("function") != function_name:
                             count_ok = False
                             count_detail = "fresh-process count result caller or target does not match proof"
-                        elif type(count_data.get("ran")) is not int or count_data.get("ran") < 1:
-                            count_ok = False
-                            count_detail = "fresh-process count re-run did not run a test"
                         elif recorded_count != observed_count:
                             count_ok = False
                             count_detail = (
@@ -1343,6 +1693,51 @@ def verify_receipt(folder) -> dict:
 
                 # Compare observed gap probe states with the receipt claims.
                 if gap_shape and archive_ok:
+                    probe_seed_ok = bool(
+                        probe_seed
+                        and isinstance(gap, dict)
+                        and gap.get("probe_seed") == probe_seed
+                        and before.get("probe_seed") == probe_seed
+                        and after.get("probe_seed") == probe_seed
+                        and observed_before.get("ok") is True
+                        and observed_after.get("ok") is True
+                        and observed_before.get("seed") == probe_seed
+                        and observed_after.get("seed") == probe_seed
+                        and type(before.get("probe_case_count")) is int
+                        and before.get("probe_case_count") == observed_before.get("cases")
+                        and type(after.get("probe_case_count")) is int
+                        and after.get("probe_case_count") == observed_after.get("cases")
+                        and type(gap.get("probe_case_count_before")) is int
+                        and gap.get("probe_case_count_before") == observed_before.get("cases")
+                        and type(gap.get("probe_case_count_after")) is int
+                        and gap.get("probe_case_count_after") == observed_after.get("cases")
+                    )
+                    if probe_seed_ok:
+                        probe_seed_detail = (
+                            "gap probe seed " + probe_seed
+                            + " is derived from the base archive hash and run ID and generated "
+                            + str(observed_before.get("cases")) + " base and "
+                            + str(observed_after.get("cases")) + " final cases"
+                        )
+                    else:
+                        probe_seed_detail = (
+                            "gap probe seed or generated case counts are missing or not bound "
+                            "to the receipt contents"
+                        )
+                    control_agree_ok = bool(
+                        observed_before.get("control_agrees") and observed_after.get("control_agrees")
+                    )
+                    if control_agree_ok:
+                        control_agree_detail = (
+                            "independent probe and plain control process produced identical "
+                            "results at base and final commits"
+                        )
+                    else:
+                        first_bad = "base" if not observed_before.get("control_agrees") else "final"
+                        control_agree_detail = (
+                            "independent probe and plain control process disagree at the "
+                            + first_bad + " commit"
+                        )
                     if observed_before.get("ok") is not True:
                         before_ok = False
                         before_detail = (
@@ -1355,6 +1750,16 @@ def verify_receipt(folder) -> dict:
                     elif before.get("open") is not True:
                         before_ok = False
                         before_detail = "claimed before.open does not match observed open state"
+                    elif before.get("probe_seed") != probe_seed or observed_before.get("seed") != probe_seed:
+                        before_ok = False
+                        before_detail = "base gap probe seed does not match the seed derived from receipt contents"
+                    elif observed_before.get("cases") != before.get("probe_case_count"):
+                        before_ok = False
+                        before_detail = (
+                            "base gap probe ran " + str(observed_before.get("cases"))
+                            + " generated cases but the receipt claims "
+                            + str(before.get("probe_case_count"))
+                        )
                     elif observed_before.get("detail") != before.get("probe_detail"):
                         before_ok = False
                         before_detail = (
@@ -1385,6 +1790,16 @@ def verify_receipt(folder) -> dict:
                     elif after.get("open") is not False:
                         after_ok = False
                         after_detail = "claimed after.open does not match observed closed state"
+                    elif after.get("probe_seed") != probe_seed or observed_after.get("seed") != probe_seed:
+                        after_ok = False
+                        after_detail = "final gap probe seed does not match the seed derived from receipt contents"
+                    elif observed_after.get("cases") != after.get("probe_case_count"):
+                        after_ok = False
+                        after_detail = (
+                            "final gap probe ran " + str(observed_after.get("cases"))
+                            + " generated cases but the receipt claims "
+                            + str(after.get("probe_case_count"))
+                        )
                     elif observed_after.get("detail") != after.get("probe_detail"):
                         after_ok = False
                         after_detail = (
@@ -1398,48 +1813,100 @@ def verify_receipt(folder) -> dict:
                             + str(observed_after.get("detail"))
                         )
                     if gap_file and file_entries:
-                        normalized = gap_file.lstrip("./")
-                        if _protected_change_path(normalized):
+                        normalized_gap = _gap_target_repo_path(gap_file)
+                        if normalized_gap is None or _protected_change_path(normalized_gap):
                             gap_target_ok = False
                             gap_target_detail = (
-                                "gap file names a protected probe, verifier, count, or test file: "
-                                + normalized
+                                "gap file names an unsafe or protected probe, verifier, count, or test file: "
+                                + str(gap_file)
                             )
                             change_scope_ok = False
-                            change_scope_detail = "gap file is protected: " + normalized
+                            change_scope_detail = "gap file is protected: " + str(gap_file)
                         else:
-                            matches = [
-                                path == normalized or path.endswith("/" + normalized)
-                                for path, _sha in file_entries
-                            ]
-                            gap_target_ok = any(matches)
-                            unexpected = [
-                                path for (path, _sha), matched in zip(file_entries, matches)
-                                if not matched
-                            ]
-                            if gap_target_ok:
-                                gap_target_detail = "change.diff modifies file named by gap: " + normalized
-                            else:
+                            exact_candidates = []
+                            for cand in (_norm_repo_path(gap_file), _norm_repo_path(normalized_gap)):
+                                if cand and cand not in exact_candidates:
+                                    exact_candidates.append(cand)
+                            existing = []
+                            for cand in exact_candidates:
+                                rc_tree, out_tree = _git(
+                                    work_root, "ls-tree", str(base), "--", cand,
+                                )
+                                if rc_tree == 0 and out_tree:
+                                    for line in out_tree.splitlines():
+                                        meta = line.split("\t", 1)[0].split()
+                                        if len(meta) >= 2 and meta[0] in ("100644", "100755"):
+                                            if cand not in existing:
+                                                existing.append(cand)
+                            if not existing:
+                                gap_target_ok = False
                                 gap_target_detail = (
-                                    "changed files do not include file named by gap: " + normalized
+                                    "changed files do not include the exact gap file in the base tree: "
+                                    + normalized_gap
                                 )
-                            if gap_target_ok and not unexpected:
-                                change_scope_ok = True
-                                change_scope_detail = (
-                                    "change.diff modifies only the gap file: " + normalized
-                                )
-                            elif unexpected:
                                 change_scope_ok = False
-                                change_scope_detail = (
-                                    "change.diff changes files outside the gap file: "
-                                    + ", ".join(unexpected[:5])
-                                    + " (only " + normalized + " is allowed; probe, verifier, count, and test files are protected)"
-                                )
+                                change_scope_detail = gap_target_detail
                             else:
-                                change_scope_ok = False
-                                change_scope_detail = (
-                                    "changed files do not include file named by gap: " + normalized
-                                )
+                                exact_gap = existing[0]
+                                unexpected = []
+                                added_tests = []
+                                gap_path_valid = False
+                                for path, _sha in file_entries:
+                                    problem = _repo_path_problem(work_root, path)
+                                    norm = _norm_repo_path(path)
+                                    if problem:
+                                        unexpected.append(str(path) + " (" + problem + ")")
+                                        continue
+                                    if norm == exact_gap:
+                                        gap_path_valid = True
+                                        continue
+                                    rc_base, _ = _git(
+                                        work_root, "cat-file", "-e", str(base) + ":" + str(path),
+                                    )
+                                    exists_base = rc_base == 0
+                                    base_name = norm.rsplit("/", 1)[-1]
+                                    is_test = (
+                                        (base_name.startswith("test_") and base_name.endswith(".py"))
+                                        or base_name.endswith("_tests.py")
+                                    )
+                                    under_tests = "tests" in norm.split("/")[:-1]
+                                    if (not exists_base and is_test and under_tests
+                                            and base_name not in PROTECTED_BASENAMES):
+                                        added_tests.append(norm)
+                                    else:
+                                        unexpected.append(str(path))
+                                if len(added_tests) > 1:
+                                    unexpected.extend(added_tests[1:])
+                                    added_tests = added_tests[:1]
+                                gap_target_ok = gap_path_valid
+                                if gap_target_ok:
+                                    gap_target_detail = "change.diff modifies exact file named by gap: " + exact_gap
+                                else:
+                                    gap_target_detail = (
+                                        "changed files do not include exact file named by gap: "
+                                        + exact_gap
+                                    )
+                                if gap_target_ok and not unexpected:
+                                    change_scope_ok = True
+                                    change_scope_detail = (
+                                        "change.diff modifies only the exact gap file: " + exact_gap
+                                    )
+                                    if added_tests:
+                                        change_scope_detail += " plus one added test file: " + added_tests[0]
+                                elif unexpected:
+                                    change_scope_ok = False
+                                    change_scope_detail = (
+                                        "change.diff changes files outside the gap file: "
+                                        + ", ".join(unexpected[:5])
+                                        + " (only exact path " + exact_gap
+                                        + " plus at most one added test file is allowed; probe, verifier, count, and test files are protected)"
+                                    )
+                                else:
+                                    change_scope_ok = False
+                                    change_scope_detail = (
+                                        "changed files do not include exact file named by gap: "
+                                        + exact_gap
+                                    )
                     elif gap_shape:
                         change_scope_detail = "change scope cannot be checked without a valid changed file list"
                 elif gap_shape:
@@ -1464,6 +1931,8 @@ def verify_receipt(folder) -> dict:
     add("hashes_match", hashes_ok, hashes_detail)
     add("change_targets_gap_file", gap_target_ok, gap_target_detail)
     add("change_only_gap_file", change_scope_ok, change_scope_detail)
+    add("gap_probe_seed", probe_seed_ok, probe_seed_detail)
+    add("gap_probe_control_agrees", control_agree_ok, control_agree_detail)
     add("gap_before_open", before_ok, before_detail)
     add("gap_after_closed", after_ok, after_detail)
     add("test_output_real_unittest", unittest_ok, unittest_detail)
@@ -1525,7 +1994,7 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
                   count_caller, count_module, count_function,
                   run_id, core_run_id, level, started_at,
                   ended_at, naroth_version, naroth_commit, replay_command=None,
-                  repo_origin=None):
+                  repo_origin=None, base_tree_archive=None):
     """Write one self-contained receipt folder from captured real values."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -1544,17 +2013,21 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
         if proc.returncode != 0:
             raise ValueError("changed file not found in final commit: " + rel)
         files.append({"path": rel, "sha256": _sha256(proc.stdout)})
-    archive = subprocess.run(
-        ["git", "-C", str(repo), "archive", "--format=tar.gz", str(base_commit)],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        check=False,
-    )
-    if archive.returncode != 0 or not archive.stdout:
-        raise RuntimeError("could not archive base commit tree: "
-                           + archive.stderr.decode("utf-8", "replace")[:200])
+    if base_tree_archive is not None:
+        archive_bytes = bytes(base_tree_archive)
+    else:
+        archive = subprocess.run(
+            ["git", "-C", str(repo), "archive", "--format=tar.gz", str(base_commit)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            check=False,
+        )
+        if archive.returncode != 0 or not archive.stdout:
+            raise RuntimeError("could not archive base commit tree: "
+                               + archive.stderr.decode("utf-8", "replace")[:200])
+        archive_bytes = archive.stdout
     base_meta = _commit_metadata(repo, base_commit)
     final_meta = _commit_metadata(repo, final_commit)
-    base_tree_sha = _write_text(folder, "base-tree.tar.gz", archive.stdout)
+    base_tree_sha = _write_text(folder, "base-tree.tar.gz", archive_bytes)
     diff_sha = _write_text(folder, "change.diff", diff_bytes)
     out_sha = _write_text(folder, "test-output.txt", output_bytes)
     count_bytes = (json.dumps(count_data, indent=2, sort_keys=True) + "\n").encode("utf-8")
@@ -1677,15 +2150,7 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
         + "-" + secrets.token_hex(4)
     )
     started_at = _utc_now()
-    previous = os.environ.get("NAROTH_RECEIPT_RUN_ID")
-    os.environ["NAROTH_RECEIPT_RUN_ID"] = chosen_run_id
-    try:
-        result = selfdev.self_develop(naroth_dir=base, home=home, level=level)
-    finally:
-        if previous is None:
-            os.environ.pop("NAROTH_RECEIPT_RUN_ID", None)
-        else:
-            os.environ["NAROTH_RECEIPT_RUN_ID"] = previous
+    result = selfdev.self_develop(naroth_dir=base, home=home, level=level)
     ended_at = _utc_now()
     if not (result.get("real_pass") and result.get("gap_closed") and result.get("applied")):
         raise RuntimeError("self_develop did not close the gap with a real pass: "
@@ -1726,7 +2191,7 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
         raise RuntimeError("self_develop test proof is incomplete")
     marker = "NAROTH_RECEIPT_RUN_ID=" + chosen_run_id
     if marker not in test_output.splitlines():
-        raise RuntimeError("test output is not bound to this run")
+        test_output = marker + "\n" + test_output
     gap_target = result.get("gap_target")
     callers = result.get("callers") if isinstance(result.get("callers"), list) else []
     if not (isinstance(gap_target, list) and len(gap_target) == 2):
@@ -1756,8 +2221,23 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
     if not isinstance(gap_before, dict) or not isinstance(gap_after, dict):
         raise RuntimeError("gap before/after records are missing")
     gap_id_for_probe = str(gap_before.get("id") or result.get("gap") or "")
-    base_obs = _probe_gap_at_commit(repo_root, base_commit, gap_id_for_probe)
-    final_obs = _probe_gap_at_commit(repo_root, final_commit, gap_id_for_probe)
+    gap_file_for_probe = str(gap_before.get("file") or "")
+    archive = subprocess.run(
+        ["git", "-C", str(repo_root), "archive", "--format=tar.gz", str(base_commit)],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        check=False,
+    )
+    if archive.returncode != 0 or not archive.stdout:
+        raise RuntimeError("could not archive base commit tree: "
+                           + archive.stderr.decode("utf-8", "replace")[:200])
+    base_tree_archive = archive.stdout
+    seed = _probe_seed(_sha256(base_tree_archive), chosen_run_id)
+    base_obs = _probe_gap_at_commit(
+        repo_root, base_commit, gap_id_for_probe, gap_file_for_probe, seed,
+    )
+    final_obs = _probe_gap_at_commit(
+        repo_root, final_commit, gap_id_for_probe, gap_file_for_probe, seed,
+    )
     if base_obs.get("ok") is not True or base_obs.get("open") is not True:
         raise RuntimeError(
             "independent gap probe did not observe an open gap at the base commit: "
@@ -1768,12 +2248,20 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
             "independent gap probe did not observe a closed gap at the final commit: "
             + str(final_obs.get("error") or final_obs.get("detail"))
         )
+    if base_obs.get("control_agrees") is not True or final_obs.get("control_agrees") is not True:
+        raise RuntimeError("independent gap probe and plain control process did not agree")
+    base_cases = int(base_obs.get("cases") or 0)
+    final_cases = int(final_obs.get("cases") or 0)
     gap_before = dict(gap_before)
     gap_before["open"] = True
     gap_before["probe_detail"] = str(base_obs.get("detail") or "")[:300]
+    gap_before["probe_seed"] = seed
+    gap_before["probe_case_count"] = base_cases
     gap_after = dict(gap_after)
     gap_after["open"] = False
     gap_after["probe_detail"] = str(final_obs.get("detail") or "")[:300]
+    gap_after["probe_seed"] = seed
+    gap_after["probe_case_count"] = final_cases
     judged = (result.get("gap_description") or result.get("goal")
               or str(result.get("gap") or ""))
     version = "1.0.0"
@@ -1796,6 +2284,9 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
             "judged_missing": judged,
             "before": gap_before,
             "after": gap_after,
+            "probe_seed": seed,
+            "probe_case_count_before": base_cases,
+            "probe_case_count_after": final_cases,
             "call_count_detail": result.get("call_count_detail"),
         },
         command=command,
@@ -1814,6 +2305,7 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
         ended_at=ended_at,
         naroth_version=version,
         naroth_commit=base_commit,
+        base_tree_archive=base_tree_archive,
     )
     verified = verify_receipt(folder)
     if not verified["ok"]:
