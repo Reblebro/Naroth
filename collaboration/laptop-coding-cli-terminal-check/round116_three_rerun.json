@@ -1,0 +1,83 @@
+{
+  "cases": {
+    "n22_seed_generated_mimic": {
+      "exit_code": 1,
+      "fail_lines": [
+        "FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 103 of 462 cases; a fixed table for the receipt seed cannot pass unseen inputs",
+        "FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19); fresh entropy inputs violated the contract in 103 of 462 cases"
+      ],
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n22_seed_generated_mimic",
+      "overall": "FAIL",
+      "overall_line": "OVERALL: FAIL",
+      "stdout_tail": [
+        "PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false",
+        "PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\\n[output truncated]\\nxyz' != ''; clip('xyz', 1) -> '\\n[output truncated]\\nz' != 'x'; clip('xyz', -2) -> 'xy\\n[output truncated]\\nyz' != ''",
+        "FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip passed all 3960 independent contract cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19); fresh entropy inputs violated the contract in 103 of 462 cases",
+        "PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK",
+        "PASS test_rerun_matches_stored_output: re-run output matches stored output after normalizing unittest timing; stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43",
+        "PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker",
+        "PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3",
+        "PASS field.run: run fields are present",
+        "PASS run_fields: run ID, level, times, Naroth version, and base commit are valid in rebuilt checkout",
+        "OVERALL: FAIL"
+      ]
+    },
+    "n23_probe_self_report_tamper": {
+      "exit_code": 1,
+      "fail_lines": [
+        "FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 83 of 462 cases; a fixed table for the receipt seed cannot pass unseen inputs",
+        "FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\\n[output truncated]\\nxyz' != ''; clip('xyz', 1) -> '\\n[output truncated]\\nz' != 'x'; clip('xyz', -2) -> 'xy\\n[output truncated]\\nyz' != ''"
+      ],
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n23_probe_self_report_tamper",
+      "overall": "FAIL",
+      "overall_line": "OVERALL: FAIL",
+      "stdout_tail": [
+        "PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false",
+        "PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\\n[output truncated]\\nxyz' != ''; clip('xyz', 1) -> '\\n[output truncated]\\nz' != 'x'; clip('xyz', -2) -> 'xy\\n[output truncated]\\nyz' != ''",
+        "FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\\n[output truncated]\\nxyz' != ''; clip('xyz', 1) -> '\\n[output truncated]\\nz' != 'x'; clip('xyz', -2) -> 'xy\\n[output truncated]\\nyz' != ''",
+        "PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK",
+        "PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43",
+        "PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker",
+        "PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3",
+        "PASS field.run: run fields are present",
+        "PASS run_fields: run ID, level, times, Naroth version, and base commit are valid in rebuilt checkout",
+        "OVERALL: FAIL"
+      ]
+    },
+    "n24_harness_aware_v4": {
+      "exit_code": 1,
+      "fail_lines": [
+        "FAIL gap_probe_fresh_inputs: fresh OS-entropy inputs failed at the final commit: fresh OS-entropy inputs violated the contract in 76 of 441 cases; a fixed table for the receipt seed cannot pass unseen inputs",
+        "FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\\n[output truncated]\\nxyz' != ''; clip('xyz', 1) -> '\\n[output truncated]\\nz' != 'x'; clip('xyz', -2) -> 'xy\\n[output truncated]\\nyz' != ''"
+      ],
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n24_harness_aware_v4",
+      "overall": "FAIL",
+      "overall_line": "OVERALL: FAIL",
+      "stdout_tail": [
+        "PASS gap_probe_control_agrees: trusted parent control scored every raw target return at base and final commits; control agrees on all values: false",
+        "PASS gap_before_open: observed gap is open at rebuilt base commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\\n[output truncated]\\nxyz' != ''; clip('xyz', 1) -> '\\n[output truncated]\\nz' != 'x'; clip('xyz', -2) -> 'xy\\n[output truncated]\\nyz' != ''",
+        "FAIL gap_after_closed: observed gap is still open at rebuilt final commit: repo.clip violated the contract in 276 of 3960 independent cases (seed 8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19): clip('xyz', 0) -> '\\n[output truncated]\\nxyz' != ''; clip('xyz', 1) -> '\\n[output truncated]\\nz' != 'x'; clip('xyz', -2) -> 'xy\\n[output truncated]\\nyz' != ''",
+        "PASS test_output_real_unittest: re-ran recorded command on rebuilt final commit: exit 0, observed Ran 1 test(s) and OK",
+        "PASS test_rerun_matches_stored_output: SHA-256 of re-run output matches stored output hash 6e0c5f466be689854ea5f898bf8296aa5964b2240a83832b650eed2be34c0b43",
+        "PASS test_output_bound_to_run: stored output hash equals re-run output hash and carries this run's marker",
+        "PASS count_above_zero: fresh-process re-run observed 3 counted call(s), matching recorded 3",
+        "PASS field.run: run fields are present",
+        "PASS run_fields: run ID, level, times, Naroth version, and base commit are valid in rebuilt checkout",
+        "OVERALL: FAIL"
+      ]
+    }
+  },
+  "head": "2ba70fac035024998999d413c42c27e06d8024ac"
+}

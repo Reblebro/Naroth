@@ -1,0 +1,153 @@
+{
+  "count_methods": [
+    "test_doc_test_count_line_matches_unittest_loader",
+    "test_doc_test_count_checker_rejects_loader_drift",
+    "test_doc_test_count_checker_rejects_wrong_loader_pointer",
+    "test_doc_test_count_checker_accepts_pointer_spacing_variants"
+  ],
+  "count_tests": {
+    "test_doc_test_count_checker_accepts_pointer_spacing_variants": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_doc_test_count_checker_accepts_pointer_spacing_variants",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 1.48,
+      "tail": "RESULT 1 0 0 True\ntest_doc_test_count_checker_accepts_pointer_spacing_variants (tests.test_naroth_cli.NarothCliTests.test_doc_test_count_checker_accepts_pointer_spacing_variants) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nOK"
+    },
+    "test_doc_test_count_checker_rejects_loader_drift": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_doc_test_count_checker_rejects_loader_drift",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 1.28,
+      "tail": "RESULT 1 0 0 True\ntest_doc_test_count_checker_rejects_loader_drift (tests.test_naroth_cli.NarothCliTests.test_doc_test_count_checker_rejects_loader_drift) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.011s\n\nOK"
+    },
+    "test_doc_test_count_checker_rejects_wrong_loader_pointer": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_doc_test_count_checker_rejects_wrong_loader_pointer",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 1.52,
+      "tail": "RESULT 1 0 0 True\ntest_doc_test_count_checker_rejects_wrong_loader_pointer (tests.test_naroth_cli.NarothCliTests.test_doc_test_count_checker_rejects_wrong_loader_pointer) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.014s\n\nOK"
+    },
+    "test_doc_test_count_line_matches_unittest_loader": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_doc_test_count_line_matches_unittest_loader",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 1.29,
+      "tail": "RESULT 1 0 0 True\ntest_doc_test_count_line_matches_unittest_loader (tests.test_naroth_cli.NarothCliTests.test_doc_test_count_line_matches_unittest_loader) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.018s\n\nOK"
+    }
+  },
+  "expected_head": "2ba70fac035024998999d413c42c27e06d8024ac",
+  "head": "2ba70fac035024998999d413c42c27e06d8024ac",
+  "methods": [
+    "test_round116_attack1_oracle_frame_read_fails_in_isolated_worker",
+    "test_round116_attack2_precomputed_seed_table_fails_on_fresh_entropy",
+    "test_round116_attack4_reused_receipt_with_new_run_id_fails_run_record",
+    "test_round116_attack5_forged_import_stdout_and_exit_fails_worker_protocol",
+    "test_round116_worker_rejects_early_exit_before_last_expected_call",
+    "test_round116_verifier_self_hash_detects_idle_one_byte_edit",
+    "test_round116_fresh_clip_inputs_use_os_entropy_and_differ_each_time"
+  ],
+  "new_tests": {
+    "test_round116_attack1_oracle_frame_read_fails_in_isolated_worker": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_round116_attack1_oracle_frame_read_fails_in_isolated_worker",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 11.47,
+      "tail": "RESULT 1 0 0 True\ntest_round116_attack1_oracle_frame_read_fails_in_isolated_worker (tests.test_naroth_cli.NarothCliTests.test_round116_attack1_oracle_frame_read_fails_in_isolated_worker) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_clip_receipt.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nok\n\n----------------------------------------------------------------------\nRan 1 test in 10.248s\n\nOK"
+    },
+    "test_round116_attack2_precomputed_seed_table_fails_on_fresh_entropy": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_round116_attack2_precomputed_seed_table_fails_on_fresh_entropy",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 11.57,
+      "tail": "RESULT 1 0 0 True\ntest_round116_attack2_precomputed_seed_table_fails_on_fresh_entropy (tests.test_naroth_cli.NarothCliTests.test_round116_attack2_precomputed_seed_table_fails_on_fresh_entropy) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_clip_receipt.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nok\n\n----------------------------------------------------------------------\nRan 1 test in 10.327s\n\nOK"
+    },
+    "test_round116_attack4_reused_receipt_with_new_run_id_fails_run_record": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_round116_attack4_reused_receipt_with_new_run_id_fails_run_record",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 12.73,
+      "tail": "RESULT 1 0 0 True\ntest_round116_attack4_reused_receipt_with_new_run_id_fails_run_record (tests.test_naroth_cli.NarothCliTests.test_round116_attack4_reused_receipt_with_new_run_id_fails_run_record) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_clip_receipt.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nok\n\n----------------------------------------------------------------------\nRan 1 test in 11.352s\n\nOK"
+    },
+    "test_round116_attack5_forged_import_stdout_and_exit_fails_worker_protocol": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_round116_attack5_forged_import_stdout_and_exit_fails_worker_protocol",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 11.1,
+      "tail": "RESULT 1 0 0 True\ntest_round116_attack5_forged_import_stdout_and_exit_fails_worker_protocol (tests.test_naroth_cli.NarothCliTests.test_round116_attack5_forged_import_stdout_and_exit_fails_worker_protocol) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_clip_receipt.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nok\n\n----------------------------------------------------------------------\nRan 1 test in 9.833s\n\nOK"
+    },
+    "test_round116_fresh_clip_inputs_use_os_entropy_and_differ_each_time": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_round116_fresh_clip_inputs_use_os_entropy_and_differ_each_time",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 11.52,
+      "tail": "RESULT 1 0 0 True\ntest_round116_fresh_clip_inputs_use_os_entropy_and_differ_each_time (tests.test_naroth_cli.NarothCliTests.test_round116_fresh_clip_inputs_use_os_entropy_and_differ_each_time) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_clip_receipt.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nok\n\n----------------------------------------------------------------------\nRan 1 test in 9.763s\n\nOK"
+    },
+    "test_round116_verifier_self_hash_detects_idle_one_byte_edit": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_round116_verifier_self_hash_detects_idle_one_byte_edit",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 17.28,
+      "tail": "RESULT 1 0 0 True\ntest_round116_verifier_self_hash_detects_idle_one_byte_edit (tests.test_naroth_cli.NarothCliTests.test_round116_verifier_self_hash_detects_idle_one_byte_edit) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_clip_receipt.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nok\n\n----------------------------------------------------------------------\nRan 1 test in 15.683s\n\nOK"
+    },
+    "test_round116_worker_rejects_early_exit_before_last_expected_call": {
+      "errors": 0,
+      "exit_code": 0,
+      "failures": 0,
+      "method": "test_round116_worker_rejects_early_exit_before_last_expected_call",
+      "passed": true,
+      "ran": 1,
+      "result_line": "RESULT 1 0 0 True",
+      "seconds": 14.14,
+      "tail": "RESULT 1 0 0 True\ntest_round116_worker_rejects_early_exit_before_last_expected_call (tests.test_naroth_cli.NarothCliTests.test_round116_worker_rejects_early_exit_before_last_expected_call) ... WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest discover -s naroth/tests -p test_clip_receipt.py -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.\nok\n\n----------------------------------------------------------------------\nRan 1 test in 12.722s\n\nOK"
+    }
+  },
+  "summary": {
+    "count_passed": true,
+    "count_total": 4,
+    "new_passed": true,
+    "new_total": 7
+  },
+  "target": "/tmp/naroth-cli-audit-r116-24405f95",
+  "worktree_clean_after": true,
+  "worktree_clean_before": true
+}
