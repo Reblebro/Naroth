@@ -51,14 +51,25 @@ _SYNTAX_SYMBOL_WORDS = frozenset(
     "with using by about at to from do does what where which one it".split()
 )
 _SYMBOL_NOUNS = frozenset({"function", "method", "class"})
+_GENERIC_ASK_NOUNS = _SYMBOL_NOUNS | frozenset({
+    "code", "file", "repo", "repository", "project", "program", "script",
+    "module", "thing",
+})
+_GENERIC_ASK_PRONOUNS = frozenset({
+    "this", "that", "these", "those", "my", "your", "our", "his", "her",
+    "its", "their", "one",
+})
 _PRIVATE_ASK = frozenset({
     "it", "its", "itself", "they", "them", "their", "that", "this", "one",
     "the function", "the method", "the class", "the file",
     "the same function", "the same method", "the same class",
 })
+_ARTICLE_NOUN_ASKS = frozenset({"the function", "the method", "the class"})
 def _pick_asked_name(text: str) -> str | None:
     raw = " ".join(str(text or "").split()).strip().rstrip(" ?!.,")
-    if not raw or raw.casefold() in _PRIVATE_ASK:
+    if not raw:
+        return None
+    if raw.casefold() in _PRIVATE_ASK and raw.casefold() not in _ARTICLE_NOUN_ASKS:
         return None
     tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", raw)
     if not tokens:
@@ -66,6 +77,10 @@ def _pick_asked_name(text: str) -> str | None:
     index = 0
     if tokens[index].casefold() in ("the", "a", "an") and len(tokens) > 1:
         index += 1
+    if (tokens[index].casefold() in _SYMBOL_NOUNS
+            and len(tokens) > index + 1
+            and tokens[index + 1].casefold() in _SYMBOL_NOUNS):
+        return None
     if (tokens[index].casefold() in _SYMBOL_NOUNS
             and len(tokens) > index + 1):
         if any(tok.casefold() not in ("called", "named")
@@ -81,15 +96,40 @@ def _pick_asked_name(text: str) -> str | None:
     if index >= len(tokens):
         return None
     return tokens[index]
+_ASK_REST_PATTERNS = (
+    r"\b(?:define|describe|explain)\s+(?P<rest>[^?!.,]+)",
+    r"\bwhat\s+does\s+(?P<rest>.+?)\s+(?:do|mean)\b",
+    r"\bwhere\s+(?:is|are)\s+(?P<rest>.+?)\s+defined\b",
+    r"\bwhich\s+file\s+defines?\s+(?P<rest>[^?!.,]+)",
+    r"\bis\s+(?P<rest>.+?)\s+defined\b",
+)
+def _asked_generic_noun(raw_text: str) -> bool:
+    text = str(raw_text or "")
+    for pattern in _ASK_REST_PATTERNS:
+        match = re.search(pattern, text, re.I)
+        if match is None:
+            continue
+        rest = match.group("rest")
+        if re.match(r"^\s*there(?:\s|$)", rest, re.I):
+            continue
+        tokens = [tok.casefold()
+                  for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", rest)]
+        if not tokens:
+            return False
+        if tokens[0] in _GENERIC_ASK_PRONOUNS:
+            return True
+        if all(tok in ("the", "a", "an") for tok in tokens):
+            return True
+        if (tokens[0] in ("the", "a", "an") and len(tokens) == 2
+                and tokens[1] in _GENERIC_ASK_NOUNS):
+            return True
+        if len(tokens) == 1 and tokens[0] in _GENERIC_ASK_NOUNS:
+            return True
+        return False
+    return False
 def _asked_symbol_name(raw_text: str) -> str | None:
     text = str(raw_text or "")
-    patterns = (
-        r"\b(?:define|describe|explain)\s+(?P<rest>[^?!.,]+)",
-        r"\bwhat\s+does\s+(?P<rest>.+?)\s+(?:do|mean)\b",
-        r"\bwhere\s+(?:is|are)\s+(?P<rest>.+?)\s+defined\b",
-        r"\bwhich\s+file\s+defines?\s+(?P<rest>[^?!.,]+)",
-        r"\bis\s+(?P<rest>.+?)\s+defined\b",
-    )
+    patterns = _ASK_REST_PATTERNS
     for pattern in patterns:
         match = re.search(pattern, text, re.I)
         if match is None:
@@ -103,7 +143,7 @@ def _asked_symbol_name(raw_text: str) -> str | None:
     for pattern in (
         r"\bwhich\s+(?:function|method|class)\s+is\s+(?:called|named)\s+"
         r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)",
-        r"\bwhat\s+is\s+(?:the\s+)?(?:function|method|class)\s+"
+        r"\bwhat\s+is\s+(?:the\s+|a\s+|an\s+)?(?:function|method|class)\s+"
         r"(?:called|named)\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)",
     ):
         match = re.search(pattern, text, re.I)

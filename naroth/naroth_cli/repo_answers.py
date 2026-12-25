@@ -39,7 +39,8 @@ from .repo_format import (
     _directory_answer, _RETURN_QUESTION_RE, _PRONOUN_SUBJECTS, _strip_voice_prefix,
     _is_repo_reply, _symbol_from_reply, _reply_intent, _copy_item, _return_answer,
     _symbol_answer, _symbol_candidates, _subject_symbol_candidates,
-    _asked_symbol_name, _is_there_symbol_name, _explicit_symbol_names,
+    _asked_symbol_name, _asked_generic_noun, _is_there_symbol_name,
+    _explicit_symbol_names,
     _SYNTAX_SYMBOL_WORDS, _RELATION_BOUNDARY_RE, _mask_paths,
     _runtime_refuses, _RUNTIME_LIMIT_RE, _RUNTIME_WORD_RE, _RUNTIME_MEASURE_RE,
     _RUNTIME_DEFINED_RE, _RUNTIME_CONTEXT_RE
@@ -1218,14 +1219,25 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
                     or re.search(r"\bwhere\s+(?:is|are)\b", value)):
                 return True
             if (re.search(r"\bis\s+there\b", value)
-                    and _symbol_candidates(inventory, _mask_paths(raw, scan))):
+                    and (_symbol_candidates(inventory, _mask_paths(raw, scan))
+                         or _is_there_symbol_name(raw))):
                 return True
-            if (_asked_symbol_name(raw)
-                    and not re.match(r"^\s*(?:can|could|would|will)\s+you\b", raw, re.I)
-                    and not (re.match(r"^\s*explain\b", raw, re.I)
-                             and not raw.rstrip().endswith("."))
-                    and _symbol_candidates(inventory, _mask_paths(raw, scan))):
-                return True
+            asked_name = _asked_symbol_name(raw)
+            if asked_name is not None:
+                if (re.match(r"^\s*explain\b", raw, re.I)
+                        and not raw.rstrip().endswith(".")):
+                    pass
+                elif re.match(r"^\s*(?:can|could|would|will)\s+you\b",
+                              raw, re.I):
+                    if (raw.rstrip().endswith("?") and "(" not in raw
+                            and ")" not in raw):
+                        return True
+                elif re.search(r"\bwhat\s+does\s+.+?\s+(?:do|mean)\b",
+                               raw, re.I):
+                    if _symbol_candidates(inventory, _mask_paths(raw, scan)):
+                        return True
+                else:
+                    return True
             if (re.search(
                     r"\bwhat\s+does\s+(?:the\s+)?[A-Za-z_][A-Za-z0-9_.]*"
                     r"(?:\s+(?:function|method|class))?\s+(?:do|mean)\b"
@@ -1475,7 +1487,8 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
         )
         return set_context_answer(answer, raw_text)
 
-    if _asked_symbol_name(raw_text) is not None:
+    asked_name = _asked_symbol_name(raw_text)
+    if asked_name is not None:
         explicit_matches = _subject_symbol_candidates(
             inventory, raw_text, files_current,
         )
@@ -1496,6 +1509,17 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
             return set_context_answer(
                 _format_voice(level, _symbol_body(item)),
                 f"Where is {qual} defined?",
+            )
+        if (not _asked_generic_noun(raw_text)
+                and not re.search(r"\bwhat\s+does\s+.+?\s+(?:do|mean)\b",
+                                  raw_text, re.I)):
+            label = ", ".join(files_current) if files_current else "the repository Python files"
+            return set_context_answer(
+                _format_voice(
+                    level,
+                    f"no function, method, or class named '{asked_name}' was found in {label}.",
+                ),
+                f"Where is {asked_name} defined?",
             )
 
     if _is_argument_question(value):
