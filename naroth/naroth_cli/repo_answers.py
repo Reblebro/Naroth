@@ -1221,6 +1221,9 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
                     and _symbol_candidates(inventory, _mask_paths(raw, scan))):
                 return True
             if (_asked_symbol_name(raw)
+                    and not re.match(r"^\s*(?:can|could|would|will)\s+you\b", raw, re.I)
+                    and not (re.match(r"^\s*explain\b", raw, re.I)
+                             and not raw.rstrip().endswith("."))
                     and _symbol_candidates(inventory, _mask_paths(raw, scan))):
                 return True
             if (re.search(
