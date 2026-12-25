@@ -12,8 +12,14 @@ Run command from the prototype copy:
 PYTHONPATH=naroth python3 -B collaboration/run_discovery_prototype.py
 ```
 
-The harness fixtures are not in this pack. The command needs
-`collaboration/discovery_prototype_fixtures/` from the prototype branch.
+The harness fixtures and the small stdlib test runner they use are in
+`e3c8c7e82/collaboration/discovery_prototype_fixtures/`. The pack also has the
+full `naroth_cli` package and three top-level modules it imports from
+`e3c8c7e82`, so the harness runs from a clean unpack. See `RUN.md` for the
+unpack line, working directory, and expected counts.
+
+SHA-256 of the delivered zip: see `README.md` beside the zip. A zip file cannot
+contain its own final hash, so this copy does not repeat it.
 
 ## 1. Why the prototype passes while the real CLI fails
 
