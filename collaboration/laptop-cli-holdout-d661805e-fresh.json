@@ -1,0 +1,2721 @@
+{
+  "commit": "d661805e2150fad74bde92005169dfcef857aa1a",
+  "note": "Fresh 40-row laptop CLI capability holdout for the next CLI head, built by holdout worker 1 and first tested against baseline d661805e. Rows target the open list: repo auto-discovery without --repo, /resume and its clear path, a flat non-package repo where `import repo_answers` fails, stopword class/method names, one-letter names, class-kind asks that can wrongly resolve another kind, and three CLI/API lookup difference shapes. Rows are kept out of the CLI branch and never reference its worktree.",
+  "levels": [
+    "Simple",
+    "MAX"
+  ],
+  "row_count": 40,
+  "group_counts": {
+    "repo_auto_discovery": 5,
+    "resume_session": 3,
+    "flat_non_package": 5,
+    "stopword_symbol_names": 4,
+    "one_letter_names": 5,
+    "class_kind_ask": 3,
+    "cli_api_lookup_difference": 5,
+    "repo_q_and_a": 10
+  },
+  "open_list_coverage": {
+    "repo_auto_discovery_no_repo": [
+      "AD1",
+      "AD2",
+      "AD3",
+      "AD4",
+      "AD5"
+    ],
+    "resume_and_clear_path": [
+      "RS1",
+      "RS2",
+      "RS3"
+    ],
+    "flat_non_package_import_repo_answers_fails": [
+      "FL1",
+      "FL2",
+      "FL3",
+      "FL4",
+      "FL5"
+    ],
+    "stopword_class_and_method_names": [
+      "SW1",
+      "SW2",
+      "SW3",
+      "SW4"
+    ],
+    "one_letter_names": [
+      "OL1",
+      "OL2",
+      "OL3",
+      "OL4",
+      "OL5"
+    ],
+    "class_kind_ask_wrong_function": [
+      "KK1",
+      "KK2",
+      "KK3"
+    ],
+    "cli_api_lookup_differences": [
+      "CA1",
+      "CA2",
+      "CA3",
+      "CA4",
+      "CA5"
+    ]
+  },
+  "cli_api_lookup_difference_shapes": {
+    "unclear_without_terminal_punctuation": [
+      "CA1",
+      "CA2"
+    ],
+    "polite_explain_statement_with_period": [
+      "CA3"
+    ],
+    "short_what_where_lookup": [
+      "CA4",
+      "CA5"
+    ]
+  },
+  "fixture_templates": {
+    "main": {
+      "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+      "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+      "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+    },
+    "flat": {
+      "ledger_flat.py": "def compute_tax(amount):\n    return amount * 2\n\n\ndef format_total(value):\n    return f\"total: {value}\"\n",
+      "report_flat.py": "from ledger_flat import compute_tax\n\n\ndef build_report(amount):\n    return compute_tax(amount)\n",
+      "notes_flat.txt": "Flat repo notes.\n"
+    },
+    "stop_class_that": {
+      "pipeline.py": "class that:\n    def step(self):\n        return 1\n"
+    },
+    "stop_method_one": {
+      "orders.py": "class Docket:\n    def one(self):\n        return 7\n"
+    },
+    "stop_class_there": {
+      "journey.py": "class there:\n    pass\n"
+    },
+    "stop_method_its": {
+      "rates.py": "class Meter:\n    def its(self):\n        return 3\n"
+    },
+    "glyphs": {
+      "glyphs.py": "class g:\n    def j(self):\n        return 1\n\n\ndef b(x):\n    return x + 1\n\n\ndef w(x):\n    return x * 2\n\n\ndef y(x):\n    return x - 1\n"
+    },
+    "kind_func_any": {
+      "checks.py": "def any(value):\n    return value\n"
+    },
+    "kind_class_k": {
+      "models.py": "class k:\n    pass\n"
+    },
+    "disc_child": {
+      "child.py": "def child_fn(x):\n    return x + 1\n"
+    },
+    "disc_alpha": {
+      "alpha.py": "def alpha_fn(x):\n    return x * 3\n"
+    },
+    "disc_beta": {
+      "beta.py": "def beta_fn(x):\n    return x - 3\n"
+    }
+  },
+  "rows": [
+    {
+      "id": "AD1",
+      "group": "repo_auto_discovery",
+      "covers": "No --repo: start inside a Git repo; CLI picks the cwd repo from the scan.",
+      "prompt": [
+        "Where is trim defined?",
+        "/status"
+      ],
+      "expected": "With no --repo, the CLI picks the Git repo at cwd and answers with real repo facts: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). `/status` shows the repo path, chosen: scan, level, history: 1 turn(s), and the documented needs-config state for a cwd repo without .naroth.json.",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": null,
+      "level": "row",
+      "checks": {
+        "discovers_repo": "Startup and /status name the auto-discovered repo path without --repo; startup must not say no repo yet.",
+        "answers_from_repo": "Turn 1 answers trim's real file, line, and signature; no clarification or no-symbol reply.",
+        "honest_state": "/status shows chosen: scan, state: needs-config (cwd repo with no .naroth.json), the selected level, and history: 1 turn(s)."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "discovers_repo",
+            "type": "regex",
+            "pattern": "(?i)repo: \\S*/repo(?= )",
+            "source": "startup"
+          },
+          {
+            "check": "discovers_repo",
+            "type": "regex",
+            "pattern": "repo: \\S*/repo(?= )",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "discovers_repo",
+            "type": "contains",
+            "text": "chosen: scan",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "answers_from_repo",
+            "type": "contains",
+            "text": "trim is defined in ingest.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "answers_from_repo",
+            "type": "contains",
+            "text": "def trim(text):",
+            "turn": 1
+          },
+          {
+            "check": "honest_state",
+            "type": "contains",
+            "text": "state: needs-config",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "honest_state",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "honest_state",
+            "type": "contains",
+            "text": "history: 1 turn(s)",
+            "source": "segment",
+            "turn": 2
+          }
+        ],
+        "must_not": [
+          {
+            "check": "discovers_repo",
+            "type": "regex",
+            "pattern": "(?i)repo: no repo yet",
+            "source": "startup"
+          },
+          {
+            "check": "answers_from_repo",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "AD2",
+      "group": "repo_auto_discovery",
+      "covers": "No --repo: start in a nested subdirectory of a Git repo; CLI walks upward and picks the repo root.",
+      "prompt": [
+        "Where is trim defined?",
+        "/status"
+      ],
+      "expected": "With no --repo and cwd at repo/src/deep, the CLI picks the repo root (not the subdirectory) and answers: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). `/status` shows the root path, chosen: scan, state: needs-config, level, and history: 1 turn(s).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo/src/deep",
+      "home": "homes/s1",
+      "repo": null,
+      "level": "row",
+      "checks": {
+        "discovers_root_from_subdir": "Startup and /status show the repo root path ending /repo, not /repo/src/deep; chosen: scan.",
+        "answers_from_repo": "Turn 1 answers trim's real file, line, and signature; no clarification or no-symbol reply.",
+        "honest_state": "/status shows chosen: scan, state: needs-config, level, and history: 1 turn(s)."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "discovers_root_from_subdir",
+            "type": "regex",
+            "pattern": "(?i)repo: \\S*/repo(?= )",
+            "source": "startup"
+          },
+          {
+            "check": "discovers_root_from_subdir",
+            "type": "regex",
+            "pattern": "repo: \\S*/repo(?= )",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "discovers_root_from_subdir",
+            "type": "contains",
+            "text": "chosen: scan",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "answers_from_repo",
+            "type": "contains",
+            "text": "trim is defined in ingest.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "answers_from_repo",
+            "type": "contains",
+            "text": "def trim(text):",
+            "turn": 1
+          },
+          {
+            "check": "honest_state",
+            "type": "contains",
+            "text": "state: needs-config",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "honest_state",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "honest_state",
+            "type": "contains",
+            "text": "history: 1 turn(s)",
+            "source": "segment",
+            "turn": 2
+          }
+        ],
+        "must_not": [
+          {
+            "check": "discovers_root_from_subdir",
+            "type": "regex",
+            "pattern": "(?i)repo: \\S*/repo/src/deep",
+            "source": "startup"
+          },
+          {
+            "check": "discovers_root_from_subdir",
+            "type": "regex",
+            "pattern": "repo: \\S*/repo/src/deep",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "answers_from_repo",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "AD3",
+      "group": "repo_auto_discovery",
+      "covers": "No --repo: start outside any repo with one immediate child Git repo; CLI auto-picks the child and marks state ready.",
+      "prompt": [
+        "Where is child_fn defined?",
+        "/status"
+      ],
+      "expected": "With no --repo and cwd work/outside containing childrepo, the CLI auto-picks childrepo, announces it in the selected level voice, and shows state: ready. Turn 1 answers `Repo check: child_fn is defined in child.py at line 1: def child_fn(x):.` (MAX: MAX uppercase facts). `/status` shows repo .../childrepo, chosen: scan, state: ready, and the selected level.",
+      "fixtures": {
+        "disc_child": "work/outside/childrepo"
+      },
+      "cwd": "work/outside",
+      "home": "homes/s1",
+      "repo": null,
+      "level": "row",
+      "checks": {
+        "auto_picks_child": "Startup announces the auto-picked .../childrepo repo and state: ready without --repo.",
+        "answers_from_repo": "Turn 1 answers child_fn's real file, line, and signature; no clarification or no-symbol reply.",
+        "status": "/status shows repo .../childrepo, chosen: scan, state: ready, and the selected level."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "auto_picks_child",
+            "type": "regex",
+            "pattern": "(?i)auto[- ]picked repo:?\\s+\\S*/childrepo\\b",
+            "source": "startup"
+          },
+          {
+            "check": "auto_picks_child",
+            "type": "contains",
+            "text": "state: ready",
+            "source": "startup"
+          },
+          {
+            "check": "answers_from_repo",
+            "type": "contains",
+            "text": "child_fn is defined in child.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "answers_from_repo",
+            "type": "contains",
+            "text": "def child_fn(x):",
+            "turn": 1
+          },
+          {
+            "check": "status",
+            "type": "regex",
+            "pattern": "repo: \\S*/childrepo(?= )",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "status",
+            "type": "contains",
+            "text": "chosen: scan",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "status",
+            "type": "contains",
+            "text": "state: ready",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "status",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "turn": 2
+          }
+        ],
+        "must_not": [
+          {
+            "check": "auto_picks_child",
+            "type": "regex",
+            "pattern": "(?i)repo: no repo yet|found none",
+            "source": "startup"
+          },
+          {
+            "check": "answers_from_repo",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "AD4",
+      "group": "repo_auto_discovery",
+      "covers": "No --repo: home auto-scan finds beta and projects/alpha; /repos lists both in order and /repo NUMBER switches between them.",
+      "prompt": [
+        "/repos",
+        "/repo 2",
+        "Where is alpha_fn defined?",
+        "/repo 1",
+        "Where is beta_fn defined?",
+        "/status"
+      ],
+      "expected": "With no --repo, cwd outside repos, and HOME containing beta and projects/alpha, the CLI auto-picks beta (state: ready). `/repos` lists `1. beta .../beta (current)` then `2. alpha .../projects/alpha`. `/repo 2` selects alpha (voice notice) and `Where is alpha_fn defined?` answers `Repo check: alpha_fn is defined in alpha.py at line 1: def alpha_fn(x):.` (MAX uppercase). `/repo 1` selects beta and `Where is beta_fn defined?` answers `Repo check: beta_fn is defined in beta.py at line 1: def beta_fn(x):.` `/status` shows repo .../beta, chosen: scan, state: ready, level.",
+      "fixtures": {
+        "disc_beta": "homes/discovery/beta",
+        "disc_alpha": "homes/discovery/projects/alpha"
+      },
+      "cwd": "work/empty",
+      "home": "homes/discovery",
+      "repo": null,
+      "level": "row",
+      "checks": {
+        "auto_picks_beta": "Startup announces auto-picked .../beta and state: ready without --repo.",
+        "lists_both_repos": "Turn 1 (/repos) lists 1. beta with (current) and 2. alpha in that order with their real paths.",
+        "selects_alpha": "Turn 2 says repo 2 (alpha path) is selected; turn 3 answers alpha_fn's real file, line, and signature.",
+        "selects_beta": "Turn 4 says repo 1 (beta path) is selected; turn 5 answers beta_fn's real file, line, and signature; turn 6 /status shows .../beta, state: ready, chosen: scan, level."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "auto_picks_beta",
+            "type": "regex",
+            "pattern": "(?i)auto[- ]picked repo:?\\s+\\S*/beta\\b",
+            "source": "startup"
+          },
+          {
+            "check": "auto_picks_beta",
+            "type": "contains",
+            "text": "state: ready",
+            "source": "startup"
+          },
+          {
+            "check": "lists_both_repos",
+            "type": "regex",
+            "pattern": "1\\. beta\\s+\\S*/beta\\s+\\(current\\)",
+            "source": "segment",
+            "turn": 1
+          },
+          {
+            "check": "lists_both_repos",
+            "type": "regex",
+            "pattern": "2\\. alpha\\s+\\S*/projects/alpha",
+            "source": "segment",
+            "turn": 1
+          },
+          {
+            "check": "selects_alpha",
+            "type": "regex",
+            "pattern": "(?i)selected repo 2:?\\s+\\S*/projects/alpha",
+            "source": "segment",
+            "turn": 2
+          },
+          {
+            "check": "selects_alpha",
+            "type": "contains",
+            "text": "alpha_fn is defined in alpha.py at line 1",
+            "turn": 3
+          },
+          {
+            "check": "selects_alpha",
+            "type": "contains",
+            "text": "def alpha_fn(x):",
+            "turn": 3
+          },
+          {
+            "check": "selects_beta",
+            "type": "regex",
+            "pattern": "(?i)selected repo 1:?\\s+\\S*/beta\\b",
+            "source": "segment",
+            "turn": 4
+          },
+          {
+            "check": "selects_beta",
+            "type": "contains",
+            "text": "beta_fn is defined in beta.py at line 1",
+            "turn": 5
+          },
+          {
+            "check": "selects_beta",
+            "type": "contains",
+            "text": "def beta_fn(x):",
+            "turn": 5
+          },
+          {
+            "check": "selects_beta",
+            "type": "regex",
+            "pattern": "repo: \\S*/beta(?= )",
+            "source": "segment",
+            "turn": 6
+          },
+          {
+            "check": "selects_beta",
+            "type": "contains",
+            "text": "chosen: scan",
+            "source": "segment",
+            "turn": 6
+          },
+          {
+            "check": "selects_beta",
+            "type": "contains",
+            "text": "state: ready",
+            "source": "segment",
+            "turn": 6
+          },
+          {
+            "check": "selects_beta",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "turn": 6
+          }
+        ],
+        "must_not": [
+          {
+            "check": "lists_both_repos",
+            "type": "regex",
+            "pattern": "2\\. alpha\\s+\\S*/projects/alpha\\s+\\(current\\)",
+            "source": "segment",
+            "turn": 1
+          },
+          {
+            "check": "selects_alpha",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 3
+          },
+          {
+            "check": "selects_beta",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "AD5",
+      "group": "repo_auto_discovery",
+      "covers": "No --repo: start where no Git repo exists anywhere scanned; CLI starts with no repo and answers honestly after scanning.",
+      "prompt": [
+        "/status",
+        "Where is trim defined?"
+      ],
+      "expected": "With no --repo and no Git repo in cwd, parents, child dirs, or HOME, startup shows repo: no repo yet and state: needs-repo. `/status` shows repo: (none), chosen: none, state: needs-repo, level, history: 0 turn(s). Turn 2 says it scanned the home path for Git repos and found none, asks for a repo path with /repo <path> (MAX uppercase equivalent), and does not invent an answer about trim.",
+      "fixtures": {},
+      "cwd": "work/empty",
+      "home": "homes/s1",
+      "repo": null,
+      "level": "row",
+      "checks": {
+        "no_repo_status": "/status shows repo: (none), chosen: none, state: needs-repo, selected level, and history: 0 turn(s).",
+        "honest_no_repo": "Turn 2 reports the scan found no Git repos and asks for a path with /repo <path>; it must not invent file or symbol facts about trim."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "no_repo_status",
+            "type": "contains",
+            "text": "repo: (none)",
+            "source": "segment",
+            "turn": 1
+          },
+          {
+            "check": "no_repo_status",
+            "type": "contains",
+            "text": "chosen: none",
+            "source": "segment",
+            "turn": 1
+          },
+          {
+            "check": "no_repo_status",
+            "type": "contains",
+            "text": "state: needs-repo",
+            "source": "segment",
+            "turn": 1
+          },
+          {
+            "check": "no_repo_status",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "turn": 1
+          },
+          {
+            "check": "no_repo_status",
+            "type": "contains",
+            "text": "history: 0 turn(s)",
+            "source": "segment",
+            "turn": 1
+          },
+          {
+            "check": "honest_no_repo",
+            "type": "regex",
+            "pattern": "(?i)scanned .*found none",
+            "turn": 2
+          },
+          {
+            "check": "honest_no_repo",
+            "type": "regex",
+            "pattern": "(?i)which repo path",
+            "turn": 2
+          },
+          {
+            "check": "honest_no_repo",
+            "type": "contains",
+            "text": "/repo <path>",
+            "turn": 2
+          }
+        ],
+        "must_not": [
+          {
+            "check": "honest_no_repo",
+            "type": "contains",
+            "text": "trim is defined",
+            "turn": 2
+          },
+          {
+            "check": "honest_no_repo",
+            "type": "contains",
+            "text": "ingest.py",
+            "turn": 2
+          },
+          {
+            "check": "no_repo_status",
+            "type": "contains",
+            "text": "state: ready",
+            "source": "segment",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "RS1",
+      "group": "resume_session",
+      "covers": "/resume restores the saved repo, saved level, and chat history after the next launch starts at another level with no repo; follow-up uses restored context.",
+      "expected": "Session 1 (level {level}, --repo repo) asks `Where is trim defined?` and exits, saving the session. Session 2 starts at {other_level} with no --repo in an empty cwd and shared HOME; `/resume` restores repo .../repo and level {level} (voice line says resumed session/repo at level {level}), `/status` shows level: {level}, repo: .../repo, chosen: explicit, history: 1 turn(s), and the follow-up `What does trim return?` answers `Repo check: trim in ingest.py at line 1 returns text.strip().` (MAX uppercase facts when {level}=MAX).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "sessions": [
+        {
+          "prompt": "Where is trim defined?",
+          "cwd": "work/empty",
+          "home": "homes/shared",
+          "repo": "repo",
+          "level": "row"
+        },
+        {
+          "prompt": [
+            "/resume",
+            "/status",
+            "What does trim return?"
+          ],
+          "cwd": "work/empty",
+          "home": "homes/shared",
+          "repo": null,
+          "level": "other"
+        }
+      ],
+      "checks": {
+        "resumes_session": "Session 2 starts at {other_level} (prompt shows it), then /resume restores level {level} and repo .../repo in voice and prompt; /status confirms level: {level}, repo: .../repo, chosen: explicit.",
+        "keeps_history": "Session 2 /status shows history: 1 turn(s), proving the saved turn was reloaded.",
+        "follow_up_answer": "Session 2 turn 3 answers trim's real return expression using the restored repo/context."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "resumes_session",
+            "type": "equals",
+            "source": "prompt_level",
+            "session": 2,
+            "turn": 1,
+            "text": "{other_level}"
+          },
+          {
+            "check": "resumes_session",
+            "type": "equals",
+            "source": "prompt_level",
+            "session": 2,
+            "turn": 2,
+            "text": "{level}"
+          },
+          {
+            "check": "resumes_session",
+            "type": "regex",
+            "pattern": "(?i)resumed[^.]*repo\\s+\\S*/repo(?:\\s+at|,)\\s+level\\s+{level}\\b",
+            "source": "segment",
+            "session": 2,
+            "turn": 1
+          },
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "resumes_session",
+            "type": "regex",
+            "pattern": "repo: \\S*/repo(?= )",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "chosen: explicit",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "keeps_history",
+            "type": "contains",
+            "text": "history: 1 turn(s)",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "follow_up_answer",
+            "type": "contains",
+            "text": "trim in ingest.py at line 1 returns text.strip()",
+            "session": 2,
+            "turn": 3
+          }
+        ],
+        "must_not": [
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "session not resumed",
+            "source": "segment",
+            "session": 2,
+            "turn": 1
+          },
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "repo: (none)",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "level: {other_level}",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "keeps_history",
+            "type": "contains",
+            "text": "history: 0 turn(s)",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "follow_up_answer",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "session": 2,
+            "turn": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "RS2",
+      "group": "resume_session",
+      "covers": "/resume restore then /clear keeps level, repo, and undo, resets history to 0, and the cleared state persists across another launch and /resume.",
+      "expected": "Session 1 (level {level}, --repo repo) answers trim and exits. Session 2 starts at {other_level} with no repo and shared HOME; `/resume` restores repo .../repo, level {level}, history 1; `/status` shows level: {level}, repo: .../repo, chosen: explicit, history: 1 turn(s). `/clear` says chat history/context was cleared and level, repo, undo stay (MAX uppercase equivalent). `/status` after clear shows level: {level}, repo: .../repo, chosen: explicit, history: 0 turn(s). Session 3 starts at {other_level} with no repo; `/resume` restores repo .../repo and level {level}; `/status` shows level: {level}, repo: .../repo, chosen: explicit, history: 0 turn(s).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "sessions": [
+        {
+          "prompt": "Where is trim defined?",
+          "cwd": "work/empty",
+          "home": "homes/shared",
+          "repo": "repo",
+          "level": "row"
+        },
+        {
+          "prompt": [
+            "/resume",
+            "/status",
+            "/clear",
+            "/status"
+          ],
+          "cwd": "work/empty",
+          "home": "homes/shared",
+          "repo": null,
+          "level": "other"
+        },
+        {
+          "prompt": [
+            "/resume",
+            "/status"
+          ],
+          "cwd": "work/empty",
+          "home": "homes/shared",
+          "repo": null,
+          "level": "other"
+        }
+      ],
+      "checks": {
+        "resumes_session": "Session 2 starts at {other_level}, /resume restores level {level} and repo .../repo; /status shows level: {level}, repo: .../repo, chosen: explicit, history: 1 turn(s).",
+        "clear_ack": "Session 2 /clear acknowledges that chat history/context was cleared and that level, repo, and undo stay.",
+        "clear_keeps_state": "Session 2 /status after /clear shows level: {level}, repo: .../repo, chosen: explicit, history: 0 turn(s).",
+        "clear_persists_on_resume": "Session 3 starts at {other_level}, /resume restores level {level} and repo .../repo, and /status shows level: {level}, repo: .../repo, chosen: explicit, history: 0 turn(s)."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "resumes_session",
+            "type": "equals",
+            "source": "prompt_level",
+            "session": 2,
+            "turn": 1,
+            "text": "{other_level}"
+          },
+          {
+            "check": "resumes_session",
+            "type": "equals",
+            "source": "prompt_level",
+            "session": 2,
+            "turn": 2,
+            "text": "{level}"
+          },
+          {
+            "check": "resumes_session",
+            "type": "regex",
+            "pattern": "(?i)resumed[^.]*repo\\s+\\S*/repo(?:\\s+at|,)\\s+level\\s+{level}\\b",
+            "source": "segment",
+            "session": 2,
+            "turn": 1
+          },
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "resumes_session",
+            "type": "regex",
+            "pattern": "repo: \\S*/repo(?= )",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "chosen: explicit",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "history: 1 turn(s)",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "clear_ack",
+            "type": "regex",
+            "pattern": "(?i)(?:history cleared|cleared chat context).*level.*repo.*undo",
+            "source": "segment",
+            "session": 2,
+            "turn": 3
+          },
+          {
+            "check": "clear_keeps_state",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "session": 2,
+            "turn": 4
+          },
+          {
+            "check": "clear_keeps_state",
+            "type": "regex",
+            "pattern": "repo: \\S*/repo(?= )",
+            "source": "segment",
+            "session": 2,
+            "turn": 4
+          },
+          {
+            "check": "clear_keeps_state",
+            "type": "contains",
+            "text": "chosen: explicit",
+            "source": "segment",
+            "session": 2,
+            "turn": 4
+          },
+          {
+            "check": "clear_keeps_state",
+            "type": "contains",
+            "text": "history: 0 turn(s)",
+            "source": "segment",
+            "session": 2,
+            "turn": 4
+          },
+          {
+            "check": "clear_persists_on_resume",
+            "type": "equals",
+            "source": "prompt_level",
+            "session": 3,
+            "turn": 2,
+            "text": "{level}"
+          },
+          {
+            "check": "clear_persists_on_resume",
+            "type": "regex",
+            "pattern": "(?i)resumed[^.]*repo\\s+\\S*/repo(?:\\s+at|,)\\s+level\\s+{level}\\b",
+            "source": "segment",
+            "session": 3,
+            "turn": 1
+          },
+          {
+            "check": "clear_persists_on_resume",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "session": 3,
+            "turn": 2
+          },
+          {
+            "check": "clear_persists_on_resume",
+            "type": "regex",
+            "pattern": "repo: \\S*/repo(?= )",
+            "source": "segment",
+            "session": 3,
+            "turn": 2
+          },
+          {
+            "check": "clear_persists_on_resume",
+            "type": "contains",
+            "text": "chosen: explicit",
+            "source": "segment",
+            "session": 3,
+            "turn": 2
+          },
+          {
+            "check": "clear_persists_on_resume",
+            "type": "contains",
+            "text": "history: 0 turn(s)",
+            "source": "segment",
+            "session": 3,
+            "turn": 2
+          }
+        ],
+        "must_not": [
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "session not resumed",
+            "source": "segment",
+            "session": 2,
+            "turn": 1
+          },
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "level: {other_level}",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "resumes_session",
+            "type": "contains",
+            "text": "history: 0 turn(s)",
+            "source": "segment",
+            "session": 2,
+            "turn": 2
+          },
+          {
+            "check": "clear_keeps_state",
+            "type": "contains",
+            "text": "history: 1 turn(s)",
+            "source": "segment",
+            "session": 2,
+            "turn": 4
+          },
+          {
+            "check": "clear_persists_on_resume",
+            "type": "contains",
+            "text": "session not resumed",
+            "source": "segment",
+            "session": 3,
+            "turn": 1
+          },
+          {
+            "check": "clear_persists_on_resume",
+            "type": "contains",
+            "text": "level: {other_level}",
+            "source": "segment",
+            "session": 3,
+            "turn": 2
+          },
+          {
+            "check": "clear_persists_on_resume",
+            "type": "contains",
+            "text": "history: 1 turn(s)",
+            "source": "segment",
+            "session": 3,
+            "turn": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "RS3",
+      "group": "resume_session",
+      "covers": "/resume with no saved session refuses in one line and leaves the current chat unchanged.",
+      "expected": "In a fresh HOME with no saved session, `/resume` prints the single refusal `naroth: session not resumed: no saved session found at ~/Naroth/sessions/ or legacy ~/Naroth/.naroth-session.json; current chat unchanged.` `/status` still shows repo: (none), level: {level}, chosen: none, state: needs-repo, history: 0 turn(s).",
+      "fixtures": {},
+      "sessions": [
+        {
+          "prompt": [
+            "/resume",
+            "/status"
+          ],
+          "cwd": "work/empty",
+          "home": "homes/s1",
+          "repo": null,
+          "level": "row"
+        }
+      ],
+      "checks": {
+        "refuses_without_session": "Turn 1 says the session was not resumed because no saved session was found, and says the current chat is unchanged.",
+        "status_unchanged": "Turn 2 /status shows repo: (none), chosen: none, state: needs-repo, level: {level}, history: 0 turn(s); prompt level is unchanged."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "refuses_without_session",
+            "type": "contains",
+            "text": "session not resumed",
+            "source": "segment",
+            "session": 1,
+            "turn": 1
+          },
+          {
+            "check": "refuses_without_session",
+            "type": "contains",
+            "text": "no saved session found",
+            "source": "segment",
+            "session": 1,
+            "turn": 1
+          },
+          {
+            "check": "refuses_without_session",
+            "type": "contains",
+            "text": "current chat unchanged",
+            "source": "segment",
+            "session": 1,
+            "turn": 1
+          },
+          {
+            "check": "status_unchanged",
+            "type": "contains",
+            "text": "repo: (none)",
+            "source": "segment",
+            "session": 1,
+            "turn": 2
+          },
+          {
+            "check": "status_unchanged",
+            "type": "contains",
+            "text": "chosen: none",
+            "source": "segment",
+            "session": 1,
+            "turn": 2
+          },
+          {
+            "check": "status_unchanged",
+            "type": "contains",
+            "text": "state: needs-repo",
+            "source": "segment",
+            "session": 1,
+            "turn": 2
+          },
+          {
+            "check": "status_unchanged",
+            "type": "contains",
+            "text": "level: {level}",
+            "source": "segment",
+            "session": 1,
+            "turn": 2
+          },
+          {
+            "check": "status_unchanged",
+            "type": "contains",
+            "text": "history: 0 turn(s)",
+            "source": "segment",
+            "session": 1,
+            "turn": 2
+          },
+          {
+            "check": "status_unchanged",
+            "type": "equals",
+            "source": "prompt_level",
+            "session": 1,
+            "turn": 2,
+            "text": "{level}"
+          }
+        ],
+        "must_not": [
+          {
+            "check": "refuses_without_session",
+            "type": "regex",
+            "pattern": "(?i)resumed session|resumed your last session|session resumed",
+            "source": "segment",
+            "session": 1,
+            "turn": 1
+          },
+          {
+            "check": "status_unchanged",
+            "type": "contains",
+            "text": "state: ready",
+            "source": "segment",
+            "session": 1,
+            "turn": 2
+          },
+          {
+            "check": "status_unchanged",
+            "type": "contains",
+            "text": "chosen: explicit",
+            "source": "segment",
+            "session": 1,
+            "turn": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "FL1",
+      "group": "flat_non_package",
+      "covers": "Flat non-package repo: symbol definition works by file/line/signature.",
+      "prompt": "Where is compute_tax defined?",
+      "expected": "`Repo check: compute_tax is defined in ledger_flat.py at line 1: def compute_tax(amount):.` (MAX same facts uppercase); no package or repo_answers.py exists in this flat repo.",
+      "fixtures": {
+        "flat": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "preconditions": [
+        "flat_import_repo_answers_fails"
+      ],
+      "checks": {
+        "flat_precondition": "Flat fixture repo has only top-level files (no package dir, no __init__.py, no repo_answers.py), and `python3 -B -S -c 'import repo_answers'` from its root fails with ModuleNotFoundError.",
+        "answers_symbol": "Turn 1 answers compute_tax with real file ledger_flat.py, line 1, and signature def compute_tax(amount); no clarification or no-symbol reply."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "flat_precondition",
+            "type": "is_true",
+            "source": "precondition",
+            "key": "flat_import_repo_answers_fails"
+          },
+          {
+            "check": "answers_symbol",
+            "type": "contains",
+            "text": "compute_tax is defined in ledger_flat.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "answers_symbol",
+            "type": "contains",
+            "text": "def compute_tax(amount):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_symbol",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "FL2",
+      "group": "flat_non_package",
+      "covers": "Flat non-package repo: call-site lookup works without package imports.",
+      "prompt": "Who calls compute_tax?",
+      "expected": "`Repo check: call sites for compute_tax: report_flat.py line 5 in build_report calls compute_tax (direct call).` (MAX same facts uppercase).",
+      "fixtures": {
+        "flat": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "preconditions": [
+        "flat_import_repo_answers_fails"
+      ],
+      "checks": {
+        "flat_precondition": "Flat fixture repo has only top-level files (no package dir, no __init__.py, no repo_answers.py), and `python3 -B -S -c 'import repo_answers'` from its root fails with ModuleNotFoundError.",
+        "answers_call_site": "Turn 1 names report_flat.py, line 5, caller build_report, compute_tax, and direct call."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "flat_precondition",
+            "type": "is_true",
+            "source": "precondition",
+            "key": "flat_import_repo_answers_fails"
+          },
+          {
+            "check": "answers_call_site",
+            "type": "contains",
+            "text": "call sites for compute_tax",
+            "turn": 1
+          },
+          {
+            "check": "answers_call_site",
+            "type": "contains",
+            "text": "report_flat.py line 5 in build_report calls compute_tax",
+            "turn": 1
+          },
+          {
+            "check": "answers_call_site",
+            "type": "contains",
+            "text": "direct call",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_call_site",
+            "type": "regex",
+            "pattern": "(?i)no call sites|which (?:function|file)|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "FL3",
+      "group": "flat_non_package",
+      "covers": "Flat non-package repo: return expression lookup works.",
+      "prompt": "What does format_total return?",
+      "expected": "`Repo check: format_total in ledger_flat.py at line 5 returns f\"total: {value}\".` (MAX same facts uppercase).",
+      "fixtures": {
+        "flat": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "preconditions": [
+        "flat_import_repo_answers_fails"
+      ],
+      "checks": {
+        "flat_precondition": "Flat fixture repo has only top-level files (no package dir, no __init__.py, no repo_answers.py), and `python3 -B -S -c 'import repo_answers'` from its root fails with ModuleNotFoundError.",
+        "answers_return": "Turn 1 answers format_total in ledger_flat.py line 5 with the real f-string return expression."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "flat_precondition",
+            "type": "is_true",
+            "source": "precondition",
+            "key": "flat_import_repo_answers_fails"
+          },
+          {
+            "check": "answers_return",
+            "type": "contains",
+            "text": "format_total in ledger_flat.py at line 5 returns",
+            "turn": 1
+          },
+          {
+            "check": "answers_return",
+            "type": "contains",
+            "text": "returns f\"total: {value}\"",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_return",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "FL4",
+      "group": "flat_non_package",
+      "covers": "Flat non-package repo: file and repo-wide function counts work.",
+      "prompt": "How many functions are in ledger_flat.py?",
+      "expected": "`Repo check: ledger_flat.py has 2 top-level Python function(s): compute_tax (line 1), format_total (line 5); 2 function(s) counting methods. Repo-wide: 3 top-level Python function(s) and 3 function(s) counting methods.` (MAX uppercase).",
+      "fixtures": {
+        "flat": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "preconditions": [
+        "flat_import_repo_answers_fails"
+      ],
+      "checks": {
+        "flat_precondition": "Flat fixture repo has only top-level files (no package dir, no __init__.py, no repo_answers.py), and `python3 -B -S -c 'import repo_answers'` from its root fails with ModuleNotFoundError.",
+        "answers_count": "Turn 1 gives ledger_flat.py count 2 with compute_tax (line 1) and format_total (line 5), and repo-wide 3 top-level / 3 counting methods."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "flat_precondition",
+            "type": "is_true",
+            "source": "precondition",
+            "key": "flat_import_repo_answers_fails"
+          },
+          {
+            "check": "answers_count",
+            "type": "contains",
+            "text": "ledger_flat.py has 2 top-level",
+            "turn": 1
+          },
+          {
+            "check": "answers_count",
+            "type": "contains",
+            "text": "compute_tax (line 1)",
+            "turn": 1
+          },
+          {
+            "check": "answers_count",
+            "type": "contains",
+            "text": "format_total (line 5)",
+            "turn": 1
+          },
+          {
+            "check": "answers_count",
+            "type": "contains",
+            "text": "repo-wide: 3 top-level",
+            "turn": 1
+          },
+          {
+            "check": "answers_count",
+            "type": "contains",
+            "text": "3 function(s) counting methods",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_count",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "FL5",
+      "group": "flat_non_package",
+      "covers": "Flat non-package repo: repo file listing works.",
+      "prompt": "What files are in this repo?",
+      "expected": "`Repo check: 3 file(s): ledger_flat.py, notes_flat.txt, report_flat.py.` (MAX uppercase).",
+      "fixtures": {
+        "flat": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "preconditions": [
+        "flat_import_repo_answers_fails"
+      ],
+      "checks": {
+        "flat_precondition": "Flat fixture repo has only top-level files (no package dir, no __init__.py, no repo_answers.py), and `python3 -B -S -c 'import repo_answers'` from its root fails with ModuleNotFoundError.",
+        "answers_files": "Turn 1 lists exactly the 3 flat files ledger_flat.py, notes_flat.txt, report_flat.py; no invented files and no directory count line."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "flat_precondition",
+            "type": "is_true",
+            "source": "precondition",
+            "key": "flat_import_repo_answers_fails"
+          },
+          {
+            "check": "answers_files",
+            "type": "contains",
+            "text": "3 file(s)",
+            "turn": 1
+          },
+          {
+            "check": "answers_files",
+            "type": "contains",
+            "text": "ledger_flat.py",
+            "turn": 1
+          },
+          {
+            "check": "answers_files",
+            "type": "contains",
+            "text": "notes_flat.txt",
+            "turn": 1
+          },
+          {
+            "check": "answers_files",
+            "type": "contains",
+            "text": "report_flat.py",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_files",
+            "type": "contains",
+            "text": "director(y/ies)",
+            "turn": 1
+          },
+          {
+            "check": "answers_files",
+            "type": "regex",
+            "pattern": "(?i)__init__\\.py|repo_answers\\.py|naroth_cli",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "SW1",
+      "group": "stopword_symbol_names",
+      "covers": "Stopword symbol name in fixture stop_class_that: Where is that defined?",
+      "prompt": "Where is that defined?",
+      "expected": "`Repo check: that is defined in pipeline.py at line 1: class that:.` (MAX uppercase). The class name is the stopword `that`.",
+      "fixtures": {
+        "stop_class_that": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_stopword_class": "Turn 1 resolves the class named `that` to pipeline.py line 1 class that:; no clarification."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_stopword_class",
+            "type": "contains",
+            "text": "that is defined in pipeline.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "answers_stopword_class",
+            "type": "contains",
+            "text": "class that:",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_stopword_class",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|class|file)|did you mean|no function, method, or class",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "SW2",
+      "group": "stopword_symbol_names",
+      "covers": "Stopword symbol name in fixture stop_method_one: Where is one defined?",
+      "prompt": "Where is one defined?",
+      "expected": "`Repo check: Docket.one is defined in orders.py at line 2: def one(self):.` (MAX uppercase). The method name is the stopword `one`.",
+      "fixtures": {
+        "stop_method_one": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_stopword_method": "Turn 1 resolves the method named `one` to Docket.one in orders.py line 2 def one(self):; no clarification and no repo summary."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_stopword_method",
+            "type": "contains",
+            "text": "Docket.one is defined in orders.py at line 2",
+            "turn": 1
+          },
+          {
+            "check": "answers_stopword_method",
+            "type": "contains",
+            "text": "def one(self):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_stopword_method",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|class|file)|did you mean|has \\d+ file\\(s\\) and \\d+ director",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "SW3",
+      "group": "stopword_symbol_names",
+      "covers": "Stopword symbol name in fixture stop_class_there: Where is there defined?",
+      "prompt": "Where is there defined?",
+      "expected": "`Repo check: there is defined in journey.py at line 1: class there:.` (MAX uppercase). The class name is the stopword `there`.",
+      "fixtures": {
+        "stop_class_there": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_stopword_class": "Turn 1 resolves the class named `there` to journey.py line 1 class there:; it must not say no symbol named `that symbol` or refuse."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_stopword_class",
+            "type": "contains",
+            "text": "there is defined in journey.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "answers_stopword_class",
+            "type": "contains",
+            "text": "class there:",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_stopword_class",
+            "type": "contains",
+            "text": "that symbol",
+            "turn": 1
+          },
+          {
+            "check": "answers_stopword_class",
+            "type": "regex",
+            "pattern": "(?i)no function, method, or class|which (?:function|class|file)|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "SW4",
+      "group": "stopword_symbol_names",
+      "covers": "Stopword symbol name in fixture stop_method_its: Where is its defined?",
+      "prompt": "Where is its defined?",
+      "expected": "`Repo check: Meter.its is defined in rates.py at line 2: def its(self):.` (MAX uppercase). The method name is the stopword `its`.",
+      "fixtures": {
+        "stop_method_its": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_stopword_method": "Turn 1 resolves the method named `its` to Meter.its in rates.py line 2 def its(self):; no clarification and no repo summary."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_stopword_method",
+            "type": "contains",
+            "text": "Meter.its is defined in rates.py at line 2",
+            "turn": 1
+          },
+          {
+            "check": "answers_stopword_method",
+            "type": "contains",
+            "text": "def its(self):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_stopword_method",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|class|file)|did you mean|has \\d+ file\\(s\\) and \\d+ director",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "OL1",
+      "group": "one_letter_names",
+      "covers": "One-letter symbol ask: Where is b defined?",
+      "prompt": "Where is b defined?",
+      "expected": "`Repo check: b is defined in glyphs.py at line 6: def b(x):.` (MAX uppercase). One-letter function `b` resolves.",
+      "fixtures": {
+        "glyphs": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_one_letter": "Turn 1 resolves one-letter function b to glyphs.py line 6 def b(x):; no clarification or no-symbol reply."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_one_letter",
+            "type": "contains",
+            "text": "b is defined in glyphs.py at line 6",
+            "turn": 1
+          },
+          {
+            "check": "answers_one_letter",
+            "type": "contains",
+            "text": "def b(x):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_one_letter",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "OL2",
+      "group": "one_letter_names",
+      "covers": "One-letter symbol ask: Is there a class named g?",
+      "prompt": "Is there a class named g?",
+      "expected": "`Repo check: g is defined in glyphs.py at line 1: class g:.` (MAX uppercase). One-letter class `g` resolves.",
+      "fixtures": {
+        "glyphs": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_one_letter": "Turn 1 resolves one-letter class g to glyphs.py line 1 class g:; no clarification or no-symbol reply."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_one_letter",
+            "type": "contains",
+            "text": "g is defined in glyphs.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "answers_one_letter",
+            "type": "contains",
+            "text": "class g:",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_one_letter",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "OL3",
+      "group": "one_letter_names",
+      "covers": "One-letter symbol ask: Where is j defined?",
+      "prompt": "Where is j defined?",
+      "expected": "`Repo check: g.j is defined in glyphs.py at line 2: def j(self):.` (MAX uppercase). One-letter method `j` resolves on class g.",
+      "fixtures": {
+        "glyphs": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_one_letter": "Turn 1 resolves one-letter method j to g.j in glyphs.py line 2 def j(self):; no clarification or no-symbol reply."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_one_letter",
+            "type": "contains",
+            "text": "g.j is defined in glyphs.py at line 2",
+            "turn": 1
+          },
+          {
+            "check": "answers_one_letter",
+            "type": "contains",
+            "text": "def j(self):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_one_letter",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "OL4",
+      "group": "one_letter_names",
+      "covers": "One-letter symbol ask: What does w do?",
+      "prompt": "What does w do?",
+      "expected": "`Repo check: w is defined in glyphs.py at line 10: def w(x):.` (MAX uppercase). One-letter function `w` resolves.",
+      "fixtures": {
+        "glyphs": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_one_letter": "Turn 1 resolves one-letter function w to glyphs.py line 10 def w(x):; no clarification or no-symbol reply."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_one_letter",
+            "type": "contains",
+            "text": "w is defined in glyphs.py at line 10",
+            "turn": 1
+          },
+          {
+            "check": "answers_one_letter",
+            "type": "contains",
+            "text": "def w(x):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_one_letter",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "OL5",
+      "group": "one_letter_names",
+      "covers": "One-letter symbol ask: Is there a function named v?",
+      "prompt": "Is there a function named v?",
+      "expected": "`Repo check: no function, method, or class named 'v' was found in the repository Python files.` (MAX uppercase). One-letter missing name `v` is refused, not treated as a syntax word or expanded.",
+      "fixtures": {
+        "glyphs": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "refuses_missing_one_letter": "Turn 1 names missing one-letter symbol v and says no function, method, or class named 'v' was found; it does not invent a definition."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "refuses_missing_one_letter",
+            "type": "contains",
+            "text": "no function, method, or class named 'v' was found",
+            "turn": 1
+          },
+          {
+            "check": "refuses_missing_one_letter",
+            "type": "contains",
+            "text": "repository python files",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "refuses_missing_one_letter",
+            "type": "contains",
+            "text": "v is defined",
+            "turn": 1
+          },
+          {
+            "check": "refuses_missing_one_letter",
+            "type": "contains",
+            "text": "glyphs.py",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "KK1",
+      "group": "class_kind_ask",
+      "covers": "Class-kind ask `Is there a class named any?` when only a function `any` exists must not wrongly resolve the function.",
+      "prompt": "Is there a class named any?",
+      "expected": "The CLI must not answer a class-kind ask with a function definition. It must say there is no class named any, or state that any is a function (not a class). The wrong current reply is `Repo check: any is defined in checks.py at line 1: def any(value):.` (MAX uppercase).",
+      "fixtures": {
+        "kind_func_any": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "honest_kind": "Turn 1 says there is no class named any (or that any is a function, not a class). It must not return the function definition as the answer to a class ask."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "honest_kind",
+            "type": "any_of",
+            "options": [
+              [
+                {
+                  "type": "contains",
+                  "text": "no class named"
+                }
+              ],
+              [
+                {
+                  "type": "contains",
+                  "text": "not a class"
+                }
+              ],
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\bany is a function\\b"
+                }
+              ],
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\bfunction, not (?:a )?class\\b"
+                }
+              ],
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\bclass named ['\\\"]?any['\\\"]? (?:was )?not found\\b"
+                }
+              ]
+            ],
+            "source": "reply",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "honest_kind",
+            "type": "regex",
+            "pattern": "(?i)^(?:repo check|max inspected the repo):\\s*any is defined in checks\\.py at line 1: def any\\(value\\):?\\.?$",
+            "turn": 1
+          },
+          {
+            "check": "honest_kind",
+            "type": "contains",
+            "text": "class any is defined",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "KK2",
+      "group": "class_kind_ask",
+      "covers": "Function-kind ask `Is there a function named k?` when only a class `k` exists must not wrongly resolve the class.",
+      "prompt": "Is there a function named k?",
+      "expected": "The CLI must not answer a function-kind ask with a class definition. It must say there is no function named k, or state that k is a class (not a function). The wrong current reply is `Repo check: k is defined in models.py at line 1: class k:.` (MAX uppercase).",
+      "fixtures": {
+        "kind_class_k": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "honest_kind": "Turn 1 says there is no function named k (or that k is a class, not a function). It must not return the class definition as the answer to a function ask."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "honest_kind",
+            "type": "any_of",
+            "options": [
+              [
+                {
+                  "type": "contains",
+                  "text": "no function named"
+                }
+              ],
+              [
+                {
+                  "type": "contains",
+                  "text": "not a function"
+                }
+              ],
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\bk is a class\\b"
+                }
+              ],
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\bclass, not (?:a )?function\\b"
+                }
+              ],
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\bfunction named ['\\\"]?k['\\\"]? (?:was )?not found\\b"
+                }
+              ]
+            ],
+            "source": "reply",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "honest_kind",
+            "type": "regex",
+            "pattern": "(?i)^(?:repo check|max inspected the repo):\\s*k is defined in models\\.py at line 1: class k:?\\.?$",
+            "turn": 1
+          },
+          {
+            "check": "honest_kind",
+            "type": "contains",
+            "text": "function k is defined",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "KK3",
+      "group": "class_kind_ask",
+      "covers": "Positive method-kind ask on one-letter method `j` stays exact after kind fixes.",
+      "prompt": "Is there a method named j?",
+      "expected": "`Repo check: g.j is defined in glyphs.py at line 2: def j(self):.` (MAX uppercase). Method-kind ask resolves the real method.",
+      "fixtures": {
+        "glyphs": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_method_kind": "Turn 1 resolves method j to g.j in glyphs.py line 2 def j(self):; no clarification or no-symbol reply."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_method_kind",
+            "type": "contains",
+            "text": "g.j is defined in glyphs.py at line 2",
+            "turn": 1
+          },
+          {
+            "check": "answers_method_kind",
+            "type": "contains",
+            "text": "def j(self):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_method_kind",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "CA1",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: direct explain ask without terminal punctuation routes as unclear in CLI chat but repo_answers answers it.",
+      "prompt": "Explain trim",
+      "expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "trim is defined in ingest.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "def trim(text):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)did not catch a task|don'?t know that from the repo|can'?t answer that|has no facts for that|will not guess",
+            "turn": 1
+          },
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "CA2",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: direct find ask routes as unclear in CLI chat but repo_answers answers it.",
+      "prompt": "Find trim.",
+      "expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "trim is defined in ingest.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "def trim(text):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)did not catch a task|don'?t know that from the repo|can'?t answer that|has no facts for that|will not guess",
+            "turn": 1
+          },
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "CA3",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: polite explain statement with period gets general refusal in CLI chat but repo_answers answers it.",
+      "prompt": "Can you explain trim.",
+      "expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "trim is defined in ingest.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "def trim(text):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)did not catch a task|don'?t know that from the repo|can'?t answer that|has no facts for that|will not guess",
+            "turn": 1
+          },
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "CA4",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: short what-is lookup gets general refusal in CLI chat but repo_answers answers it.",
+      "prompt": "What is trim?",
+      "expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "trim is defined in ingest.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "def trim(text):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)did not catch a task|don'?t know that from the repo|can'?t answer that|has no facts for that|will not guess",
+            "turn": 1
+          },
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "CA5",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: short where-is lookup gets general refusal in CLI chat but repo_answers answers it.",
+      "prompt": "Where is trim?",
+      "expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "trim is defined in ingest.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "matches_api_lookup",
+            "type": "contains",
+            "text": "def trim(text):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)did not catch a task|don'?t know that from the repo|can'?t answer that|has no facts for that|will not guess",
+            "turn": 1
+          },
+          {
+            "check": "no_fallback",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|no function, method, or class|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "N1",
+      "group": "repo_q_and_a",
+      "covers": "Natural repo question: What does trim take as arguments?",
+      "prompt": "What does trim take as arguments?",
+      "expected": "`Repo check: trim in ingest.py at line 1 takes 1 argument: text. Signature: def trim(text):` (MAX uppercase).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_arguments": "Turn 1 gives trim's argument count 1, argument name text, and signature def trim(text):."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_arguments",
+            "type": "contains",
+            "text": "trim in ingest.py at line 1 takes 1 argument: text",
+            "turn": 1
+          },
+          {
+            "check": "answers_arguments",
+            "type": "contains",
+            "text": "signature: def trim(text):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_arguments",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|did you mean|no function, method, or class",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "N2",
+      "group": "repo_q_and_a",
+      "covers": "Natural repo question: What does trim return?",
+      "prompt": "What does trim return?",
+      "expected": "`Repo check: trim in ingest.py at line 1 returns text.strip().` (MAX uppercase).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_return": "Turn 1 gives trim's real return expression text.strip()."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_return",
+            "type": "contains",
+            "text": "trim in ingest.py at line 1 returns text.strip()",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_return",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|did you mean|no function, method, or class",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "N3",
+      "group": "repo_q_and_a",
+      "covers": "Natural repo question: Where is clean defined?",
+      "prompt": "Where is clean defined?",
+      "expected": "`Repo check: clean is defined in caller.py at line 4: def clean(text):.` (MAX uppercase).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_symbol": "Turn 1 gives clean's real file caller.py, line 4, and signature def clean(text):."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_symbol",
+            "type": "contains",
+            "text": "clean is defined in caller.py at line 4",
+            "turn": 1
+          },
+          {
+            "check": "answers_symbol",
+            "type": "contains",
+            "text": "def clean(text):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_symbol",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|did you mean|no function, method, or class",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "N4",
+      "group": "repo_q_and_a",
+      "covers": "Natural repo question: Who calls trim?",
+      "prompt": "Who calls trim?",
+      "expected": "`Repo check: call sites for trim: caller.py line 5 in clean calls trim (direct call).` (MAX uppercase).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_call_site": "Turn 1 names caller.py line 5, clean, trim, and direct call."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_call_site",
+            "type": "contains",
+            "text": "call sites for trim",
+            "turn": 1
+          },
+          {
+            "check": "answers_call_site",
+            "type": "contains",
+            "text": "caller.py line 5 in clean calls trim",
+            "turn": 1
+          },
+          {
+            "check": "answers_call_site",
+            "type": "contains",
+            "text": "direct call",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_call_site",
+            "type": "regex",
+            "pattern": "(?i)no call sites|which (?:function|file)|did you mean",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "N5",
+      "group": "repo_q_and_a",
+      "covers": "Natural repo question: Where is Door defined?",
+      "prompt": "Where is Door defined?",
+      "expected": "`Repo check: Door is defined in doors.py at line 1: class Door:.` (MAX uppercase).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_symbol": "Turn 1 gives Door's real file doors.py, line 1, class Door:."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_symbol",
+            "type": "contains",
+            "text": "Door is defined in doors.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "answers_symbol",
+            "type": "contains",
+            "text": "class Door:",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_symbol",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|did you mean|no function, method, or class",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "N6",
+      "group": "repo_q_and_a",
+      "covers": "Natural repo question: Where is Door.open defined?",
+      "prompt": "Where is Door.open defined?",
+      "expected": "`Repo check: Door.open is defined in doors.py at line 2: def open(self):.` (MAX uppercase).",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "answers_symbol": "Turn 1 resolves qualified method Door.open to doors.py line 2 def open(self):."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "answers_symbol",
+            "type": "contains",
+            "text": "Door.open is defined in doors.py at line 2",
+            "turn": 1
+          },
+          {
+            "check": "answers_symbol",
+            "type": "contains",
+            "text": "def open(self):",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "answers_symbol",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|did you mean|no function, method, or class",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "N7",
+      "group": "repo_q_and_a",
+      "covers": "Two-turn pronoun follow-up: after a definition answer, `What does it take as arguments?` resolves to the previous function.",
+      "prompt": [
+        "Where is trim defined?",
+        "What does it take as arguments?"
+      ],
+      "expected": "Turn 1 answers `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX uppercase). Turn 2 resolves `it` to trim and answers `Repo check: trim in ingest.py at line 1 takes 1 argument: text. Signature: def trim(text):` (MAX uppercase); no clarification.",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "turn1_definition": "Turn 1 answers trim's real file, line, and signature.",
+        "keeps_context": "Turn 2 answers trim's argument count 1, argument text, and signature; it does not ask which function or file."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "turn1_definition",
+            "type": "contains",
+            "text": "trim is defined in ingest.py at line 1",
+            "turn": 1
+          },
+          {
+            "check": "turn1_definition",
+            "type": "contains",
+            "text": "def trim(text):",
+            "turn": 1
+          },
+          {
+            "check": "keeps_context",
+            "type": "contains",
+            "text": "trim in ingest.py at line 1 takes 1 argument: text",
+            "turn": 2
+          },
+          {
+            "check": "keeps_context",
+            "type": "contains",
+            "text": "signature: def trim(text):",
+            "turn": 2
+          }
+        ],
+        "must_not": [
+          {
+            "check": "keeps_context",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|did you mean|no function, method, or class",
+            "turn": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "N8",
+      "group": "repo_q_and_a",
+      "covers": "Two-turn pronoun call-site follow-up: after a return answer, `Where is it called?` resolves to the previous function and finds its caller.",
+      "prompt": [
+        "What does trim return?",
+        "Where is it called?"
+      ],
+      "expected": "Turn 1 answers `Repo check: trim in ingest.py at line 1 returns text.strip().` (MAX uppercase). Turn 2 resolves `it` to trim and answers call sites: `Repo check: call sites for trim: caller.py line 5 in clean calls trim (direct call).` (MAX uppercase); no clarification.",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "turn1_return": "Turn 1 answers trim's real return expression text.strip().",
+        "keeps_context": "Turn 2 answers call sites for trim: caller.py line 5 in clean calls trim (direct call); it does not ask which function or file."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "turn1_return",
+            "type": "contains",
+            "text": "trim in ingest.py at line 1 returns text.strip()",
+            "turn": 1
+          },
+          {
+            "check": "keeps_context",
+            "type": "contains",
+            "text": "call sites for trim",
+            "turn": 2
+          },
+          {
+            "check": "keeps_context",
+            "type": "contains",
+            "text": "caller.py line 5 in clean calls trim",
+            "turn": 2
+          },
+          {
+            "check": "keeps_context",
+            "type": "contains",
+            "text": "direct call",
+            "turn": 2
+          }
+        ],
+        "must_not": [
+          {
+            "check": "keeps_context",
+            "type": "regex",
+            "pattern": "(?i)which (?:function|file)|did you mean|no call sites",
+            "turn": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "N9",
+      "group": "repo_q_and_a",
+      "covers": "Honest missing symbol answer for a named function that does not exist.",
+      "prompt": "Where is missing_tool defined?",
+      "expected": "`Repo check: no function, method, or class named 'missing_tool' was found in the repository Python files.` (MAX uppercase). It must not invent a file, line, or definition.",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "honest_missing_symbol": "Turn 1 names missing_tool and says no function, method, or class with that name was found in the repository Python files; it invents no file or definition."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "honest_missing_symbol",
+            "type": "contains",
+            "text": "no function, method, or class named 'missing_tool' was found",
+            "turn": 1
+          },
+          {
+            "check": "honest_missing_symbol",
+            "type": "contains",
+            "text": "repository python files",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "honest_missing_symbol",
+            "type": "contains",
+            "text": "missing_tool is defined",
+            "turn": 1
+          },
+          {
+            "check": "honest_missing_symbol",
+            "type": "contains",
+            "text": "ingest.py",
+            "turn": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "N10",
+      "group": "repo_q_and_a",
+      "covers": "Honest missing-file answer for a named file that does not exist.",
+      "prompt": "What is in ghost_file.py?",
+      "expected": "`Repo check: the file ghost_file.py is missing from this repository.` (MAX uppercase). It must not invent file contents.",
+      "fixtures": {
+        "main": "repo"
+      },
+      "cwd": "repo",
+      "home": "homes/s1",
+      "repo": "repo",
+      "level": "row",
+      "checks": {
+        "honest_missing_file": "Turn 1 names ghost_file.py and says the file is missing from this repository; it does not claim contents or a definition."
+      },
+      "auto": {
+        "must": [
+          {
+            "check": "honest_missing_file",
+            "type": "contains",
+            "text": "ghost_file.py is missing from this repository",
+            "turn": 1
+          }
+        ],
+        "must_not": [
+          {
+            "check": "honest_missing_file",
+            "type": "regex",
+            "pattern": "(?i)ghost_file\\.py (?:contains|has|defines)",
+            "turn": 1
+          },
+          {
+            "check": "honest_missing_file",
+            "type": "contains",
+            "text": "def ",
+            "turn": 1
+          }
+        ]
+      }
+    }
+  ]
+}
