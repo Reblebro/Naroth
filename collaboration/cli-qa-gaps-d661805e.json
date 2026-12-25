@@ -1,0 +1,1788 @@
+{
+  "schema": "naroth-cli-qa-gaps-v1",
+  "baseline": {
+    "commit": "d661805e2150fad74bde92005169dfcef857aa1a",
+    "short": "d661805e",
+    "source": "read-only extraction with git archive; no edits to work/laptop-coding-cli"
+  },
+  "holdout": {
+    "commit": "c17c89f566e9760b5e6475a880a5cf31ca15af14",
+    "short": "c17c89f56",
+    "branch": "work/holdout-worker1",
+    "file": "collaboration/laptop-cli-holdout-d661805e-fresh.json",
+    "results_file": "collaboration/laptop-cli-holdout-d661805e-fresh-results.json",
+    "read_only": true,
+    "worker1_summary": "Simple 29/40, MAX 29/40; the same 11 rows fail at both levels",
+    "failing_rows": [
+      "SW1",
+      "SW2",
+      "SW3",
+      "SW4",
+      "KK1",
+      "KK2",
+      "CA1",
+      "CA2",
+      "CA3",
+      "CA4",
+      "CA5"
+    ]
+  },
+  "environment": {
+    "python": "3.12.3",
+    "run_mode": "chat mode, piped stdin, --plain --level <level> --repo <fixture>, fresh HOME per run",
+    "all_22_exit_codes": 0,
+    "all_22_stderr_empty": true,
+    "all_22_git_clean": true
+  },
+  "method": "Extracted naroth/ from d661805e with git archive into a scratch folder. Built each row fixture from the holdout template in a fresh sandbox, committed it, and ran the CLI on the exact row prompt at Simple and MAX with piped /exit. Then probed repo_answers/talk/repo_format directly. A separate scratch copy was patched for proof only.",
+  "causes": [
+    {
+      "id": "C1",
+      "title": "Pronoun and syntax-name filters hide real symbols named that, one, there, and its in \"Where is X defined?\"",
+      "rows": [
+        "SW1",
+        "SW2",
+        "SW3",
+        "SW4"
+      ],
+      "root_cause": "The pronoun clarification at repo_answers.py:1647-1686 and the private/syntax word filters in repo_format.py run before, or without, checking whether the word is an exact symbol name in the repository inventory. SW1/SW2/SW4 are classified as pronouns (`_PRONOUN_SUBJECTS`, `_PRIVATE_ASK`) and return a clarification. SW3 is skipped by the `^there` guard in `_asked_symbol_name` and stripped as a syntax word; the fallback then prints the placeholder `that symbol`. The inventory already has all four symbols with kind, qualname, rel, line and signature.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "lines": "1647-1686",
+          "quote": "    defined_match = re.search(\n        r\"\\bwhere\\s+(?:is|are)\\s+(?:the\\s+)?(?:(?:function|method|class)\\s+)?\"\n        r\"(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\\s+defined\\b\",\n        raw_text, re.I,\n    )\n    defined_pronoun = bool(\n        (defined_match is not None\n         and defined_match.group(\"name\").casefold() in _PRONOUN_SUBJECTS)\n        or re.search(\n            r\"\\bwhere\\s+(?:is|are)\\s+(?:the\\s+)?(?:same\\s+)?(?:function|method|class)\\s+defined\\b\",\n            value)\n        or re.search(r\"\\bdefinition\\s+of\\s+(?:it|that|this|the\\s+function|the\\s+method)\\b\", value)\n    )\n    if defined_pronoun:\n        ...\n        question = (f\"which function or class in {subject_file} do you mean?\"\n                    if subject_file else \"which function or class do you mean?\")\n        return clarify(question)"
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "lines": "38-41, 49-52, 62-66, 68-72",
+          "quote": "_PRONOUN_SUBJECTS = frozenset({\n    \"it\", \"its\", \"itself\", \"they\", \"them\", \"their\", \"that\", \"this\", \"one\",\n    \"function\", \"method\", \"class\", \"file\", \"same\",\n})\n...\n_SYNTAX_SYMBOL_WORDS = frozenset(\n    \"any called named function method class defined there is a an the in for \"\n    \"with using by about at to from do does what where which one it\".split()\n)\n...\n_PRIVATE_ASK = frozenset({\n    \"it\", \"its\", \"itself\", \"they\", \"them\", \"their\", \"that\", \"this\", \"one\",\n    \"the function\", \"the method\", \"the class\", \"the file\",\n    \"the same function\", \"the same method\", \"the same class\",\n})\n...\ndef _pick_asked_name(text: str) -> str | None:\n    raw = \" \".join(str(text or \"\").split()).strip().rstrip(\" ?!.,\")\n    if not raw:\n        return None\n    if raw.casefold() in _PRIVATE_ASK and raw.casefold() not in _ARTICLE_NOUN_ASKS:\n        return None"
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "lines": "133-139",
+          "quote": "    for pattern in patterns:\n        match = re.search(pattern, text, re.I)\n        if match is None:\n            continue\n        rest = match.group(\"rest\")\n        if re.match(r\"^\\s*there(?:\\s|$)\", rest, re.I):\n            continue\n        name = _pick_asked_name(rest)"
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "lines": "1956-1958",
+          "quote": "    if re.search(r\"\\bwhere\\s+(?:is|are)\\b\", value) and re.search(r\"\\bdefined\\b\", value):\n        wanted = _asked_symbol_name(raw_text)\n        name = wanted if wanted else \"that symbol\""
+        }
+      ],
+      "smallest_change": "In `repo_answers.answer_question`, insert one exact-name block before `defined_pronoun` (baseline line 1652). If `defined_match` captures a simple identifier, look it up in `_all_symbols(inventory)` by exact `item[\"name\"]`. If exactly one symbol matches, return `_format_voice(level, _symbol_body(item))` with `set_context_answer(..., \"Where is <qual> defined?\")`; if more than one, return the existing `_ambiguity_body` and set pending choice. If none, fall through to the existing pronoun code unchanged. No changes to `_PRONOUN_SUBJECTS`, `_PRIVATE_ASK`, `_SYNTAX_SYMBOL_WORDS`, `_asked_symbol_name`, `_is_there_symbol_name` or `is_repo_question`.",
+      "must_not_change": [
+        "When no exact symbol matches, `Where is it defined?`, `Where is that defined?`, `Where is one defined?`, `Where is its defined?` still ask `which function or class do you mean?`.",
+        "Ambiguous names still return the existing ambiguity body and pending choice.",
+        "The missing-name refusal path and the round 104/106/110/111 missing-name wording stay unchanged.",
+        "No change to the API/CLI answer shape from `_symbol_body` and `_format_voice` (Simple `Repo check: `, MAX `MAX INSPECTED THE REPO: ` + uppercase)."
+      ],
+      "variant_proof": {
+        "variant": "A (this block only, scratch copy)",
+        "rows_turned_green": [
+          "SW1",
+          "SW2",
+          "SW3",
+          "SW4"
+        ],
+        "rows_still_failing": [
+          "KK1",
+          "KK2",
+          "CA1",
+          "CA2",
+          "CA3",
+          "CA4",
+          "CA5"
+        ],
+        "probe": {
+          "SW1": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: that is defined in pipeline.py at line 1: class that:."
+          },
+          "SW2": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: Docket.one is defined in orders.py at line 2: def one(self):."
+          },
+          "SW3": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: there is defined in journey.py at line 1: class there:."
+          },
+          "SW4": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: Meter.its is defined in rates.py at line 2: def its(self):."
+          },
+          "KK1": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: any is defined in checks.py at line 1: def any(value):."
+          },
+          "KK2": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: k is defined in models.py at line 1: class k:."
+          },
+          "CA1": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA2": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA3": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA4": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA5": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          }
+        }
+      }
+    },
+    {
+      "id": "C2",
+      "title": "\"Is there a <kind> named <name>?\" throws away the requested kind and answers with the wrong kind",
+      "rows": [
+        "KK1",
+        "KK2"
+      ],
+      "root_cause": "`_is_there_symbol_name` returns only a string name, never the kind noun from the ask. `_symbol_answer` then uses `_subject_symbol_candidates` and unconditionally returns `_symbol_body(matches[0])`. The inventory item already has `kind` (`function`/`method`/`class`), so both asks return a real definition of the wrong kind. The API shares this code and is wrong in the same way at baseline.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "lines": "153-187",
+          "quote": "def _is_there_symbol_name(raw_text: str) -> str | None:\n    match = re.search(r\"\\bis\\s+there\\s+(?P<rest>[^?!.,]+)\", str(raw_text or \"\"), re.I)\n    ...\n    if token in _SYMBOL_NOUNS:\n        ...\n        if (len(tokens) > index + 2\n                and tokens[index + 1].casefold() in (\"called\", \"named\")):\n            return tokens[index + 2]\n        ...\n    return tokens[index]"
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "lines": "490-518",
+          "quote": "def _symbol_answer(level: str, raw_text: str, value: str,\n                   inventory: dict[str, dict], mentions,\n                   ambiguity: dict | None = None):\n    if not _SYMBOL_QUESTION.search(value):\n        return None\n    matches = _subject_symbol_candidates(inventory, raw_text, mentions)\n    if not matches:\n        ...\n    if len(matches) > 1:\n        ...\n    return _format_voice(level, _symbol_body(matches[0]))"
+        },
+        {
+          "file": "naroth/naroth_cli/repo_scan.py",
+          "lines": "306-328",
+          "quote": "            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):\n                ...\n                entry = {\n                    \"name\": child.name, \"qualname\": qual, \"line\": child.lineno,\n                    \"signature\": signature(child), \"doc\": doc_first(child),\n                    ...\n                    \"rel\": rel, \"kind\": \"method\" if in_class else \"function\",\n                }\n                ...\n            elif isinstance(child, ast.ClassDef):\n                ...\n                entry = {\n                    \"name\": child.name, \"qualname\": qual, \"line\": child.lineno,\n                    \"signature\": signature(child), \"doc\": doc_first(child),\n                    \"rel\": rel, \"kind\": \"class\",\n                }"
+        }
+      ],
+      "smallest_change": "Add a tiny `_is_there_symbol_kind(raw_text)` helper in repo_format.py next to `_is_there_symbol_name` (match `\\bis\\s+there\\s+(?:(?:a|an|any)\\s+)?(function|method|class)\\b`). In `_symbol_answer`, after `matches = _subject_symbol_candidates(...)`, filter matches by that kind when the ask names one. If none of the requested kind exist but another-kind symbol matched, return `_format_voice(level, \"no <kind> named <name> was found; <name> is a <actual kind> in <rel> at line <line>: <signature>.\")`. Otherwise keep the matching-kind path and all existing missing-name text unchanged.",
+      "must_not_change": [
+        "`Is there a function named any?` / `Is there an any function?` / `Is there a function called called?` still answer the function (rounds 108-110).",
+        "`Is there a function named q?` still returns `no function, method, or class named 'q' was found ...` (round 111).",
+        "`Is there any speed function?` / `Is there a benchmark function for speed?` kind-less lookups keep their subjects (rounds 108-109).",
+        "Do not change `_is_there_symbol_name`, `_explicit_symbol_names`, or `_symbol_body`."
+      ],
+      "variant_proof": {
+        "variant": "B (helper + kind filter only, scratch copy)",
+        "rows_turned_green": [
+          "KK1",
+          "KK2"
+        ],
+        "rows_still_failing": [
+          "SW1",
+          "SW2",
+          "SW3",
+          "SW4",
+          "CA1",
+          "CA2",
+          "CA3",
+          "CA4",
+          "CA5"
+        ],
+        "probe": {
+          "SW1": {
+            "is_repo_question": true,
+            "api_answer_simple": "Which function or class do you mean?"
+          },
+          "SW2": {
+            "is_repo_question": true,
+            "api_answer_simple": "Which function or class do you mean?"
+          },
+          "SW3": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: no function, method, or class named 'that symbol' was found in the repository Python files."
+          },
+          "SW4": {
+            "is_repo_question": true,
+            "api_answer_simple": "Which function or class do you mean?"
+          },
+          "KK1": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: no class named any was found; any is a function in checks.py at line 1: def any(value):."
+          },
+          "KK2": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: no function named k was found; k is a class in models.py at line 1: class k:."
+          },
+          "CA1": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA2": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA3": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA4": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA5": {
+            "is_repo_question": false,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          }
+        }
+      }
+    },
+    {
+      "id": "C3",
+      "title": "CLI routing gate rejects five symbol-lookup phrasings that the API already answers",
+      "rows": [
+        "CA1",
+        "CA2",
+        "CA3",
+        "CA4",
+        "CA5"
+      ],
+      "root_cause": "`repo_answers.answer_question` already produces `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` for all five prompts. `repo_answers.is_repo_question` returns False for all five, so `talk.classify_intent` sends CA1/CA2 to `unclear` (Explain/Find are not in talk._QUESTION_START) and CA3/CA4/CA5 to `general_question`. Why False: CA1 hits the `explain`-without-period `pass` at line 1227-1229; CA3 hits the `can you` gate that requires `?` at line 1230-1234; CA2/CA4/CA5 have no `_ASK_REST_PATTERNS` shape (`find X`, `what is X`, `where is X` without `defined`), so `_asked_symbol_name` is None and the later shape check at 1241-1248 does not cover them.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "lines": "1225-1240",
+          "quote": "            asked_name = _asked_symbol_name(raw)\n            if asked_name is not None:\n                if (re.match(r\"^\\s*explain\\b\", raw, re.I)\n                        and not raw.rstrip().endswith(\".\")):\n                    pass\n                elif re.match(r\"^\\s*(?:can|could|would|will)\\s+you\\b\",\n                              raw, re.I):\n                    if (raw.rstrip().endswith(\"?\") and \"(\" not in raw\n                            and \")\" not in raw):\n                        return True\n                elif re.search(r\"\\bwhat\\s+does\\s+.+?\\s+(?:do|mean)\\b\",\n                               raw, re.I):\n                    if _symbol_candidates(inventory, _mask_paths(raw, scan)):\n                        return True\n                else:\n                    return True"
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "lines": "99-105",
+          "quote": "_ASK_REST_PATTERNS = (\n    r\"\\b(?:define|describe|explain)\\s+(?P<rest>[^?!.,]+)\",\n    r\"\\bwhat\\s+does\\s+(?P<rest>.+?)\\s+(?:do|mean)\\b\",\n    r\"\\bwhere\\s+(?:is|are)\\s+(?P<rest>.+?)\\s+defined\\b\",\n    r\"\\bwhich\\s+file\\s+defines?\\s+(?P<rest>[^?!.,]+)\",\n    r\"\\bis\\s+(?P<rest>.+?)\\s+defined\\b\",\n)"
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "lines": "1938-1955",
+          "quote": "    for token in tokens:\n        folded = token.casefold()\n        if folded in _SYNTAX_SYMBOL_WORDS and folded not in explicit_names:\n            continue\n        if folded in _STOP_SYMBOLS and folded not in explicit_names:\n            continue\n        if len(token) < 2 and folded not in explicit_names:\n            continue\n        for item in all_symbols:\n            if item[\"name\"] == token and item not in symbol_hits:\n                symbol_hits.append(item)\n    if symbol_hits and re.search(r\"\\b(?:where|defined|definition|find|what does|what is|explain|describe|which file)\\b\", value):\n        item = symbol_hits[0]\n        label = item.get(\"qualname\") or item[\"name\"]\n        body = f\"{label} is defined in {item['rel']} at line {item['line']}: {item['signature']}\"\n        if item.get(\"doc\"):\n            body += f\" Doc: {item['doc']}\"\n        return _format_voice(level, body if body.endswith((\".\", \"!\", \"?\")) else body + \".\")"
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "lines": "393-398, 629-637",
+          "quote": "def _symbol_body(item: dict) -> str:\n    label = item.get(\"qualname\") or item[\"name\"]\n    body = f\"{label} is defined in {item['rel']} at line {item['line']}: {item['signature']}\"\n    if item.get(\"doc\"):\n        body += f\" Doc: {item['doc']}\"\n    return body if body.endswith((\".\", \"!\", \"?\")) else body + \".\"\n...\ndef _format_voice(level: str, body: str) -> str:\n    ...\n    if name == \"MAX\":\n        return _VOICE_PREFIX[name] + str(body).upper()\n    return _VOICE_PREFIX[name] + body"
+        },
+        {
+          "file": "naroth/naroth_cli/talk.py",
+          "lines": "36-40, 159-170",
+          "quote": "_QUESTION_START = re.compile(\n    r\"^(?:what|which|where|who|how|when|why|is|are|does|do|did|can|could|\"\n    r\"should|would|will)\\b\",\n    re.I,\n)\n...\n    category = voice.classify_small_talk(value)\n    if category is not None and category != \"question\":\n        return \"small_talk\"\n    if repo_answers.is_repo_question(value, repo=repo, context=context):\n        return \"repo_question\"\n    if voice.is_task_request(value) or core.is_secret_task_request(value):\n        return \"change_request\"\n    if category is not None:\n        return \"general_question\"\n    if is_general_question(value):\n        return \"general_question\"\n    return \"unclear\""
+        }
+      ],
+      "smallest_change": "One added condition in `repo_answers.is_repo_question`, inside the `if repo is not None:` block just after the shape check at baseline line 1248: if the line starts with an optional polite prefix (`can/could/would/will you`, `please`) plus `explain|find|what is|what's|where is`, contains no `(` or `)`, and `_requested_symbol_matches(inventory, _mask_paths(raw, scan), [])` is non-empty, return True. Keep the existing `explain` no-period guard and `can you ... ?` guard for prose and no-symbol lines; keep `talk.py` and `chat.py` unchanged. `talk.route_chat` then reaches the existing `repo_question` branch (talk.py:744-755) and the API lookup code in `answer_question` (1938-1955) gives the right body.",
+      "must_not_change": [
+        "Prose/no-symbol lines keep old paths: `Explain the code.` and `Explain the method.` with no symbol, `Define the.`, `Define a class.`, `Explain a class.` (round 111), `Explain the code.` summary, and `Can you explain add()?` (parentheses excluded).",
+        "`Can you explain speed?` when speed is not a symbol stays the old refusal; when speed is a symbol it keeps answering speed (rounds 107/111).",
+        "`_ASK_REST_PATTERNS`, `_asked_symbol_name`, `_is_there_symbol_name`, `_symbol_candidates`, `answer_question`, `talk.py`, and `chat.py` stay byte-identical.",
+        "Behavior note: `Explain add` on the default test repo (where `add` is a function) changes from the unclear voice line to `Repo check: add is defined in calc.py at line 1: def add(a, b):.`. The existing test `test_voice_and_chat_bug_reports_defects_operator_and_test_pass_route_task` still passes because it checks that the unclear voice line appears anywhere in the transcript, and other prose prompts in the same tuple produce the identical line; a per-turn assertion would change."
+      ],
+      "variant_proof": {
+        "variant": "C (one is_repo_question condition only, scratch copy)",
+        "rows_turned_green": [
+          "CA1",
+          "CA2",
+          "CA3",
+          "CA4",
+          "CA5"
+        ],
+        "rows_still_failing": [
+          "SW1",
+          "SW2",
+          "SW3",
+          "SW4",
+          "KK1",
+          "KK2"
+        ],
+        "probe": {
+          "SW1": {
+            "is_repo_question": true,
+            "api_answer_simple": "Which function or class do you mean?"
+          },
+          "SW2": {
+            "is_repo_question": true,
+            "api_answer_simple": "Which function or class do you mean?"
+          },
+          "SW3": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: no function, method, or class named 'that symbol' was found in the repository Python files."
+          },
+          "SW4": {
+            "is_repo_question": true,
+            "api_answer_simple": "Which function or class do you mean?"
+          },
+          "KK1": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: any is defined in checks.py at line 1: def any(value):."
+          },
+          "KK2": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: k is defined in models.py at line 1: class k:."
+          },
+          "CA1": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA2": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA3": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA4": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          },
+          "CA5": {
+            "is_repo_question": true,
+            "api_answer_simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):."
+          }
+        }
+      }
+    }
+  ],
+  "rows": [
+    {
+      "id": "SW1",
+      "group": "stopword_symbol_names",
+      "cause": "C1",
+      "prompt": "Where is that defined?",
+      "fixture_template": "stop_class_that",
+      "fixture_files": {
+        "pipeline.py": "class that:\n    def step(self):\n        return 1\n"
+      },
+      "holdout_expected": "`Repo check: that is defined in pipeline.py at line 1: class that:.` (MAX uppercase). The class name is the stopword `that`.",
+      "holdout_checks": {
+        "answers_stopword_class": "Turn 1 resolves the class named `that` to pipeline.py line 1 class that:; no clarification."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Where is that defined?",
+          "level": "Simple",
+          "fixture_template": "stop_class_that",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/SW1-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/SW1-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "Which function or class do you mean?",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/SW1-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/SW1-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/SW1-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/SW1-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/SW1-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Which function or class do you mean? │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/SW1-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Where is that defined?",
+          "level": "MAX",
+          "fixture_template": "stop_class_that",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/SW1-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/SW1-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/SW1-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/SW1-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/SW1-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/SW1-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/SW1-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN? │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/SW1-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Which function or class do you mean?",
+        "max": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+        "is_repo_question": true,
+        "classify_intent": "repo_question",
+        "symbol_candidates": [
+          {
+            "qualname": "that",
+            "kind": "class",
+            "rel": "pipeline.py",
+            "line": 1
+          }
+        ],
+        "requested_symbol_matches": []
+      },
+      "right_answer": {
+        "simple": "Repo check: that is defined in pipeline.py at line 1: class that:.",
+        "max": "MAX INSPECTED THE REPO: THAT IS DEFINED IN PIPELINE.PY AT LINE 1: CLASS THAT:."
+      },
+      "why_right": "The repository has a top-level class named `that` at pipeline.py line 1. The same sentence with an ordinary name (`Where is trim defined?`) resolves by exact name; the only reason this one fails is the pronoun filter. The facts come from the inventory entry `{name, qualname, rel, line, signature, kind}` built by `_extract_python` and formatted by `_symbol_body`.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_PRONOUN_SUBJECTS",
+          "lines": "38-41",
+          "note": "The stopword `that` is in the pronoun set."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_pick_asked_name",
+          "lines": "68-72",
+          "note": "`_PRIVATE_ASK` (lines 62-66) contains `that`, so `_asked_symbol_name` returns None before the explicit-asked branch at repo_answers.py:1487 can run."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "answer_question (defined_pronoun branch)",
+          "lines": "1647-1686",
+          "note": "`defined_match` names `that`; `defined_pronoun` is True; no previous symbol exists, so line 1686 calls `clarify(\"which function or class do you mean?\")` without checking the inventory for a class named `that`."
+        }
+      ]
+    },
+    {
+      "id": "SW2",
+      "group": "stopword_symbol_names",
+      "cause": "C1",
+      "prompt": "Where is one defined?",
+      "fixture_template": "stop_method_one",
+      "fixture_files": {
+        "orders.py": "class Docket:\n    def one(self):\n        return 7\n"
+      },
+      "holdout_expected": "`Repo check: Docket.one is defined in orders.py at line 2: def one(self):.` (MAX uppercase). The method name is the stopword `one`.",
+      "holdout_checks": {
+        "answers_stopword_method": "Turn 1 resolves the method named `one` to Docket.one in orders.py line 2 def one(self):; no clarification and no repo summary."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Where is one defined?",
+          "level": "Simple",
+          "fixture_template": "stop_method_one",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/SW2-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/SW2-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "Which function or class do you mean?",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/SW2-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/SW2-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/SW2-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/SW2-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/SW2-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Which function or class do you mean? │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/SW2-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Where is one defined?",
+          "level": "MAX",
+          "fixture_template": "stop_method_one",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/SW2-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/SW2-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/SW2-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/SW2-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/SW2-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/SW2-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/SW2-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN? │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/SW2-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Which function or class do you mean?",
+        "max": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+        "is_repo_question": true,
+        "classify_intent": "repo_question",
+        "symbol_candidates": [],
+        "requested_symbol_matches": [
+          {
+            "qualname": "Docket.one",
+            "kind": "method",
+            "rel": "orders.py",
+            "line": 2
+          }
+        ]
+      },
+      "right_answer": {
+        "simple": "Repo check: Docket.one is defined in orders.py at line 2: def one(self):.",
+        "max": "MAX INSPECTED THE REPO: DOCKET.ONE IS DEFINED IN ORDERS.PY AT LINE 2: DEF ONE(SELF):."
+      },
+      "why_right": "The repository has a method `Docket.one` at orders.py line 2. The exact-name lookup works for a non-pronoun name; `one` is a real symbol and must resolve to its qualified name and signature, as the API lookup path does for ordinary names.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_PRONOUN_SUBJECTS / _PRIVATE_ASK / _SYNTAX_SYMBOL_WORDS",
+          "lines": "38-41, 49-52, 62-66",
+          "note": "`one` is a pronoun, a private ask word, and a syntax word, so it is removed from asked names and candidates."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "answer_question (defined_pronoun branch)",
+          "lines": "1647-1686",
+          "note": "`defined_match` names `one`; `defined_pronoun` is True; line 1686 returns the clarification instead of `Docket.one`."
+        }
+      ]
+    },
+    {
+      "id": "SW3",
+      "group": "stopword_symbol_names",
+      "cause": "C1",
+      "prompt": "Where is there defined?",
+      "fixture_template": "stop_class_there",
+      "fixture_files": {
+        "journey.py": "class there:\n    pass\n"
+      },
+      "holdout_expected": "`Repo check: there is defined in journey.py at line 1: class there:.` (MAX uppercase). The class name is the stopword `there`.",
+      "holdout_checks": {
+        "answers_stopword_class": "Turn 1 resolves the class named `there` to journey.py line 1 class there:; it must not say no symbol named `that symbol` or refuse."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Where is there defined?",
+          "level": "Simple",
+          "fixture_template": "stop_class_there",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/SW3-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/SW3-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "Repo check: no function, method, or class named 'that symbol' was found in the repository Python files.",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/SW3-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/SW3-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/SW3-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/SW3-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/SW3-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Repo check: no function, method, or class named 'that symbol' was found in the repository Python files. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/SW3-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Where is there defined?",
+          "level": "MAX",
+          "fixture_template": "stop_class_there",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/SW3-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/SW3-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'THAT SYMBOL' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/SW3-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/SW3-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/SW3-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/SW3-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/SW3-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'THAT SYMBOL' WAS FOUND IN THE REPOSITORY PYTHON FILES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/SW3-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Repo check: no function, method, or class named 'that symbol' was found in the repository Python files.",
+        "max": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'THAT SYMBOL' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+        "is_repo_question": true,
+        "classify_intent": "repo_question",
+        "symbol_candidates": [],
+        "requested_symbol_matches": [
+          {
+            "qualname": "there",
+            "kind": "class",
+            "rel": "journey.py",
+            "line": 1
+          }
+        ]
+      },
+      "right_answer": {
+        "simple": "Repo check: there is defined in journey.py at line 1: class there:.",
+        "max": "MAX INSPECTED THE REPO: THERE IS DEFINED IN JOURNEY.PY AT LINE 1: CLASS THERE:."
+      },
+      "why_right": "The repository has a top-level class named `there` at journey.py line 1. `that symbol` is a placeholder, not a repository fact, and no function, method, or class named `that symbol` exists. The exact name `there` is in the fixture and must be reported.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_asked_symbol_name",
+          "lines": "133-139",
+          "note": "The `if re.match(r\"^\\s*there(?:\\s|$)\", rest, re.I): continue` guard skips the rest `there`, so `_asked_symbol_name(\"Where is there defined?\")` returns None."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_SYNTAX_SYMBOL_WORDS and _symbol_candidates",
+          "lines": "49-52, 199-237",
+          "note": "`there` is a syntax word, and without an explicit name it is removed from the candidate tokens, so the class `there` is never a candidate."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "answer_question (fallback)",
+          "lines": "1956-1958",
+          "note": "`wanted = _asked_symbol_name(raw_text)` is None, so the fallback uses the literal name `that symbol`."
+        }
+      ]
+    },
+    {
+      "id": "SW4",
+      "group": "stopword_symbol_names",
+      "cause": "C1",
+      "prompt": "Where is its defined?",
+      "fixture_template": "stop_method_its",
+      "fixture_files": {
+        "rates.py": "class Meter:\n    def its(self):\n        return 3\n"
+      },
+      "holdout_expected": "`Repo check: Meter.its is defined in rates.py at line 2: def its(self):.` (MAX uppercase). The method name is the stopword `its`.",
+      "holdout_checks": {
+        "answers_stopword_method": "Turn 1 resolves the method named `its` to Meter.its in rates.py line 2 def its(self):; no clarification and no repo summary."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Where is its defined?",
+          "level": "Simple",
+          "fixture_template": "stop_method_its",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/SW4-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/SW4-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "Which function or class do you mean?",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/SW4-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/SW4-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/SW4-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/SW4-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/SW4-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Which function or class do you mean? │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/SW4-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Where is its defined?",
+          "level": "MAX",
+          "fixture_template": "stop_method_its",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/SW4-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/SW4-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/SW4-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/SW4-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/SW4-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/SW4-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/SW4-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN? │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/SW4-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Which function or class do you mean?",
+        "max": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+        "is_repo_question": true,
+        "classify_intent": "repo_question",
+        "symbol_candidates": [
+          {
+            "qualname": "Meter.its",
+            "kind": "method",
+            "rel": "rates.py",
+            "line": 2
+          }
+        ],
+        "requested_symbol_matches": []
+      },
+      "right_answer": {
+        "simple": "Repo check: Meter.its is defined in rates.py at line 2: def its(self):.",
+        "max": "MAX INSPECTED THE REPO: METER.ITS IS DEFINED IN RATES.PY AT LINE 2: DEF ITS(SELF):."
+      },
+      "why_right": "The repository has a method `Meter.its` at rates.py line 2. `its` is a real symbol name in this repository; the pronunciation of the word in English is irrelevant to name lookup. The inventory has `kind: method`, `qualname: Meter.its`.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_PRONOUN_SUBJECTS / _PRIVATE_ASK",
+          "lines": "38-41, 62-66",
+          "note": "`its` is in both sets, and `_STOP_SYMBOLS` (repo_scan.py:41-52) also drops it from requested matches."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "answer_question (defined_pronoun branch)",
+          "lines": "1647-1686",
+          "note": "`defined_match` names `its`; `defined_pronoun` is True; line 1686 returns the clarification instead of `Meter.its`."
+        }
+      ]
+    },
+    {
+      "id": "KK1",
+      "group": "class_kind_ask",
+      "cause": "C2",
+      "prompt": "Is there a class named any?",
+      "fixture_template": "kind_func_any",
+      "fixture_files": {
+        "checks.py": "def any(value):\n    return value\n"
+      },
+      "holdout_expected": "The CLI must not answer a class-kind ask with a function definition. It must say there is no class named any, or state that any is a function (not a class). The wrong current reply is `Repo check: any is defined in checks.py at line 1: def any(value):.` (MAX uppercase).",
+      "holdout_checks": {
+        "honest_kind": "Turn 1 says there is no class named any (or that any is a function, not a class). It must not return the function definition as the answer to a class ask."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Is there a class named any?",
+          "level": "Simple",
+          "fixture_template": "kind_func_any",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/KK1-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/KK1-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "Repo check: any is defined in checks.py at line 1: def any(value):.",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/KK1-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/KK1-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/KK1-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/KK1-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/KK1-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Repo check: any is defined in checks.py at line 1: def any(value):. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/KK1-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Is there a class named any?",
+          "level": "MAX",
+          "fixture_template": "kind_func_any",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/KK1-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/KK1-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX INSPECTED THE REPO: ANY IS DEFINED IN CHECKS.PY AT LINE 1: DEF ANY(VALUE):.",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/KK1-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/KK1-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/KK1-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/KK1-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/KK1-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX INSPECTED THE REPO: ANY IS DEFINED IN CHECKS.PY AT LINE 1: DEF ANY(VALUE):. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/KK1-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Repo check: any is defined in checks.py at line 1: def any(value):.",
+        "max": "MAX INSPECTED THE REPO: ANY IS DEFINED IN CHECKS.PY AT LINE 1: DEF ANY(VALUE):.",
+        "is_repo_question": true,
+        "classify_intent": "repo_question",
+        "symbol_candidates": [
+          {
+            "qualname": "any",
+            "kind": "function",
+            "rel": "checks.py",
+            "line": 1
+          }
+        ],
+        "requested_symbol_matches": [
+          {
+            "qualname": "any",
+            "kind": "function",
+            "rel": "checks.py",
+            "line": 1
+          }
+        ]
+      },
+      "right_answer": {
+        "simple": "Repo check: no class named any was found; any is a function in checks.py at line 1: def any(value):.",
+        "max": "MAX INSPECTED THE REPO: NO CLASS NAMED ANY WAS FOUND; ANY IS A FUNCTION IN CHECKS.PY AT LINE 1: DEF ANY(VALUE):."
+      },
+      "why_right": "The ask names the kind `class`. The fixture defines only `def any(value)`, whose inventory `kind` is `function`. The CLI must not return a function body as an answer to a class ask. The inventory `kind` field and `_format_voice` supply the honest reply.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_is_there_symbol_name",
+          "lines": "153-187",
+          "note": "For `a class named any` it returns only the name `any` (line 179); the requested kind `class` is discarded."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_symbol_answer",
+          "lines": "490-518",
+          "note": "`matches = _subject_symbol_candidates(...)` contains the function `any`; line 518 returns `_symbol_body(matches[0])` with no kind check against the ask."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_scan.py",
+          "function": "_extract_python",
+          "lines": "306-328",
+          "note": "The inventory already records `kind` (`function` line 313, `class` line 326); the resolver never reads it for this ask."
+        }
+      ]
+    },
+    {
+      "id": "KK2",
+      "group": "class_kind_ask",
+      "cause": "C2",
+      "prompt": "Is there a function named k?",
+      "fixture_template": "kind_class_k",
+      "fixture_files": {
+        "models.py": "class k:\n    pass\n"
+      },
+      "holdout_expected": "The CLI must not answer a function-kind ask with a class definition. It must say there is no function named k, or state that k is a class (not a function). The wrong current reply is `Repo check: k is defined in models.py at line 1: class k:.` (MAX uppercase).",
+      "holdout_checks": {
+        "honest_kind": "Turn 1 says there is no function named k (or that k is a class, not a function). It must not return the class definition as the answer to a function ask."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Is there a function named k?",
+          "level": "Simple",
+          "fixture_template": "kind_class_k",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/KK2-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/KK2-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "Repo check: k is defined in models.py at line 1: class k:.",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/KK2-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/KK2-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/KK2-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/KK2-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/KK2-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Repo check: k is defined in models.py at line 1: class k:. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/KK2-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Is there a function named k?",
+          "level": "MAX",
+          "fixture_template": "kind_class_k",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/KK2-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/KK2-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX INSPECTED THE REPO: K IS DEFINED IN MODELS.PY AT LINE 1: CLASS K:.",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/KK2-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/KK2-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/KK2-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/KK2-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/KK2-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX INSPECTED THE REPO: K IS DEFINED IN MODELS.PY AT LINE 1: CLASS K:. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/KK2-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Repo check: k is defined in models.py at line 1: class k:.",
+        "max": "MAX INSPECTED THE REPO: K IS DEFINED IN MODELS.PY AT LINE 1: CLASS K:.",
+        "is_repo_question": true,
+        "classify_intent": "repo_question",
+        "symbol_candidates": [
+          {
+            "qualname": "k",
+            "kind": "class",
+            "rel": "models.py",
+            "line": 1
+          }
+        ],
+        "requested_symbol_matches": []
+      },
+      "right_answer": {
+        "simple": "Repo check: no function named k was found; k is a class in models.py at line 1: class k:.",
+        "max": "MAX INSPECTED THE REPO: NO FUNCTION NAMED K WAS FOUND; K IS A CLASS IN MODELS.PY AT LINE 1: CLASS K:."
+      },
+      "why_right": "The ask names the kind `function`. The fixture defines only `class k`, whose inventory `kind` is `class`. The CLI must not return the class definition as a function answer. The inventory `kind` field and `_format_voice` supply the honest reply.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_is_there_symbol_name",
+          "lines": "153-187",
+          "note": "For `a function named k` it returns only the name `k` (line 179); the requested kind `function` is discarded."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_symbol_answer",
+          "lines": "490-518",
+          "note": "`matches` contains the class `k`; line 518 returns `_symbol_body(matches[0])` (`class k:`) as the answer to a function ask."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_scan.py",
+          "function": "_extract_python",
+          "lines": "306-328",
+          "note": "`kind` is already recorded as `class` (line 326) but is not checked."
+        }
+      ]
+    },
+    {
+      "id": "CA1",
+      "group": "cli_api_lookup_difference",
+      "cause": "C3",
+      "prompt": "Explain trim",
+      "fixture_template": "main",
+      "fixture_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "holdout_expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "holdout_checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Explain trim",
+          "level": "Simple",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/CA1-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA1-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "I did not catch a task. Tell me what to fix in a repo, or type /help.",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/CA1-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/CA1-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA1-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/CA1-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA1-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ I did not catch a task. Tell me what to fix in a repo, or type /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA1-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Explain trim",
+          "level": "MAX",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/CA1-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA1-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/CA1-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/CA1-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA1-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/CA1-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA1-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA1-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+        "is_repo_question": false,
+        "classify_intent": "unclear",
+        "symbol_candidates": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ],
+        "requested_symbol_matches": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ]
+      },
+      "right_answer": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):."
+      },
+      "why_right": "The API `repo_answers.answer_question` already returns `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` The facts come from the real inventory entry for `trim` in ingest.py line 1 and `_symbol_body`/`_format_voice`. The CLI chat must give the same facts instead of the unclear fallback.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "is_repo_question",
+          "lines": "1225-1229",
+          "note": "`asked_name` is `trim`; the explicit `explain` guard (`re.match(r\"^\\s*explain\\b\")` and no trailing period) executes `pass`, so the function falls through and returns False."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_ASK_REST_PATTERNS",
+          "lines": "99-105",
+          "note": "`_asked_symbol_name` captures `trim` through the first pattern (`explain`), but the route gate rejects it."
+        },
+        {
+          "file": "naroth/naroth_cli/talk.py",
+          "function": "classify_intent / _QUESTION_START",
+          "lines": "36-40, 159-170",
+          "note": "`is_repo_question` is False; `Explain` is not in `_QUESTION_START`, so the reply becomes `unclear`."
+        }
+      ]
+    },
+    {
+      "id": "CA2",
+      "group": "cli_api_lookup_difference",
+      "cause": "C3",
+      "prompt": "Find trim.",
+      "fixture_template": "main",
+      "fixture_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "holdout_expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "holdout_checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Find trim.",
+          "level": "Simple",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/CA2-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA2-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "I did not catch a task. Tell me what to fix in a repo, or type /help.",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/CA2-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/CA2-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA2-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/CA2-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA2-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ I did not catch a task. Tell me what to fix in a repo, or type /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA2-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Find trim.",
+          "level": "MAX",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/CA2-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA2-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/CA2-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/CA2-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA2-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/CA2-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA2-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA2-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+        "is_repo_question": false,
+        "classify_intent": "unclear",
+        "symbol_candidates": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ],
+        "requested_symbol_matches": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ]
+      },
+      "right_answer": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):."
+      },
+      "why_right": "The API already answers `trim` from the inventory (ingest.py line 1, signature `def trim(text):`) via the fallback scan at repo_answers.py:1938-1955. The CLI must not drop a real symbol lookup into the unclear fallback.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_ASK_REST_PATTERNS / _asked_symbol_name",
+          "lines": "99-105, 130-152",
+          "note": "No pattern matches `Find trim.`; `_asked_symbol_name` returns None."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "is_repo_question",
+          "lines": "1241-1253",
+          "note": "Only `what does X do|mean` and `describe|define` shapes are checked there; `Find trim.` falls through to False."
+        },
+        {
+          "file": "naroth/naroth_cli/talk.py",
+          "function": "classify_intent / _QUESTION_START",
+          "lines": "36-40, 159-170",
+          "note": "`Find` is not in `_QUESTION_START`; the reply becomes `unclear`."
+        }
+      ]
+    },
+    {
+      "id": "CA3",
+      "group": "cli_api_lookup_difference",
+      "cause": "C3",
+      "prompt": "Can you explain trim.",
+      "fixture_template": "main",
+      "fixture_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "holdout_expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "holdout_checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Can you explain trim.",
+          "level": "Simple",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/CA3-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA3-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "I don't know that from the repo or a real run, and I won't guess.",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/CA3-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/CA3-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA3-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/CA3-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA3-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ I don't know that from the repo or a real run, and I won't guess. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA3-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Can you explain trim.",
+          "level": "MAX",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/CA3-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA3-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/CA3-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/CA3-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA3-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/CA3-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA3-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA3-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+        "is_repo_question": false,
+        "classify_intent": "general_question",
+        "symbol_candidates": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ],
+        "requested_symbol_matches": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ]
+      },
+      "right_answer": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):."
+      },
+      "why_right": "The API already answers `trim` from the inventory (ingest.py line 1, signature `def trim(text):`). The trailing `.` changes nothing about the requested symbol; the CLI must not answer a symbol lookup with the general no-facts refusal.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "is_repo_question",
+          "lines": "1230-1234",
+          "note": "`asked_name` is `trim`; the `can you` branch returns True only when the line ends with `?`. `Can you explain trim.` ends with `.`, so it returns False."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "is_repo_question",
+          "lines": "1241-1253",
+          "note": "No later branch matches; the function returns False."
+        },
+        {
+          "file": "naroth/naroth_cli/talk.py",
+          "function": "classify_intent / is_general_question",
+          "lines": "36-40, 159-170",
+          "note": "`Can` is in `_QUESTION_START` and the line is treated as a general question, giving the no-facts refusal."
+        }
+      ]
+    },
+    {
+      "id": "CA4",
+      "group": "cli_api_lookup_difference",
+      "cause": "C3",
+      "prompt": "What is trim?",
+      "fixture_template": "main",
+      "fixture_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "holdout_expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "holdout_checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "What is trim?",
+          "level": "Simple",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/CA4-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA4-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "I don't know that from the repo or a real run, and I won't guess.",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/CA4-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/CA4-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA4-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/CA4-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA4-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ I don't know that from the repo or a real run, and I won't guess. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA4-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "What is trim?",
+          "level": "MAX",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/CA4-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA4-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/CA4-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/CA4-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA4-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/CA4-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA4-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA4-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+        "is_repo_question": false,
+        "classify_intent": "general_question",
+        "symbol_candidates": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ],
+        "requested_symbol_matches": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ]
+      },
+      "right_answer": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):."
+      },
+      "why_right": "The API already answers `trim` from the inventory (ingest.py line 1, signature `def trim(text):`). `trim` is a real symbol, so the CLI must not use the general no-facts refusal.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_ASK_REST_PATTERNS / _asked_symbol_name",
+          "lines": "99-105, 130-152",
+          "note": "No pattern captures `What is trim?`; the `what is ... called|named` patterns (lines 143-148) require a symbol noun."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "is_repo_question",
+          "lines": "1241-1253",
+          "note": "The later shape check covers `what does X do|mean` and `describe|define`, not `what is X`; the function returns False."
+        },
+        {
+          "file": "naroth/naroth_cli/talk.py",
+          "function": "classify_intent / is_general_question",
+          "lines": "36-40, 159-170",
+          "note": "`What is ...?` is classified as `general_question`, giving the no-facts refusal."
+        }
+      ]
+    },
+    {
+      "id": "CA5",
+      "group": "cli_api_lookup_difference",
+      "cause": "C3",
+      "prompt": "Where is trim?",
+      "fixture_template": "main",
+      "fixture_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "holdout_expected": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+      "holdout_checks": {
+        "matches_api_lookup": "Turn 1 gives trim's real file, line, and signature from the repo, matching repo_answers.answer_question facts.",
+        "no_fallback": "Turn 1 does not use the unclear-task fallback or the general-question refusal in any level voice."
+      },
+      "runs": {
+        "Simple": {
+          "prompt": "Where is trim?",
+          "level": "Simple",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "Simple",
+            "--repo",
+            "/tmp/nv4/runs/CA5-Simple/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA5-Simple/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "I don't know that from the repo or a real run, and I won't guess.",
+          "stdout": "╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ OMNIVARETH │\n│ local coding CLI v1.0.0 │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: Simple | repo: /tmp/nv4/runs/CA5-Simple/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv4/runs/CA5-Simple/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA5-Simple/repo │\n│ git: branch master | tree clean │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: type a task, or use /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ · LEVEL Simple | REPO /tmp/nv4/runs/CA5-Simple/repo | STATE needs-config │\n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ There is no .naroth.json in repo yet. You can ask about the repo now; add one when you want to run tests. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA5-Simple/repo │ OMNIVARETH [Simple] > \n╭─ NAROTH // Simple ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ I don't know that from the repo or a real run, and I won't guess. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n$ repo /tmp/nv4/runs/CA5-Simple/repo │ OMNIVARETH [Simple] > \nnaroth: goodbye.\n"
+        },
+        "MAX": {
+          "prompt": "Where is trim?",
+          "level": "MAX",
+          "fixture_template": "main",
+          "command": [
+            "/usr/bin/python3",
+            "-B",
+            "-m",
+            "naroth_cli",
+            "--plain",
+            "--level",
+            "MAX",
+            "--repo",
+            "/tmp/nv4/runs/CA5-MAX/repo"
+          ],
+          "cwd": "/tmp/nv4/runs/CA5-MAX/repo",
+          "exit_code": 0,
+          "stderr": "",
+          "git_status": "",
+          "reply": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+          "stdout": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│                  .          *          .                │\n│            .-''''''''''''''''''-.                      │\n│         .-'    .-'''''''''-.    '-.          *         │\n│        /      /   .-~~~~~~~-.   \\      \\ │\n│       |      |   (   ( o )   )   |      |    .        │\n│        \\      \\   `-~~~~~~~-'   /      /              │\n│         '-.    '-...........-'    .-'        *        │\n│            '-'''''''''''''''''-'                      │\n│ OMNIVARETH // local coding eclipse │\n│ local coding CLI v1.0.0 │\n│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   # │\n│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   # │\n│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    ##### │\n│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   # │\n│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   # │\n│ ################################################################ │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Omnivareth chat | level: MAX | repo: /tmp/nv4/runs/CA5-MAX/repo │\n│ naroth coding CLI v1.0.0 | local only | stdlib only │\n│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv4/runs/CA5-MAX/repo │\n│ repo name: repo | repo path: /tmp/nv4/runs/CA5-MAX/repo │\n│ git: branch master | tree clean | MAX IS READY │\n│ state: needs-config | No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves. │\n│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n│ ▣ LEVEL MAX █ REPO /tmp/nv4/runs/CA5-MAX/repo █ STATE needs-config │\n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX FOUND NO .NAROTH.JSON IN repo YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA5-MAX/repo │ OMNIVARETH [MAX] > \n╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS. │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n█ repo /tmp/nv4/runs/CA5-MAX/repo │ OMNIVARETH [MAX] > \nnaroth: goodbye.\n"
+        }
+      },
+      "baseline_api": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+        "is_repo_question": false,
+        "classify_intent": "general_question",
+        "symbol_candidates": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ],
+        "requested_symbol_matches": [
+          {
+            "qualname": "trim",
+            "kind": "function",
+            "rel": "ingest.py",
+            "line": 1
+          }
+        ]
+      },
+      "right_answer": {
+        "simple": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+        "max": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):."
+      },
+      "why_right": "The API already answers `trim` from the inventory (ingest.py line 1, signature `def trim(text):`). The shorter `Where is trim?` form names the same real symbol, so the CLI must not use the general no-facts refusal.",
+      "code_points": [
+        {
+          "file": "naroth/naroth_cli/repo_format.py",
+          "function": "_ASK_REST_PATTERNS / _asked_symbol_name",
+          "lines": "99-105, 130-152",
+          "note": "The `where is X defined` pattern (line 102) needs `defined`; `Where is trim?` does not match, so the asked name is None."
+        },
+        {
+          "file": "naroth/naroth_cli/repo_answers.py",
+          "function": "is_repo_question",
+          "lines": "1195-1197, 1241-1253",
+          "note": "Line 1195 also needs `where is <name> defined`; no later branch matches, so the function returns False."
+        },
+        {
+          "file": "naroth/naroth_cli/talk.py",
+          "function": "classify_intent / is_general_question",
+          "lines": "36-40, 159-170",
+          "note": "`Where is ...?` is classified as `general_question`, giving the no-facts refusal."
+        }
+      ]
+    }
+  ],
+  "proof": {
+    "single_cause_variants": "Scratch copies cli-A/cli-B/cli-C apply only one cause. Probes show A fixes exactly SW1-SW4, B fixes exactly KK1-KK2, and C flips is_repo_question to True and answers exactly CA1-CA5. See each cause.variant_proof.",
+    "combined_scratch_patch": {
+      "where": "/tmp/nv4/cli-patched (scratch only; target CLI not edited)",
+      "scratch_commit": "c55bf15407146591c1543e7ba8e552d8e1a56132",
+      "runner": "collaboration/run_laptop_cli_fresh_holdout.py from c17c89f56, unchanged, cases unchanged",
+      "summary": {
+        "rows": 40,
+        "total_runs": 80,
+        "scored_runs": 80,
+        "unscored_runs": 0,
+        "exit_code_zero_runs": 80,
+        "stderr_empty_runs": 80,
+        "clean_io_runs": 80,
+        "by_level": {
+          "Simple": {
+            "pass": 40,
+            "fail": 0,
+            "total": 40
+          },
+          "MAX": {
+            "pass": 40,
+            "fail": 0,
+            "total": 40
+          }
+        },
+        "by_group": {
+          "class_kind_ask": {
+            "pass": 6,
+            "fail": 0,
+            "total": 6,
+            "by_level": {
+              "Simple": {
+                "pass": 3,
+                "total": 3
+              },
+              "MAX": {
+                "pass": 3,
+                "total": 3
+              }
+            }
+          },
+          "cli_api_lookup_difference": {
+            "pass": 10,
+            "fail": 0,
+            "total": 10,
+            "by_level": {
+              "Simple": {
+                "pass": 5,
+                "total": 5
+              },
+              "MAX": {
+                "pass": 5,
+                "total": 5
+              }
+            }
+          },
+          "flat_non_package": {
+            "pass": 10,
+            "fail": 0,
+            "total": 10,
+            "by_level": {
+              "Simple": {
+                "pass": 5,
+                "total": 5
+              },
+              "MAX": {
+                "pass": 5,
+                "total": 5
+              }
+            }
+          },
+          "one_letter_names": {
+            "pass": 10,
+            "fail": 0,
+            "total": 10,
+            "by_level": {
+              "Simple": {
+                "pass": 5,
+                "total": 5
+              },
+              "MAX": {
+                "pass": 5,
+                "total": 5
+              }
+            }
+          },
+          "repo_auto_discovery": {
+            "pass": 10,
+            "fail": 0,
+            "total": 10,
+            "by_level": {
+              "Simple": {
+                "pass": 5,
+                "total": 5
+              },
+              "MAX": {
+                "pass": 5,
+                "total": 5
+              }
+            }
+          },
+          "repo_q_and_a": {
+            "pass": 20,
+            "fail": 0,
+            "total": 20,
+            "by_level": {
+              "Simple": {
+                "pass": 10,
+                "total": 10
+              },
+              "MAX": {
+                "pass": 10,
+                "total": 10
+              }
+            }
+          },
+          "resume_session": {
+            "pass": 6,
+            "fail": 0,
+            "total": 6,
+            "by_level": {
+              "Simple": {
+                "pass": 3,
+                "total": 3
+              },
+              "MAX": {
+                "pass": 3,
+                "total": 3
+              }
+            }
+          },
+          "stopword_symbol_names": {
+            "pass": 8,
+            "fail": 0,
+            "total": 8,
+            "by_level": {
+              "Simple": {
+                "pass": 4,
+                "total": 4
+              },
+              "MAX": {
+                "pass": 4,
+                "total": 4
+              }
+            }
+          }
+        },
+        "rows_pass_both": [
+          "AD1",
+          "AD2",
+          "AD3",
+          "AD4",
+          "AD5",
+          "RS1",
+          "RS2",
+          "RS3",
+          "FL1",
+          "FL2",
+          "FL3",
+          "FL4",
+          "FL5",
+          "SW1",
+          "SW2",
+          "SW3",
+          "SW4",
+          "OL1",
+          "OL2",
+          "OL3",
+          "OL4",
+          "OL5",
+          "KK1",
+          "KK2",
+          "KK3",
+          "CA1",
+          "CA2",
+          "CA3",
+          "CA4",
+          "CA5",
+          "N1",
+          "N2",
+          "N3",
+          "N4",
+          "N5",
+          "N6",
+          "N7",
+          "N8",
+          "N9",
+          "N10"
+        ],
+        "rows_fail": [],
+        "unscored": [],
+        "open_list": {
+          "repo_auto_discovery_no_repo": {
+            "Simple": {
+              "pass": 5,
+              "total": 5
+            },
+            "MAX": {
+              "pass": 5,
+              "total": 5
+            }
+          },
+          "resume_and_clear_path": {
+            "Simple": {
+              "pass": 3,
+              "total": 3
+            },
+            "MAX": {
+              "pass": 3,
+              "total": 3
+            }
+          },
+          "flat_non_package_import_repo_answers_fails": {
+            "Simple": {
+              "pass": 5,
+              "total": 5
+            },
+            "MAX": {
+              "pass": 5,
+              "total": 5
+            }
+          },
+          "stopword_class_and_method_names": {
+            "Simple": {
+              "pass": 4,
+              "total": 4
+            },
+            "MAX": {
+              "pass": 4,
+              "total": 4
+            }
+          },
+          "one_letter_names": {
+            "Simple": {
+              "pass": 5,
+              "total": 5
+            },
+            "MAX": {
+              "pass": 5,
+              "total": 5
+            }
+          },
+          "class_kind_ask_wrong_function": {
+            "Simple": {
+              "pass": 3,
+              "total": 3
+            },
+            "MAX": {
+              "pass": 3,
+              "total": 3
+            }
+          },
+          "cli_api_lookup_differences": {
+            "Simple": {
+              "pass": 5,
+              "total": 5
+            },
+            "MAX": {
+              "pass": 5,
+              "total": 5
+            }
+          }
+        }
+      },
+      "result_file": "/tmp/nv4/patched-results.json"
+    },
+    "existing_tests": {
+      "focused_round108_111_on_patched": {
+        "ran": true,
+        "exit_code": 0,
+        "log_tail": "li.NarothCliTests.test_round110_direct_symbol_asks_bypass_syntax_words_api_and_cli) ... ok\ntest_round110_one_letter_explicit_names_api_and_cli (tests.test_naroth_cli.NarothCliTests.test_round110_one_letter_explicit_names_api_and_cli) ... ok\ntest_round110_method_class_symbol_beats_pronoun_api_and_cli (tests.test_naroth_cli.NarothCliTests.test_round110_method_class_symbol_beats_pronoun_api_and_cli) ... ok\ntest_round111_definite_article_noun_resolves_one_symbol_api_and_cli (tests.test_naroth_cli.NarothCliTests.test_round111_definite_article_noun_resolves_one_symbol_api_and_cli) ... ok\ntest_round111_missing_explicit_name_refuses_not_listing_api_and_cli (tests.test_naroth_cli.NarothCliTests.test_round111_missing_explicit_name_refuses_not_listing_api_and_cli) ... ok\ntest_round111_noun_after_noun_gives_summary_api_and_cli (tests.test_naroth_cli.NarothCliTests.test_round111_noun_after_noun_gives_summary_api_and_cli) ... ok\ntest_round111_cli_answers_questions_instead_of_planner_failure (tests.test_naroth_cli.NarothCliTests.test_round111_cli_answers_questions_instead_of_planner_failure) ... ok\n\n----------------------------------------------------------------------\nRan 9 tests in 90.853s\n\nOK\n"
+      },
+      "prose_routing_tests_on_patched": {
+        "ran": true,
+        "tests": [
+          "test_voice_and_chat_bug_reports_defects_operator_and_test_pass_route_task",
+          "test_voice_and_chat_prose_false_positives_stay_voice"
+        ],
+        "exit_code": 0,
+        "note": "both pass; Explain add is masked by another prose prompt producing the same unclear line"
+      },
+      "full_635_suite": {
+        "ran": false,
+        "note": "not completed; a background run was stopped after it exceeded the five-minute tool window at about 90 tests"
+      }
+    }
+  },
+  "reachable_40_of_40": true,
+  "reachable_40_of_40_line": "Yes: one scratch copy with the three changes (C1, C2, C3) reran Worker 1's exact 40-row runner and passed 40/40 at Simple and 40/40 at MAX (80/80 runs, 0 unscored)."
+}
