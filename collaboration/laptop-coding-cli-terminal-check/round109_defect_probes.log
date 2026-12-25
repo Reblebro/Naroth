@@ -1,0 +1,157 @@
+BLOCKER: Is there an any function? api=True cli=True same_parent=True
+  expected: Repo check: any is defined in extra.py at line 8: def any(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: any is defined in extra.py at line 8: def any(x):.
+  head API:   Repo check: any is defined in extra.py at line 8: def any(x):.
+  head MAX:   MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.
+  CLI o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+  CLI head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+BLOCKER: Is there a function named any? api=True cli=True same_parent=True
+  expected: Repo check: any is defined in extra.py at line 8: def any(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: any is defined in extra.py at line 8: def any(x):.
+  head API:   Repo check: any is defined in extra.py at line 8: def any(x):.
+  head MAX:   MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.
+  CLI o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+  CLI head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+BLOCKER: Is there an any? api=True cli=True same_parent=True
+  expected: Repo check: any is defined in extra.py at line 8: def any(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: any is defined in extra.py at line 8: def any(x):.
+  head API:   Repo check: any is defined in extra.py at line 8: def any(x):.
+  head MAX:   MAX INSPECTED THE REPO: ANY IS DEFINED IN EXTRA.PY AT LINE 8: DEF ANY(X):.
+  CLI o5:     I don't know that from the repo or a real run, and I won't guess.
+  CLI parent: Repo check: any is defined in extra.py at line 8: def any(x):.
+  CLI head:   Repo check: any is defined in extra.py at line 8: def any(x):.
+BLOCKER: Is there a function called called? api=True cli=True same_parent=True
+  expected: Repo check: called is defined in extra.py at line 12: def called(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: called is defined in extra.py at line 12: def called(x):.
+  head API:   Repo check: called is defined in extra.py at line 12: def called(x):.
+  head MAX:   MAX INSPECTED THE REPO: CALLED IS DEFINED IN EXTRA.PY AT LINE 12: DEF CALLED(X):.
+  CLI o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI parent: Repo check: called is defined in extra.py at line 12: def called(x):.
+  CLI head:   Repo check: called is defined in extra.py at line 12: def called(x):.
+BLOCKER: Is there a benchmark function for speed? api=True cli=True same_parent=True
+  expected: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  head API:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  head MAX:   MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.
+  CLI o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI parent: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  CLI head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+BLOCKER: Is there a profile function for speed? api=True cli=True same_parent=True
+  expected: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  head API:   Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  head MAX:   MAX INSPECTED THE REPO: PROFILE IS DEFINED IN TOOLS.PY AT LINE 4: DEF PROFILE(X):.
+  CLI o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI parent: Repo check: profile is defined in tools.py at line 4: def profile(x):.
+  CLI head:   Repo check: profile is defined in tools.py at line 4: def profile(x):.
+BLOCKER: Is there a runtime function for speed? api=True cli=True same_parent=True
+  expected: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  head API:   Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  head MAX:   MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.
+  CLI o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI parent: Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+  CLI head:   Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
+BLOCKER: Is there a benchmark function for fast? api=True cli=True same_parent=True
+  expected: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  head API:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  head MAX:   MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.
+  CLI o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI parent: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  CLI head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+BLOCKER: Is there a benchmark function for latency? api=True cli=True same_parent=True
+  expected: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  head API:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  head MAX:   MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.
+  CLI o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI parent: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  CLI head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+BLOCKER: Is there a benchmark function for memory? api=True cli=True same_parent=True
+  expected: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  o5 API:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  parent API: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  head API:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  head MAX:   MAX INSPECTED THE REPO: BENCHMARK IS DEFINED IN TOOLS.PY AT LINE 8: DEF BENCHMARK(X):.
+  CLI o5:     Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI parent: Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+  CLI head:   Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.
+R107: Where is speed defined? [speed_def] api=True cli=True same_parent=True
+  head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI:  Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+R107: What does speed do? [speed_def] api=True cli=True same_parent=True
+  head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI:  Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+R107: Is there a speed function? [speed_def] api=True cli=True same_parent=True
+  head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI:  Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+R107: What does speed mean? [speed_def] api=True cli=True same_parent=True
+  head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI:  Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+R107: Which file defines speed? [speed_def] api=True cli=True same_parent=True
+  head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI:  Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+R107: Describe speed. [speed_def] api=True cli=True same_parent=True
+  head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI:  Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+R107: Define speed. [speed_def] api=True cli=True same_parent=True
+  head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI:  Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+R107: Is there a function named speed? [speed_def] api=True cli=True same_parent=True
+  head: Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+  CLI:  Repo check: speed is defined in speedbox.py at line 4: def speed(x):.
+R107: What does fast do? [fast_def] api=True cli=True same_parent=True
+  head: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  CLI:  Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+R107: Which file defines fast? [fast_def] api=True cli=True same_parent=True
+  head: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  CLI:  Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+R107: Is there a fast function? [fast_def] api=True cli=True same_parent=True
+  head: Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+  CLI:  Repo check: fast is defined in speedbox.py at line 8: def fast(x):.
+R107: Is there a function in tools.py? [tools_listing] api=True cli=True same_parent=True
+  head: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+  CLI:  Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+R107: Is there any function/method/class in tools.py? [tools_listing] api=True cli=True same_parent=True
+  head: Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+  CLI:  Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).
+R107: Is there a function for pricing? [fallback] api=True cli=True same_parent=True
+  head: Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+  CLI:  Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.
+SUMMARY {
+ "blockers_total": 10,
+ "blockers_api_pass": 10,
+ "blockers_api_fail": [],
+ "blockers_cli_pass": 10,
+ "blockers_cli_fail": [],
+ "blockers_matches_parent": [
+  "Is there an any function?",
+  "Is there a function named any?",
+  "Is there an any?",
+  "Is there a function called called?",
+  "Is there a benchmark function for speed?",
+  "Is there a profile function for speed?",
+  "Is there a runtime function for speed?",
+  "Is there a benchmark function for fast?",
+  "Is there a benchmark function for latency?",
+  "Is there a benchmark function for memory?"
+ ],
+ "blockers_refusals_head": [],
+ "r107_total": 14,
+ "r107_api_pass": 14,
+ "r107_cli_pass": 14,
+ "r107_matches_parent": 14
+}
+WORKTREES {'o5': True, 'parent': True, 'head': True}

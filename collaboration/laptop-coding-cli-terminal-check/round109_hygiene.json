@@ -1,0 +1,512 @@
+{
+  "head": "720d775e7045d62a554b61f2cdf63dd725de1d2d",
+  "parent": "da0da56e1fca41eb633313b39a99fa0f4c07c9cb",
+  "summary": {
+    "total": 16,
+    "pass": 16,
+    "fail": 0,
+    "limit": 0
+  },
+  "checks": [
+    {
+      "name": "Worktrees at exact 720d775e and da0da56e and clean",
+      "status": "PASS",
+      "detail": "{\"new\": \"720d775e7045d62a554b61f2cdf63dd725de1d2d\", \"old\": \"da0da56e1fca41eb633313b39a99fa0f4c07c9cb\"}"
+    },
+    {
+      "name": "Head is a single commit on top of da0da56e",
+      "status": "PASS",
+      "detail": "{\"chain\": [\"720d775e7045d62a554b61f2cdf63dd725de1d2d\"], \"parent\": \"da0da56e1fca41eb633313b39a99fa0f4c07c9cb\"}"
+    },
+    {
+      "name": "Exactly the 5 claimed files changed",
+      "status": "PASS",
+      "detail": "{\"collaboration/laptop-coding-cli.md\": \"M\", \"naroth/naroth_cli/repo_format.py\": \"M\", \"naroth/tests/cli_phase2_round109_tests.py\": \"A\", \"naroth/tests/cli_phase2_round97_tests.py\": \"M\", \"naroth/tests/test_naroth_cli.py\": \"M\"}"
+    },
+    {
+      "name": "Node/byte counts: chat.py 15,995 and talk.py 5,052 byte-identical; repo_answers.py 14,897; repo_format.py 7,680 nodes / 39,386 B; test_naroth_cli.py 1,048,556 B; round109 336 nodes / 3,502 B",
+      "status": "PASS",
+      "detail": "{\"chat_new\": {\"nodes\": 15995, \"bytes\": 87605, \"sha256\": \"b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699\"}, \"talk_new\": {\"nodes\": 5052, \"bytes\": 36077, \"sha256\": \"023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63\"}, \"repo_answers_new\": {\"nodes\": 14897, \"bytes\": 88804, \"sha256\": \"c7b4bfa774740bef03d06eb9ab63d47fbbe56d18d2f351323d1a4b99f9c79c27\"}, \"repo_format_old\": {\"nodes\": 7536, \"bytes\": 38472, \"sha256\": \"1b409a06c05ad47285cf21c71921ac5466c2cbc1f72b125f9b10f67cfd00f91e\"}, \"repo_format_new\": {\"nodes\": 7680, \"bytes\": 39386, \"sha256\": \"f728ce7d466b3dfe4901cb523b084ab30060bc480683343849545450c0854492\"}, \"test_naroth_cli_new\": {\"nodes\": 165543, \"bytes\": 1048556, \"sha256\": \"496b2345ce90a08ea2f7c246e9ff04d719ecbad4e5b4f418e11969bf29bc1d85\"}, \"round109_new\": {\"nodes\": 336, \"bytes\": 3502, \"sha256\": \"a4e61ce97e07cc0482296779fba055e92ca8695792b9ec0521eaef7c5e69959e\"}, \"round97_new\": {\"nodes\": 1684, \"bytes\": 11166, \"sha256\": \"d37366dc15942a4236a8d14200b6c042b562107cce22e0a25bf4ec41401fc3a7\"}}"
+    },
+    {
+      "name": "gap_discovery.py SHA unchanged 5dbd61f2...; chat.py, talk.py, repo_answers.py, gap_discovery.py match parent and expected SHA",
+      "status": "PASS",
+      "detail": "{\"naroth/naroth_cli/chat.py\": \"b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699\", \"naroth/naroth_cli/talk.py\": \"023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63\", \"naroth/naroth_cli/gap_discovery.py\": \"5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5\"}"
+    },
+    {
+      "name": "naroth/naroth_cli/repo_scan.py byte-identical to parent",
+      "status": "PASS",
+      "detail": "5fa449a2c1c804a2b294c1d911e21d4c840246be9c2c3f33a1fecfbafd33acea"
+    },
+    {
+      "name": "naroth/naroth_cli/selfdev.py byte-identical to parent",
+      "status": "PASS",
+      "detail": "d40478dc72856d7532269b81c5f2fddfeeb5d455d5ffc560b92013305d2cc72c"
+    },
+    {
+      "name": "naroth/naroth_cli/symbol_graph.py byte-identical to parent",
+      "status": "PASS",
+      "detail": "3ec83877a4b543a2cd4727bf905c115e7806a52b42ec987415b7ebd5e0d36410"
+    },
+    {
+      "name": "naroth/naroth_cli/native_planner.py byte-identical to parent",
+      "status": "PASS",
+      "detail": "2292c6d0093a2df5c6c62d74ff4075cfc78b389dc227211a6f3590a8146ca510"
+    },
+    {
+      "name": "test_naroth_cli.py is 1,048,556 B with only EXPECTED_CLI_TEST_COUNT 624->626 changed; round108 test byte-identical to parent",
+      "status": "PASS",
+      "detail": "{\"test_naroth_cli\": \"496b2345ce90a08ea2f7c246e9ff04d719ecbad4e5b4f418e11969bf29bc1d85\", \"round108\": \"ea7e6800027f37b6500c9b39eecb1d64ab6d32848659a16a6af651ba522f4cdd\"}"
+    },
+    {
+      "name": "Whole tree: 343 files old, 344 new, 0 parse errors, same 3 unchanged files over 16,000; repo_answers.py and repo_format.py not over",
+      "status": "PASS",
+      "detail": "{\"old\": 343, \"new\": 344, \"over\": [{\"file\": \"naroth/tests/test_naroth_cli.py\", \"nodes\": 165543, \"bytes\": 1048556}, {\"file\": \"naroth/naroth_cli/native_planner.py\", \"nodes\": 58067, \"bytes\": 303442}, {\"file\": \"naroth/naroth_cli/selfdev.py\", \"nodes\": 16749, \"bytes\": 99926}]}"
+    },
+    {
+      "name": "Loader count 624 -> 626, EXPECTED_CLI_TEST_COUNT 624 -> 626, exactly 2 IDs added, 0 removed, R109Mixin before R108Mixin",
+      "status": "PASS",
+      "detail": "{\"new\": {\"count\": 626, \"expected\": 626, \"mro\": [\"NarothCliTests\", \"CliChatAuditTestsMixin\", \"CliRepoAnswerAuditTestsMixin\", \"CliTaskPathAuditTestsMixin\", \"CliHoldoutHonestyAuditTestsMixin\", \"CliForeignRepoRound79TestsMixin\", \"CliNonCodeAnswerAuditTestsMixin\", \"CliAnswerScopeRound80TestsMixin\", \"CliConversationRound81TestsMixin\", \"R82Mixin\", \"R87Mixin\", \"R88Mixin\", \"R89Mixin\", \"R90Mixin\", \"R91Mixin\", \"R92Mixin\", \"R93Mixin\", \"R94Mixin\", \"R95Mixin\", \"R97Mixin\", \"R109Mixin\", \"R108Mixin\", \"R107Mixin\", \"R106Mixin\", \"R105Mixin\", \"R104Mixin\", \"R103Mixin\", \"R102Mixin\", \"R101Mixin\", \"R100Mixin\", \"R99Mixin\", \"R98Mixin\", \"R96Mixin\", \"CliMemoryFixturesMixin\", \"TestCase\", \"object\"]}, \"old\": {\"count\": 624, \"expected\": 624, \"mro\": [\"NarothCliTests\", \"CliChatAuditTestsMixin\", \"CliRepoAnswerAuditTestsMixin\", \"CliTaskPathAuditTestsMixin\", \"CliHoldoutHonestyAuditTestsMixin\", \"CliForeignRepoRound79TestsMixin\", \"CliNonCodeAnswerAuditTestsMixin\", \"CliAnswerScopeRound80TestsMixin\", \"CliConversationRound81TestsMixin\", \"R82Mixin\", \"R87Mixin\", \"R88Mixin\", \"R89Mixin\", \"R90Mixin\", \"R91Mixin\", \"R92Mixin\", \"R93Mixin\", \"R94Mixin\", \"R95Mixin\", \"R97Mixin\", \"R108Mixin\", \"R107Mixin\", \"R106Mixin\", \"R105Mixin\", \"R104Mixin\", \"R103Mixin\", \"R102Mixin\", \"R101Mixin\", \"R100Mixin\", \"R99Mixin\", \"R98Mixin\", \"R96Mixin\", \"CliMemoryFixturesMixin\", \"TestCase\", \"object\"]}, \"added\": [\"tests.test_naroth_cli.NarothCliTests.test_round109_explicit_names_and_round108_wins_kept_api_and_cli\", \"tests.test_naroth_cli.NarothCliTests.test_round109_syntax_words_strip_to_real_subject_api_and_cli\"], \"removed\": []}"
+    },
+    {
+      "name": "No weakened or deleted tests: all old test method names kept; test_naroth_cli only EXPECTED_CLI_TEST_COUNT 624->626; round97 only import/base mixin; round109 adds 2 tests; no skip/expectedFailure",
+      "status": "PASS",
+      "detail": "{\"naroth/tests/test_naroth_cli.py\": {\"old_count\": 438, \"new_count\": 438, \"removed\": [], \"added\": []}, \"naroth/tests/cli_phase2_round97_tests.py\": {\"old_count\": 6, \"new_count\": 6, \"removed\": [], \"added\": []}, \"naroth/tests/cli_phase2_round108_tests.py\": {\"old_count\": 3, \"new_count\": 3, \"removed\": [], \"added\": []}, \"naroth/tests/cli_phase2_round109_tests.py\": {\"old_count\": 0, \"new_count\": 2, \"removed\": [], \"added\": [\"test_round109_explicit_names_and_round108_wins_kept_api_and_cli\", \"test_round109_syntax_words_strip_to_real_subject_api_and_cli\"]}}"
+    },
+    {
+      "name": "Claim check: repo_format.py adds exactly _SYNTAX_SYMBOL_WORDS and _explicit_symbol_names; _symbol_candidates changes; _subject_symbol_candidates AST is unchanged (it delegates to filtered _symbol_candidates); no new unused names/locals/strays; repo_answers.py byte-identical",
+      "status": "PASS",
+      "detail": "{\"format_added_top\": [\"_SYNTAX_SYMBOL_WORDS\", \"_explicit_symbol_names\"], \"format_removed_top\": [], \"format_unused_top\": [\"_call_site_answer\", \"_clarification_reply\", \"_count_answer\", \"_directory_answer\", \"_file_description\", \"_is_repo_reply\", \"_join_bodies\", \"_json_answer\", \"_line_count_body\", \"_markdown_answer\", \"_pending_answer\", \"_reply_intent\", \"_resolved_for_pending\", \"_return_answer\", \"_runtime_refuses\", \"_symbol_answer\", \"_symbol_from_reply\", \"_test_command\"], \"format_unused_locals\": {}, \"format_strays\": [], \"subject_candidates_ast_unchanged\": true, \"symbol_candidates_changed\": true, \"explicit_symbol_names_added\": true, \"syntax_class_defined\": true, \"repo_answers_byte_identical\": true, \"repo_format_numstat\": \"24\\t1\\tnaroth/naroth_cli/repo_format.py\", \"format_diff_lines_added\": 24, \"format_diff_lines_removed\": 1, \"format_new_unused_top\": [], \"format_old_unused_top\": [\"_call_site_answer\", \"_clarification_reply\", \"_count_answer\", \"_directory_answer\", \"_file_description\", \"_is_repo_reply\", \"_join_bodies\", \"_json_answer\", \"_line_count_body\", \"_markdown_answer\", \"_pending_answer\", \"_reply_intent\", \"_resolved_for_pending\", \"_return_answer\", \"_runtime_refuses\", \"_symbol_answer\", \"_symbol_from_reply\", \"_test_command\"]}"
+    },
+    {
+      "name": "Package import works; _explicit_symbol_names, _subject_symbol_candidates, _symbol_candidates exist; _symbol_answer is repo_format._symbol_answer",
+      "status": "PASS",
+      "detail": "{\"import_ok\": true, \"explicit\": true, \"subject\": true, \"symbol\": true, \"answer_symbol_same\": true}"
+    },
+    {
+      "name": "Worktrees still clean after all probes",
+      "status": "PASS",
+      "detail": "{\"new\": true, \"old\": true}"
+    }
+  ],
+  "data": {
+    "head": "720d775e7045d62a554b61f2cdf63dd725de1d2d",
+    "parent": "da0da56e1fca41eb633313b39a99fa0f4c07c9cb",
+    "worktree_heads": {
+      "new": "720d775e7045d62a554b61f2cdf63dd725de1d2d",
+      "old": "da0da56e1fca41eb633313b39a99fa0f4c07c9cb"
+    },
+    "worktree_clean": {
+      "new": true,
+      "old": true
+    },
+    "changed_files": {
+      "collaboration/laptop-coding-cli.md": "M",
+      "naroth/naroth_cli/repo_format.py": "M",
+      "naroth/tests/cli_phase2_round109_tests.py": "A",
+      "naroth/tests/cli_phase2_round97_tests.py": "M",
+      "naroth/tests/test_naroth_cli.py": "M"
+    },
+    "nodes": {
+      "naroth/naroth_cli/repo_answers.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 14897,
+          "bytes": 88804,
+          "sha256": "c7b4bfa774740bef03d06eb9ab63d47fbbe56d18d2f351323d1a4b99f9c79c27"
+        },
+        "new": {
+          "nodes": 14897,
+          "bytes": 88804,
+          "sha256": "c7b4bfa774740bef03d06eb9ab63d47fbbe56d18d2f351323d1a4b99f9c79c27"
+        }
+      },
+      "naroth/naroth_cli/repo_format.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 7536,
+          "bytes": 38472,
+          "sha256": "1b409a06c05ad47285cf21c71921ac5466c2cbc1f72b125f9b10f67cfd00f91e"
+        },
+        "new": {
+          "nodes": 7680,
+          "bytes": 39386,
+          "sha256": "f728ce7d466b3dfe4901cb523b084ab30060bc480683343849545450c0854492"
+        }
+      },
+      "naroth/naroth_cli/chat.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 15995,
+          "bytes": 87605,
+          "sha256": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699"
+        },
+        "new": {
+          "nodes": 15995,
+          "bytes": 87605,
+          "sha256": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699"
+        }
+      },
+      "naroth/naroth_cli/talk.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 5052,
+          "bytes": 36077,
+          "sha256": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63"
+        },
+        "new": {
+          "nodes": 5052,
+          "bytes": 36077,
+          "sha256": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63"
+        }
+      },
+      "naroth/naroth_cli/repo_scan.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 5886,
+          "bytes": 28392,
+          "sha256": "5fa449a2c1c804a2b294c1d911e21d4c840246be9c2c3f33a1fecfbafd33acea"
+        },
+        "new": {
+          "nodes": 5886,
+          "bytes": 28392,
+          "sha256": "5fa449a2c1c804a2b294c1d911e21d4c840246be9c2c3f33a1fecfbafd33acea"
+        }
+      },
+      "naroth/naroth_cli/gap_discovery.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 13314,
+          "bytes": 71815,
+          "sha256": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+        },
+        "new": {
+          "nodes": 13314,
+          "bytes": 71815,
+          "sha256": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5"
+        }
+      },
+      "naroth/tests/test_naroth_cli.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 165543,
+          "bytes": 1048556,
+          "sha256": "afc765a5f1d376f5c101e19ecea1afeba65a7971dad50327bc6d93467790b72f"
+        },
+        "new": {
+          "nodes": 165543,
+          "bytes": 1048556,
+          "sha256": "496b2345ce90a08ea2f7c246e9ff04d719ecbad4e5b4f418e11969bf29bc1d85"
+        }
+      },
+      "naroth/tests/cli_phase2_round97_tests.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 1684,
+          "bytes": 11166,
+          "sha256": "1804eb3c17069e52f77952b42e6b87d0e8f5e19eb239f40ec7203f0f917e49ad"
+        },
+        "new": {
+          "nodes": 1684,
+          "bytes": 11166,
+          "sha256": "d37366dc15942a4236a8d14200b6c042b562107cce22e0a25bf4ec41401fc3a7"
+        }
+      },
+      "naroth/tests/cli_phase2_round108_tests.py": {
+        "limit": 16000,
+        "old": {
+          "nodes": 394,
+          "bytes": 4042,
+          "sha256": "ea7e6800027f37b6500c9b39eecb1d64ab6d32848659a16a6af651ba522f4cdd"
+        },
+        "new": {
+          "nodes": 394,
+          "bytes": 4042,
+          "sha256": "ea7e6800027f37b6500c9b39eecb1d64ab6d32848659a16a6af651ba522f4cdd"
+        }
+      },
+      "naroth/tests/cli_phase2_round109_tests.py": {
+        "limit": 16000,
+        "old": null,
+        "new": {
+          "nodes": 336,
+          "bytes": 3502,
+          "sha256": "a4e61ce97e07cc0482296779fba055e92ca8695792b9ec0521eaef7c5e69959e"
+        }
+      }
+    },
+    "sha_rows": {
+      "naroth/naroth_cli/chat.py": {
+        "expected": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699",
+        "new": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699",
+        "old": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699",
+        "commit_new": "b8687cf9acbab642348a186d12aab17b6a5ca1d4dd75beb757cd32c897ae3699",
+        "same": true
+      },
+      "naroth/naroth_cli/talk.py": {
+        "expected": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63",
+        "new": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63",
+        "old": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63",
+        "commit_new": "023a05435b87048a95d9bc171dfae2fc748c8ca421846aea39a5290b3f25ef63",
+        "same": true
+      },
+      "naroth/naroth_cli/gap_discovery.py": {
+        "expected": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+        "new": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+        "old": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+        "commit_new": "5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5",
+        "same": true
+      }
+    },
+    "whole_tree": {
+      "old": {
+        "files": 343,
+        "parse_errors": [],
+        "over_16000": [
+          {
+            "file": "naroth/tests/test_naroth_cli.py",
+            "nodes": 165543,
+            "bytes": 1048556
+          },
+          {
+            "file": "naroth/naroth_cli/native_planner.py",
+            "nodes": 58067,
+            "bytes": 303442
+          },
+          {
+            "file": "naroth/naroth_cli/selfdev.py",
+            "nodes": 16749,
+            "bytes": 99926
+          }
+        ]
+      },
+      "new": {
+        "files": 344,
+        "parse_errors": [],
+        "over_16000": [
+          {
+            "file": "naroth/tests/test_naroth_cli.py",
+            "nodes": 165543,
+            "bytes": 1048556
+          },
+          {
+            "file": "naroth/naroth_cli/native_planner.py",
+            "nodes": 58067,
+            "bytes": 303442
+          },
+          {
+            "file": "naroth/naroth_cli/selfdev.py",
+            "nodes": 16749,
+            "bytes": 99926
+          }
+        ]
+      }
+    },
+    "loader": {
+      "new": {
+        "count": 626,
+        "expected": 626,
+        "mro": [
+          "NarothCliTests",
+          "CliChatAuditTestsMixin",
+          "CliRepoAnswerAuditTestsMixin",
+          "CliTaskPathAuditTestsMixin",
+          "CliHoldoutHonestyAuditTestsMixin",
+          "CliForeignRepoRound79TestsMixin",
+          "CliNonCodeAnswerAuditTestsMixin",
+          "CliAnswerScopeRound80TestsMixin",
+          "CliConversationRound81TestsMixin",
+          "R82Mixin",
+          "R87Mixin",
+          "R88Mixin",
+          "R89Mixin",
+          "R90Mixin",
+          "R91Mixin",
+          "R92Mixin",
+          "R93Mixin",
+          "R94Mixin",
+          "R95Mixin",
+          "R97Mixin",
+          "R109Mixin",
+          "R108Mixin",
+          "R107Mixin",
+          "R106Mixin",
+          "R105Mixin",
+          "R104Mixin",
+          "R103Mixin",
+          "R102Mixin",
+          "R101Mixin",
+          "R100Mixin",
+          "R99Mixin",
+          "R98Mixin",
+          "R96Mixin",
+          "CliMemoryFixturesMixin",
+          "TestCase",
+          "object"
+        ]
+      },
+      "old": {
+        "count": 624,
+        "expected": 624,
+        "mro": [
+          "NarothCliTests",
+          "CliChatAuditTestsMixin",
+          "CliRepoAnswerAuditTestsMixin",
+          "CliTaskPathAuditTestsMixin",
+          "CliHoldoutHonestyAuditTestsMixin",
+          "CliForeignRepoRound79TestsMixin",
+          "CliNonCodeAnswerAuditTestsMixin",
+          "CliAnswerScopeRound80TestsMixin",
+          "CliConversationRound81TestsMixin",
+          "R82Mixin",
+          "R87Mixin",
+          "R88Mixin",
+          "R89Mixin",
+          "R90Mixin",
+          "R91Mixin",
+          "R92Mixin",
+          "R93Mixin",
+          "R94Mixin",
+          "R95Mixin",
+          "R97Mixin",
+          "R108Mixin",
+          "R107Mixin",
+          "R106Mixin",
+          "R105Mixin",
+          "R104Mixin",
+          "R103Mixin",
+          "R102Mixin",
+          "R101Mixin",
+          "R100Mixin",
+          "R99Mixin",
+          "R98Mixin",
+          "R96Mixin",
+          "CliMemoryFixturesMixin",
+          "TestCase",
+          "object"
+        ]
+      },
+      "added": [
+        "tests.test_naroth_cli.NarothCliTests.test_round109_explicit_names_and_round108_wins_kept_api_and_cli",
+        "tests.test_naroth_cli.NarothCliTests.test_round109_syntax_words_strip_to_real_subject_api_and_cli"
+      ],
+      "removed": []
+    },
+    "tests": {
+      "rows": {
+        "naroth/tests/test_naroth_cli.py": {
+          "old_count": 438,
+          "new_count": 438,
+          "removed": [],
+          "added": []
+        },
+        "naroth/tests/cli_phase2_round97_tests.py": {
+          "old_count": 6,
+          "new_count": 6,
+          "removed": [],
+          "added": []
+        },
+        "naroth/tests/cli_phase2_round108_tests.py": {
+          "old_count": 3,
+          "new_count": 3,
+          "removed": [],
+          "added": []
+        },
+        "naroth/tests/cli_phase2_round109_tests.py": {
+          "old_count": 0,
+          "new_count": 2,
+          "removed": [],
+          "added": [
+            "test_round109_explicit_names_and_round108_wins_kept_api_and_cli",
+            "test_round109_syntax_words_strip_to_real_subject_api_and_cli"
+          ]
+        }
+      },
+      "diff": {
+        "test_naroth_cli_removed_lines": [
+          "-EXPECTED_CLI_TEST_COUNT = 624"
+        ],
+        "round97_removed_lines": [
+          "-from tests.cli_phase2_round108_tests import R108Mixin",
+          "-class R97Mixin(R108Mixin):"
+        ],
+        "round97_added_lines": [
+          "+from tests.cli_phase2_round109_tests import R109Mixin",
+          "+class R97Mixin(R109Mixin):"
+        ],
+        "test_naroth_cli_added_lines": [
+          "+EXPECTED_CLI_TEST_COUNT = 626"
+        ]
+      }
+    },
+    "static": {
+      "format_added_top": [
+        "_SYNTAX_SYMBOL_WORDS",
+        "_explicit_symbol_names"
+      ],
+      "format_removed_top": [],
+      "format_unused_top": [
+        "_call_site_answer",
+        "_clarification_reply",
+        "_count_answer",
+        "_directory_answer",
+        "_file_description",
+        "_is_repo_reply",
+        "_join_bodies",
+        "_json_answer",
+        "_line_count_body",
+        "_markdown_answer",
+        "_pending_answer",
+        "_reply_intent",
+        "_resolved_for_pending",
+        "_return_answer",
+        "_runtime_refuses",
+        "_symbol_answer",
+        "_symbol_from_reply",
+        "_test_command"
+      ],
+      "format_unused_locals": {},
+      "format_strays": [],
+      "subject_candidates_ast_unchanged": true,
+      "symbol_candidates_changed": true,
+      "explicit_symbol_names_added": true,
+      "syntax_class_defined": true,
+      "repo_answers_byte_identical": true,
+      "repo_format_numstat": "24\t1\tnaroth/naroth_cli/repo_format.py",
+      "format_diff_lines_added": 24,
+      "format_diff_lines_removed": 1,
+      "format_new_unused_top": [],
+      "format_old_unused_top": [
+        "_call_site_answer",
+        "_clarification_reply",
+        "_count_answer",
+        "_directory_answer",
+        "_file_description",
+        "_is_repo_reply",
+        "_join_bodies",
+        "_json_answer",
+        "_line_count_body",
+        "_markdown_answer",
+        "_pending_answer",
+        "_reply_intent",
+        "_resolved_for_pending",
+        "_return_answer",
+        "_runtime_refuses",
+        "_symbol_answer",
+        "_symbol_from_reply",
+        "_test_command"
+      ]
+    },
+    "package": {
+      "import_ok": true,
+      "explicit": true,
+      "subject": true,
+      "symbol": true,
+      "answer_symbol_same": true
+    },
+    "worktree_clean_after": {
+      "new": true,
+      "old": true
+    }
+  }
+}

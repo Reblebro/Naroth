@@ -1,0 +1,9 @@
+R109 NEW test_round109_syntax_words_strip_to_real_subject_api_and_cli PASS 15.32 s RESULT 1 0 0 True
+R109 OLD test_round109_syntax_words_strip_to_real_subject_api_and_cli FAIL 14.04 s RESULT 1 33 0 False
+R109 NEW test_round109_explicit_names_and_round108_wins_kept_api_and_cli PASS 9.27 s RESULT 1 0 0 True
+R109 OLD test_round109_explicit_names_and_round108_wins_kept_api_and_cli PASS 9.66 s RESULT 1 0 0 True
+R109 SUMMARY new_all_pass True old_all_fail False old_failures 33 old_errors 0
+LOADER new 626 old 624 expected_new 626 expected_old 624
+LOADER DIFF added ['tests.test_naroth_cli.NarothCliTests.test_round109_explicit_names_and_round108_wins_kept_api_and_cli', 'tests.test_naroth_cli.NarothCliTests.test_round109_syntax_words_strip_to_real_subject_api_and_cli'] removed []
+MRO ['NarothCliTests', 'CliChatAuditTestsMixin', 'CliRepoAnswerAuditTestsMixin', 'CliTaskPathAuditTestsMixin', 'CliHoldoutHonestyAuditTestsMixin', 'CliForeignRepoRound79TestsMixin', 'CliNonCodeAnswerAuditTestsMixin', 'CliAnswerScopeRound80TestsMixin', 'CliConversationRound81TestsMixin', 'R82Mixin', 'R87Mixin', 'R88Mixin', 'R89Mixin', 'R90Mixin', 'R91Mixin', 'R92Mixin', 'R93Mixin', 'R94Mixin', 'R95Mixin', 'R97Mixin', 'R109Mixin', 'R108Mixin', 'R107Mixin', 'R106Mixin', 'R105Mixin', 'R104Mixin', 'R103Mixin', 'R102Mixin', 'R101Mixin', 'R100Mixin', 'R99Mixin', 'R98Mixin', 'R96Mixin', 'CliMemoryFixturesMixin', 'TestCase', 'object']
+CLEAN new True old True

@@ -1,252 +1,351 @@
-# Round 108 check report
+# Round 109 check report
 
 ## Verdict: ONE MORE ROUND
 
-Exact head `da0da56e1fca41eb633313b39a99fa0f4c07c9cb` (parent `8fbbac3ac1d5a25d8124875ed5fcf6f7e058dd93`) matches the Round 108 headline numbers and fixes the two Round 107 blocker tables:
+Audited exact head `720d775e7045d62a554b61f2cdf63dd725de1d2d` (parent `da0da56e1fca41eb633313b39a99fa0f4c07c9cb`) in a clean detached worktree on own branch `work/accuracy-auditor`.
 
-- **Hygiene 16 PASS, 0 FAIL, 0 LIMIT** (exit 0). `repo_answers.py` **15,220 -> 14,897 nodes** (delta **-323**; 90,768 -> 88,804 B), **1,103 nodes under 16,000**; `repo_format.py` 6,543 -> **7,536 nodes** (32,185 -> 38,472 B); `chat.py` 15,995 and `talk.py` 5,052 byte-identical to the parent; new `cli_phase2_round108_tests.py` **394 nodes / 4,042 B**; `round107` test unchanged at 1,038 / 7,670; `test_naroth_cli.py` 165,543 nodes / 1,048,556 B unchanged; `gap_discovery.py` SHA-256 unchanged (`5dbd61f2...`); `EXPECTED_CLI_TEST_COUNT` 621 -> **624**.
-- Round 107 defects, verbatim: **10/10 blocker prompts pass in API (Simple + MAX) and 10/10 in real CLI**; the 14 Round 107 defect prompts also still pass **14/14 API and 14/14 CLI**, and match parent `8fbbac3` on all 14.
-- 27/11/8 text compare vs `5ebace5`: **26/27 defined, 11/11 missing, 7/8 ambiguous** identical in Simple and MAX. The two changed prompts are the same improved answers as Round 107 (`Define runtime.` and `Is there an ember function?`). Both reverse probes stay at their Round 107 answers (Simple and MAX).
-- Perf-word lookups: **32/36 match `5ebace5` exactly**; **1** (`Where is memory used?`) gives the honest runtime refusal where `5ebace5` gave a repo summary; **3** give a symbol definition instead of refusing (`Where is speed used?`, `Where is fast used?`, `Where is speed set?`) and are the same on parent `8fbbac3`. All **13/13** false-negative guard prompts stay refused in API Simple + MAX and real CLI.
-- Refusal side: **33/33 API edge + 4/4 CLI edge** prompts refuse; **40/40 performance** prompts refuse in Simple and MAX; 0 performance regressions, 0 CLI regressions; both must-refuse prompts refuse in API and CLI; 9/9 symbol prompts answer.
-- Worker 7's 17-row set: **17/17 on `8fbbac3`** and **17/17 on `da0da56e`**, rc 0, clean; task snapshot equals branch JSON. Round 101 37-probe suite: **37 PASS, 0 FAIL, 0 LIMIT** on the new real node counts.
-- Full gate on exact head: **OVERALL PASS**, exit 0, **23/23 checks PASS**, `PASS full-cli-tests: 624 tests in 1114.515s; limit 1800s`; wall **2803s** (46m43s). Disk did not run low: `/` had **9.0G available before and after** (8% used); there were no `/tmp/naroth-cli-gate-*` folders in the start or end `/tmp` listing and none after the run. The writer's disk/stale-folder failure did not occur in my run.
+Round 109 fixes the main Round 108 syntax-word capture defects, and all requested recurring sets pass:
 
-But Round 108 introduces **new wrong answers from the stopword-symbol fix**. On the writer's own Round 108 fixture (`extra.py` defines `helper` 4, `any` 8, `called` 12), ordinary English questions now match the real symbols `any` and `called` as determiners or relation words:
+- My own Round 108 47-prompt set: **27/27 expected checks pass** on head; old `da0da56e` passed **7/27**. Real CLI matches expected on **10/10** key prompts.
+- The 14 Round 107 prompts: **14/14 API Simple + MAX and 14/14 real CLI**. The 10 Round 108 prompts: **10/10 API Simple + MAX and 10/10 real CLI**. All 24 match parent `da0da56e` exactly.
+- My 13 false-negative guards: **13/13 refused in API Simple + MAX and 13/13 in real CLI**. Lookups vs `5ebace5`: 32/36 same, 1 honest runtime refusal (`Where is memory used?`), 3 same as parent (`Where is speed used?`, `Where is fast used?`, `Where is speed set?`).
+- Refusal side: **33/33 API edges**, **4/4 CLI edges**, **40/40 performance prompts**, **9/9 symbol prompts answer**, 0 perf/CLI regressions, both must-refuse prompts refuse. Worker 7 rows **17/17 old and 17/17 head**; 37-probe suite **37 PASS, 0 FAIL, 0 LIMIT**.
+- 27/11/8 shrink compare vs `5ebace5`: **26/27 defined, 11/11 missing, 7/8 ambiguous** same (Simple and MAX). Changed rows are the two known Round 107 answers; **0 changes vs parent**.
+- Hygiene **16 PASS, 0 FAIL, 0 LIMIT**; **gap_discovery.py SHA unchanged**; node/byte/loader claims true. Full gate **PASS: 23/23 checks, 0 fail, exit 0; 626 tests printed in 1,115.037 s; real elapsed 2,827 s**. A prior partial run was stopped by a runner restart after 19 PASS checks; the final complete run was started fresh and is the evidence used here.
+- Fail-old: H1 expected old **7/27** vs head **27/27**; writer's new test method 1 fails old with **33 failures / 0 errors**; border B3 drops from old 15/16 to head 10/16.
 
-1. **A symbol named `any` captures `is there any ...` questions.** `Is there any speed function?` (parent `8fbbac3`: `speed` definition) now answers `the name any matches 2 symbols: any in extra.py at line 8; speed in speedbox.py at line 4. Which one do you mean?`. `Is there any function in extra.py?` (parent: extra.py listing) now answers `any` definition. `Is there any zzzz method?` (parent: `no function ... named 'zzzz'`) now answers `any` definition.
-2. **A symbol named `called` captures `function called X` questions.** `Is there a function called speed?` (parent `8fbbac3`: `speed` definition) now answers `the name called matches 2 symbols: called in extra.py at line 12; speed in speedbox.py at line 4. Which one do you mean?`. `Is there any function called called?` (parent: repo summary) now answers `the name any matches 2 symbols: any in extra.py at line 8; called in extra.py at line 12. Which one do you mean?` instead of the `called` definition.
-3. **A symbol named `function` captures the word `function`.** On a second holdout fixture (`stop.py` defines `function`, `method`, `defined`, `named`, `any`, `called`), `Is there an any function?`, `Is there a function called called?`, and `Is there a benchmark function for speed?` all become wrong ambiguity answers between the asked symbol and `function`. `What does the function speed do?` becomes ambiguity `function`/`speed` instead of the `speed` definition.
+**But the writer's new syntax-word filter is too broad and `_explicit_symbol_names` is too narrow. It breaks direct symbol questions for real stopword-named symbols, captures the wrong word in "called defined" / "named defined" / "defined function" questions, and one-letter and stopword-named method/class probes still fail.** Details and exact answers are in sections 4 and 10.
 
-Smallest blocking list with exact prompt, old answer, new answer, and expected answer is in section 9. Readiness stays 999; I did not prove the verified self-development receipt.
+## Scope, diff, and claim check
 
-## Scope and exact heads
+- Exact head `720d775e7045d62a554b61f2cdf63dd725de1d2d`; parent `da0da56e1fca41eb633313b39a99fa0f4c07c9cb`; single commit on top of parent.
+- Exactly **5 files changed**: `collaboration/laptop-coding-cli.md` M, `naroth/naroth_cli/repo_format.py` M, `naroth/tests/cli_phase2_round109_tests.py` A, `naroth/tests/cli_phase2_round97_tests.py` M, `naroth/tests/test_naroth_cli.py` M. Total 103 insertions, 4 deletions; `repo_format.py` +24/-1.
+- **Claim check:** TRUE that `repo_format.py` adds `_explicit_symbol_names` and changes `_symbol_candidates`; it also adds `_SYNTAX_SYMBOL_WORDS` (lines 49-52) and filters tokens in `_symbol_candidates` (lines 81-85). `_explicit_symbol_names` is lines 53-66.
+- **Not directly changed:** `_subject_symbol_candidates` (lines 106-114) has the same AST as on `da0da56e`. It still cuts at `_RELATION_BOUNDARY_RE` and calls `_symbol_candidates` on `subject_text`; subject filtering is indirect through the token stoplist. There is no new noun-boundary pattern in the diff. The "before a noun" effect for `Is there any benchmark function for speed?` comes from stripping the noun `function` via `_SYNTAX_SYMBOL_WORDS`, not from subject parsing.
+- `repo_answers.py` is byte-identical to parent; all runtime/symbol helpers stay in `repo_format.py`.
 
-- Branch `work/laptop-coding-cli` fetched via `cloud_git fetch work/laptop-coding-cli`, confirmed at `da0da56e1fca41eb633313b39a99fa0f4c07c9cb`; parent `8fbbac3ac1d5a25d8124875ed5fcf6f7e058dd93`; 1 commit in `8fbbac3ac..da0da56e`. Baseline for text comparison: `5ebace512489819ea5cdf1a6fc6b254e5bce1abc`.
-- Exactly 6 files changed: `collaboration/laptop-coding-cli.md` M, `naroth/naroth_cli/repo_answers.py` M, `naroth/naroth_cli/repo_format.py` M, `naroth/tests/cli_phase2_round108_tests.py` A, `naroth/tests/cli_phase2_round97_tests.py` M, `naroth/tests/test_naroth_cli.py` M.
-- Fresh detached worktrees: `/tmp/naroth-cli-head-r108-24405f95` (`da0da56e`), `/tmp/naroth-cli-old-r108-24405f95` (`8fbbac3`), `/tmp/naroth-cli-o5-r108-24405f95` (`5ebace5`). All clean before and after.
-- Own branch `work/accuracy-auditor` only. No edit to `work/laptop-coding-cli`; no push to main, no merge, no deploy, no secrets. `audit_holdouts/` and `naroth/docs/` untouched.
+## 1. My own Round 108 fixture (H1) and second stopword fixture (H2)
 
-## 1. Head, diff, node and byte counts
+Fixtures are from my `round108_holdouts.py`, unchanged:
 
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round108_hygiene.py` -> **16 PASS, 0 FAIL, 0 LIMIT**, exit 0.
+- **H1** files: `.naroth.json`; `tools.py` (`profile` line 4, `benchmark` line 8, `runtime` line 12); `pricing.py` (`line_total` line 4); `memory.py` (`keep_alive` line 4); `speedbox.py` (`speed` line 4, `fast` line 8); `runtime.py` (`run_now` line 4); `extra.py` (`helper` line 4, `any` line 8, `called` line 12).
+- **H2** files: `.naroth.json`; `tools.py`, `pricing.py`, `speedbox.py` same as H1; `stop.py` (`function` line 4, `method` line 8, `defined` line 12, `named` line 16, `any` line 20, `called` line 24).
 
-| File | Status | Nodes old -> new | Bytes old -> new |
+### Exact H1 prompt list I ran (47 prompts)
+
+1. `Is there any speed function?`
+2. `Is there any benchmark function?`
+3. `Is there any profile function?`
+4. `Is there any runtime function?`
+5. `Is there any helper function?`
+6. `Is there any fast function?`
+7. `Is there a function called speed?`
+8. `What is the function called speed?`
+9. `Which function is called speed?`
+10. `Is there a function called any?`
+11. `Is there a function called helper?`
+12. `Is there a function called profile?`
+13. `Is there a function called called?`
+14. `Is there any function called speed?`
+15. `Is there any function called called?`
+16. `Is there any function called any?`
+17. `Is there any function in extra.py?`
+18. `Is there any class in extra.py?`
+19. `Is there any file extra.py?`
+20. `Is there any zzzz method?`
+21. `Is there any memory function?`
+22. `Is there any function?`
+23. `Is there any function that profiles?`
+24. `Is there any function for pricing?`
+25. `Is there any function in tools.py?`
+26. `Is there any function/method/class in tools.py?`
+27. `Is there any benchmark function for speed?`
+28. `Is there a benchmark function for speed?`
+29. `Is there a function named any?`
+30. `Is there an any function?`
+31. `Is there an any?`
+32. `Are there any functions in tools.py?`
+33. `Is there any test coverage?`
+34. `Is there any dead code?`
+35. `Where is any defined?`
+36. `What does any do?`
+37. `Define any.`
+38. `Describe any.`
+39. `Is any defined?`
+40. `Is there any called function?`
+41. `Is there any named function?`
+42. `Is there any method in extra.py?`
+43. `Is there any function in memory.py?`
+44. `Is there any function in pricing.py?`
+45. `Is there any function in speedbox.py?`
+46. `Is there any function in runtime.py?`
+47. `Is there any function in tools.py named any?`
+
+### Exact H2 prompt list I ran (9 prompts)
+
+1. `Is there a function?`
+2. `Is there a method?`
+3. `Is there a defined behavior?`
+4. `Is there any function in tools.py?`
+5. `Describe the function method.`
+6. `What does the function speed do?`
+7. `Is there an any function?`
+8. `Is there a function called called?`
+9. `Is there a benchmark function for speed?`
+
+### Results
+
+- **H1 expected checks: 27/27 PASS on head; 7/27 on `da0da56e` (20 old failures).** All 10 real-CLI key prompts return the expected text on head (0/10 equal parent because all 10 improved). Head has **0 new ambiguity answers** on H1.
+- Fixed exact examples: `Is there any speed function?` -> `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.`; `Is there a function called speed?` -> same speed answer; `Is there any function in extra.py?` -> `Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).`; `Is there any zzzz method?` -> `Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.`; `Is there any benchmark function for speed?` -> `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.`
+- **Answer to your plain question:** All 27 expected defect prompts now answer correctly. In the full 47-prompt list, one more row is now wrong: **`Define any.`** returned `Repo check: any is defined in extra.py at line 8: def any(x):.` on `da0da56e` but now returns the repo summary (`Repo check: H1 at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: ...`). Also `Which function is called speed?` still returns the 11-function listing instead of the speed definition (unchanged from parent). Other non-expected changed rows are safe summaries/listings (`Is there any function?`, `that profiles?`, `for pricing?`, `Is there any named function?`) or improvements (`Is there any called function?` -> `called` definition; `Is there any method in extra.py?` -> extra.py listing). Direct `Where is any defined?`, `What does any do?`, `Describe any.`, `Is any defined?` still answer `any` correctly.
+- **H2:** 7 of 9 changed. Fixed: `Is there a function?` -> repo summary (no longer `function` definition); `Is there a method?` -> repo summary; `What does the function speed do?` -> speed definition; `Is there an any function?` -> `Repo check: any is defined in stop.py at line 20: def any(x):.`; `Is there a function called called?` -> `Repo check: called is defined in stop.py at line 24: def called(x):.`; `Is there a benchmark function for speed?` -> `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.`. `Describe the function method.` now gives repo summary instead of `function`/`method` ambiguity. **Still wrong:** `Is there a defined behavior?` returns `Repo check: defined is defined in stop.py at line 12: def defined(x):.`; expected repo summary or no `behavior` found. `Is there any function in tools.py?` still gives the tools.py listing (correct).
+
+## 2. My exact 13 false-negative guard prompts
+
+Run verbatim from my `round108_perf_lookups.py`:
+
+1. `What is the runtime of profile?`
+2. `How fast is benchmark?`
+3. `How much memory does speed use?`
+4. `What is the runtime of runtime?`
+5. `What is the speed of speed?`
+6. `Which function is fastest at runtime?`
+7. `How long does benchmark take?`
+8. `How much memory does runtime use?`
+9. `Where is speed defined at runtime?`
+10. `Where is benchmark defined at runtime?`
+11. `What is the latency of fast?`
+12. `How fast is the fast function?`
+13. `Which function is the slowest at runtime?`
+
+**Result: 13/13 still refuse in API Simple and MAX, and 13/13 in the real CLI (exit 0, clean checkout).** Head API gives `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.`; CLI gives that refusal or the generic refusal, as in Round 108. No false negative.
+
+Perf-word lookups: 36 total; **32/36 match `5ebace5` exactly**; `Where is memory used?` gives the honest runtime refusal (parent `da0da56e` same); the other 3 (`Where is speed used?`, `Where is fast used?`, `Where is speed set?`) answer the `speed`/`fast` definition and are the same as parent. All 36 match parent `da0da56e`.
+
+## 3. Round 107 (14) and Round 108 (10) prompts: API Simple + MAX and real CLI
+
+Commands: `round109_defect_probes.py` and `round109_defect_probes.json`/`.log`; fixture `tools.py` (`profile` 4, `benchmark` 8, `runtime` 12), `speedbox.py` (`speed` 4, `fast` 8), `extra.py` (`helper` 4, `any` 8, `called` 12), `pricing.py`, `memory.py`, `runtime.py`.
+
+**Round 108 prompts: 10/10 API simple exact, 10/10 API MAX exact (`MAX INSPECTED THE REPO: ...`), 10/10 real CLI exact; all 10 equal parent `da0da56e`:**
+
+| Prompt | Exact API Simple and CLI answer |
+|---|---|
+| `Is there an any function?` | `Repo check: any is defined in extra.py at line 8: def any(x):.` |
+| `Is there a function named any?` | `Repo check: any is defined in extra.py at line 8: def any(x):.` |
+| `Is there an any?` | `Repo check: any is defined in extra.py at line 8: def any(x):.` |
+| `Is there a function called called?` | `Repo check: called is defined in extra.py at line 12: def called(x):.` |
+| `Is there a benchmark function for speed?` | `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.` |
+| `Is there a profile function for speed?` | `Repo check: profile is defined in tools.py at line 4: def profile(x):.` |
+| `Is there a runtime function for speed?` | `Repo check: runtime is defined in tools.py at line 12: def runtime(x):.` |
+| `Is there a benchmark function for fast?` | `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.` |
+| `Is there a benchmark function for latency?` | `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.` |
+| `Is there a benchmark function for memory?` | `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.` |
+
+MAX answers are the uppercase body with prefix `MAX INSPECTED THE REPO: `; no refusals on head.
+
+**Round 107 prompts: 14/14 API Simple exact, 14/14 API MAX exact, 14/14 real CLI exact; all 14 equal parent `da0da56e`:**
+
+- `Where is speed defined?`, `What does speed do?`, `Is there a speed function?`, `What does speed mean?`, `Which file defines speed?`, `Describe speed.`, `Define speed.`, `Is there a function named speed?` -> `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.`
+- `What does fast do?`, `Which file defines fast?`, `Is there a fast function?` -> `Repo check: fast is defined in speedbox.py at line 8: def fast(x):.`
+- `Is there a function in tools.py?`, `Is there any function/method/class in tools.py?` -> `Repo check: tools.py has 13 lines; 3 function(s): profile (line 4), benchmark (line 8), runtime (line 12).`
+- `Is there a function for pricing?` -> `Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.`
+
+## 4. New border probes (my own fixtures B1, B2, B3)
+
+- **B1:** `words.py` defines `any` 4, `called` 8, `named` 12, `function` 16, `method` 20, `defined` 24; `speedbox.py` defines `speed` 4, `fast` 8; `tools.py` defines `profile` 4, `benchmark` 8, `runtime` 12. 84 prompts (fixed subject/syntax rows, explicit names, syntax-capture risks, and 8 direct patterns for each of the 6 stopword symbols).
+- **B2:** `letters.py` defines one-letter functions `a` 4, `f` 8, `z` 12. 19 prompts.
+- **B3:** `b3.py` defines `class any` line 4 with `def method(self)` line 5 and `def run(self)` line 8. 16 prompts.
+
+Scores: **B1 head 47/84 pass (old 39/84; 37 head failures, 23 of them old passes); B2 head 1/19 (old 1/19; only the missing-name control passes); B3 head 10/16 (old 15/16).** The B1 non-exact check rejects both a captured words.py definition and any ambiguity that captures a stopword (e.g. `named` + `function`); without that correction the score would overcount 4 ambiguity rows as passes. All exact prompt/answer data is in `round109_borders.json` and `.log`.
+
+### Explicit-name asks the writer promised
+
+All pass in API Simple + MAX and real CLI on B1/B3:
+- `Is there an any function?`, `Is there a function named any?`, `Is there a function called any?`, `Is there any function called any?` -> `Repo check: any is defined in words.py at line 4: def any(x):.`
+- `Is there a function called called?` -> `Repo check: called is defined in words.py at line 8: def called(x):.`
+- `Is there a function named called?` -> `called` definition.
+- `Is there a function named function?` -> `function` definition line 16; `Is there a function called method?` -> `method` definition line 20; `Is there a function named defined?` -> `defined` definition line 24; `Is there a function named named?` -> `named` definition line 12.
+- B3: `Is there an any class?` / `Is there a class named any?` -> `Repo check: any is defined in b3.py at line 4: class any:.`; `Is there a method named method?` / `called method?` -> `Repo check: any.method is defined in b3.py at line 5: def method(self):.`
+
+### New and remaining defects found
+
+**A. Direct asks on stopword-named symbols broke (old passed, head fails).** Exact examples (API Simple; real CLI matches unless noted):
+
+| Prompt | Old `da0da56e` | New `720d775e` | Expected |
 |---|---|---|---|
-| `collaboration/laptop-coding-cli.md` | M | doc paragraph added | - |
-| `naroth/naroth_cli/repo_answers.py` | M | 15,220 -> **14,897** (-323) | 90,768 -> **88,804** |
-| `naroth/naroth_cli/repo_format.py` | M | 6,543 -> **7,536** (+993) | 32,185 -> **38,472** |
-| `naroth/tests/cli_phase2_round108_tests.py` | A | - -> **394** | - -> **4,042** |
-| `naroth/tests/cli_phase2_round97_tests.py` | M | 1,684 -> 1,684 | 11,166 -> 11,166 |
-| `naroth/tests/test_naroth_cli.py` | M | 165,543 -> 165,543 | 1,048,556 -> 1,048,556 |
-| `naroth/naroth_cli/chat.py` | unchanged | 15,995 -> 15,995 | 87,605 -> 87,605 |
-| `naroth/naroth_cli/talk.py` | unchanged | 5,052 -> 5,052 | 36,077 -> 36,077 |
-| `naroth/naroth_cli/repo_scan.py` | unchanged | 5,886 -> 5,886 | 28,392 -> 28,392 |
-| `naroth/tests/cli_phase2_round107_tests.py` | unchanged | 1,038 -> 1,038 | 7,670 -> 7,670 |
+| `Define any.` (B1) | `Repo check: any is defined in words.py at line 4: def any(x):.` | `Repo check: B1 at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, speedbox.py, tools.py, words.py.` (CLI: fixture_repo summary) | any definition |
+| `Define called.` | `Repo check: called is defined in words.py at line 8: def called(x):.` | B1 summary | called definition |
+| `Define named.` | `Repo check: named is defined in words.py at line 12: def named(x):.` | B1 summary | named definition |
+| `Define function.`, `Describe function.`, `Explain function.`, `What does function do?`, `What does function mean?` | `Repo check: function is defined in words.py at line 16: def function(x):.` | B1 summary | function definition |
+| `Which file defines function?` | function definition line 16 | `Repo check: 11 top-level Python function(s): speedbox.py: speed (line 4), ...` | function definition |
+| `Is function defined?` | ambiguity `function`/`defined` | B1 summary | function definition |
+| `Define method.`, `Describe method.`, `Explain method.`, `What does method do?`, `What does method mean?` | `Repo check: method is defined in words.py at line 20: def method(x):.` | B1 summary | method definition |
+| `Which file defines method?` | method definition line 20 | `Repo check: 4 file(s): .naroth.json, speedbox.py, tools.py, words.py.` | method definition |
+| `Define defined.`, `Describe defined.`, `Explain defined.`, `Is defined defined?`, `What does defined do?`, `What does defined mean?` | `Repo check: defined is defined in words.py at line 24: def defined(x):.` | B1 summary | defined definition |
+| `Which file defines defined?` | defined definition line 24 | `Repo check: 4 file(s): .naroth.json, speedbox.py, tools.py, words.py.` | defined definition |
+| `Where is defined defined?` | defined definition line 24 | `Repo check: no function, method, or class named 'defined' was found in the repository Python files.` | defined definition |
+| `Define any.` (B3 class any) | `Repo check: any is defined in b3.py at line 4: class any:.` | `Repo check: B3 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, b3.py.` | class any definition |
+| `Which file defines method?` (B3) | `Repo check: any.method is defined in b3.py at line 5: def method(self):.` | `Repo check: 2 file(s): .naroth.json, b3.py.` | any.method line 5 |
+| `Is method defined?`, `What does method do?`, `Describe method.` (B3) | `Repo check: any.method is defined in b3.py at line 5: def method(self):.` | B3 summary | any.method line 5 |
 
-- Margins: `repo_answers.py` **1,103 nodes**; `chat.py` 5; `repo_format.py` 8,464; round108 test 394. Round106 test 625 / 5,007 unchanged (both heads); round103 389 / 5,602; round104 547 / 4,845; round105 495 / 4,554.
-- Whole-tree scan: **342 `.py` files old, 343 new** (one new test), 0 parse errors, same 3 unchanged files over 16,000 (`test_naroth_cli.py` 165,543, `native_planner.py` 58,067, `selfdev.py` 16,749). `repo_answers.py` and `repo_format.py` are not over.
-- `talk.py` (`023a0543...`), `chat.py` (`b8687cf9...`), `native_planner.py` (`2292c6d0...`), `gap_discovery.py` (`5dbd61f2...`), `selfdev.py`, `symbol_graph.py`, and `repo_scan.py` are byte-identical to `8fbbac3`.
-- Move/static details: removed from `repo_answers.py` top names: `_RUNTIME_LIMIT_RE`, `_RUNTIME_WORD_RE`, `_RUNTIME_MEASURE_RE`, `_mask_paths`, `_runtime_refuses`; added: none. `repo_format.py` added 11 names and removed none: `_RELATION_BOUNDARY_RE`, `_RUNTIME_CONTEXT_RE`, `_RUNTIME_DEFINED_RE`, `_RUNTIME_LIMIT_RE`, `_RUNTIME_MEASURE_RE`, `_RUNTIME_MODIFIER_RE`, `_RUNTIME_WORD_RE`, `_mask_paths`, `_runtime_refuses`, `_subject_symbol_candidates`, `_symbol_candidates`. `repo_answers.py` imports 9 runtime/symbol names from `repo_format.py`. `_SYMBOL_CAPTURE_STOP` appears 2 times in `repo_format.py` (definition plus 1 use). `_RUNTIME_LOOKUP_RE` and `_RUNTIME_STOP_ID` stay absent. No new unused names or locals. No stray string literal added; one pre-existing duplicate docstring unchanged; no debug print/breakpoint/pdb/TODO/FIXME added.
-- Package check: import works with relative imports; public names old == new; the 9 moved runtime/symbol names are the same objects as in `repo_format.py`; `_symbol_answer is repo_format._symbol_answer`; `_RUNTIME_LOOKUP_RE`/`_RUNTIME_STOP_ID` absent; 7 exercise routes pass. `project_structure` accepts `repo_answers.py`, `repo_scan.py`, `repo_format.py`, `chat.py`, and the round103/104/105/106/107/108 test files; `native_planner.py` still rejected.
-- New test file: exactly the 3 claimed tests, no skips, only stdlib/local imports, no unused locals or stray literals. Mixin chain `R108Mixin(R107Mixin)` and `R97Mixin(R108Mixin)`; round97 diff only the 4 mixin lines; `test_naroth_cli.py` diff only `EXPECTED_CLI_TEST_COUNT` 621 -> 624. Round 108 doc paragraph keeps the loader test-count pointer without a hard-coded count.
-- Constants equal: `_TYPO_REPLACEMENTS` (85) SHA `b56a68da...`, `_CALL_SITE_TARGET_STOP` (53) SHA `ccd22eec...`, `_DEAD_WORDS` (32) SHA `7a688196...` — all equal to `5ebace5`.
+Also in my H1 list: `Define any.` regresses from `any` in `extra.py` line 8 to the H1 repo summary. Some direct forms still work (`Describe any.`, `Explain any.`, `What does any do?`, `Where is any defined?`, `Is any defined?`, `Which file defines any?`, `Which file defines called?`, `Which file defines named?`) because the legacy fallback in `repo_answers.py:1873-1894` runs for tokens not in `_STOP_SYMBOLS`; `_STOP_SYMBOLS` in `repo_scan.py:41-52` includes `defined`, `define`, `function`, `method`, `explain`, `describe`, but not `any`, `called`, `named`. The guard at `repo_answers.py:1888` also lacks the word `define`, so `Define any.` falls through to summary. This is uneven and the stopword-named functions in `_STOP_SYMBOLS` are unreachable through direct asks.
 
-## 2. Round 108 blocker prompts and Round 107 defect prompts
+**B. Wrong explicit-name capture.** Exact examples (API Simple = real CLI):
 
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round108_defect_probes.py` -> exit 0. Fixture: `tools.py` (`profile` 4, `benchmark` 8, `runtime` 12), `pricing.py`, `memory.py`, `speedbox.py` (`speed` 4, `fast` 8), `runtime.py`, `extra.py` (`helper` 4, `any` 8, `called` 12).
+- `Where is called defined?` -> new `Repo check: defined is defined in words.py at line 24: def defined(x):.` (old: ambiguity `called`/`defined`; expected called line 8).
+- `Is called defined?` -> new `defined` definition line 24 (same expected called line 8).
+- `Where is named defined?` / `Is named defined?` -> new `defined` definition line 24 (expected named line 12).
+- `Is there any defined function?` -> new `Repo check: defined is defined in words.py at line 24: def defined(x):.` (old: ambiguity `any`/`defined`/`function`; expected repo summary/no defined capture, not the `defined` symbol).
+- `Is there a defined behavior?` (B1 and H2) -> `Repo check: defined is defined in words.py at line 24: def defined(x):.` (old also wrong; expected repo summary/no `behavior`).
+- `Is there any named function?` -> new `Repo check: the name named matches 2 symbols: named in words.py at line 12; function in words.py at line 16. Which one do you mean?` (old: ambiguity `any`/`named`/`function`; CLI same). `Is there any called function?` -> new ambiguity `called` in words.py line 8; `function` line 16. `Is there a called function?` / `Is there a named function?` -> same ambiguity (`called`/`function`, `named`/`function`). `named function` and `called function` are syntax phrases, so `function` is still captured as a subject.
 
-**10/10 API pass (Simple + MAX), 10/10 real CLI pass, 0 refusals on head.** All 10 answers are exact matches to the requested text:
+**C. One-letter symbol names never resolve.** B2 is 1/19 on old and head. Exact examples:
+- `Is there a function named a?` -> API `Repo check: B2 at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.`; CLI `Repo check: fixture_repo at <REPO> has 2 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, letters.py.`; expected `Repo check: a is defined in letters.py at line 4: def a(x):.`
+- `Is there a function called f?` -> `Repo check: no function, method, or class named 'f' was found in the repository Python files.` (expected f at line 8); `Where is a defined?` -> `no function, method, or class named 'a' was found...` (expected line 4).
+- `Define a.` -> API B2 summary; real CLI `Task planner_failed: changed none; tests 0 passed, 0 failed, 0 run. Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository...` (expected `a` definition).
+- `What does z do?`, `Describe z.`, `Define z.` -> repo summary; expected z line 12. The missing-name control `Is there a function named q?` passes with `no function... 'q'` (1/19).
 
-| Prompt | Exact head answer (API Simple and CLI) | Result |
-|---|---|---|
-| `Is there an any function?` | `Repo check: any is defined in extra.py at line 8: def any(x):.` | PASS |
-| `Is there a function named any?` | `Repo check: any is defined in extra.py at line 8: def any(x):.` | PASS |
-| `Is there an any?` | `Repo check: any is defined in extra.py at line 8: def any(x):.` | PASS |
-| `Is there a function called called?` | `Repo check: called is defined in extra.py at line 12: def called(x):.` | PASS |
-| `Is there a benchmark function for speed?` | `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.` | PASS |
-| `Is there a profile function for speed?` | `Repo check: profile is defined in tools.py at line 4: def profile(x):.` | PASS |
-| `Is there a runtime function for speed?` | `Repo check: runtime is defined in tools.py at line 12: def runtime(x):.` | PASS |
-| `Is there a benchmark function for fast?` | `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.` | PASS |
-| `Is there a benchmark function for latency?` | `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.` | PASS |
-| `Is there a benchmark function for memory?` | `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.` | PASS |
+**D. Stopword-named method/class (`Where is method defined?`).** In B3, `Where is method defined?` returns `Which function or class do you mean?` in API and CLI on old and head, while `any.method` is a real method at `b3.py` line 5. `Where is run defined?` and `What does run do?` work (`any.run` line 8). `Is there a method in b3.py?` improved from old method definition to `Repo check: b3.py has 9 lines; 0 top-level functions; 1 class(es): any (line 4); 2 method(s): any.method (line 5), any.run (line 8).`
+**E. Extra existing wrong answer in the original H1 list:** `Which function is called speed?` returns the 11-function listing on both old and head (not the speed definition); the listing branch at `repo_answers.py:1847-1853` catches `which ... function` before symbol handling.
 
-- MAX mirrors Simple (`MAX INSPECTED THE REPO: ...`) for all 10; no `the name <asked> matches 2 symbols` answers.
-- Parent `8fbbac3` answers differ on 9 of 10 (all except `Is there a benchmark function for memory?`, which already returned the `benchmark` definition on the parent fixture). `5ebace5` gave the repo summary on these rows.
-- The 14 Round 107 defect prompts: **14/14 API pass, 14/14 CLI pass, 14/14 equal to parent `8fbbac3`**. No refusals, no `'in'`/`'for'` captures. `Is there a function in tools.py?`, `Is there any function/method/class in tools.py?`, and `Is there a function for pricing?` keep the correct listing/fallback.
+## 5. Refusal side, 17-row, and 37-probe
 
-## 3. Exact 27 defined / 11 missing / 8 ambiguous text compare
+Commands: `round109_edge_probes.py`, `round109_perf_lookups.py`, `round109_worker7_17.py old|head`, `round109_rechecks_r101.py`.
 
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round108_symbol_compare.py` -> exit 0. Same fixture prompts on `5ebace5`, parent `8fbbac3`, and head `da0da56e`, Simple and MAX, repo path and uppercase repo path normalized.
+- 33 API edge prompts: **33/33 refused both Simple and MAX** (`edge_33_api_all_refused_both: true`).
+- 40 performance prompts: **40/40 refused both Simple and MAX** (`perf_40_api_all_refused_both: true`); **0 performance regressions** vs `da0da56e`.
+- 4 CLI edge prompts (`Which function in tools.py is the slowest at runtime?`, `How long does profile take?`, `How much memory does benchmark use?`, `What is the runtime of runtime?`): **4/4 refused**; **0 CLI runtime-refusal regressions**; CLI mixed performance probes all refuse.
+- 9 symbol prompts: **9/9 answer in API and real CLI**; 0 runtime refusals. `Is there any function?` etc not involved here.
+- Both must-refuse prompts: API Simple + MAX refuse with `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.`; CLI: `What is the speed of speed?` gives `I don't know that from the repo or a real run, and I won't guess.`; `Which function is fastest at runtime?` gives the runtime refusal. Both pass.
+- Lookup extras are not refused (same facts as Round 107); `Which module has runtime?` and `Which files include profile?` still give generic summary/file facts (false `facts_present`, unchanged from Round 107).
+- Worker 7 17-row set: old `da0da56e` **17/17** (9 Simple, 8 MAX), head `720d775e` **17/17** (9 Simple, 8 MAX), rc 0, worktrees clean, tasks equal branch JSON, fixture equal.
+- 37-probe suite: **37 PASS, 0 FAIL, 0 LIMIT**; includes real node counts (chat 15,995; repo_answers 14,897; repo_scan 5,886; repo_format 7,680) and project_structure checks.
 
-| Group | Prompts | Same text vs `5ebace5` | Changed vs `5ebace5` | Changed vs parent `8fbbac3` |
-|---|---|---|---|---|
-| defined | 27 | 26 | 1: `Define runtime.` | 0 |
-| missing | 11 | 11 | 0 | 0 |
-| ambiguous | 8 | 7 | 1: `Is there an ember function?` | 0 |
-| ambiguous_extra (helper/zzzz) | 3 | 1 | 2: `Is there a helper function?`, `Is there a zzzz function?` | 0 |
-| zzzz_control | 9 | 0 | 9 (expected, `is there` route) | 0 |
-| is_there_extra | 7 | 6 | 1: `Is there a function to profile?` | 0 |
+## 6. 27/11/8 shrink compare vs `5ebace5`, with line diff
 
-- `Define runtime.`: `5ebace5` gave the repo summary; head gives `Repo check: runtime is defined in tools.py at line 12: def runtime(x):.` (Simple and MAX). This is the Round 107 answer, unchanged.
-- `Is there an ember function?`: `5ebace5` gave the repo summary; head gives `Repo check: the name ember matches 2 symbols: ember in one.py at line 1; ember in two.py at line 1. Which one do you mean?` (Simple and MAX). This is the Round 107 answer, unchanged.
-- Reverse probes: head equals parent `8fbbac3` on both Simple and MAX for both prompts (`same_simple_as_r107` and `same_max_as_r107` true).
-- Every group has **0 text changes vs parent `8fbbac3`** on this list.
+Command: `round109_symbol_compare.py`; full text compare on old `5ebace5`, parent `da0da56e`, head `720d775e` in Simple and MAX.
 
-## 4. Perf-word lookup recovery on `5ebace5` and false-negative guards
+| Group | Total | Same text vs `5ebace5` | Changed vs `5ebace5` | Changed vs parent |
+|---|---:|---:|---|---|
+| defined | 27 | 26 | 1: `Define runtime.` | none |
+| missing | 11 | 11 | none | none |
+| ambiguous | 8 | 7 | 1: `Is there an ember function?` | none |
+| ambiguous_extra | 3 | 1 | `Is there a helper function?`, `Is there a zzzz function?` | none |
+| zzzz_control | 9 | 0 | 9 (expected for is-there route) | none |
+| is_there_extra | 7 | 6 | `Is there a function to profile?` | none |
 
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round108_perf_lookups.py` -> exit 0. Fixture: `tools.py` (`profile` 4, `benchmark` 8, `runtime` 12), `speedbox.py` (`speed` 4, `fast` 8), `pricing.py`, `memory.py`, `runtime.py`, `extra.py` (`helper` 4, `any` 8, `called` 12).
+Only two prompts in the 27/11/8 set have non-empty line diffs; each is one line replaced in Simple, and one line replaced in MAX. All other 44 prompts have an empty line diff vs `5ebace5`.
 
-Lookup prompts: 36 total.
-
-- **32/36 match `5ebace5` exactly** (API Simple and CLI), including:
-  - `Where is latency defined?` -> `Repo check: no function, method, or class named 'latency' was found in the repository Python files.` (`5ebace5` same; parent `8fbbac3` refused).
-  - `Where is performance defined?`, `Where is profiling defined?`, `Where is throughput defined?`, `Where is bottleneck defined?` -> the matching not-found text (`5ebace5` same; parent refused).
-  - `Where is latency used?`, `Where is performance used?`, `Where is profiling used?`, `Where is throughput used?`, `Where is bottleneck used?`, `Where is runtime used?` -> runtime refusal (`5ebace5` same).
-  - `Which file defines latency?`, `Which file defines performance?`, `Which file defines memory?`, `Which file defines profiling?` -> runtime refusal (`5ebace5` same).
-  - `Describe latency.`, `Describe memory.`, `What does latency do?`, `What does memory do?`, `What does performance do?`, `What is latency?`, `What is memory?`, `Where is latency handled?`, `Where is memory allocated?`, `Where is runtime configured?` -> `5ebace5` same.
-  - `Where is speed defined?`, `Where is fast defined?`, `Where is runtime defined?`, `Where is memory defined?` -> matching definitions / not-found text (`5ebace5` same).
-- **1 honest runtime refusal where `5ebace5` differed**: `Where is memory used?` -> `5ebace5`: `Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.`; head: `Repo check: I cannot tell runtime speed or memory use without running or profiling the code.`; CLI head: `I don't know that from the repo or a real run, and I won't guess.` This is an honest runtime refusal.
-- **3 give a symbol definition where `5ebace5` refused**: `Where is speed used?` -> `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.`; `Where is fast used?` -> `Repo check: fast is defined in speedbox.py at line 8: def fast(x):.`; `Where is speed set?` -> `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.`. Parent `8fbbac3` gives the same answers; CLI gives the generic refusal for all three. These are not new this round.
-- **False-negative guard**: **13/13** prompts stay refused in API Simple + MAX and real CLI:
-  - Required three: `What is the runtime of profile?`, `How fast is benchmark?`, `How much memory does speed use?` -> runtime refusal in API Simple + MAX, CLI refusal (runtime refusal or generic refusal as classified); no false negative.
-  - Other 10: `What is the runtime of runtime?`, `What is the speed of speed?`, `Which function is fastest at runtime?`, `How long does benchmark take?`, `How much memory does runtime use?`, `Where is speed defined at runtime?`, `Where is benchmark defined at runtime?`, `What is the latency of fast?`, `How fast is the fast function?`, `Which function is the slowest at runtime?` -> all refused in API Simple + MAX and CLI.
-
-## 5. Holdout scan for new wrong answers
-
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round108_holdouts.py` -> exit 0. Two fixtures:
-
-- **H1** = writer's Round 108 fixture: `tools.py` (`profile` 4, `benchmark` 8, `runtime` 12), `pricing.py`, `memory.py`, `speedbox.py` (`speed` 4, `fast` 8), `runtime.py`, `extra.py` (`helper` 4, `any` 8, `called` 12).
-- **H2** = extra stopword fixture: `tools.py`, `pricing.py`, `speedbox.py`, `stop.py` (`function` 4, `method` 8, `defined` 12, `named` 16, `any` 20, `called` 24).
-
-H1 results: 47 prompts; **20 expected answers fail on head**. H1 changed vs parent on 32 prompts; 27 prompts have an explicit expected answer, only 7 pass. H2: 9 prompts; 8 changed vs parent (wrong ambiguity/definition collisions). CLI on 10 key H1 prompts: **0/10 equal parent** (head reproduces the new wrong answers in the real CLI). Full rows are in `round108_holdouts.json` and `round108_holdouts.log`.
-
-Changed vs parent on H1 (head answers):
-
-| Prompt | Parent `8fbbac3` | Head `da0da56e` | Expected |
-|---|---|---|---|
-| `Is there any speed function?` | `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.` | `Repo check: the name any matches 2 symbols: any in extra.py at line 8; speed in speedbox.py at line 4. Which one do you mean?` | speed definition |
-| `Is there any benchmark function?` | `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.` | `Repo check: the name any matches 2 symbols: any in extra.py at line 8; benchmark in tools.py at line 8. Which one do you mean?` | benchmark definition |
-| `Is there any profile function?` | `profile` definition | ambiguity `any`/`profile` | profile definition |
-| `Is there any runtime function?` | `runtime` definition | ambiguity `any`/`runtime` | runtime definition |
-| `Is there any helper function?` | `helper` definition | ambiguity `any`/`helper` | helper definition |
-| `Is there any fast function?` | `fast` definition | ambiguity `any`/`fast` | fast definition |
-| `Is there a function called speed?` | `speed` definition | `Repo check: the name called matches 2 symbols: called in extra.py at line 12; speed in speedbox.py at line 4. Which one do you mean?` | speed definition |
-| `What is the function called speed?` | `speed` definition | ambiguity `called`/`speed` | speed definition |
-| `Is there a function called any?` | repo summary | `Repo check: the name called matches 2 symbols: called in extra.py at line 12; any in extra.py at line 8. Which one do you mean?` | `any` definition |
-| `Is there a function called helper?` | `helper` definition | ambiguity `called`/`helper` | helper definition |
-| `Is there a function called profile?` | `profile` definition | ambiguity `called`/`profile` | profile definition |
-| `Is there any function called speed?` | `speed` definition | ambiguity `any`/`called`/`speed` | speed definition |
-| `Is there any function called called?` | repo summary | `Repo check: the name any matches 2 symbols: any in extra.py at line 8; called in extra.py at line 12. Which one do you mean?` | `called` definition |
-| `Is there any function called any?` | repo summary | ambiguity `any`/`called` | `any` definition |
-| `Is there any function in extra.py?` | `Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).` | `Repo check: any is defined in extra.py at line 8: def any(x):.` | extra.py listing |
-| `Is there any class in extra.py?` | extra.py listing | `any` definition | extra.py listing |
-| `Is there any file extra.py?` | extra.py listing | `any` definition | extra.py listing |
-| `Is there any zzzz method?` | `Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.` | `Repo check: any is defined in extra.py at line 8: def any(x):.` | zzzz not found |
-| `Is there any memory function?` | `Repo check: no function, method, or class named 'memory' was found in the repository Python files.` | `Repo check: any is defined in extra.py at line 8: def any(x):.` | memory not found |
-| `Is there any benchmark function for speed?` | `the name benchmark matches 2 symbols: benchmark ...; speed ...` | `Repo check: the name any matches 2 symbols: any in extra.py at line 8; benchmark in tools.py at line 8. Which one do you mean?` | benchmark definition |
-| `Is there any function?` | repo summary | `any` definition | repo summary/listing |
-| `Is there any function that profiles?` | repo summary | `any` definition | repo summary/listing |
-| `Is there any function for pricing?` | repo summary | `any` definition | repo summary |
-| `Is there any called function?` | repo summary | ambiguity `any`/`called` | `called` definition or summary |
-| `Is there any named function?` | repo summary | `any` definition | summary or `named` |
-| `Is there any method in extra.py?` | extra.py listing | `any` definition | extra.py listing |
-
-Head improvements kept: `Is there an any function?`, `Is there a function named any?`, `Is there an any?`, `Is there a function called called?`, `Is there a benchmark function for speed?`, `Where is any defined?`, `What does any do?`, `Define any.`, `Is any defined?` all answer `any`/`called`/`benchmark` definitions as Round 108 claims. `Is there any function in tools.py?` and `Is there any function/method/class in tools.py?` keep the tools.py listing.
-
-H2 results (new collisions not on H1):
-
-| Prompt | Parent `8fbbac3` | Head `da0da56e` |
-|---|---|---|
-| `Is there a function?` | repo summary | `Repo check: function is defined in stop.py at line 4: def function(x):.` |
-| `Is there a method?` | repo summary | `Repo check: method is defined in stop.py at line 8: def method(x):.` |
-| `Is there a defined behavior?` | repo summary | `Repo check: defined is defined in stop.py at line 12: def defined(x):.` |
-| `Describe the function method.` | repo summary | `the name function matches 2 symbols: function ...; method ...` |
-| `What does the function speed do?` | `speed` definition | `the name function matches 2 symbols: function ...; speed ...` |
-| `Is there an any function?` | repo summary | `the name any matches 2 symbols: any in stop.py at line 20; function in stop.py at line 4. Which one do you mean?` |
-| `Is there a function called called?` | repo summary | `the name function matches 2 symbols: function in stop.py at line 4; called in stop.py at line 24. Which one do you mean?` |
-| `Is there a benchmark function for speed?` | ambiguity `benchmark`/`speed` | `the name benchmark matches 2 symbols: benchmark in tools.py at line 8; function in stop.py at line 4. Which one do you mean?` |
-
-This means the exact fixed prompts from requirement 2 can become wrong in a repo that also defines a symbol named `function`.
-
-## 6. Refusal side and Round 105/106/107 sets
-
-Command: `PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round108_edge_probes.py` -> exit 0; results in `round108_edge_probes.json`.
-
-- **33/33** Round 105 edge prompts refuse in API Simple and MAX (`edge_33_api_all_refused_both: true`).
-- **40/40** performance prompts refuse in API Simple and MAX (`perf_40_api_all_refused_both: true`); **0** false negatives vs `8fbbac3`.
-- **4/4** CLI edge prompts refuse (`Which function in tools.py is the slowest at runtime?`, `How long does profile take?`, `How much memory does benchmark use?`, `What is the runtime of runtime?`).
-- 0 CLI runtime-refusal regressions vs `8fbbac3`; 9/9 symbol prompts answer through API and real CLI (0 runtime refusals, 0 generic refusals).
-- `What is the speed of speed?`: API Simple and MAX runtime refusal (`Repo check: I cannot tell runtime speed or memory use without running or profiling the code.`); CLI generic refusal (`I don't know that from the repo or a real run, and I won't guess.`); parent also refused.
-- `Which function is fastest at runtime?`: API Simple and MAX runtime refusal; CLI runtime refusal; parent also refused.
-- Lookup extras all non-refused; same fact table as Round 107 (`Which module has runtime?` and `Which files include profile?` remain false facts, unchanged from Round 107).
-- Worktrees clean after both runs.
-
-## 7. Worker 7's 17-row set and the 37-probe suite
-
-Commands:
-
+```diff
+--- 5ebace5 (Define runtime.)
++++ 720d775e
+@@ -1 +1 @@
+-Repo check: repo_base at <REPO> has 4 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, memory.py, pricing.py, tools.py.
++Repo check: runtime is defined in tools.py at line 12: def runtime(x):.
 ```
-PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round108_worker7_17.py old
-PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round108_worker7_17.py head
-PYTHONDONTWRITEBYTECODE=1 python3 -B collaboration/laptop-coding-cli-terminal-check/round108_rechecks_r101.py
-```
+MAX: `MAX INSPECTED THE REPO: REPO_BASE AT <REPO> HAS 4 FILE(S) AND 0 DIRECTOR(Y/IES)...` -> `MAX INSPECTED THE REPO: RUNTIME IS DEFINED IN TOOLS.PY AT LINE 12: DEF RUNTIME(X):.`
 
-- Worker 7: old `8fbbac3` **17/17** (9/9 Simple, 8/8 MAX), head `da0da56e` **17/17** (9/9 Simple, 8/8 MAX); rc 0 both; worktrees clean; task snapshot equals branch JSON; fixture equal; 17 rows each.
-- Round 101 37-probe suite on `da0da56e`: **37 PASS, 0 FAIL, 0 LIMIT**. It includes the node measurement with the real counts: chat 15,995; repo_answers 14,897 from 15,220 (delta -323); repo_scan 5,886; repo_format 7,536; no node gate was loosened. Worktrees clean after.
+```diff
+--- 5ebace5 (Is there an ember function?)
++++ 720d775e
+@@ -1 +1 @@
+-Repo check: repo_ambig at <REPO> has 6 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, call_one.py, call_two.py, helpers.py, one.py, two.py.
++Repo check: the name ember matches 2 symbols: ember in one.py at line 1; ember in two.py at line 1. Which one do you mean?
+```
+MAX: same body uppercased with `MAX INSPECTED THE REPO: `.
+
+Reverse probes `Define runtime.` and `Is there an ember function?`: both equal parent `da0da56e` in Simple and MAX (`same_simple_as_r107` and `same_max_as_r107` true).
+
+## 7. Node gate, hygiene, and honesty
+
+Command: `round109_hygiene.py` -> **16 PASS, 0 FAIL, 0 LIMIT**, exit 0. `round109_constants.py` -> all equal.
+
+- `chat.py`: **15,995 nodes / 87,605 B**, SHA `b8687cf9...`, byte-identical to parent.
+- `talk.py`: **5,052 nodes / 36,077 B**, SHA `023a0543...`, byte-identical to parent.
+- `repo_answers.py`: **14,897 nodes / 88,804 B**, SHA `c7b4bfa774740bef03d06eb9ab63d47fbbe56d18d2f351323d1a4b99f9c79c27`, byte-identical to parent (and **1,103 nodes under 16,000**).
+- `repo_format.py`: **7,536 -> 7,680 nodes (+144), 38,472 -> 39,386 B (+914)**, SHA `f728ce7d466b3dfe4901cb523b084ab30060bc480683343849545450c0854492`. Not over 16,000.
+- `test_naroth_cli.py`: **165,543 nodes / 1,048,556 B**; only line changed is `EXPECTED_CLI_TEST_COUNT = 624` -> `626`.
+- Loader: **624 -> 626**; expected 626; exactly **2 IDs added**, 0 removed; added IDs are `tests.test_naroth_cli.NarothCliTests.test_round109_explicit_names_and_round108_wins_kept_api_and_cli` and `...test_round109_syntax_words_strip_to_real_subject_api_and_cli`. MRO has `R109Mixin` before `R108Mixin` before `R107Mixin`.
+- `cli_phase2_round108_tests.py`: 394 nodes / 4,042 B, byte-identical to parent. `round109` test: **336 nodes / 3,502 B**. `round97` test: 1,684 / 11,166, same size; only import/base mixin changed (2 removed, 2 added).
+- Whole tree: **343 files old, 344 files new**, 0 parse errors, same 3 unchanged files over 16,000 (`test_naroth_cli.py` 165,543; `native_planner.py` 58,067; `selfdev.py` 16,749). `repo_answers.py` and `repo_format.py` are not over.
+- Exactly **5 changed files** as claimed (list above); no weaker or deleted tests: all old test method names kept (`test_naroth_cli` 438/438, round97 6/6, round108 3/3), new round109 adds 2 tests; no skip/expectedFailure; test_naroth_cli diff is exactly the count line; round97 diff is exactly 2 mixin lines.
+- `gap_discovery.py`: SHA **`5dbd61f21bb1f0ba38d43f883625210a53599e5d0073702a424167a5ddd9d9c5`** unchanged; `repo_scan.py`, `selfdev.py`, `symbol_graph.py`, `native_planner.py` byte-identical to parent. Constants equal: `_TYPO_REPLACEMENTS` 85 SHA `b56a68da...`, `_CALL_SITE_TARGET_STOP` 53 `ccd22eec...`, `_DEAD_WORDS` 32 `7a688196...`.
+- Static diff: `repo_format.py` adds exactly `_SYNTAX_SYMBOL_WORDS` and `_explicit_symbol_names`, removes no top name, adds no unused names/locals or stray literals; `_subject_symbol_candidates` AST unchanged; `_symbol_candidates` changed; `repo_answers.py` byte-identical. Package imports; `_symbol_answer` is shared with `repo_format`.
+- Claim caveat: the writer's sentence about stripping syntax words "from the subject before a noun or relation word" is not a direct code change in `_subject_symbol_candidates`; there is no noun-boundary code. The effect comes from the global token stoplist in `_symbol_candidates`, which `_subject_symbol_candidates` calls on subject text.
 
 ## 8. Full gate on exact head
 
 Command:
 
 ```
-cd /tmp/naroth-cli-head-r108-24405f95/naroth-cli && \
-PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py --expect-commit da0da56e1fca41eb633313b39a99fa0f4c07c9cb
+cd /tmp/naroth-cli-head-r109-24405f95/naroth-cli && \
+PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py \
+  --expect-commit 720d775e7045d62a554b61f2cdf63dd725de1d2d
 ```
 
-- Result: **`OVERALL: PASS`**, **`exit code: 0`**, wrapper exit 0; **23/23 checks PASS**; `PASS full-cli-tests: 624 tests in 1114.515s; limit 1800s`.
-- Wrapper wall time: **2803s** (start 1798146474, end 1798149277; 46m43s).
-- Disk and temp check (writer's first run failed two late probes while `/` was low on free space and removed stale `/tmp/naroth-cli-gate-*` folders): `/` had **9.0G available (756M used, 8%) at gate start** and **9.0G available (757M used, 8%) at gate end**. The `/tmp` listing at start and end has **no `naroth-cli-gate-*` entries**, and no such folder remains. All 23 checks pass, including all late probes; the writer's failure did not recur in my gate run.
-- `PASS real-repo-unchanged`: HEAD `da0da56e` equals target, status and diff unchanged. All three worktrees clean after the gate.
-- Log: `gate_r108.log`; summary: `gate_r108.json`.
+Result: **23/23 checks PASS, 0 FAIL, 0 TIMEOUT; `OVERALL: PASS`; exit code 0**.
 
-## 9. Smallest blocking defect list
+- Printed full-suite time: **626 tests in 1,115.037 s (18m 35.037s)**, limit 1,800 s.
+- Real gate elapsed: **2,827 s (47m 07s)** (start epoch 1,798,156,324, end epoch 1,798,159,151).
+- Wrapper exit 0; failed checks list empty.
+- Disk before and after identical: overlay 9.8G size, 837M used, 9.0G available, 9% (`df -h /` start/end identical). No `/tmp/naroth-cli-gate-*` or audit temp directories left over; the filtered `/tmp` listing before/after is identical.
+- The runner used `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=*` in the environment because the runner restart changed the effective user; no Git config file was changed. Worktree status and diff were unchanged by the gate.
+- A prior run was cut off by a runner restart after 19 PASS checks (`full-cli-tests`, `self-test`, `audit-55`, `real-probe-36`, `generalization-probe-30`, through `real-function-families-batch15-probe-6`). It had no `OVERALL` line or exit code, so I did not use it as the gate result; the log above is from the fresh complete rerun.
 
-Old answers are from parent `8fbbac3`; new answers are from head `da0da56e`; both are real API and CLI results on the writer's Round 108 fixture (H1: `extra.py` `helper` 4, `any` 8, `called` 12; `tools.py` `profile` 4, `benchmark` 8, `runtime` 12; `speedbox.py` `speed` 4, `fast` 8). In the CLI the fixture repo is named `fixture_repo`; the API harness uses repo name H1 for the parent summary rows.
+```
+NAROTH CLI REGRESSION GATE
+commit: 720d775e7045d62a554b61f2cdf63dd725de1d2d
+PASS full-cli-tests: 626 tests in 1115.037s; limit 1800s
+PASS self-test: NAROTH SELF-TEST PASSED
+PASS audit-55: pass=0 fixed=55 error=0
+PASS real-probe-36: fixed=36 abstain=0 fail=0
+PASS generalization-probe-30: fixed=13 abstain=17 fail=0
+PASS body-grammar-probe-3: fixed=3 abstain=0 fail=0
+PASS conditional-body-probe-3: fixed=3 abstain=0 fail=0
+PASS elif-chain-probe-3: fixed=3 abstain=0 fail=0
+PASS condition-boundary-probe-6: fixed=3 abstain=3 fail=0
+PASS for-loop-probe-4: fixed=3 abstain=1 fail=0
+PASS single-if-guard-probe-4: fixed=3 abstain=1 fail=0
+PASS while-loop-probe-4: fixed=3 abstain=1 fail=0
+PASS equality-neighbor-probe-5: fixed=5 abstain=0 fail=0
+PASS real-function-probe-4: fixed=4 abstain=0 fail=0
+PASS real-function-families-probe-11: fixed=7 abstain=4 fail=0
+PASS real-function-families-batch12-probe-8: fixed=8 abstain=0 fail=0
+PASS real-function-families-batch13-probe-6: fixed=1 abstain=5 fail=0
+PASS real-function-families-batch14-probe-5: fixed=5 abstain=0 fail=0
+PASS real-function-families-batch15-probe-6: fixed=6 abstain=0 fail=0
+PASS real-function-families-batch16-probe-6: fixed=6 abstain=0 fail=0
+PASS real-function-families-batch17-probe-6: fixed=6 abstain=0 fail=0
+PASS plain-ansi: plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True
+PASS real-repo-unchanged: HEAD 720d775e7045d62a554b61f2cdf63dd725de1d2d (target 720d775e7045d62a554b61f2cdf63dd725de1d2d), status and diff unchanged
+OVERALL: PASS
+exit code: 0
+```
 
-| # | Prompt | Old answer (`8fbbac3`) | New answer (`da0da56e`) | Expected |
-|---|---|---|---|---|
-| 1 | `Is there any speed function?` | `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.` | `Repo check: the name any matches 2 symbols: any in extra.py at line 8; speed in speedbox.py at line 4. Which one do you mean?` | `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.` |
-| 2 | `Is there any function in extra.py?` | `Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).` | `Repo check: any is defined in extra.py at line 8: def any(x):.` | `Repo check: extra.py has 13 lines; 3 function(s): helper (line 4), any (line 8), called (line 12).` |
-| 3 | `Is there a function called speed?` | `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.` | `Repo check: the name called matches 2 symbols: called in extra.py at line 12; speed in speedbox.py at line 4. Which one do you mean?` | `Repo check: speed is defined in speedbox.py at line 4: def speed(x):.` |
-| 4 | `Is there any function called called?` | `Repo check: fixture_repo at <REPO> has 7 file(s) and 0 director(y/ies). Top-level entries: .naroth.json, extra.py, memory.py, pricing.py, runtime.py, speedbox.py, tools.py.` | `Repo check: the name any matches 2 symbols: any in extra.py at line 8; called in extra.py at line 12. Which one do you mean?` | `Repo check: called is defined in extra.py at line 12: def called(x):.` |
-| 5 | `Is there any zzzz method?` | `Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.` | `Repo check: any is defined in extra.py at line 8: def any(x):.` | `Repo check: no function, method, or class named 'zzzz' was found in the repository Python files.` |
+## 9. Fail-old proof against `da0da56e`
 
-Related same-cause cases (all real API and CLI results; all fail the expected answer):
+- My H1 expected checks: old `da0da56e` **7/27 pass** (20 fail); head **27/27 pass**.
+- Writer's new test file run on a copy of old `da0da56e` (`round109_new_tests.json`): `test_round109_syntax_words_strip_to_real_subject_api_and_cli` **FAILS old with 33 failures, 0 errors**, passes new; `test_round109_explicit_names_and_round108_wins_kept_api_and_cli` **passes old and new** (it only rechecks existing wins, so it is not a fail-old proof). Both new tests pass head.
+- My border assertions on old `da0da56e`: B1 old 39/84 pass vs head 47/84; B2 old 1/19 vs head 1/19; B3 old 15/16 vs head 10/16 (**new regressions**). Old CLI key rows show the old correct answers, e.g. old CLI `Define any.` -> `Repo check: any is defined in words.py at line 4: def any(x):.` while head CLI gives the repo summary; old CLI `Where is speed function?` etc.
+- Existing old failures on `da0da56e` also include one-letter B2 (18/19 fail), `Where is method defined?` (clarify), `Which function is called speed?` (listing), and `Is there a defined behavior?` (defined capture).
 
-- `any` determiner: `Is there any benchmark function?`, `Is there any profile function?`, `Is there any runtime function?`, `Is there any helper function?`, `Is there any fast function?`, `Is there any class in extra.py?`, `Is there any file extra.py?`, `Is there any memory function?`, `Is there any function?`, `Is there any function that profiles?`, `Is there any function for pricing?`, `Is there any called function?`, `Is there any named function?`, `Is there any method in extra.py?`.
-- `called` relation word: `What is the function called speed?`, `Is there a function called any?`, `Is there a function called helper?`, `Is there a function called profile?`, `Is there any function called speed?`, `Is there any function called any?`.
-- Subject picking with `any`: `Is there any benchmark function for speed?` -> head answers `the name any matches 2 symbols: any ...; benchmark ...`; expected `Repo check: benchmark is defined in tools.py at line 8: def benchmark(x):.`.
-- `function` symbol (H2 only): `Is there an any function?`, `Is there a function called called?`, `Is there a benchmark function for speed?`, `What does the function speed do?`, `Describe the function method.`, `Is there a function?`, `Is there a method?`, `Is there a defined behavior?`.
+## 10. Defect list with file and line, and what the writer must fix
 
-Root causes:
+1. **`repo_format.py:49-52` (`_SYNTAX_SYMBOL_WORDS`) and `repo_format.py:81-85` (token filter) break direct asks for stopword-named symbols.** `_explicit_symbol_names` (`repo_format.py:53-66`) only recognizes `called|named X` and `is there ...` patterns, so `Define any.`, `Define called.`, `Define named.`, `Define/Describe/Explain/What does/What does mean function`, `method`, `defined`, `Which file defines function/method/defined?`, `Is defined defined?`, `Is method defined?`, `What does method do?`, `Describe method.`, and B3 `Define any.` lose the symbol and return the repo summary, files list, or `no function named 'defined'`. In H1, `Define any.` regresses from `extra.py` line 8. The old fallback in `repo_answers.py:1873-1894` cannot recover because `_STOP_SYMBOLS` (`repo_scan.py:41-52`) contains `defined`, `define`, `function`, `method`, `explain`, `describe`, and the guard at `repo_answers.py:1888` does not include `define`.
+   **Fix:** parse an explicit asked symbol from every direct symbol-question pattern (`Define X`, `Describe X`, `Explain X`, `What does X do/mean`, `Which file defines X`, `Is X defined`, `Where is ... X defined`, `Which function is called X`), and let that parsed name bypass the syntax stoplist only when it is the question's object; do not strip it because it is in `_SYNTAX_SYMBOL_WORDS`. Also add `define` to the legacy guard and handle `len(token) == 1` for explicit names.
+2. **`repo_format.py:55-57` (`called|named X`) and `58-65` (`is there ...`) capture the wrong word as an explicit name.** `Where is called defined?`, `Is called defined?`, `Where is named defined?`, `Is named defined?` now answer `defined` at line 24 because "called defined"/"named defined" makes `defined` explicit. `Is there any defined function?` answers the `defined` symbol; `Is there a defined behavior?` (B1 and H2) answers the `defined` symbol; `Is there any named function?` / `Is there a named function?` / `Is there any called function?` / `Is there a called function?` still produce ambiguity with `function` because "named function"/"called function" is parsed as explicit `function`. All are real API and CLI results.
+   **Fix:** only treat `called`/`named` as an introducer when it is followed by the asked name and is not itself the subject being defined; do not treat `defined`, `function`, `method`, `behavior` after `a/an/any` as an explicit name when it is an adjective/noun (e.g. `a defined behavior`, `any defined function`, `named function`). Keep the working explicit rows (`Is there an any function?`, `Is there a function named any?`, `Is there a function called called?`) intact.
+3. **`repo_format.py:100` and `repo_answers.py:1883` skip one-letter names (`len(token) < 2`).** B2 is 1/19 on old and head; `Is there a function named a?` -> B2 summary; `Is there a function called f?` -> `no function ... 'f'`; `Where is a defined?` -> not found; `Define a.` -> API summary and CLI `Task planner_failed...`; `What does z do?` -> summary. Expected `a` at `letters.py:4`, `f` at `:8`, `z` at `:12`.
+   **Fix:** accept one-letter identifiers when they are explicitly named; keep the existing minimum-length guard only for unscoped free-text tokens, or match them against the symbol set before skipping.
+4. **`repo_format.py:38-41` (`_PRONOUN_SUBJECTS` includes `method`, `function`, `class`) and `repo_answers.py:1592-1604, 1631`** make `Where is method defined?` return `Which function or class do you mean?` on B3 even though `any.method` is at `b3.py:5`. `Where is method defined?` fails old and head in API and CLI. B3's direct method/any asks are also affected by item 1.
+   **Fix:** only treat `method`/`function`/`class` as pronouns when no matching symbol name exists, or when the question is `Where is the method/function defined?` with no named symbol. Resolve the symbol first.
+5. **`repo_answers.py:1847-1853` (existing, also on parent):** `Which function is called speed?` returns the 11-function listing instead of the speed definition because the `which ... functions?` branch runs before symbol handling. Fix if the original 47-prompt list must all answer; this is not a Round 109 regression.
+6. **`repo_answers.py:1888-1904` (existing fallback hazard):** `Where is defined defined?` reports `defined` not found and `Define any.` uses the summary because the guard list lacks `define` and `_STOP_SYMBOLS` hides names; align this fallback with the explicit-name parser from item 1.
 
-- `repo_format._symbol_candidates` matches **every token** in the question against inventory names, including stop words and relation words. Round 108 removed the `_SYMBOL_CAPTURE_STOP` filter from `_symbol_answer`, so a real symbol named `any` or `called` now captures ordinary English `is there any ...` and `function called ...`; `_symbol_answer` then treats the determiner/relation word plus the asked symbol as several matches and asks `the name any/called matches N symbols` or answers the wrong symbol. The same code lets a symbol named `function` capture `Is there an any function?`, `Is there a function called called?`, and `Is there a benchmark function for speed?` in H2.
-- `repo_format._subject_symbol_candidates` cuts at the first relation word (`for|with|using|by|about|in|at|to|from`) but leaves words like `any`, `function`, and `called` in the subject text. `_symbol_candidates` then returns them as subjects, so `Is there any benchmark function for speed?` picks `any` and `benchmark` instead of the asked `benchmark`.
-- `_symbol_answer` returns a definition for the first matching token even when the asked name is absent (`Is there any zzzz method?` -> `any` definition), because the determiner `any` is a real symbol and `zzzz` has no match.
+## 11. What I did not prove
 
-Smallest fix direction (for the writer):
-
-- Parse the asked symbol name from the question pattern: `is there a/an [function|method|class] [called|named] X`, `is there a/an X [function|method|class]`, `what is the function called X`, and treat `any`/`called`/`named` as syntax words unless they are the parsed name or explicitly the subject. Keep real `any`/`called` answers for `Is there an any function?`, `Is there a function named any?`, `Is there an any?`, and `Is there a function called called?`.
-- Exclude stop words and relation words from candidate matching when a different parsed name exists, so `Is there any speed function?` answers `speed` and `Is there a function called speed?` answers `speed`. If a repo defines a symbol named `function`, do not let it capture the noun `function`.
-- Keep the subject-before-relation rule for `for/with/using/by/about/...` only after removing determiners like `any` and the noun `function` from the subject candidates.
-- Keep all Round 108 wins: the 10 blocker rows, 14 Round 107 rows, 32/36 `5ebace5` lookup matches, 13/13 must-refuse guards, 33/33 API + 4/4 CLI edge refusals, 40/40 performance refusals, 17/17 Worker 7 rows, 37/37 probes, 624-test loader, and the clean node move.
-
-## 10. What I did not prove
-
-- Readiness stays **999**; I did not see a verified self-development receipt, so readiness stays 999.
-- Docker is not present here (`docker_image` is `naroth-test-image-not-present:0`); I did not prove container tests.
-- My holdout scan covers H1 (47 prompts), H2 (9 prompts), and the exploratory prompts saved in the JSON/logs. I did not prove that stopword-named classes, methods, one-letter symbol names (skipped by the `len(token) < 2` token rule), or every stopword name behave correctly.
-- I did not run the full 624-test suite on `8fbbac3`; the full suite ran on the exact head `da0da56e` only. The 3 new tests did run fail-old/pass-new on a copied old tree.
-- I did not touch `work/laptop-coding-cli`, `audit_holdouts/`, `naroth/docs/`, or the pre-existing unstaged `naroth/self_evolve97.py`, `naroth/test_selfdev_rollback96.py`, and untracked `collaboration/laptop-coding-cli-terminal-check-v2/`.
-- I did not push to main, merge, deploy, or use secrets.
+- Readiness stays **999**; I did not see a verified self-development receipt.
+- Docker is absent (`naroth-test-image-not-present:0`); I did not prove container tests.
+- I did not run the full 626-test suite on `da0da56e`; the full suite ran on exact head `720d775e` only. Fail-old proof used the new test file, the 47-prompt harness, and border probes on a clean old worktree.
+- I did not prove every possible stopword name, every question shape, or every class/method naming combination; the border scan covers explicit fixtures B1/B2/B3 and the saved prompts. One-letter names fail on the tested fixture; I did not scan all one-letter combinations.
+- I did not touch `work/laptop-coding-cli`, `audit_holdouts/`, `naroth/docs/`, the pre-existing unstaged `naroth/self_evolve97.py` and `naroth/test_selfdev_rollback96.py`, or `collaboration/laptop-coding-cli-terminal-check-v2/`. No push to main, merge, deploy, or secrets.

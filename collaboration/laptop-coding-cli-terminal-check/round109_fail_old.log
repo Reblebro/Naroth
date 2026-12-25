@@ -1,0 +1,6 @@
+H1 expected: old da0da56e 7 / 27 | new 720d 27 / 27
+BORDER B1: old 39/84 pass, new 47/84 pass
+BORDER B2: old 1/19 pass, new 1/19 pass
+BORDER B3: old 15/16 pass, new 10/16 pass
+NEW TEST test_round109_syntax_words_strip_to_real_subject_api_and_cli: new passed=True old passed=False old failures=33 old errors=0 old result=RESULT 1 33 0 False
+NEW TEST test_round109_explicit_names_and_round108_wins_kept_api_and_cli: new passed=True old passed=True old failures=0 old errors=0 old result=RESULT 1 0 0 True
