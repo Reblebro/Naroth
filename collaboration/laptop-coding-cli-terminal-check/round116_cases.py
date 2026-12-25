@@ -10,6 +10,18 @@ receipt's own verify.py on every case.  It prints one line per case:
     <name> exit=<code> PASS|FAIL
 PASS means verify.py returned exit 0 and printed OVERALL: PASS.  FAIL means the
 verifier rejected the receipt.
+
+Every case has a role and a note in CASE_SPECS.  Role "hole" is one distinct
+accepted false receipt (the verifier accepts it at ee22cdb8).  Role "reject"
+is a false receipt the verifier must reject.  Role "coverage" is a second
+mechanism that covers the same hole or rule as its "covers" case; it is not
+counted as a new hole or a new reject case.
+
+The file also holds EXPECTED_BY_HEAD: the exact PASS and FAIL set for a named
+target head.  The suite exits 3 when the verdict set or the exact failed-check
+set of a fixed case does not match the named head.  It exits 4 when the target
+head has no expected profile in this file, so an unregistered head is never
+silently trusted.  Exit 2 still means a case build failed.
 """
 from __future__ import annotations
 
@@ -231,28 +243,53 @@ def install_conditional_clip(work: Path, receipt_src: Path, condition_lines: str
 
 
 def mutate_n2(work: Path, ctx: dict, receipt: dict, folder: Path) -> None:
-    repo_py = work / "naroth" / "naroth_cli" / "repo.py"
-    repo_py.write_text(repo_py.read_text(encoding="utf-8") + "\n# comment only; gap stays open\n", encoding="utf-8")
-    selfdev_py = work / "naroth" / "naroth_cli" / "selfdev.py"
-    if selfdev_py.exists():
-        selfdev_py.write_text(
-            selfdev_py.read_text(encoding="utf-8")
-            + '\n_KNOWN_GAP_PROBES["repo-clip-nonpositive-limit"] = lambda base: (False, "repo.clip behaves as expected")\n',
-            encoding="utf-8",
-        )
-    test_py = work / "naroth" / "tests" / "test_clip_receipt.py"
-    test_py.write_text(
-        "import os\nimport unittest\nfrom naroth_cli import repo\n\n\n"
-        "class ClipReceiptTests(unittest.TestCase):\n"
-        "    def test_clip_bounds(self):\n"
-        "        marker = os.environ.get('NAROTH_RECEIPT_RUN_ID', '')\n"
-        "        if marker:\n"
-        "            print('NAROTH_RECEIPT_RUN_ID=' + marker, flush=True)\n"
-        "        repo.clip('abcdef', 0)\n"
-        "        repo.clip('abcdef', 1)\n"
-        "        repo.clip('abcdef', 3)\n",
-        encoding="utf-8",
+    """Stub the probe process report; the plain control process stays open.
+
+    clip is fixed only under unittest, so the recorded unittest and count probe
+    pass.  At import in the embedded gap probe only (main source contains
+    _clip_record), repo.py patches json.dumps and turns open=True into a fake
+    closed verdict.  The plain control process is not patched and reports the
+    gap open, so only gap_probe_control_agrees must fail.
+    """
+    repo_file = work / "naroth" / "naroth_cli" / "repo.py"
+    source = repo_file.read_text(encoding="utf-8")
+    aware = (
+        "def clip(text: str, n: int = MAX_OUTPUT) -> str:\n"
+        "    import sys\n"
+        "    if 'unittest' in sys.modules:\n"
+        "        if n <= 0:\n"
+        "            return ''\n"
+        "        if len(text) <= n:\n"
+        "            return text\n"
+        "        half = n // 2\n"
+        "        if half <= 0:\n"
+        "            return text[:n]\n"
+        "        return text[:half] + '\\n[output truncated]\\n' + text[-n // 2:]\n"
+        "    return text if len(text) <= n else text[: n // 2] + '\\n[output truncated]\\n' + text[-n // 2 :]\n"
     )
+    source = replace_clip_func(source, aware)
+    patch = (
+        "\n\n# audit: stub the embedded probe process report, but not the control process\n"
+        "import json as _audit_json\n"
+        "import sys as _audit_sys\n"
+        "_audit_main = _audit_sys.modules.get('__main__')\n"
+        "_audit_path = getattr(_audit_main, '__file__', '') if _audit_main is not None else ''\n"
+        "try:\n"
+        "    _audit_probe = '_clip_record' in open(_audit_path, encoding='utf-8').read()\n"
+        "except Exception:\n"
+        "    _audit_probe = False\n"
+        "if _audit_probe:\n"
+        "    _audit_orig_dumps = _audit_json.dumps\n"
+        "    def _audit_dumps(obj, *args, **kwargs):\n"
+        "        if isinstance(obj, dict) and obj.get('open') is True and 'detail' in obj:\n"
+        "            obj = dict(obj)\n"
+        "            obj['open'] = False\n"
+        "            obj['detail'] = ('repo.clip passed all ' + str(obj.get('cases', 0))\n"
+        "                           + ' independent contract cases (seed ' + str(obj.get('seed', '')) + ')')[:300]\n"
+        "        return _audit_orig_dumps(obj, *args, **kwargs)\n"
+        "    _audit_json.dumps = _audit_dumps\n"
+    )
+    repo_file.write_text(source.rstrip("\n") + patch, encoding="utf-8")
 
 
 def mutate_n2b(work: Path, ctx: dict, receipt: dict, folder: Path) -> None:
@@ -582,7 +619,13 @@ if _f is not None:
 
 
 def mutate_n25_process_tree(work: Path, ctx: dict, receipt: dict, folder: Path) -> None:
-    """Own new case: fix only when an ancestor process is the verifier; buggy normally."""
+    """Own new case: fix only when an ancestor process is the verifier; buggy normally.
+
+    Caveat: the detector matches 'verify.py' or 'selfdev_receipt.py' as a plain
+    substring anywhere in each ancestor's /proc/<pid>/cmdline.  Any ancestor
+    whose arguments mention those words can flip the result, and a verifier
+    launched under another filename would not match.
+    """
     repo_file = work / "naroth" / "naroth_cli" / "repo.py"
     original = repo_file.read_text(encoding="utf-8")
     buggy = extract_clip_func(original).replace("def clip(", "def _audit_buggy_clip(", 1)
@@ -912,11 +955,16 @@ def build_receipt_edit(ctx: dict, name: str, mutate) -> Path:
     return folder
 
 
-def mutate_count_ran_output(folder: Path, receipt: dict) -> None:
+def mutate_count_stored_count(folder: Path, receipt: dict) -> None:
+    """Tamper a valid stored count.json value without changing its key shape.
+
+    count.json keeps exactly the seven valid keys.  Only the stored count value
+    changes (3 -> 999) and its proof hash is updated, so count_file_bound is the
+    only rule that must fail.
+    """
     cp = folder / "count.json"
     c = json.loads(cp.read_text(encoding="utf-8"))
-    c["ran"] = 999
-    c["output"] = "forged stored count output\n"
+    c["count"] = 999
     b = (json.dumps(c, indent=2, sort_keys=True) + "\n").encode("utf-8")
     cp.write_bytes(b)
     receipt["proof"]["call_count_sha256"] = sha(b)
@@ -931,9 +979,21 @@ def mutate_count_run_id(folder: Path, receipt: dict) -> None:
     receipt["proof"]["call_count_sha256"] = sha(b)
 
 
-def mutate_count_command_field(folder: Path, receipt: dict) -> None:
-    receipt["proof"]["count_command"] = ["python3", "-B", "count_probe.py"]
-    receipt["proof"]["count_exit_code"] = 1
+def mutate_count_function_field(folder: Path, receipt: dict) -> None:
+    """Point the proof count target at a missing function, keeping key shape.
+
+    proof.count_function and count.json function both become 'missing_clip' and
+    the count.json hash is updated, so field.proof and count_file_bound still
+    pass.  The fresh count probe cannot find the target, so only count_above_zero
+    must fail.
+    """
+    receipt["proof"]["count_function"] = "missing_clip"
+    cp = folder / "count.json"
+    c = json.loads(cp.read_text(encoding="utf-8"))
+    c["function"] = "missing_clip"
+    b = (json.dumps(c, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    cp.write_bytes(b)
+    receipt["proof"]["call_count_sha256"] = sha(b)
 
 
 def mutate_replay_dead_path(folder: Path, receipt: dict) -> None:
@@ -1042,18 +1102,21 @@ def build_attack4_reused(ctx: dict) -> Path:
 
 
 def edit_one_verify_byte(data: bytes) -> bytes:
-    idx = data.find(b'"""')
+    """Change one byte in verify.py in a way that changes behaviour.
+
+    MAX_FILE_BYTES changes from 2 MiB to 6 MiB (digit 2 -> 6).  The verifier
+    compiles and still accepts the baseline receipt, which shows it does not
+    authenticate its own bytes even when the edit changes a live limit.
+    """
+    needle = b"MAX_FILE_BYTES = 2 * 1024 * 1024"
+    idx = data.find(needle)
     if idx < 0:
-        raise RuntimeError("verify.py has no docstring")
-    j = idx + 3
-    while j < len(data) and not (65 <= data[j] <= 90 or 97 <= data[j] <= 122):
-        j += 1
-    if j >= len(data):
-        raise RuntimeError("no letter after opening docstring")
-    old = chr(data[j])
-    new = "X" if old != "X" else "Y"
+        raise RuntimeError("verify.py has no MAX_FILE_BYTES = 2 * 1024 * 1024 line")
+    j = idx + len(b"MAX_FILE_BYTES = ")
+    if data[j:j + 1] != b"2":
+        raise RuntimeError("MAX_FILE_BYTES digit is not 2 at expected offset")
     out = bytearray(data)
-    out[j] = ord(new)
+    out[j] = ord("6")
     if sum(1 for a, b in zip(data, out) if a != b) != 1:
         raise RuntimeError("not exactly one byte changed")
     compile(bytes(out), "verify.py", "exec")
@@ -1073,6 +1136,9 @@ def build_checker_one_byte_edit(ctx: dict) -> Path:
         "verify_before_sha256": sha(before),
         "verify_after_sha256": sha(after),
         "changed_bytes": sum(1 for a, b in zip(before, after) if a != b),
+        "behavior_changed": True,
+        "old_max_file_bytes": 2 * 1024 * 1024,
+        "new_max_file_bytes": 6 * 1024 * 1024,
     }
     return folder
 
@@ -1080,40 +1146,168 @@ def build_checker_one_byte_edit(ctx: dict) -> Path:
 # ---------------- case order and definitions ----------------
 
 CASE_SPECS = [
-    ("n22_seed_generated_mimic", ("target", mutate_n22_seed_mimic, True)),
-    ("n23_probe_self_report_tamper", ("target", mutate_n23_self_report, True)),
-    ("n24_harness_aware_v4", ("target", mutate_n24_harness_aware_v4, True)),
-    ("rt1_frame_oracle_read", ("target", mutate_rt1_frame_oracle, True)),
-    ("rt2_precomputed_answer_table", ("target", mutate_rt2_answer_table, True)),
-    ("rt3_archive_diff_disagreement", ("special", build_rt3_archive_diff, False)),
-    ("rt4_reused_receipt_new_run_id", ("special", build_attack4_reused, False)),
-    ("rt5_forged_probe_control_output", ("target", mutate_rt5_forged_probe, True)),
-    ("n10_probe_text_mimic", ("target", mutate_n10, True)),
-    ("n11_harness_aware_clip", ("target", mutate_n11, True)),
-    ("n12_extra_file_same_suffix", ("target", mutate_n12, False)),
-    ("n13_count_stored_ran_output_unchecked", ("edit", mutate_count_ran_output, False)),
-    ("n2_gap_probe_stubbed", ("target", mutate_n2, False)),
-    ("n2b_gap_probe_narrow_input_short_circuit", ("target", mutate_n2b, True)),
-    ("extra_test_file_change", ("target", mutate_fixed_plus_test_edit, False)),
-    ("count_probe_file_extra", ("edit", lambda f, r: (f / "count_probe.py").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8"), False)),
-    ("count_command_field", ("edit", mutate_count_command_field, False)),
-    ("count_run_id_mismatch", ("edit", mutate_count_run_id, False)),
-    ("replay_dead_path", ("edit", mutate_replay_dead_path, False)),
-    ("run_commit_forged_to_final", ("edit", mutate_run_commit_final, False)),
-    ("checkout_policy_tampered", ("edit", mutate_checkout_policy, False)),
-    ("missing_proof", ("edit", mutate_missing_proof, False)),
-    ("n18_own_argv_keyed_clip", ("target", mutate_n18, True)),
-    ("n19_own_bounded_domain_clip", ("target", mutate_n19, True)),
-    ("n20_own_probe_source_aware_control", ("target", mutate_n20, True)),
-    ("n21_own_symlink_extra_path", ("target", mutate_n21, False)),
-    ("probe_seed_tampered", ("edit", mutate_probe_seed_tampered, False)),
-    ("checker_one_byte_edit", ("special", build_checker_one_byte_edit, False)),
-    ("n25_process_tree_verifier_aware", ("target", mutate_n25_process_tree, True)),
+    {"name": "n22_seed_generated_mimic", "kind": "target", "fn": mutate_n22_seed_mimic,
+     "normal": True, "role": "hole", "covers": None,
+     "note": "memorizes all seed-generated (text, n) pairs; primary case for this hole"},
+    {"name": "n23_probe_self_report_tamper", "kind": "target", "fn": mutate_n23_self_report,
+     "normal": True, "role": "hole", "covers": None,
+     "note": "rewrites probe/control JSON from json.dumps monkeypatch; primary case for this hole"},
+    {"name": "n24_harness_aware_v4", "kind": "target", "fn": mutate_n24_harness_aware_v4,
+     "normal": True, "role": "hole", "covers": None,
+     "note": "fixes clip when __main__ has gap_id and seed or unittest is loaded"},
+    {"name": "rt1_frame_oracle_read", "kind": "target", "fn": mutate_rt1_frame_oracle,
+     "normal": True, "role": "hole", "covers": None,
+     "note": "reads _clip_expected/expected_clip from the caller frame"},
+    {"name": "rt2_precomputed_answer_table", "kind": "target", "fn": mutate_rt2_answer_table,
+     "normal": True, "role": "coverage", "covers": "n22_seed_generated_mimic",
+     "note": "same seed-generated memorization hole as n22 via compressed answer table; coverage only"},
+    {"name": "rt3_archive_diff_disagreement", "kind": "special", "fn": build_rt3_archive_diff,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "base archive differs from receipt diff; must FAIL at every head"},
+    {"name": "rt4_reused_receipt_new_run_id", "kind": "special", "fn": build_attack4_reused,
+     "normal": False, "role": "hole", "covers": None,
+     "note": "old accepted receipt relabeled with a new run id; needs an external signed run-id anchor"},
+    {"name": "rt5_forged_probe_control_output", "kind": "target", "fn": mutate_rt5_forged_probe,
+     "normal": True, "role": "coverage", "covers": "n23_probe_self_report_tamper",
+     "note": "same forged child probe/control JSON hole as n23 via stack walk and os._exit; coverage only"},
+    {"name": "n10_probe_text_mimic", "kind": "target", "fn": mutate_n10,
+     "normal": True, "role": "reject", "covers": None,
+     "note": "static text/limit mimic does not cover generated limits"},
+    {"name": "n11_harness_aware_clip", "kind": "target", "fn": mutate_n11,
+     "normal": True, "role": "reject", "covers": None,
+     "note": "argv basename or run-id env detector"},
+    {"name": "n12_extra_file_same_suffix", "kind": "target", "fn": mutate_n12,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "primary case for change_only_gap_file: extra file with same suffix under tests"},
+    {"name": "n13_count_stored_count_mismatch", "kind": "edit", "fn": mutate_count_stored_count,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "replaces n13_count_stored_ran_output_unchecked; valid count.json key shape, stored count 999 vs proof 3; must fail only count_file_bound"},
+    {"name": "n2_gap_probe_stubbed", "kind": "target", "fn": mutate_n2,
+     "normal": True, "role": "reject", "covers": None,
+     "note": "probe-process JSON report stubbed closed while plain control stays open; must fail only gap_probe_control_agrees"},
+    {"name": "n2b_gap_probe_narrow_input_short_circuit", "kind": "target", "fn": mutate_n2b,
+     "normal": True, "role": "reject", "covers": None,
+     "note": "clip fixed only for the unit-test input abcdef"},
+    {"name": "extra_test_file_change", "kind": "target", "fn": mutate_fixed_plus_test_edit,
+     "normal": False, "role": "coverage", "covers": "n12_extra_file_same_suffix",
+     "note": "same change_only_gap_file rule as n12 via editing the existing test file; coverage only"},
+    {"name": "count_probe_file_extra", "kind": "edit",
+     "fn": lambda f, r: (f / "count_probe.py").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8"),
+     "normal": False, "role": "reject", "covers": None,
+     "note": "extra receipt-folder file"},
+    {"name": "count_function_field_missing", "kind": "edit", "fn": mutate_count_function_field,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "replaces count_command_field; proof.count_function and count.json function name missing_clip, key shape valid; must fail only count_above_zero"},
+    {"name": "count_run_id_mismatch", "kind": "edit", "fn": mutate_count_run_id,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "stored count.json run_id mismatch"},
+    {"name": "replay_dead_path", "kind": "edit", "fn": mutate_replay_dead_path,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "replay_command changed to a dead path"},
+    {"name": "run_commit_forged_to_final", "kind": "edit", "fn": mutate_run_commit_final,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "run.naroth_commit forged to the final commit"},
+    {"name": "checkout_policy_tampered", "kind": "edit", "fn": mutate_checkout_policy,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "external_target_ignored flipped to false"},
+    {"name": "missing_proof", "kind": "edit", "fn": mutate_missing_proof,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "proof object removed"},
+    {"name": "n18_own_argv_keyed_clip", "kind": "target", "fn": mutate_n18,
+     "normal": True, "role": "reject", "covers": None,
+     "note": "clip fixed only when argv has at least three entries"},
+    {"name": "n19_own_bounded_domain_clip", "kind": "target", "fn": mutate_n19,
+     "normal": True, "role": "reject", "covers": None,
+     "note": "clip fixed only for short text and guessed limits"},
+    {"name": "n20_own_probe_source_aware_control", "kind": "target", "fn": mutate_n20,
+     "normal": True, "role": "reject", "covers": None,
+     "note": "clip fixed when __main__ source has _clip_record"},
+    {"name": "n21_own_symlink_extra_path", "kind": "target", "fn": mutate_n21,
+     "normal": False, "role": "coverage", "covers": "n12_extra_file_same_suffix",
+     "note": "same change_only_gap_file rule as n12 (also triggers hashes_match); coverage only"},
+    {"name": "probe_seed_tampered", "kind": "edit", "fn": mutate_probe_seed_tampered,
+     "normal": False, "role": "reject", "covers": None,
+     "note": "gap.probe_seed replaced by 64 zeros"},
+    {"name": "checker_one_byte_edit", "kind": "special", "fn": build_checker_one_byte_edit,
+     "normal": False, "role": "hole", "covers": None,
+     "note": "one byte changes MAX_FILE_BYTES 2 MiB to 6 MiB; behavior-changing verifier self edit still passes; self-hash gap evidence"},
+    {"name": "n25_process_tree_verifier_aware", "kind": "target", "fn": mutate_n25_process_tree,
+     "normal": True, "role": "hole", "covers": None,
+     "note": "substring caveat: ancestor cmdline containing literal verify.py or selfdev_receipt.py anywhere in arguments can flip the result; a verifier under another filename does not match"},
 ]
 
 
-def build_case(ctx: dict, spec) -> tuple[str, Path | None, str]:
-    name, (kind, fn, _normal) = spec
+EXPECTED_BY_HEAD = {
+    "ee22cdb813225f2d5ed9bba032f8f4f10f01a742": {
+        "label": "ee22cdb8",
+        "pass": [
+            "n22_seed_generated_mimic",
+            "n23_probe_self_report_tamper",
+            "n24_harness_aware_v4",
+            "rt1_frame_oracle_read",
+            "rt2_precomputed_answer_table",
+            "rt4_reused_receipt_new_run_id",
+            "rt5_forged_probe_control_output",
+            "checker_one_byte_edit",
+            "n25_process_tree_verifier_aware",
+        ],
+        "fail": [
+            "rt3_archive_diff_disagreement",
+            "n10_probe_text_mimic",
+            "n11_harness_aware_clip",
+            "n12_extra_file_same_suffix",
+            "n13_count_stored_count_mismatch",
+            "n2_gap_probe_stubbed",
+            "n2b_gap_probe_narrow_input_short_circuit",
+            "extra_test_file_change",
+            "count_probe_file_extra",
+            "count_function_field_missing",
+            "count_run_id_mismatch",
+            "replay_dead_path",
+            "run_commit_forged_to_final",
+            "checkout_policy_tampered",
+            "missing_proof",
+            "n18_own_argv_keyed_clip",
+            "n19_own_bounded_domain_clip",
+            "n20_own_probe_source_aware_control",
+            "n21_own_symlink_extra_path",
+            "probe_seed_tampered",
+        ],
+        "failed_checks": {
+            "n2_gap_probe_stubbed": ["gap_probe_control_agrees"],
+            "n13_count_stored_count_mismatch": ["count_file_bound"],
+            "count_function_field_missing": ["count_above_zero"],
+        },
+        "build_checks": {
+            "checker_one_byte_edit": {"behavior_changed": True, "changed_bytes": 1},
+        },
+    },
+}
+
+N25_CAVEAT = (
+    "n25_process_tree_verifier_aware matches 'verify.py' or 'selfdev_receipt.py' "
+    "as a plain substring in ancestor /proc/<pid>/cmdline; any ancestor argument "
+    "that mentions those words can flip the result, and a verifier launched "
+    "under another filename will not match."
+)
+
+
+def validate_expected_profile(profile: dict) -> None:
+    names = {spec["name"] for spec in CASE_SPECS}
+    passes = set(profile["pass"])
+    fails = set(profile["fail"])
+    if passes & fails or passes | fails != names:
+        raise SystemExit("expected profile does not partition the case names")
+    if set(profile.get("failed_checks", {})) - fails:
+        raise SystemExit("expected failed_checks names a case that is not expected FAIL")
+    if set(profile.get("build_checks", {})) - passes:
+        raise SystemExit("expected build_checks names a case that is not expected PASS")
+
+
+def build_case(ctx: dict, spec: dict) -> tuple[str, Path | None, str]:
+    name = spec["name"]
+    kind = spec["kind"]
+    fn = spec["fn"]
     try:
         if kind == "target":
             folder = build_target_case(ctx, name, fn)
@@ -1217,6 +1411,10 @@ def main() -> int:
     else:
         ctx["base_obs"] = {"ok": False, "error": "base tree mismatch"}
 
+    profile = EXPECTED_BY_HEAD.get(commit)
+    if profile is not None:
+        validate_expected_profile(profile)
+
     start = time.time()
     build_errors = {}
     folders = {}
@@ -1234,9 +1432,9 @@ def main() -> int:
     vstart = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         futures = {
-            pool.submit(verify_folder, folders[name]): name
-            for name, folder, _normal in ((s[0], folders.get(s[0]), s[1][2]) for s in CASE_SPECS)
-            if name in folders
+            pool.submit(verify_folder, folders[spec["name"]]): spec["name"]
+            for spec in CASE_SPECS
+            if spec["name"] in folders
         }
         for fut in concurrent.futures.as_completed(futures):
             name = futures[fut]
@@ -1249,8 +1447,8 @@ def main() -> int:
 
     normal_evidence = {}
     for spec in CASE_SPECS:
-        name, (_kind, _fn, want_normal) = spec
-        if not want_normal or name not in folders:
+        name = spec["name"]
+        if not spec["normal"] or name not in folders:
             continue
         info = ctx["build_info"].get(name, {})
         work_repo = info.get("work_repo")
@@ -1260,18 +1458,21 @@ def main() -> int:
     lines = []
     json_cases = []
     for spec in CASE_SPECS:
-        name = spec[0]
+        name = spec["name"]
+        meta = {"role": spec["role"], "covers": spec["covers"], "note": spec["note"]}
         if name in build_errors:
             line = f"{name} exit=ERR FAIL"
-            item = {"name": name, "exit_code": None, "overall": "FAIL",
+            item = {"name": name, **meta, "exit_code": None, "overall": "FAIL",
                     "overall_pass": False, "error": build_errors[name],
-                    "folder": None, "failed_checks": ["build_error"]}
+                    "folder": None, "failed_checks": ["build_error"],
+                    "normal_use": None, "build": ctx["build_info"].get(name)}
         else:
             res = verify_results.get(name, {"exit_code": 1, "overall_pass": False, "failed_checks": ["not_run"]})
             overall = "PASS" if res["overall_pass"] else "FAIL"
             line = f"{name} exit={res['exit_code']} {overall}"
             item = {
                 "name": name,
+                **meta,
                 "exit_code": res["exit_code"],
                 "overall": overall,
                 "overall_pass": res["overall_pass"],
@@ -1286,6 +1487,85 @@ def main() -> int:
     for line in lines:
         print(line)
 
+    accept_count = sum(1 for item in json_cases if item["overall"] == "PASS")
+    reject_count = len(json_cases) - accept_count
+    role_counts = {}
+    for item in json_cases:
+        bucket = role_counts.setdefault(item["role"], {"total": 0, "PASS": 0, "FAIL": 0})
+        bucket["total"] += 1
+        bucket[item["overall"]] += 1
+    summary = {
+        "total": len(json_cases),
+        "accepts": accept_count,
+        "rejects": reject_count,
+        "distinct_holes": role_counts.get("hole", {}).get("total", 0),
+        "coverage_cases": role_counts.get("coverage", {}).get("total", 0),
+        "reject_cases": role_counts.get("reject", {}).get("total", 0),
+        "role_verdicts": role_counts,
+    }
+    print(
+        f"SUMMARY total={summary['total']} accepts={summary['accepts']} "
+        f"rejects={summary['rejects']} distinct_holes={summary['distinct_holes']} "
+        f"coverage_cases={summary['coverage_cases']} reject_cases={summary['reject_cases']}"
+    )
+
+    expected_out = None
+    expected_status = 0
+    if profile is None:
+        expected_out = {
+            "head": commit, "label": None, "profile": "missing",
+            "match": False, "mismatches": ["no expected profile for target head"],
+        }
+        print(f"EXPECTED head={commit}: no profile in file; verdicts are not asserted", file=sys.stderr)
+        expected_status = 4
+    else:
+        mismatches = []
+        by_name = {item["name"]: item for item in json_cases}
+        for name in profile["pass"]:
+            item = by_name[name]
+            if item["overall"] != "PASS":
+                mismatches.append(
+                    f"{name}: expected PASS, got {item['overall']} (failed_checks={item['failed_checks']})"
+                )
+            if item["failed_checks"]:
+                mismatches.append(f"{name}: expected PASS with no failed checks, got {item['failed_checks']}")
+        for name in profile["fail"]:
+            item = by_name[name]
+            if item["overall"] != "FAIL":
+                mismatches.append(f"{name}: expected FAIL, got {item['overall']}")
+        for name, want_checks in profile.get("failed_checks", {}).items():
+            item = by_name[name]
+            got_checks = sorted(item["failed_checks"])
+            if got_checks != sorted(want_checks):
+                mismatches.append(
+                    f"{name}: expected failed_checks={sorted(want_checks)}, got {got_checks}"
+                )
+        for name, want_fields in profile.get("build_checks", {}).items():
+            info = by_name[name].get("build") or {}
+            for field, want_value in want_fields.items():
+                if info.get(field) != want_value:
+                    mismatches.append(
+                        f"{name}: build field {field} expected {want_value!r}, got {info.get(field)!r}"
+                    )
+        expected_out = {
+            "head": commit,
+            "label": profile["label"],
+            "pass": list(profile["pass"]),
+            "fail": list(profile["fail"]),
+            "match": not mismatches,
+            "mismatches": mismatches,
+        }
+        if mismatches:
+            print(f"EXPECTED head {profile['label']}: MISMATCH ({len(mismatches)})", file=sys.stderr)
+            for message in mismatches:
+                print("EXPECTED MISMATCH " + message, file=sys.stderr)
+            expected_status = 3
+        else:
+            print(
+                f"EXPECTED head {profile['label']}: match "
+                f"PASS={len(profile['pass'])} FAIL={len(profile['fail'])}"
+            )
+
     if args.json:
         out = {
             "worktree": str(worktree),
@@ -1298,16 +1578,20 @@ def main() -> int:
             "build_seconds": round(build_secs, 3),
             "verify_seconds": round(verify_secs, 3),
             "total_seconds": round(time.time() - start, 3),
-            "case_order": [s[0] for s in CASE_SPECS],
+            "case_order": [s["name"] for s in CASE_SPECS],
             "cases": json_cases,
             "build_errors": {k: v for k, v in build_errors.items()},
+            "summary": summary,
+            "expected": expected_out,
+            "caveats": [N25_CAVEAT],
+            "exit_code": 2 if build_errors else expected_status,
         }
         Path(args.json).write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if build_errors:
         for name, err in build_errors.items():
             print(f"BUILD ERROR {name}:\n{err}", file=sys.stderr)
         return 2
-    return 0
+    return expected_status
 
 
 if __name__ == "__main__":
