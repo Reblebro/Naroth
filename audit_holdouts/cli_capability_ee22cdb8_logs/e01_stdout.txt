@@ -1,0 +1,82 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+│ · LEVEL Simple | REPO /tmp/cli-capability-ee22cdb8-2pwjwqgd/e01/shopkit |    │
+│ STATE passed, not verified                                                   │
+
+style: simple compact report
+
+╭─ RUN STEPS ──────────────────────────────────────────────────────────────────╮
+│ · scan    scanned 8 source files in                                          │
+│           /tmp/cli-capability-ee22cdb8-2pwjwqgd/e01/shopkit                  │
+│ · plan    native-naroth-planner, strategy=example-repair, 1 edit, step cap=4 │
+│ · edit    1 file: editing.py (+1/-1)                                         │
+│ · test    baseline failed -> after passed, not verified (direct-unsandboxed) │
+│ · result  PASSED_UNVERIFIED - Tests reported success, but this run is not    │
+│           verified.                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│ level: Simple                                                                │
+│ effects: quiet                                                               │
+│ status: passed, not verified                                                 │
+│ goal: Fix shipping_fee so shipping_fee(3, 4) returns 12.                     │
+│ repo: /tmp/cli-capability-ee22cdb8-2pwjwqgd/e01/shopkit                      │
+│ run dir:                                                                     │
+│ /tmp/cli-capability-ee22cdb8-2pwjwqgd/e01/shopkit/.git/naroth-runs/20261225T │
+│ 190259Z-a6aea311                                                             │
+│ work copy:                                                                   │
+│ /tmp/cli-capability-ee22cdb8-2pwjwqgd/e01/shopkit/.git/naroth-runs/20261225T │
+│ 190259Z-a6aea311/repo                                                        │
+│ work branch: naroth/20261225T190259Z-a6aea311                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 1                                                                  │
+│ steps: 2                                                                     │
+│ step cap: 4                                                                  │
+│ full access: off (default limited)                                           │
+│ error: Tests reported success, but this run is not verified.                 │
+│ changed files: editing.py                                                    │
+│ patch:                                                                       │
+│ /tmp/cli-capability-ee22cdb8-2pwjwqgd/e01/shopkit/.git/naroth-runs/20261225T │
+│ 190259Z-a6aea311/changes.patch                                               │
+│ outside patch:                                                               │
+│ /tmp/cli-capability-ee22cdb8-2pwjwqgd/e01/shopkit/.git/naroth-runs/20261225T │
+│ 190259Z-a6aea311/outside.patch                                               │
+│ report:                                                                      │
+│ /tmp/cli-capability-ee22cdb8-2pwjwqgd/e01/shopkit/.git/naroth-runs/20261225T │
+│ 190259Z-a6aea311/report.json                                                 │
+│ result: PASSED_UNVERIFIED                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=failed after=passed,  │
+│ not verified                                                                 │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+│ warning: WARNING: running project tests directly on the host WITHOUT a       │
+│ sandbox: python3 -B -m unittest -q. This executes repository code with your  │
+│ user permissions and can read or write files outside the working copy. The   │
+│ code is not trusted.                                                         │
+│ command: python3 -B -m unittest -q                                           │
+│ exit code: 0                                                                 │
+│ last lines:                                                                  │
+│ ---------------------------------------------------------------------- | Ran │
+│ 3 tests in 0.000s | OK                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff --git a/editing.py b/editing.py                                         │
+│ index 74236a9..09d6940 100644                                                │
+│ --- a/editing.py                                                             │
+│ +++ b/editing.py                                                             │
+│ @@ -2,4 +2,4 @@                                                              │
+│                                                                              │
+│                                                                              │
+│  def shipping_fee(weight, distance):                                         │
+│ -    return weight + distance                                                │
+│ +    return weight * distance                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+usage: files changed 1|lines added 1|lines removed 1|steps 2|commands run 2
