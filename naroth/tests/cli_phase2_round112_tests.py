@@ -102,7 +102,9 @@ class R112Mixin(R111Mixin):
 
     def test_round112_receipt_capture_verify_and_replay(self):
         mod, repo, folder, receipt = self._r112_capture("r112-pass", "r112-run-pass")
-        self.assertEqual(receipt["target_repo"], str(repo.resolve()))
+        self.assertEqual(receipt["target_repo"], "not-recorded-self-contained-receipt")
+        self.assertFalse(receipt["repo_origin"]["path_recorded"])
+        self.assertNotIn("recorded_path", receipt["repo_origin"])
         self.assertNotEqual(receipt["base_commit"], receipt["final_commit"])
         self.assertTrue(receipt["gap"]["before"]["open"])
         self.assertFalse(receipt["gap"]["after"]["open"])
@@ -125,7 +127,7 @@ class R112Mixin(R111Mixin):
             self.assertIn(name, checks, name)
             self.assertTrue(checks[name]["ok"], (name, checks[name]))
         proc = subprocess.run(
-            receipt["replay_command"], shell=True, cwd=self.root,
+            receipt["replay_command"], shell=True, cwd=folder,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             check=False, timeout=120,
         )

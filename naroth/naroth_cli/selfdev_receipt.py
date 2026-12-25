@@ -5,9 +5,10 @@ the unified diff, the real unittest output, a fresh-process counted-call
 result, and a standalone copy of this verifier as ``verify.py``.
 
 ``verify.py`` rebuilds the base and final Git commits from the receipt files
-alone.  It runs the gap probe, the unittest command, and the counted-call probe
-again on that rebuilt checkout.  It compares every observed value with the
-stored value and fails with a clear reason when they differ.
+alone.  It carries its own independent gap probe and its own call-count code;
+it never reads a probe definition or test from the rebuilt tree to decide that
+the gap closed.  Changed files are restricted to the single file named by the
+gap, so a diff cannot touch the probe, verifier, count, or test code.
 """
 from __future__ import annotations
 
@@ -27,13 +28,16 @@ import tarfile
 import tempfile
 import time
 
-SCHEMA = "naroth-selfdev-receipt-v2"
+SCHEMA = "naroth-selfdev-receipt-v3"
+REPLAY_COMMAND = "python3 -B verify.py ."
+TARGET_REPO_LABEL = "not-recorded-self-contained-receipt"
 UNITTEST_RAN_RE = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s\s*$")
 OK_RE = re.compile(r"(?m)^OK\s*$")
 FAILED_RE = re.compile(r"(?m)^FAILED \(")
 ERROR_RE = re.compile(r"(?m)^ERROR:")
 HEX40_RE = re.compile(r"[0-9a-f]{40}\Z")
 HEX64_RE = re.compile(r"[0-9a-f]{64}\Z")
+DOTTED_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\Z")
 LEVEL_NAMES = ("Simple", "Smart", "Super", "Ultra", "MAX")
 REQUIRED_FIELDS = (
     "schema", "target_repo", "base_commit", "final_commit", "change", "gap",
@@ -43,51 +47,231 @@ COMMIT_META_KEYS = (
     "tree", "parents", "author_name", "author_email", "author_time",
     "committer_name", "committer_email", "committer_time", "message",
 )
+PROOF_KEYS = (
+    "command", "output_file", "output_sha256", "test_count", "exit_code",
+    "normalized_output_sha256", "call_count", "call_count_file",
+    "call_count_sha256", "count_caller", "count_module", "count_function",
+)
+CHECKOUT_KEYS = (
+    "verification_mode", "external_target_ignored", "external_target_state_checked",
+    "external_target_note", "producer_requires_clean_target_before_run",
+    "working_tree_policy", "base_tree_file", "base_tree_sha256",
+    "base_commit_metadata", "final_commit_metadata", "base_commit_is_root",
+    "base_commit_note", "rebuild_method", "synthetic", "git_replace_used",
+)
+RUN_KEYS = (
+    "run_id", "core_run_id", "level", "started_at", "ended_at",
+    "naroth_version", "naroth_commit", "naroth_commit_kind", "naroth_commit_note",
+)
+ORIGIN_KEYS = (
+    "kind", "path_recorded", "note", "remote", "base_commit", "final_commit",
+)
+PROTECTED_BASENAMES = frozenset({
+    "selfdev.py", "selfdev_receipt.py", "gap_discovery.py", "verify.py",
+    "count_probe.py",
+})
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_DIFF_BYTES = 1024 * 1024
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
-COUNT_PROBE_SOURCE = '''import json
+
+COUNT_PROBE_SOURCE = r'''import functools
+import importlib
+import io
+import json
 import os
 import sys
+import types
+import unittest
 
-repo_root = sys.argv[1]
+repo_root = os.path.abspath(sys.argv[1])
 caller = sys.argv[2]
 module_name = sys.argv[3]
 function_name = sys.argv[4]
-sys.path.insert(0, os.path.join(repo_root, "naroth"))
-from naroth_cli import gap_discovery
-
 base = os.path.join(repo_root, "naroth")
-result, error = gap_discovery._run_unittest_count(
-    base, [caller], module_name, function_name,
-)
-if not isinstance(result, dict):
-    result = {"ok": False, "ran": 0, "count": 0, "error": error, "output": ""}
-result["run_id"] = os.environ.get("NAROTH_RECEIPT_RUN_ID", "")
-result["caller"] = caller
-result["module"] = module_name
-result["function"] = function_name
-result["error"] = result.get("error") or error
+os.chdir(base)
+for entry in (base, repo_root):
+    if entry not in sys.path:
+        sys.path.insert(0, entry)
+run_id = os.environ.get("NAROTH_RECEIPT_RUN_ID", "")
+result = {
+    "ok": False, "ran": 0, "count": 0, "error": "", "output": "",
+    "run_id": run_id, "caller": caller, "module": module_name,
+    "function": function_name,
+}
+count_box = [0]
+module = None
+original = None
+replaced = False
+try:
+    names = (
+        [module_name] if module_name.startswith("naroth_cli.")
+        else ["naroth_cli." + module_name, module_name]
+    )
+    load_error = ""
+    for name in names:
+        try:
+            module = importlib.import_module(name)
+            break
+        except Exception as exc:
+            load_error = type(exc).__name__ + ": " + str(exc)
+    if module is None:
+        result["error"] = "could not import " + module_name
+    else:
+        original = getattr(module, function_name, None)
+        if not isinstance(original, types.FunctionType):
+            result["error"] = (
+                "target function " + function_name + " is missing or is not a Python function"
+            )
+        else:
+            @functools.wraps(original)
+            def wrapper(*args, **kwargs):
+                count_box[0] += 1
+                return original(*args, **kwargs)
+            setattr(module, function_name, wrapper)
+            replaced = True
+    if replaced:
+        try:
+            suite = unittest.defaultTestLoader.loadTestsFromNames([caller])
+        except BaseException as exc:
+            result["error"] = "could not load test: " + type(exc).__name__ + ": " + str(exc)
+        else:
+            stream = io.StringIO()
+            try:
+                outcome = unittest.TextTestRunner(stream=stream, verbosity=0).run(suite)
+            except BaseException as exc:
+                result["output"] = type(exc).__name__ + ": " + str(exc)
+            else:
+                result["ok"] = bool(outcome.wasSuccessful())
+                result["ran"] = int(outcome.testsRun)
+                result["output"] = stream.getvalue()[-2000:]
+finally:
+    if replaced and module is not None:
+        try:
+            setattr(module, function_name, original)
+        except Exception:
+            pass
+result["count"] = int(count_box[0])
 print(json.dumps(result, sort_keys=True))
 '''
-GAP_PROBE_SOURCE = '''import json
-import sys
-from pathlib import Path
 
-repo_root = Path(sys.argv[1])
+GAP_PROBE_SOURCE = r'''import ast
+import json
+import os
+import re
+import sys
+
+repo_root = os.path.abspath(sys.argv[1])
 gap_id = sys.argv[2]
-sys.path.insert(0, str(repo_root / "naroth"))
-try:
-    from naroth_cli import selfdev
-    probes = getattr(selfdev, "_KNOWN_GAP_PROBES", {})
-    probe = probes.get(gap_id) if isinstance(probes, dict) else None
-    if not callable(probe):
-        result = {"ok": False, "error": "no known probe for gap: " + str(gap_id)}
+base = os.path.join(repo_root, "naroth")
+MARKER = "\n[output truncated]\n"
+
+
+def _clip_expected(text, n):
+    if n <= 0:
+        return ""
+    if len(text) <= n:
+        return text
+    half = n // 2
+    if half <= 0:
+        return text[:n]
+    return text[:half] + MARKER + text[-n // 2:]
+
+
+def probe_clip():
+    if base not in sys.path:
+        sys.path.insert(0, base)
+    try:
+        from naroth_cli import repo as repo_mod
+        clip = getattr(repo_mod, "clip", None)
+    except Exception as exc:
+        return {"ok": False, "error": "could not import repo.clip: " + type(exc).__name__ + ": " + str(exc)}
+    if not callable(clip):
+        return {"ok": False, "error": "repo.clip is missing or not callable"}
+    texts = [
+        "xyz", "", "a", "abcdef", "0123456789",
+        "The quick brown fox jumps over the lazy dog",
+        "\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8\u03b9\u03ba\u03bb\u03bc",
+    ]
+    limits = [-7, -1, 0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 43, 44, 100]
+    mismatches = []
+    cases = 0
+    stop = False
+    for text in texts:
+        for n in limits:
+            cases += 1
+            expected = _clip_expected(text, n)
+            try:
+                got = clip(text, n)
+            except Exception as exc:
+                mismatches.append(("clip(" + repr(text) + ", " + str(n) + ")", "raised " + type(exc).__name__))
+            else:
+                if got != expected:
+                    mismatches.append((
+                        "clip(" + repr(text) + ", " + str(n) + ")",
+                        repr(got)[:70] + " != " + repr(expected)[:70],
+                    ))
+            if len(mismatches) >= 3:
+                stop = True
+                break
+        if stop:
+            break
+    cases += 1
+    try:
+        got = clip("default-limit-check")
+    except Exception as exc:
+        mismatches.append(("clip(default)", "raised " + type(exc).__name__))
     else:
-        opened, detail = probe(repo_root / "naroth")
-        result = {"ok": True, "open": bool(opened), "detail": str(detail)}
+        if got != "default-limit-check":
+            mismatches.append(("clip(default)", repr(got)[:70]))
+    if mismatches:
+        detail = (
+            "repo.clip violated the contract in " + str(len(mismatches))
+            + " of " + str(cases) + " independent cases: "
+            + "; ".join(name + " -> " + note for name, note in mismatches[:3])
+        )
+        return {"ok": True, "open": True, "detail": detail[:300]}
+    return {
+        "ok": True, "open": False,
+        "detail": "repo.clip passed all " + str(cases) + " independent contract cases",
+    }
+
+
+def probe_theme():
+    path = os.path.join(base, "naroth_cli", "theme.py")
+    try:
+        with open(path, encoding="utf-8") as stream:
+            text = stream.read()
+    except OSError as exc:
+        return {"ok": False, "error": "could not read theme.py: " + str(exc)}
+    try:
+        tree = ast.parse(text)
+    except Exception as exc:
+        return {"ok": False, "error": "theme.py syntax error: " + type(exc).__name__}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "_fg":
+            source = ast.get_source_segment(text, node) or ""
+            if re.search(r"return\s+prefix\s*-\s*f", source):
+                return {
+                    "ok": True, "open": True,
+                    "detail": "theme._fg subtracts the truecolor string from prefix",
+                }
+            return {
+                "ok": True, "open": False,
+                "detail": "theme._fg uses a valid combination",
+            }
+    return {"ok": False, "error": "theme._fg was not found"}
+
+
+try:
+    if gap_id == "repo-clip-nonpositive-limit":
+        result = probe_clip()
+    elif gap_id == "theme-fg-operator-regression":
+        result = probe_theme()
+    else:
+        result = {"ok": False, "error": "no independent gap probe for gap: " + str(gap_id)}
 except Exception as exc:
     result = {"ok": False, "error": type(exc).__name__ + ": " + str(exc)}
+result["gap_id"] = gap_id
 print(json.dumps(result, sort_keys=True))
 '''
 
@@ -102,6 +286,10 @@ def _is_hex40(value) -> bool:
 
 def _is_hex64(value) -> bool:
     return isinstance(value, str) and bool(HEX64_RE.fullmatch(value))
+
+
+def _is_dotted(value) -> bool:
+    return isinstance(value, str) and bool(DOTTED_RE.fullmatch(value))
 
 
 def _git(repo, *args, binary: bool = False):
@@ -169,6 +357,23 @@ def _safe_repo_rel(path) -> bool:
     if len(path) > 300:
         return False
     return all(part not in ("", ".", "..") for part in path.split("/"))
+
+
+def _protected_change_path(path) -> bool:
+    if not isinstance(path, str):
+        return True
+    norm = path.replace("\\", "/").lstrip("./")
+    parts = [part for part in norm.split("/") if part]
+    if not parts:
+        return True
+    name = parts[-1]
+    if name in PROTECTED_BASENAMES:
+        return True
+    if name.startswith("test_") or name.endswith("_tests.py"):
+        return True
+    if any(part == "tests" for part in parts[:-1]):
+        return True
+    return False
 
 
 def _is_unittest_argv(argv) -> bool:
@@ -362,28 +567,117 @@ def _checkout(repo: Path, commit: str) -> bool:
     return rc == 0
 
 
-def _run_gap_probe(tmp_root: Path, gap_id: str, run_id: str):
-    probe_file = tmp_root.parent / "gap_probe.py"
-    probe_file.write_text(GAP_PROBE_SOURCE, encoding="utf-8")
-    env = os.environ.copy()
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env["NAROTH_RECEIPT_RUN_ID"] = run_id
+def _run_gap_probe(tmp_root: Path, gap_id: str):
+    with tempfile.TemporaryDirectory(prefix="naroth-gap-probe-") as tmp:
+        probe_file = Path(tmp) / "gap_probe.py"
+        probe_file.write_text(GAP_PROBE_SOURCE, encoding="utf-8")
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-B", str(probe_file), str(tmp_root), str(gap_id)],
+                cwd=str(tmp_root), env=env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                timeout=60, check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"ok": False, "error": str(exc)}
+        try:
+            data = json.loads((proc.stdout or "").strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return {"ok": False, "error": "independent gap probe printed no JSON result"}
+        if proc.returncode != 0 or type(data) is not dict:
+            return {"ok": False, "error": "independent gap probe exited with " + str(proc.returncode)}
+        return data
+
+
+def _probe_gap_at_commit(repo_root, commit, gap_id):
     try:
         proc = subprocess.run(
-            [sys.executable, "-B", str(probe_file), str(tmp_root), str(gap_id)],
-            cwd=str(tmp_root), env=env, stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            timeout=60, check=False,
+            ["git", "-C", str(repo_root), "archive", "--format=tar.gz", str(commit)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False,
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": "could not archive commit for gap probe: " + str(exc)}
+    if proc.returncode != 0 or not proc.stdout:
+        return {"ok": False, "error": "could not archive commit for gap probe"}
     try:
-        data = json.loads((proc.stdout or "").strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        return {"ok": False, "error": "gap probe printed no JSON result"}
-    if proc.returncode != 0 or type(data) is not dict:
-        return {"ok": False, "error": "gap probe exited with " + str(proc.returncode)}
-    return data
+        with tempfile.TemporaryDirectory(prefix="naroth-gap-tree-") as tmp:
+            dest = Path(tmp) / "tree"
+            dest.mkdir()
+            with tarfile.open(fileobj=io.BytesIO(proc.stdout), mode="r:gz") as tar:
+                try:
+                    tar.extractall(dest, filter="data")
+                except TypeError:
+                    tar.extractall(dest)
+            return _run_gap_probe(dest, gap_id)
+    except (OSError, tarfile.TarError, ValueError, EOFError) as exc:
+        return {"ok": False, "error": "could not extract commit for gap probe: " + str(exc)}
+
+
+def _run_count_probe(repo_root, caller, module_name, function_name, run_id):
+    with tempfile.TemporaryDirectory(prefix="naroth-count-probe-") as tmp:
+        probe_file = Path(tmp) / "count_probe.py"
+        probe_file.write_text(COUNT_PROBE_SOURCE, encoding="utf-8")
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        if run_id:
+            env["NAROTH_RECEIPT_RUN_ID"] = run_id
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-B", str(probe_file), str(repo_root),
+                 str(caller), str(module_name), str(function_name)],
+                cwd=str(repo_root), env=env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                timeout=120, check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            return None, "fresh-process count probe failed: " + str(exc)
+        if proc.returncode != 0:
+            return None, (
+                "fresh-process count probe exited with " + str(proc.returncode)
+                + ": " + (proc.stderr or "").strip()[:160]
+            )
+        lines = (proc.stdout or "").strip().splitlines()
+        try:
+            data = json.loads(lines[-1])
+        except (ValueError, IndexError):
+            return None, "fresh-process count probe printed no valid JSON result"
+        if type(data) is not dict:
+            return None, "fresh-process count probe result is not an object"
+        return data, ""
+
+
+def _load_stored_count(folder: Path, proof: dict, run_id: str):
+    """Return (ok, detail) for the stored count.json binding."""
+    data = _read_artifact(folder, proof.get("call_count_file"))
+    try:
+        parsed = json.loads(data.decode("utf-8")) if data is not None else None
+    except (ValueError, UnicodeError, RecursionError):
+        parsed = None
+    if type(parsed) is not dict:
+        return False, "stored count file is missing or is not a JSON object"
+    problems = []
+    if parsed.get("ok") is not True:
+        problems.append("ok is not true")
+    if parsed.get("error") not in ("", None):
+        problems.append("error is set")
+    if not run_id or parsed.get("run_id") != run_id:
+        problems.append("run_id does not match this run")
+    if parsed.get("caller") != proof.get("count_caller"):
+        problems.append("caller does not match proof")
+    if parsed.get("module") != proof.get("count_module"):
+        problems.append("module does not match proof")
+    if parsed.get("function") != proof.get("count_function"):
+        problems.append("function does not match proof")
+    if type(parsed.get("count")) is not int or parsed.get("count") != proof.get("call_count"):
+        problems.append("count does not match recorded call_count")
+    if type(parsed.get("ran")) is not int or parsed.get("ran") < 1:
+        problems.append("ran is below one")
+    if problems:
+        return False, "stored count file is not bound: " + "; ".join(problems)
+    return True, "stored count file is bound to this run, caller, target, and recorded count"
 
 
 def verify_receipt(folder) -> dict:
@@ -412,21 +706,24 @@ def verify_receipt(folder) -> dict:
     schema_ok = receipt.get("schema") == SCHEMA
     add("field.schema", schema_ok, SCHEMA if schema_ok else "schema must be " + SCHEMA)
 
-    repo = receipt.get("target_repo")
+    repo_label = receipt.get("target_repo")
     origin = receipt.get("repo_origin")
     repo_ok = bool(
-        isinstance(repo, str) and repo.strip()
-        and isinstance(origin, dict)
-        and isinstance(origin.get("recorded_path"), str)
-        and origin.get("recorded_path") == repo
+        repo_label == TARGET_REPO_LABEL
+        and type(origin) is dict
+        and set(origin.keys()) == set(ORIGIN_KEYS)
+        and origin.get("kind") == "throwaway-naroth-copy"
+        and origin.get("path_recorded") is False
+        and isinstance(origin.get("note"), str) and origin.get("note").strip()
+        and isinstance(origin.get("remote"), str)
         and origin.get("base_commit") == receipt.get("base_commit")
         and origin.get("final_commit") == receipt.get("final_commit")
     )
     add(
         "field.target_repo",
         repo_ok,
-        "recorded target path " + str(repo) + " (receipt is self-contained; path is not required to exist)"
-        if repo_ok else "target_repo or repo_origin is missing or inconsistent",
+        "source path is not recorded; receipt is self-contained and rebuilds both commits from its own files"
+        if repo_ok else "target_repo label or repo_origin is missing, records a path, or is inconsistent",
     )
 
     base = receipt.get("base_commit")
@@ -438,9 +735,14 @@ def verify_receipt(folder) -> dict:
     metadata_shape = False
     base_meta = final_meta = None
     if type(checkout) is dict:
+        keys_ok = set(checkout.keys()) == set(CHECKOUT_KEYS)
         base_meta = checkout.get("base_commit_metadata")
         final_meta = checkout.get("final_commit_metadata")
         metadata_shape = bool(_commit_metadata_ok(base_meta) and _commit_metadata_ok(final_meta))
+        root_flag_ok = bool(
+            metadata_shape
+            and checkout.get("base_commit_is_root") is (len(base_meta["parents"]) == 0)
+        )
         archive_rel = checkout.get("base_tree_file")
         archive_bytes = _read_artifact(folder, archive_rel, MAX_ARCHIVE_BYTES)
         archive_sha_ok = bool(
@@ -449,19 +751,26 @@ def verify_receipt(folder) -> dict:
         )
         archive_ok = archive_sha_ok
         policy_ok = bool(
-            checkout.get("required_state") == "clean"
-            and checkout.get("allow_dirty") is False
-            and checkout.get("synthetic") is False
-            and checkout.get("git_replace_used") is False
+            checkout.get("verification_mode") == "self_contained_rebuild"
+            and checkout.get("external_target_ignored") is True
+            and checkout.get("external_target_state_checked") is False
+            and isinstance(checkout.get("external_target_note"), str)
+            and checkout.get("external_target_note").strip()
+            and checkout.get("producer_requires_clean_target_before_run") is True
             and isinstance(checkout.get("working_tree_policy"), str)
             and checkout.get("working_tree_policy").strip()
+            and checkout.get("rebuild_method") == "exact_git_objects"
+            and checkout.get("synthetic") is False
+            and checkout.get("git_replace_used") is False
+            and isinstance(checkout.get("base_commit_note"), str)
+            and checkout.get("base_commit_note").strip()
         )
-        checkout_shape = bool(metadata_shape and archive_sha_ok and policy_ok)
+        checkout_shape = bool(keys_ok and metadata_shape and archive_sha_ok and policy_ok and root_flag_ok)
         add(
             "field.checkout",
             checkout_shape,
-            "base tree archive, commit metadata, and clean checkout policy are present"
-            if checkout_shape else "checkout archive, commit metadata, or policy is missing or invalid",
+            "base tree archive, commit metadata, and self-contained checkout policy are present and checked"
+            if checkout_shape else "checkout archive, commit metadata, or self-contained policy is missing or invalid",
         )
     else:
         add("field.checkout", False, "missing field: checkout")
@@ -536,6 +845,7 @@ def verify_receipt(folder) -> dict:
     output_sha_ok = False
     count_hash_ok = False
     if isinstance(proof, dict):
+        keys_ok = set(proof.keys()) == set(PROOF_KEYS)
         command = proof.get("command") if isinstance(proof.get("command"), list) else []
         command_ok = _is_unittest_argv(command)
         out_bytes = _read_artifact(folder, proof.get("output_file"))
@@ -550,11 +860,13 @@ def verify_receipt(folder) -> dict:
         count_value = proof.get("test_count")
         exit_code = proof.get("exit_code")
         proof_shape = bool(
-            command_ok and output_sha_ok and type(count_value) is int and count_value >= 1
-            and type(exit_code) is int and callable_count_file_ok(proof)
-            and isinstance(proof.get("count_caller"), str) and proof.get("count_caller").strip()
-            and isinstance(proof.get("count_module"), str) and proof.get("count_module").strip()
-            and isinstance(proof.get("count_function"), str) and proof.get("count_function").strip()
+            keys_ok and command_ok and output_sha_ok and count_hash_ok
+            and type(count_value) is int and count_value >= 1
+            and type(exit_code) is int and exit_code == 0
+            and _is_hex64(proof.get("normalized_output_sha256"))
+            and _is_dotted(proof.get("count_caller"))
+            and _is_dotted(proof.get("count_module"))
+            and _is_dotted(proof.get("count_function"))
         )
         add(
             "field.proof",
@@ -566,17 +878,64 @@ def verify_receipt(folder) -> dict:
         add("field.proof", False, "missing field: proof")
 
     replay = receipt.get("replay_command")
-    replay_ok = (
-        isinstance(replay, str) and bool(replay.strip()) and "\n" not in replay
-        and "verify.py" in replay and (folder / "verify.py").is_file()
+    replay_tokens = []
+    if isinstance(replay, str):
+        try:
+            replay_tokens = shlex.split(replay)
+        except ValueError:
+            replay_tokens = []
+    replay_ok = bool(
+        isinstance(replay, str) and replay == REPLAY_COMMAND
+        and "\n" not in replay
+        and replay_tokens == ["python3", "-B", "verify.py", "."]
+        and (folder / "verify.py").is_file()
         and not (folder / "verify.py").is_symlink()
+        and (folder / ".").is_dir()
     )
     add(
         "field.replay_command",
         replay_ok,
-        "one-line replay command and verify.py are present"
-        if replay_ok else "replay command is missing or verify.py is absent",
+        "replay command uses only receipt-folder paths and verify.py is present"
+        if replay_ok else "replay command must be exactly '" + REPLAY_COMMAND + "' and verify.py must be present",
     )
+
+    expected_names = {"receipt.json", "verify.py"}
+    for rel in (
+        checkout.get("base_tree_file") if isinstance(checkout, dict) else None,
+        change.get("diff_file") if isinstance(change, dict) else None,
+        proof.get("output_file") if isinstance(proof, dict) else None,
+        proof.get("call_count_file") if isinstance(proof, dict) else None,
+    ):
+        if isinstance(rel, str) and rel:
+            expected_names.add(rel)
+    folder_files_ok = True
+    folder_files_detail = "receipt folder contains only the referenced receipt files"
+    try:
+        entries = sorted(entry.name for entry in folder.iterdir())
+        problems = []
+        for name in entries:
+            path = folder / name
+            if path.is_symlink() or not path.is_file():
+                problems.append("non-regular entry " + name)
+        extra = [name for name in entries if name not in expected_names]
+        missing = [name for name in sorted(expected_names) if name not in entries]
+        if extra:
+            problems.append("unexpected files: " + ", ".join(extra[:6]))
+        if missing:
+            problems.append("missing files: " + ", ".join(missing[:6]))
+        if problems:
+            folder_files_ok = False
+            folder_files_detail = "receipt folder has unexpected or missing entries: " + "; ".join(problems)
+    except OSError as exc:
+        folder_files_ok = False
+        folder_files_detail = "could not list receipt folder: " + str(exc)
+    add("receipt_folder_files", folder_files_ok, folder_files_detail)
+
+    count_file_ok, count_file_detail = (
+        _load_stored_count(folder, proof, run_id)
+        if isinstance(proof, dict) else (False, "stored count file could not be checked without proof")
+    )
+    add("count_file_bound", count_file_ok, count_file_detail)
 
     # Defaults for checks that need the rebuilt checkout.
     base_ok = final_ok = ancestor_ok = False
@@ -590,6 +949,8 @@ def verify_receipt(folder) -> dict:
     self_contained_detail = "receipt cannot be rebuilt from its files"
     gap_target_ok = False
     gap_target_detail = "changed files do not include the gap file"
+    change_scope_ok = False
+    change_scope_detail = "changed files cannot be checked without a valid gap and change"
     before_ok = False
     before_detail = "gap before state was not observed"
     after_ok = False
@@ -650,10 +1011,10 @@ def verify_receipt(folder) -> dict:
                                     + " does not match rebuilt base commit " + base_rebuilt
                                 )
 
-                # Run the gap probe on the rebuilt base tree.
+                # Run the independent gap probe on the rebuilt base tree.
                 observed_before = {"ok": False, "error": "base checkout unavailable"}
                 if archive_ok and base_meta is not None and gap_shape:
-                    observed_before = _run_gap_probe(work_root, str(before.get("id")), run_id)
+                    observed_before = _run_gap_probe(work_root, str(before.get("id")))
 
                 # Apply the change diff to the base checkout.
                 if archive_ok and diff_path is not None and diff_bytes is not None and files_ok:
@@ -774,9 +1135,9 @@ def verify_receipt(folder) -> dict:
                         else:
                             hashes_detail = "rebuilt commit trees do not match recorded commit metadata"
 
-                # Observe the gap probe on the rebuilt final tree.
+                # Observe the independent gap probe on the rebuilt final tree.
                 if rebuild_ok and gap_shape:
-                    observed_after = _run_gap_probe(work_root, str(after.get("id")), run_id)
+                    observed_after = _run_gap_probe(work_root, str(after.get("id")))
                 else:
                     observed_after = {"ok": False, "error": "rebuilt final checkout unavailable"}
 
@@ -880,36 +1241,22 @@ def verify_receipt(folder) -> dict:
                     rerun_hash_detail = "re-run output hash could not be computed"
                     bound_detail = "stored test output was not bound to a real re-run (re-used output)"
 
-                # Re-run the counted-call probe in a fresh process on the rebuilt final tree.
+                # Re-run the counted-call probe with the verifier's own code.
                 if rebuild_ok and isinstance(proof, dict):
                     caller = proof.get("count_caller")
                     module_name = proof.get("count_module")
                     function_name = proof.get("count_function")
-                    count_data = None
                     if (isinstance(caller, str) and caller.strip()
                             and isinstance(module_name, str) and module_name.strip()
                             and isinstance(function_name, str) and function_name.strip()):
-                        probe_file = tmp_path / "count_probe.py"
-                        probe_file.write_text(COUNT_PROBE_SOURCE, encoding="utf-8")
-                        env = os.environ.copy()
-                        env["PYTHONDONTWRITEBYTECODE"] = "1"
-                        if run_id:
-                            env["NAROTH_RECEIPT_RUN_ID"] = run_id
-                        try:
-                            proc = subprocess.run(
-                                [sys.executable, "-B", str(probe_file), str(work_root),
-                                 caller, module_name, function_name],
-                                cwd=str(work_root), env=env, stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                timeout=120, check=False,
-                            )
-                            count_data = json.loads((proc.stdout or "").strip().splitlines()[-1])
-                        except (OSError, subprocess.SubprocessError, ValueError, IndexError) as exc:
-                            count_detail = "fresh-process count probe failed: " + str(exc)
-                            count_data = None
+                        count_data, probe_error = _run_count_probe(
+                            work_root, caller, module_name, function_name, run_id,
+                        )
+                    else:
+                        count_data, probe_error = None, "count caller or target is missing"
                     if type(count_data) is not dict:
                         count_ok = False
-                        count_detail = "fresh-process count probe printed no valid result"
+                        count_detail = probe_error or "fresh-process count probe printed no valid result"
                     else:
                         observed_count = count_data.get("count")
                         recorded_count = proof.get("call_count")
@@ -919,9 +1266,12 @@ def verify_receipt(folder) -> dict:
                         elif type(observed_count) is not int or observed_count <= 0:
                             count_ok = False
                             count_detail = "fresh-process re-run observed count " + str(observed_count) + " (must be above zero)"
-                        elif count_data.get("run_id") != run_id:
+                        elif count_data.get("run_id") != run_id or not run_id:
                             count_ok = False
                             count_detail = "fresh-process count result is not bound to this run"
+                        elif count_data.get("caller") != caller or count_data.get("module") != module_name or count_data.get("function") != function_name:
+                            count_ok = False
+                            count_detail = "fresh-process count result caller or target does not match proof"
                         elif type(count_data.get("ran")) is not int or count_data.get("ran") < 1:
                             count_ok = False
                             count_detail = "fresh-process count re-run did not run a test"
@@ -959,24 +1309,44 @@ def verify_receipt(folder) -> dict:
                     started = _parse_iso(run_obj.get("started_at"))
                     ended = _parse_iso(run_obj.get("ended_at"))
                     level_ok = run_obj.get("level") in LEVEL_NAMES
-                    commit_ok = bool(_real_commit(work_root, run_obj.get("naroth_commit")))
+                    run_commit = run_obj.get("naroth_commit")
+                    commit_ok = bool(run_commit == base and _real_commit(work_root, run_commit))
+                    commit_kind_ok = run_obj.get("naroth_commit_kind") == "receipt_base_commit"
+                    commit_note_ok = bool(
+                        isinstance(run_obj.get("naroth_commit_note"), str)
+                        and run_obj.get("naroth_commit_note").strip()
+                    )
+                    run_keys_ok = set(run_obj.keys()) == set(RUN_KEYS)
                     run_ok = bool(
-                        isinstance(run_id, str) and run_id.strip()
+                        run_keys_ok
+                        and isinstance(run_id, str) and run_id.strip()
                         and level_ok and started is not None and ended is not None and started <= ended
                         and isinstance(run_obj.get("naroth_version"), str) and run_obj.get("naroth_version").strip()
-                        and commit_ok
+                        and commit_ok and commit_kind_ok and commit_note_ok
                     )
-                    run_detail = (
-                        "run ID, level, times, and Naroth version/commit are valid in rebuilt checkout"
-                        if run_ok else "run ID, level, times, or Naroth version/commit is invalid"
-                    )
+                    if run_ok:
+                        run_detail = (
+                            "run ID, level, times, Naroth version, and base commit are valid in rebuilt checkout"
+                        )
+                    elif not commit_ok and run_commit != base:
+                        run_detail = (
+                            "run.naroth_commit " + str(run_commit)
+                            + " is not the receipt base commit " + str(base)
+                            + "; the run field must state the base commit it started from"
+                        )
+                    elif not commit_kind_ok:
+                        run_detail = "run.naroth_commit_kind must be receipt_base_commit"
+                    elif not run_keys_ok:
+                        run_detail = "run fields have missing or unexpected keys"
+                    else:
+                        run_detail = "run ID, level, times, or Naroth version/commit is invalid"
 
                 # Compare observed gap probe states with the receipt claims.
                 if gap_shape and archive_ok:
                     if observed_before.get("ok") is not True:
                         before_ok = False
                         before_detail = (
-                            "gap probe failed at rebuilt base commit: "
+                            "independent gap probe failed at rebuilt base commit: "
                             + str(observed_before.get("error") or "unknown error")
                         )
                     elif observed_before.get("open") is not True:
@@ -1003,7 +1373,7 @@ def verify_receipt(folder) -> dict:
                     elif observed_after.get("ok") is not True:
                         after_ok = False
                         after_detail = (
-                            "gap probe failed at rebuilt final commit: "
+                            "independent gap probe failed at rebuilt final commit: "
                             + str(observed_after.get("error") or "unknown error")
                         )
                     elif observed_after.get("open") is True:
@@ -1029,23 +1399,55 @@ def verify_receipt(folder) -> dict:
                         )
                     if gap_file and file_entries:
                         normalized = gap_file.lstrip("./")
-                        gap_target_ok = any(
-                            path == normalized or path.endswith("/" + normalized)
-                            for path, _sha in file_entries
-                        )
-                        if gap_target_ok:
-                            gap_target_detail = "change.diff modifies file named by gap: " + normalized
-                        else:
+                        if _protected_change_path(normalized):
+                            gap_target_ok = False
                             gap_target_detail = (
-                                "changed files do not include file named by gap: " + normalized
+                                "gap file names a protected probe, verifier, count, or test file: "
+                                + normalized
                             )
+                            change_scope_ok = False
+                            change_scope_detail = "gap file is protected: " + normalized
+                        else:
+                            matches = [
+                                path == normalized or path.endswith("/" + normalized)
+                                for path, _sha in file_entries
+                            ]
+                            gap_target_ok = any(matches)
+                            unexpected = [
+                                path for (path, _sha), matched in zip(file_entries, matches)
+                                if not matched
+                            ]
+                            if gap_target_ok:
+                                gap_target_detail = "change.diff modifies file named by gap: " + normalized
+                            else:
+                                gap_target_detail = (
+                                    "changed files do not include file named by gap: " + normalized
+                                )
+                            if gap_target_ok and not unexpected:
+                                change_scope_ok = True
+                                change_scope_detail = (
+                                    "change.diff modifies only the gap file: " + normalized
+                                )
+                            elif unexpected:
+                                change_scope_ok = False
+                                change_scope_detail = (
+                                    "change.diff changes files outside the gap file: "
+                                    + ", ".join(unexpected[:5])
+                                    + " (only " + normalized + " is allowed; probe, verifier, count, and test files are protected)"
+                                )
+                            else:
+                                change_scope_ok = False
+                                change_scope_detail = (
+                                    "changed files do not include file named by gap: " + normalized
+                                )
+                    elif gap_shape:
+                        change_scope_detail = "change scope cannot be checked without a valid changed file list"
                 elif gap_shape:
                     before_detail = "gap before state could not be observed from the rebuilt base commit"
                     after_detail = "gap after state could not be observed from the rebuilt final commit"
                     gap_target_detail = "gap file cannot be checked without a valid changed file list"
         except (OSError, RuntimeError, ValueError, TypeError, subprocess.SubprocessError) as exc:
             self_contained_detail = "checkout rebuild failed: " + str(exc)
-            hashes_detail = "checkout rebuild failed: " + str(exc)
 
     # Commit checks.
     add("field.base_commit", base_ok, base_detail)
@@ -1061,13 +1463,19 @@ def verify_receipt(folder) -> dict:
     add("diff_applies_cleanly", diff_apply_ok, diff_apply_detail)
     add("hashes_match", hashes_ok, hashes_detail)
     add("change_targets_gap_file", gap_target_ok, gap_target_detail)
+    add("change_only_gap_file", change_scope_ok, change_scope_detail)
     add("gap_before_open", before_ok, before_detail)
     add("gap_after_closed", after_ok, after_detail)
     add("test_output_real_unittest", unittest_ok, unittest_detail)
     add("test_rerun_matches_stored_output", rerun_hash_ok, rerun_hash_detail)
     add("test_output_bound_to_run", bound_ok, bound_detail)
     add("count_above_zero", count_ok, count_detail)
-    add("field.run", isinstance(run_obj, dict) and bool(run_obj), "run fields are present" if isinstance(run_obj, dict) and run_obj else "missing field: run")
+    add(
+        "field.run",
+        isinstance(run_obj, dict) and set(run_obj.keys()) == set(RUN_KEYS),
+        "run fields are present" if isinstance(run_obj, dict) and set(run_obj.keys()) == set(RUN_KEYS)
+        else "missing or invalid field: run",
+    )
     add("run_fields", run_ok, run_detail)
 
     return {"ok": all(item["ok"] for item in checks), "checks": checks}
@@ -1113,8 +1521,8 @@ def _write_text(folder: Path, rel: str, data: bytes) -> str:
 
 def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
                   changed_files, gap, command, test_output, test_exit_code,
-                  test_count, call_count, count_data, count_command,
-                  count_exit_code, count_caller, count_module, count_function,
+                  test_count, call_count, count_data,
+                  count_caller, count_module, count_function,
                   run_id, core_run_id, level, started_at,
                   ended_at, naroth_version, naroth_commit, replay_command=None,
                   repo_origin=None):
@@ -1151,35 +1559,41 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
     out_sha = _write_text(folder, "test-output.txt", output_bytes)
     count_bytes = (json.dumps(count_data, indent=2, sort_keys=True) + "\n").encode("utf-8")
     count_sha = _write_text(folder, "count.json", count_bytes)
-    (folder / "count_probe.py").write_text(COUNT_PROBE_SOURCE, encoding="utf-8")
     _write_verify_copy(folder)
-    replay = replay_command or (
-        "cd " + shlex.quote(str(folder.resolve())) + " && python3 -B verify.py ."
-    )
+    if replay_command is not None and replay_command != REPLAY_COMMAND:
+        raise ValueError("replay_command must be exactly: " + REPLAY_COMMAND)
+    base_is_root = len(base_meta["parents"]) == 0
     remote = ""
     rc, remote_out = _git(repo, "remote", "get-url", "origin")
     if rc == 0:
         remote = remote_out
     origin = {
-        "recorded_path": str(repo.resolve()),
+        "kind": "throwaway-naroth-copy",
+        "path_recorded": False,
+        "note": "source path is not stored; verify.py rebuilds both commits from receipt files only",
         "remote": remote,
         "base_commit": base_commit,
         "final_commit": final_commit,
-        "note": "path is informational; verify.py rebuilds the commits from the receipt archive and metadata",
     }
     if isinstance(repo_origin, dict):
         origin.update(repo_origin)
     receipt = {
         "schema": SCHEMA,
-        "target_repo": str(repo.resolve()),
+        "target_repo": TARGET_REPO_LABEL,
         "repo_origin": origin,
         "base_commit": base_commit,
         "final_commit": final_commit,
         "checkout": {
-            "required_state": "clean",
-            "allow_dirty": False,
+            "verification_mode": "self_contained_rebuild",
+            "external_target_ignored": True,
+            "external_target_state_checked": False,
+            "external_target_note": (
+                "verify.py never reads target_repo; a missing or dirty external target "
+                "cannot change the result"
+            ),
+            "producer_requires_clean_target_before_run": True,
             "working_tree_policy": (
-                "verify.py never reads target_repo; it extracts base-tree.tar.gz, "
+                "verify.py never reads an external working tree; it extracts base-tree.tar.gz, "
                 "rebuilds the exact base and final Git commits, applies change.diff, "
                 "and requires the final tree to equal final_commit_metadata.tree"
             ),
@@ -1187,6 +1601,12 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
             "base_tree_sha256": base_tree_sha,
             "base_commit_metadata": base_meta,
             "final_commit_metadata": final_meta,
+            "base_commit_is_root": base_is_root,
+            "base_commit_note": (
+                "base commit is a root commit of a throwaway Naroth copy; it is not an upstream Naroth release commit"
+                if base_is_root else
+                "base commit metadata is recorded from the source repository and rebuilt from base-tree.tar.gz"
+            ),
             "rebuild_method": "exact_git_objects",
             "synthetic": False,
             "git_replace_used": False,
@@ -1211,8 +1631,6 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
             "call_count": call_count,
             "call_count_file": "count.json",
             "call_count_sha256": count_sha,
-            "count_command": list(count_command),
-            "count_exit_code": count_exit_code,
             "count_caller": count_caller,
             "count_module": count_module,
             "count_function": count_function,
@@ -1225,8 +1643,12 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
             "ended_at": ended_at,
             "naroth_version": naroth_version,
             "naroth_commit": naroth_commit,
+            "naroth_commit_kind": "receipt_base_commit",
+            "naroth_commit_note": (
+                "commit the throwaway Naroth copy was at when the run started; equals base_commit"
+            ),
         },
-        "replay_command": replay,
+        "replay_command": REPLAY_COMMAND,
     }
     (folder / "receipt.json").write_text(
         json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8",
@@ -1310,37 +1732,18 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
     if not (isinstance(gap_target, list) and len(gap_target) == 2):
         raise RuntimeError("self_develop gap target is missing")
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "count_probe.py").write_text(COUNT_PROBE_SOURCE, encoding="utf-8")
     count_data = None
-    count_command = None
-    count_exit_code = None
     count_caller = None
     for caller in callers:
         if not isinstance(caller, str) or not caller:
             continue
-        cmd = [sys.executable, "-B", str(folder / "count_probe.py"), str(repo_root),
-               caller, str(gap_target[0]), str(gap_target[1])]
-        env = os.environ.copy()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        env["NAROTH_RECEIPT_RUN_ID"] = chosen_run_id
-        proc = subprocess.run(
-            cmd, cwd=str(repo_root), env=env, stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            timeout=120, check=False,
+        data, probe_error = _run_count_probe(
+            repo_root, caller, str(gap_target[0]), str(gap_target[1]), chosen_run_id,
         )
-        try:
-            data = json.loads((proc.stdout or "").strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            data = None
-        if (proc.returncode == 0 and type(data) is dict and data.get("ok") is True
+        if (type(data) is dict and data.get("ok") is True and not data.get("error")
                 and type(data.get("count")) is int and data.get("count") > 0
                 and data.get("run_id") == chosen_run_id):
             count_data = data
-            count_command = [
-                "python3", "-B", "count_probe.py", str(repo_root), caller,
-                str(gap_target[0]), str(gap_target[1]),
-            ]
-            count_exit_code = proc.returncode
             count_caller = caller
             break
     if count_data is None:
@@ -1352,6 +1755,25 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
     gap_after = result.get("gap_after") if isinstance(result.get("gap_after"), dict) else None
     if not isinstance(gap_before, dict) or not isinstance(gap_after, dict):
         raise RuntimeError("gap before/after records are missing")
+    gap_id_for_probe = str(gap_before.get("id") or result.get("gap") or "")
+    base_obs = _probe_gap_at_commit(repo_root, base_commit, gap_id_for_probe)
+    final_obs = _probe_gap_at_commit(repo_root, final_commit, gap_id_for_probe)
+    if base_obs.get("ok") is not True or base_obs.get("open") is not True:
+        raise RuntimeError(
+            "independent gap probe did not observe an open gap at the base commit: "
+            + str(base_obs.get("error") or base_obs.get("detail"))
+        )
+    if final_obs.get("ok") is not True or final_obs.get("open") is not False:
+        raise RuntimeError(
+            "independent gap probe did not observe a closed gap at the final commit: "
+            + str(final_obs.get("error") or final_obs.get("detail"))
+        )
+    gap_before = dict(gap_before)
+    gap_before["open"] = True
+    gap_before["probe_detail"] = str(base_obs.get("detail") or "")[:300]
+    gap_after = dict(gap_after)
+    gap_after["open"] = False
+    gap_after["probe_detail"] = str(final_obs.get("detail") or "")[:300]
     judged = (result.get("gap_description") or result.get("goal")
               or str(result.get("gap") or ""))
     version = "1.0.0"
@@ -1382,8 +1804,6 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
         test_count=test_count,
         call_count=count_data["count"],
         count_data=count_data,
-        count_command=count_command,
-        count_exit_code=count_exit_code,
         count_caller=count_caller,
         count_module=str(gap_target[0]),
         count_function=str(gap_target[1]),
