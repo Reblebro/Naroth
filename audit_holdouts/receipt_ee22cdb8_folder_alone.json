@@ -1,0 +1,151 @@
+{
+  "target_commit": "ee22cdb813225f2d5ed9bba032f8f4f10f01a742",
+  "target_branch": "work/laptop-coding-cli",
+  "receipt_folder": "receipts/round112/selfdev-receipt/",
+  "folder_alone": true,
+  "copied_only_receipt_folder": true,
+  "network": "cut off with unshare -rn for every run",
+  "commands": {
+    "run1": "cd /tmp/receipt-alone-1 && unshare -rn python3 verify.py .",
+    "run2": "cd /tmp/receipt-alone-2 && unshare -rn python3 verify.py .",
+    "tamper": "cd /tmp/tamper-<file> && unshare -rn python3 verify.py ."
+  },
+  "runs": {
+    "run1": {
+      "exit_code": 0,
+      "overall": "PASS",
+      "pass_checks": 28,
+      "fail_checks": 0,
+      "duration_seconds": 2.934,
+      "stdout_file": "/tmp/receipt-alone-1.out"
+    },
+    "run2": {
+      "exit_code": 0,
+      "overall": "PASS",
+      "pass_checks": 28,
+      "fail_checks": 0,
+      "stdout_identical_to_run1": true
+    }
+  },
+  "receipt_files_sha256": {
+    "base-tree.tar.gz": "ac1753906ec09ac5c75ab896b4d4c38345e7be8ed9a141155e524fb00b2d3333",
+    "change.diff": "85137551ab53a687e229c72ec6e76eb2865d646e666250e0f8ecaba58126e0c1",
+    "count.json": "04013d5bf8b87d2e04ffbd9692d453e55aaffbd8328f0495f224dfe539dd62df",
+    "receipt.json": "3c567dae6772dc7c37e339b2e57393c125eb9914a78b59e26039c94a0def9192",
+    "test-output.txt": "5de5da9b798e442c113bf3330785f4fd5701166caadd7b29babf47c6984ce61f",
+    "verify.py": "c97d7098cb0b48f44bc79f6762d3f86e9d786580d3a62d83c619102b27b61492"
+  },
+  "claims_checked": {
+    "base_commit": {
+      "claimed": "40e1d4665cbbc61586ac29fc7a01ba81d7c574bc",
+      "receipt_value": "40e1d4665cbbc61586ac29fc7a01ba81d7c574bc",
+      "match": true
+    },
+    "final_commit": {
+      "claimed": "0e95e45e5d42eee0a764f95d48097dcf2c9f54d7",
+      "receipt_value": "0e95e45e5d42eee0a764f95d48097dcf2c9f54d7",
+      "match": true
+    },
+    "seed": {
+      "claimed_prefix": "e1122a60",
+      "receipt_value": "e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2",
+      "match": true
+    },
+    "cases": {
+      "claimed": 4120,
+      "receipt_value": 4120,
+      "verifier_observed_base": 4120,
+      "verifier_observed_final": 4120,
+      "match": true
+    },
+    "tests": {
+      "claimed": 1,
+      "receipt_value": 1,
+      "verifier_observed": 1,
+      "match": true
+    },
+    "counted_calls": {
+      "claimed": 3,
+      "receipt_value": 3,
+      "verifier_observed": 3,
+      "match": true
+    },
+    "folder_bytes": {
+      "claimed": 17562972,
+      "sum_of_file_sizes": 17562972,
+      "du_sb": 17562972,
+      "match": true
+    }
+  },
+  "tamper_tests": [
+    {
+      "file": "receipt.json",
+      "one_byte_change": "base_commit last hex digit c to d",
+      "exit_code": 1,
+      "overall": "FAIL",
+      "failed_checks": 15,
+      "verifier_fails": true
+    },
+    {
+      "file": "change.diff",
+      "one_byte_change": "if n <= 0 to if n <= 1",
+      "exit_code": 1,
+      "overall": "FAIL",
+      "failed_checks": 13,
+      "verifier_fails": true
+    },
+    {
+      "file": "count.json",
+      "one_byte_change": "count 3 to count 4",
+      "exit_code": 1,
+      "overall": "FAIL",
+      "failed_checks": 3,
+      "verifier_fails": true
+    },
+    {
+      "file": "test-output.txt",
+      "one_byte_change": "OK newline to OK space newline",
+      "exit_code": 1,
+      "overall": "FAIL",
+      "failed_checks": 4,
+      "verifier_fails": true
+    },
+    {
+      "file": "base-tree.tar.gz",
+      "one_byte_change": "flip bit in byte 1000 of archive",
+      "exit_code": 1,
+      "overall": "FAIL",
+      "failed_checks": 18,
+      "verifier_fails": true
+    },
+    {
+      "file": "verify.py",
+      "one_byte_change": "docstring A receipt is one folder. to A receipt is one foldeR.",
+      "exit_code": 0,
+      "overall": "PASS",
+      "failed_checks": 0,
+      "verifier_fails": false,
+      "note": "verify.py does not hash itself; an inert one-byte change to the verifier still passes. Expected for a self-contained verifier, but it means the verifier file itself is not tamper-evident."
+    }
+  ],
+  "seed_scheme": {
+    "formula": "sha256('naroth-gap-probe-v4|' + base_tree_sha256 + '|' + run_id)",
+    "inputs_all_in_receipt": {
+      "base_tree_sha256": "ac1753906ec09ac5c75ab896b4d4c38345e7be8ed9a141155e524fb00b2d3333",
+      "run_id": "r115-selfdev-real-20261225"
+    },
+    "recomputed_seed": "e1122a60e47ab0f62f60f025ee4394d53dad8ed5ec21b369bc499f9e00efa6c2",
+    "matches_receipt_seed": true,
+    "can_recompute_seed": true,
+    "can_derive_cases": true,
+    "derivation": "verify.py _generate_clip_inputs uses random.Random(int(seed, 16)), fixed word lists, and integer constants parsed from naroth/naroth_cli/repo.py in base-tree.tar.gz. With the extracted base tree it produced 40 texts and 102 limits; the probe runs 40*102 + 40 default-limit cases = 4120, matching the receipt and the verifier output.",
+    "seed_is_not_a_secret": true,
+    "note": "Recomputing the seed proves the case set is deterministic from receipt contents. This is by design and is bound to the base archive hash and run ID; it is not a hidden secret."
+  },
+  "limits": [
+    "Only this one receipt folder at commit ee22cdb8 was checked.",
+    "verify.py itself is not self-hashed; an inert one-byte change to verify.py still exits 0. A malicious verifier rewrite is out of scope for folder-alone checking.",
+    "The 17,562,972 byte claim was checked as the sum of the 6 receipt files (du -sb agrees); no separate byte count from the CLI chat transcript was provided.",
+    "Seed recomputation and case derivation re-implemented the verifier's deterministic generator; they do not prove the probe is strong against adversarial code."
+  ]
+}
