@@ -1,0 +1,10 @@
+diff --git a/billing/fees.py b/billing/fees.py
+index ba2a2bb..4b44567 100644
+--- a/billing/fees.py
++++ b/billing/fees.py
+@@ -3,4 +3,4 @@
+ 
+ def late_fee(amount):
+     """Return a 5 percent late fee in cents, rounded down."""
+-    return amount * 10 // 100
++    return amount * 5 // 100

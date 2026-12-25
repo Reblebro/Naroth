@@ -1,0 +1,517 @@
+"""Project test execution for the Naroth coding CLI.
+
+Docker is used when an already-local image is available. Direct host execution
+is used only when --allow-tests was given and Docker is unavailable. Neither
+mode is presented as a security guarantee for untrusted repository code.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+import resource
+import shlex
+import shutil
+import signal
+import subprocess
+import time
+
+from . import repo
+
+MAX_TEST_OUTPUT = 16 * 1000
+MAX_TEST_LOG_BYTES = 16 * 1024 * 1024
+_DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
+_NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}\Z")
+_UNITTEST_RAN = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s\s*$")
+_UNITTEST_SUMMARY = re.compile(r"(?m)^(OK|FAILED|NO TESTS RAN)(?: \(([^)\n]*)\))?\s*$")
+_UNITTEST_DETAIL = re.compile(r"([a-z][a-z ]*?)=(\d+)")
+
+
+class RunnerUnavailable(Exception):
+    """The selected runner cannot be prepared without touching external state."""
+
+
+def direct_warning(argv: list[str]) -> str:
+    return (
+        "WARNING: running project tests directly on the host WITHOUT a sandbox: "
+        + shlex.join(argv)
+        + ". This executes repository code with your user permissions and can read or write "
+        "files outside the working copy. The code is not trusted."
+    )
+
+
+def full_access_warning(argv: list[str], *, run_as_root: bool = False, root_requested: bool = False,
+                        euid: int | None = None) -> str:
+    mode = "AS ROOT (uid 0)" if run_as_root else "as your user"
+    text = (
+        "WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, "
+        + mode + ": " + shlex.join(argv) + ". This command can read or write files outside the target repository, "
+        "and full-access edits can change files outside the target repository too. Docker isolation is bypassed."
+    )
+    if run_as_root and root_requested and euid not in (0, None):
+        text += " Naroth asks for root with a normal sudo prompt; the password is handled by sudo and never stored."
+    elif run_as_root:
+        text += " The command runs as root because this CLI is running as root or sudo was requested."
+    text += " Review changes before continuing."
+    return text
+
+
+def docker_warning(image_id: str, argv: list[str]) -> str:
+    return (
+        "WARNING: running project tests in a Docker container (image "
+        + image_id
+        + "): "
+        + shlex.join(argv)
+        + ". The container has no network, a read-only root, and a read-only test copy. "
+        "Docker reduces risk but does not prove the code is safe."
+    )
+
+
+def docker_image_id(image: str) -> str:
+    """Resolve an already-local Docker image to an exact ID. Never pulls."""
+    docker = shutil.which("docker")
+    if not docker:
+        raise RunnerUnavailable("docker command not found")
+    try:
+        proc = subprocess.run(
+            [docker, "image", "inspect", "--format", "{{.Id}}", image],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RunnerUnavailable(f"docker image inspection failed: {exc}") from exc
+    if proc.returncode != 0:
+        lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
+        detail = lines[-1] if lines else f"exit code {proc.returncode}"
+        raise RunnerUnavailable(f"docker image is not available locally (no pull attempted): {image} ({detail[:240]})")
+    image_id = (proc.stdout or "").strip()
+    if not _DIGEST.fullmatch(image_id):
+        raise RunnerUnavailable(f"docker image did not resolve to a digest: {image}")
+    return image_id
+
+
+def choose_runner(allow_tests: bool, docker_image: str, *, full_access: bool = False,
+                  root_requested: bool = False, euid: int | None = None) -> dict:
+    """Pick Docker when usable, direct only with explicit approval, else skip.
+
+    Full access is an explicit opt-in launch mode. It selects direct host
+    execution so tests and edits can reach outside the target repository.
+    """
+    if root_requested and not full_access:
+        raise RunnerUnavailable("--root requires --full-access; default mode stays limited")
+    actual_euid = os.geteuid() if euid is None else euid
+    if full_access:
+        return {
+            "name": "direct-unsandboxed",
+            "sandbox": "none",
+            "docker": {"available": False, "image": docker_image, "image_id": None,
+                       "reason": "full-access bypasses Docker and container isolation"},
+            "reason": "full-access: direct host execution; commands and edits can reach outside the target repository.",
+            "full_access": True,
+            "root_requested": bool(root_requested),
+            "run_as_root": bool(root_requested or actual_euid == 0),
+            "euid": actual_euid,
+        }
+    try:
+        image_id = docker_image_id(docker_image)
+    except RunnerUnavailable as exc:
+        docker = {"available": False, "image": docker_image, "image_id": None, "reason": str(exc)}
+    else:
+        docker = {"available": True, "image": docker_image, "image_id": image_id, "reason": None}
+    if docker["available"]:
+        return {"name": "docker", "sandbox": "docker", "docker": docker, "reason": None,
+                "full_access": False, "root_requested": False, "run_as_root": False, "euid": actual_euid}
+    if allow_tests:
+        return {
+            "name": "direct-unsandboxed",
+            "sandbox": "none",
+            "docker": docker,
+            "reason": "Docker unavailable (" + docker["reason"] + "); --allow-tests given.",
+            "full_access": False,
+            "root_requested": False,
+            "run_as_root": bool(actual_euid == 0),
+            "euid": actual_euid,
+        }
+    return {
+        "name": "skipped",
+        "sandbox": "none",
+        "docker": docker,
+        "reason": (
+            "tests not run: " + docker["reason"]
+            + ". Pass --allow-tests to run them directly on the host, or install Docker "
+            "and preload the image (" + docker_image + ")."
+        ),
+        "full_access": False, "root_requested": False, "run_as_root": False, "euid": actual_euid,
+    }
+
+
+def preauthenticate_sudo() -> str:
+    """Use a normal sudo prompt to authorize root tests, without storing a password.
+
+    sudo handles the prompt on the owner's terminal. Naroth only checks that
+    authentication succeeded and then runs the configured test argv with sudo.
+    """
+    sudo = shutil.which("sudo")
+    if not sudo:
+        raise RunnerUnavailable("sudo command not found; cannot run tests as root")
+    try:
+        proc = subprocess.run([sudo, "-v"], check=False, env=os.environ.copy())
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RunnerUnavailable(f"sudo authentication could not start: {exc}") from exc
+    if proc.returncode != 0:
+        raise RunnerUnavailable("sudo authentication failed or was cancelled; tests were not run")
+    return sudo
+
+
+def root_command(sudo: str, argv: list[str]) -> list[str]:
+    """Build an explicit sudo command for the configured test argv."""
+    return [sudo, "--", *argv]
+
+
+def build_docker_command(docker: str, name: str, image_id: str, work: Path, argv: list[str]) -> list[str]:
+    """Build a bounded, networkless, read-only container command."""
+    if not _DIGEST.fullmatch(image_id):
+        raise RunnerUnavailable("Docker image must be resolved to an exact digest")
+    if not _NAME.fullmatch(name):
+        raise RunnerUnavailable("invalid Docker container name")
+    source = str(Path(work).resolve())
+    if "," in source or any(ord(c) < 32 for c in source):
+        raise RunnerUnavailable("working copy path contains a character that Docker mount syntax cannot carry")
+    return [
+        docker,
+        "run", "--rm", "--pull", "never", "--name", name,
+        "--network", "none", "--read-only", "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges", "--pids-limit", "128",
+        "--memory", "512m", "--memory-swap", "512m", "--cpus", "1",
+        "--user", "65534:65534", "--ipc", "none", "--log-driver", "none",
+        "--ulimit", "nofile=256:256", "--ulimit", "core=0:0",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=64m",
+        "--mount", f"type=bind,source={source},target=/work,readonly",
+        "--workdir", "/work",
+        "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "HOME=/tmp", "--env", "LANG=C.UTF-8",
+        image_id,
+        *argv,
+    ]
+
+
+def _limits():
+    resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_TEST_LOG_BYTES, MAX_TEST_LOG_BYTES))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+
+def _read_log(path: Path) -> str:
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_TEST_LOG_BYTES)
+    return repo.clip(raw.decode("utf-8", "replace"), MAX_TEST_OUTPUT)
+
+
+def _base_result(phase: str, runner: str, sandbox: str, argv: list[str], log_path: Path, warning: str) -> dict:
+    return {
+        "phase": phase,
+        "runner": runner,
+        "sandbox": sandbox,
+        "command": list(argv),
+        "status": "error",
+        "exit_code": None,
+        "seconds": 0.0,
+        "output": "",
+        "log_path": str(log_path),
+        "warning": warning,
+    }
+
+
+def _terminate_process_group(proc: subprocess.Popen, *, grace: float = 2.0) -> None:
+    """Terminate the whole test process group and wait until it is gone."""
+    pgid = proc.pid
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except OSError:
+        pass
+    deadline = time.monotonic() + grace
+    while time.monotonic() < deadline:
+        try:
+            proc.poll()
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            break
+        except OSError:
+            break
+        except KeyboardInterrupt:
+            continue
+        try:
+            time.sleep(0.05)
+        except KeyboardInterrupt:
+            continue
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    except KeyboardInterrupt:
+        try:
+            proc.wait(timeout=5)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            pass
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            break
+        except OSError:
+            break
+        except KeyboardInterrupt:
+            continue
+        try:
+            time.sleep(0.05)
+        except KeyboardInterrupt:
+            continue
+
+
+def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: int,
+                 env: dict | None = None) -> tuple[int | None, bool, str | None]:
+    """Run one bounded command with output on disk and process-group timeout."""
+    try:
+        with log_path.open("wb") as log:
+            try:
+                proc = subprocess.Popen(
+                    executable,
+                    cwd=str(cwd),
+                    stdin=subprocess.DEVNULL,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    env=env,
+                    start_new_session=True,
+                    preexec_fn=_limits,
+                )
+            except OSError as exc:
+                log.write(("runner error: " + str(exc) + "\n").encode("utf-8", "replace"))
+                return None, False, str(exc)
+            timed_out = False
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                try:
+                    proc.wait(timeout=5)
+                except KeyboardInterrupt:
+                    _terminate_process_group(proc)
+                    raise
+            except KeyboardInterrupt:
+                _terminate_process_group(proc)
+                raise
+            return proc.returncode, timed_out, None
+    except OSError as exc:
+        return None, False, str(exc)
+
+
+def _is_unittest_command(argv: list[str]) -> bool:
+    texts = [str(part) for part in argv]
+    if not texts:
+        return False
+    if os.path.basename(texts[0].lower()) in ("unittest", "unittest.py"):
+        return True
+    for index, token in enumerate(texts):
+        low = token.lower()
+        if low == "-m" and index + 1 < len(texts):
+            module = texts[index + 1].lower()
+            if module in ("unittest", "unittest.py") or module.startswith("unittest."):
+                return True
+    return False
+
+
+def _parse_unittest_output(output: str):
+    """Parse unittest summary counts. Return None when output is not unittest."""
+    ran_matches = list(_UNITTEST_RAN.finditer(output))
+    summary_matches = list(_UNITTEST_SUMMARY.finditer(output))
+    if not ran_matches and not summary_matches:
+        return None
+    if not ran_matches:
+        return {"status": "incomplete_tests",
+                "reason": "unittest summary is missing the Ran N tests line", "counts": None}
+    ran_match = ran_matches[-1]
+    ran = int(ran_match.group(1))
+    tail = output[ran_match.end():]
+    summaries = list(_UNITTEST_SUMMARY.finditer(tail))
+    counts = {"ran": ran, "failures": 0, "errors": 0, "skipped": 0}
+    if not summaries:
+        return {"status": "incomplete_tests",
+                "reason": "unittest output has no final OK/FAILED summary (possible early exit)",
+                "counts": counts}
+    summary = summaries[-1]
+    word = summary.group(1)
+    detail = (summary.group(2) or "").strip()
+    for name, value in _UNITTEST_DETAIL.findall(detail):
+        key = name.strip().lower()
+        if key in counts:
+            counts[key] = int(value)
+    if word == "NO TESTS RAN" or ran == 0:
+        return {"status": "no_tests", "reason": "unittest reported 0 tests", "counts": counts}
+    if word == "FAILED" or counts["failures"] or counts["errors"]:
+        return {"status": "failed",
+                "reason": f"unittest reported failures={counts['failures']} errors={counts['errors']}",
+                "counts": counts}
+    if counts["skipped"]:
+        return {"status": "tests_skipped",
+                "reason": f"unittest reported skipped={counts['skipped']}; skipped tests are not a pass",
+                "counts": counts}
+    if word == "OK" and not detail:
+        return {"status": "passed", "reason": None, "counts": counts}
+    return {"status": "incomplete_tests",
+            "reason": "unittest summary has non-pass details: " + (word + (" (" + detail + ")" if detail else "")).strip(),
+            "counts": counts}
+
+
+def _classify_exit(argv: list[str], rc: int, output: str):
+    parsed = _parse_unittest_output(output)
+    expected = _is_unittest_command(argv)
+    if (parsed is not None and not expected
+            and parsed["status"] == "incomplete_tests" and parsed.get("counts") is None):
+        # A bare OK/FAILED word without a Ran line is not a real unittest run.
+        parsed = None
+    if parsed is None:
+        if expected:
+            if rc == 0:
+                return "incomplete_tests", "unittest command produced no complete unittest summary: no final OK/FAILED summary (possible early exit)", None
+            return "failed", f"unittest command exited with code {rc} without a complete unittest summary", None
+        return ("passed", None, None) if rc == 0 else ("failed", f"process exited with code {rc}", None)
+    status = parsed["status"]
+    reason = parsed["reason"]
+    counts = parsed["counts"]
+    if rc != 0 and status == "passed":
+        return "failed", f"unittest reported OK but process exited with code {rc}", counts
+    return status, reason, counts
+
+
+def _cleanup_container(docker: str, name: str) -> None:
+    try:
+        subprocess.run(
+            [docker, "rm", "-f", name],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: dict,
+                     timeout: int, phase: str, run_id: str) -> dict:
+    """Run the configured test argv and return a pass/fail/timeout/error receipt."""
+    runner = selection["name"]
+    log_path = Path(run_dir) / f"{phase}-tests.txt"
+    started = time.monotonic()
+    if runner == "docker":
+        docker = shutil.which("docker")
+        warning = docker_warning(selection["docker"]["image_id"], argv)
+        result = _base_result(phase, "docker", "docker", argv, log_path, warning)
+        if not docker:
+            log_path.write_text("runner error: docker command not found\n", encoding="utf-8")
+            result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
+            return result
+        name = f"naroth-test-{run_id[:24]}-{phase}"
+        try:
+            command = build_docker_command(docker, name, selection["docker"]["image_id"], work, argv)
+        except RunnerUnavailable as exc:
+            log_path.write_text("runner error: " + str(exc) + "\n", encoding="utf-8")
+            result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
+            return result
+        env = os.environ.copy()
+        try:
+            rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path, timeout=timeout, env=env)
+        except KeyboardInterrupt:
+            _cleanup_container(docker, name)
+            raise
+        if timed_out:
+            _cleanup_container(docker, name)
+        log_read_error = None
+        try:
+            output = _read_log(log_path)
+        except OSError as exc:
+            output = ""
+            log_read_error = f"test log could not be read: {type(exc).__name__}: {exc}"
+        reason = None
+        counts = None
+        if error is not None:
+            status = "runner_error"
+        elif log_read_error is not None:
+            status = "runner_error"
+            reason = log_read_error
+            output = log_read_error
+        elif timed_out:
+            status = "timeout"
+        elif rc in (125, 126, 127):
+            status = "runner_error"
+        else:
+            status, reason, counts = _classify_exit(argv, rc, output)
+        result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
+        if reason:
+            result["reason"] = reason
+        if counts is not None:
+            result["unittest"] = counts
+        if error is not None and not result["output"]:
+            result["output"] = error
+        return result
+
+    # Direct, unsandboxed host execution. The caller has already checked
+    # --allow-tests or explicit --full-access and printed the warning.
+    if selection.get("full_access"):
+        warning = full_access_warning(
+            argv, run_as_root=bool(selection.get("run_as_root")),
+            root_requested=bool(selection.get("root_requested")), euid=selection.get("euid"),
+        )
+    else:
+        warning = direct_warning(argv)
+    result = _base_result(phase, "direct-unsandboxed", "none", argv, log_path, warning)
+    result["full_access"] = bool(selection.get("full_access"))
+    result["run_as_root"] = bool(selection.get("run_as_root") if selection.get("full_access") else False)
+    command = list(argv)
+    if selection.get("full_access") and selection.get("run_as_root") and os.geteuid() != 0:
+        sudo = selection.get("sudo_path")
+        if not sudo:
+            error_text = "root preauthentication was not completed; refusing to run tests as root"
+            log_path.write_text("runner error: " + error_text + "\n", encoding="utf-8")
+            result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
+            return result
+        command = root_command(sudo, argv)
+    rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path,
+                                        timeout=timeout, env=os.environ.copy())
+    log_read_error = None
+    try:
+        output = _read_log(log_path)
+    except OSError as exc:
+        output = ""
+        log_read_error = f"test log could not be read: {type(exc).__name__}: {exc}"
+    reason = None
+    counts = None
+    if error is not None:
+        status = "runner_error"
+    elif log_read_error is not None:
+        status = "runner_error"
+        reason = log_read_error
+        output = log_read_error
+    elif timed_out:
+        status = "timeout"
+    else:
+        status, reason, counts = _classify_exit(argv, rc, output)
+    result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
+    if reason:
+        result["reason"] = reason
+    if counts is not None:
+        result["unittest"] = counts
+    if error is not None and not result["output"]:
+        result["output"] = error
+    return result

@@ -1,0 +1,10 @@
+diff --git a/promotions/ordering.py b/promotions/ordering.py
+index 3d09d3b..71f1c43 100644
+--- a/promotions/ordering.py
++++ b/promotions/ordering.py
+@@ -3,4 +3,4 @@
+ 
+ def ordered_coupons(coupons):
+     """Return coupons sorted by highest value first, then by code."""
+-    return sorted(coupons, key=lambda item: (item["value"], item["code"]))
++    return sorted(coupons, key=lambda item: (-item["value"], item["code"]))

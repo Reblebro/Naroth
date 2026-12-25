@@ -1,0 +1,10 @@
+diff --git a/pace/speed.py b/pace/speed.py
+index 2b0ef99..44d1675 100644
+--- a/pace/speed.py
++++ b/pace/speed.py
+@@ -5,4 +5,4 @@ def minutes_per_kilometer(distance_km, minutes):
+     """Return minutes per kilometer for a run."""
+     if distance_km <= 0:
+         raise ValueError("distance must be positive")
+-    return minutes * distance_km
++    return minutes / distance_km

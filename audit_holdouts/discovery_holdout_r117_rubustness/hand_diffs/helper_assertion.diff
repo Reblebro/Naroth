@@ -1,0 +1,10 @@
+diff --git a/labels/codes.py b/labels/codes.py
+index 939c474..e961d8a 100644
+--- a/labels/codes.py
++++ b/labels/codes.py
+@@ -3,4 +3,4 @@
+ 
+ def format_code(number):
+     """Return a three-digit label code."""
+-    return str(number)
++    return f"{number:03d}"

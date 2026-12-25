@@ -1,0 +1,13 @@
+diff --git a/pricing/discounts.py b/pricing/discounts.py
+index 06688b5..d9df164 100644
+--- a/pricing/discounts.py
++++ b/pricing/discounts.py
+@@ -3,6 +3,6 @@
+ 
+ def discount_price(price, percent):
+     """Return price after a percent discount; percent must be 0 to 100."""
+-    if price < 0 or price > 100:
+-        raise ValueError("price must be between 0 and 100")
++    if percent < 0 or percent > 100:
++        raise ValueError("percent must be between 0 and 100")
+     return price - price * percent // 100

@@ -1,0 +1,10 @@
+diff --git a/billing/totals.py b/billing/totals.py
+index 6988d20..237b2cd 100644
+--- a/billing/totals.py
++++ b/billing/totals.py
+@@ -3,4 +3,4 @@
+ 
+ def total_with_tax(prices, rate_percent):
+     """Return the total in cents with tax added."""
+-    return sum(prices) + rate_percent
++    return sum(prices) * (100 + rate_percent) // 100

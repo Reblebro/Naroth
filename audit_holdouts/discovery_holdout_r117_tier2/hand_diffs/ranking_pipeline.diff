@@ -1,0 +1,10 @@
+diff --git a/ranking/order.py b/ranking/order.py
+index 8572179..1189356 100644
+--- a/ranking/order.py
++++ b/ranking/order.py
+@@ -6,4 +6,4 @@ from ranking.formatting import rank_label
+ def rank_rows(records):
+     """Return rank labels ordered by score from high to low."""
+     ordered = sorted(records, key=lambda item: -item["score"])
+-    return [rank_label(index, item.get("title")) for index, item in enumerate(ordered, 1)]
++    return [rank_label(index, item["name"]) for index, item in enumerate(ordered, 1)]

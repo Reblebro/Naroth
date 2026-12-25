@@ -1,0 +1,10 @@
+diff --git a/textops/core.py b/textops/core.py
+index 53939ed..8cffa95 100644
+--- a/textops/core.py
++++ b/textops/core.py
+@@ -3,4 +3,4 @@
+ 
+ def word_count(text):
+     """Return the number of words in text."""
+-    return len([part for part in text.split(" ") if part])
++    return len(text.split())

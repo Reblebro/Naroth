@@ -1,0 +1,11 @@
+diff --git a/stock/quantity.py b/stock/quantity.py
+index 88b84ef..af065a9 100644
+--- a/stock/quantity.py
++++ b/stock/quantity.py
+@@ -5,5 +5,5 @@ def parse_quantity(text):
+     """Return a quantity; raise ValueError for a negative quantity."""
+     value = int(text)
+     if value < 0:
+-        return 0
++        raise ValueError("quantity must not be negative")
+     return value
