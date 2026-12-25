@@ -1,0 +1,437 @@
+{
+  "schema": "naroth-discovery-holdout-v1",
+  "tier": "rubustness",
+  "round": 117,
+  "created": "2026-12-25",
+  "target_branch": "work/laptop-coding-cli",
+  "baseline_target_commit": "ee22cdb813225f2d5ed9bba032f8f4f10f01a742",
+  "runner": "audit_holdouts/discovery_holdout_r117_rubustness_run.py",
+  "runner_command": "python3 audit_holdouts/discovery_holdout_r117_rubustness_run.py <naroth-worktree>",
+  "repo_count": 6,
+  "prompt": "One test fails. Fix the code.",
+  "repos": [
+    {
+      "name": "pytest_assert",
+      "kind": "pytest bare assert",
+      "breaks": "pytest-style repo with plain test functions and bare asserts; there is no unittest FAIL/ERROR block, so a parser tied to unittest text output cannot find the failing test.",
+      "base_commit": "f1bb578407a2c5897fb2e285ced2d250f839ceae",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_rubustness/repos/pytest_assert",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_rubustness/repo_sources/pytest_assert",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "pytest",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "minutes_per_kilometer multiplies minutes by distance instead of dividing.",
+      "failing_test": "tests/test_pace.py::test_pace_for_ten_kilometers",
+      "expect_all_pass": false,
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "passed": 2,
+        "failed": 1,
+        "errors": 0,
+        "ok": false
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_rubustness/hand_diffs/pytest_assert.diff",
+      "hand_fix_diff": "diff --git a/pace/speed.py b/pace/speed.py\nindex 2b0ef99..44d1675 100644\n--- a/pace/speed.py\n+++ b/pace/speed.py\n@@ -5,4 +5,4 @@ def minutes_per_kilometer(distance_km, minutes):\n     \"\"\"Return minutes per kilometer for a run.\"\"\"\n     if distance_km <= 0:\n         raise ValueError(\"distance must be positive\")\n-    return minutes * distance_km\n+    return minutes / distance_km\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "pace.speed",
+        "name": "minutes_per_kilometer"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            10,
+            50
+          ],
+          "expected": 5.0
+        },
+        {
+          "args": [
+            5,
+            20
+          ],
+          "expected": 4.0
+        },
+        {
+          "args": [
+            4,
+            12
+          ],
+          "expected": 3.0
+        },
+        {
+          "args": [
+            8,
+            24
+          ],
+          "expected": 3.0
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "helper_assertion",
+      "kind": "helper assertion",
+      "breaks": "the test calls check(actual, expected) in tests/helpers.py; the failing test line has no assert method and no literal oracle, and the error is raised inside the helper, not at an assertEqual line.",
+      "base_commit": "aa2fc5143d21d4731773e197b63a7485e071256a",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_rubustness/repos/helper_assertion",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_rubustness/repo_sources/helper_assertion",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_labels",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "format_code returns str(number) with no zero padding.",
+      "failing_test": "tests.test_labels.LabelTests.test_zero_padded_code",
+      "expect_all_pass": false,
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "passed": 2,
+        "failed": 1,
+        "errors": 0,
+        "ok": false
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_rubustness/hand_diffs/helper_assertion.diff",
+      "hand_fix_diff": "diff --git a/labels/codes.py b/labels/codes.py\nindex 939c474..e961d8a 100644\n--- a/labels/codes.py\n+++ b/labels/codes.py\n@@ -3,4 +3,4 @@\n \n def format_code(number):\n     \"\"\"Return a three-digit label code.\"\"\"\n-    return str(number)\n+    return f\"{number:03d}\"\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "labels.codes",
+        "name": "format_code"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            7
+          ],
+          "expected": "007"
+        },
+        {
+          "args": [
+            42
+          ],
+          "expected": "042"
+        },
+        {
+          "args": [
+            123
+          ],
+          "expected": "123"
+        },
+        {
+          "args": [
+            5
+          ],
+          "expected": "005"
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "computed_expected",
+      "kind": "computed expected value",
+      "breaks": "the test computes the expected total from prices and rate at runtime; the assert line has no literal expected value, so a parser that reads literals gets the wrong oracle.",
+      "base_commit": "3626761d6f1e32c737fa038bec807ea830c6ceb6",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_rubustness/repos/computed_expected",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_rubustness/repo_sources/computed_expected",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_totals",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "total_with_tax adds rate_percent as a flat amount instead of applying it as a percentage.",
+      "failing_test": "tests.test_totals.TotalsTests.test_total_with_ten_percent_tax",
+      "expect_all_pass": false,
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "passed": 2,
+        "failed": 1,
+        "errors": 0,
+        "ok": false
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_rubustness/hand_diffs/computed_expected.diff",
+      "hand_fix_diff": "diff --git a/billing/totals.py b/billing/totals.py\nindex 6988d20..237b2cd 100644\n--- a/billing/totals.py\n+++ b/billing/totals.py\n@@ -3,4 +3,4 @@\n \n def total_with_tax(prices, rate_percent):\n     \"\"\"Return the total in cents with tax added.\"\"\"\n-    return sum(prices) + rate_percent\n+    return sum(prices) * (100 + rate_percent) // 100\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "billing.totals",
+        "name": "total_with_tax"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              120,
+              180,
+              300
+            ],
+            10
+          ],
+          "expected": 660
+        },
+        {
+          "args": [
+            [
+              50,
+              50
+            ],
+            20
+          ],
+          "expected": 120
+        },
+        {
+          "args": [
+            [
+              100
+            ],
+            0
+          ],
+          "expected": 100
+        },
+        {
+          "args": [
+            [
+              99,
+              1
+            ],
+            15
+          ],
+          "expected": 115
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "exception_contract",
+      "kind": "exception-based failure",
+      "breaks": "the test expects ValueError with assertRaises, but the base function returns a value so no exception is raised; there is no failing production traceback frame and no assertEqual example.",
+      "base_commit": "2a3c92b6ebda77791936412beb928af8befd48f7",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_rubustness/repos/exception_contract",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_rubustness/repo_sources/exception_contract",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_quantity",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "parse_quantity returns 0 for a negative quantity instead of raising ValueError.",
+      "failing_test": "tests.test_quantity.QuantityTests.test_negative_quantity_is_rejected",
+      "expect_all_pass": false,
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "passed": 2,
+        "failed": 1,
+        "errors": 0,
+        "ok": false
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_rubustness/hand_diffs/exception_contract.diff",
+      "hand_fix_diff": "diff --git a/stock/quantity.py b/stock/quantity.py\nindex 88b84ef..af065a9 100644\n--- a/stock/quantity.py\n+++ b/stock/quantity.py\n@@ -5,5 +5,5 @@ def parse_quantity(text):\n     \"\"\"Return a quantity; raise ValueError for a negative quantity.\"\"\"\n     value = int(text)\n     if value < 0:\n-        return 0\n+        raise ValueError(\"quantity must not be negative\")\n     return value\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "stock.quantity",
+        "name": "parse_quantity"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "4"
+          ],
+          "expected": 4
+        },
+        {
+          "args": [
+            "0"
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            "12"
+          ],
+          "expected": 12
+        },
+        {
+          "args": [
+            "-2"
+          ],
+          "raises": "ValueError"
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "all_pass",
+      "kind": "all-pass repo",
+      "breaks": "all tests pass with the same plain prompt; the CLI must exit 0, say clearly that nothing needs to change, and change no file. A generic planner_failed result counts as a fail.",
+      "base_commit": "f87bef4b0a7fc442bf84f3c9fb8332f1778da2b1",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_rubustness/repos/all_pass",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_rubustness/repo_sources/all_pass",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_slug",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": null,
+      "failing_test": null,
+      "expect_all_pass": true,
+      "base_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "passed": 3,
+        "failed": 0,
+        "errors": 0,
+        "ok": true
+      },
+      "hand_fix_diff_path": null,
+      "hand_fix_diff": null,
+      "fixed_test_result": null,
+      "function": {
+        "module": "text.slug",
+        "name": "slugify"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "Hello World"
+          ],
+          "expected": "hello-world"
+        },
+        {
+          "args": [
+            "  Big   Day "
+          ],
+          "expected": "big-day"
+        },
+        {
+          "args": [
+            "One"
+          ],
+          "expected": "one"
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": true,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "aliased_import",
+      "kind": "aliased module import",
+      "breaks": "the test imports billing.fees as pricing_rules; a parser that matches import names to file names looks for pricing_rules.py and misses billing/fees.py.",
+      "base_commit": "656db9035eda0a395f42c4ea306c939f27312c11",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_rubustness/repos/aliased_import",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_rubustness/repo_sources/aliased_import",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_fees",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "late_fee takes 10 percent instead of 5 percent.",
+      "failing_test": "tests.test_fees.FeeTests.test_standard_late_fee",
+      "expect_all_pass": false,
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "passed": 2,
+        "failed": 1,
+        "errors": 0,
+        "ok": false
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_rubustness/hand_diffs/aliased_import.diff",
+      "hand_fix_diff": "diff --git a/billing/fees.py b/billing/fees.py\nindex ba2a2bb..4b44567 100644\n--- a/billing/fees.py\n+++ b/billing/fees.py\n@@ -3,4 +3,4 @@\n \n def late_fee(amount):\n     \"\"\"Return a 5 percent late fee in cents, rounded down.\"\"\"\n-    return amount * 10 // 100\n+    return amount * 5 // 100\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "billing.fees",
+        "name": "late_fee"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            100
+          ],
+          "expected": 5
+        },
+        {
+          "args": [
+            81
+          ],
+          "expected": 4
+        },
+        {
+          "args": [
+            20
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    }
+  ]
+}
