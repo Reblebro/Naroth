@@ -4094,6 +4094,13 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
             candidate = _simplify_arithmetic(wrapped)
             if fresh(candidate):
                 yield candidate
+    # Then try starred list unpacking before method/conversion mutations.
+    for path, node in paths:
+        if isinstance(node, (ast.List, ast.Tuple)):
+            for index, replacement in _starred_display_replacements(node):
+                candidate = _replace_at(current, path + (("elts", index),), replacement)
+                if fresh(candidate):
+                    yield candidate
     # Then try method and conversion minimal mutations.
     for path, node in paths:
         if isinstance(node, ast.Attribute):
@@ -4128,11 +4135,6 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                     keywords=[],
                 )
                 candidate = _replace_at(current, path, wrapped)
-                if fresh(candidate):
-                    yield candidate
-        if isinstance(node, (ast.List, ast.Tuple)):
-            for index, replacement in _starred_display_replacements(node):
-                candidate = _replace_at(current, path + (("elts", index),), replacement)
                 if fresh(candidate):
                     yield candidate
         if isinstance(node, ast.Call):
