@@ -713,7 +713,7 @@ def evaluate_row(
         if enable_tier4:
             tier4 = mutation_tier4_check(
                 record, fixed, base, env, case_dir, test_command,
-                base_parsed["ran"], hand_diff,
+                base_parsed["ran"], hand_diff, old_mutation=mutation,
             )
             result["mutation_tier4"] = tier4
 
@@ -816,6 +816,41 @@ else:
             print(json.dumps({"ok": False, "error": "non-JSON result: " + str(exc)}))
         else:
             print(json.dumps({"ok": True, "value": value}))
+'''
+
+EVAL_BATCH_SCRIPT = r'''
+import ast
+import importlib.util
+import json
+import sys
+
+spec = json.loads(sys.stdin.read())
+sys.path.insert(0, spec["root"])
+mspec = importlib.util.spec_from_file_location("scorer_mutation_eval_test", spec["test_file"])
+module = importlib.util.module_from_spec(mspec)
+mspec.loader.exec_module(module)
+results = []
+for item in spec["items"]:
+    expr = ast.parse(item["expr"], mode="eval").body
+    raises = item.get("raises")
+    try:
+        value = eval(compile(ast.Expression(expr), "<mutation>", "eval"), module.__dict__)
+    except BaseException as exc:
+        if raises and type(exc).__name__ == raises:
+            results.append({"ok": True, "value": None})
+        else:
+            results.append({"ok": False, "error": type(exc).__name__ + ": " + str(exc)})
+    else:
+        if raises:
+            results.append({"ok": False, "error": "no exception; expected " + raises})
+        else:
+            try:
+                json.dumps(value)
+            except Exception as exc:
+                results.append({"ok": False, "error": "non-JSON result: " + str(exc)})
+            else:
+                results.append({"ok": True, "value": value})
+print(json.dumps(results))
 '''
 
 
@@ -970,7 +1005,9 @@ def _scalar_candidates(value, avoid_values, prefer_opposite_of=None):
         candidates = [
             value + 7, value - 3, value + 3, value * 2 + 1, value + 1,
             value - 1, value + 11, value - 11, value * 2, value + 5,
-            value - 5, 0, 1, 2,
+            value - 5, 0, 1, 2, value + 13, value - 7, value + 17,
+            value - 13, value + 19, value - 17, value + 23, value - 19,
+            value + 4, value + 6, value + 8, value - 2, value - 4,
         ]
     elif isinstance(value, float):
         candidates = [
@@ -980,7 +1017,7 @@ def _scalar_candidates(value, avoid_values, prefer_opposite_of=None):
         ]
     elif isinstance(value, str):
         if re.search(r"\d", value):
-            for delta in (1, 2, 3, 5):
+            for delta in (1, 2, 3, 5, 4, 6, 7, 8, 9):
                 candidates.append(
                     re.sub(r"\d", lambda m, d=delta: str((int(m.group()) + d) % 10), value)
                 )
@@ -992,8 +1029,19 @@ def _scalar_candidates(value, avoid_values, prefer_opposite_of=None):
             candidates.append(value[::-1])
         if " " in value:
             candidates.extend([" " + value + " ", value.replace(" ", "  ", 1)])
+        candidates.extend([
+            value.capitalize(), value.title(),
+            value[:1].upper() + value[1:] if value else "",
+            value.replace("\t", " "), value.replace("\n", " "),
+            value.replace("\t", "  "), value.replace("\n", "  "),
+            value + " extra", "extra " + value,
+            " " + value, value + " ", value * 2,
+        ])
         if value == "":
-            candidates = ["x", "1", "a", "0", "hello"]
+            candidates = [
+                "x", "1", "a", "0", "hello", "world", "z", "42",
+                "test", "value",
+            ]
     ordered = []
     seen = set()
     for candidate in candidates:
@@ -1026,7 +1074,10 @@ def _list_candidates(value, avoid_values):
         add(value + [copy.deepcopy(value[0])])
         add([copy.deepcopy(value[-1])] + value)
     if not value:
-        for candidate in ([0], [1], ["x"]):
+        for candidate in (
+            [0], [1], [2], [3], ["x"], ["a"], [""],
+            [4], [5], [-1], [0, 0], [1, 1], [2, 2], [10],
+        ):
             add(candidate)
     return result
 
@@ -1070,32 +1121,131 @@ def _expected_for(context: dict, template, info: dict, target_name: str, root: d
     return _oracle_eval(context, expr, raises)
 
 
+def _expected_for_many(context: dict, template, info: dict, target_name: str,
+                       roots: list[dict]) -> list[dict]:
+    items = []
+    raises = info.get("raises") if info["kind"] == "raises" else None
+    for root in roots:
+        stmt = _build_mutation_stmt(template, info, target_name, root["calls"])
+        items.append({"expr": _actual_expr(stmt, target_name, info["kind"]), "raises": raises})
+    payload = {
+        "root": str(context["oracle"]),
+        "test_file": str(context["test_file"]),
+        "items": items,
+    }
+    proc = run(
+        ["python3", "-B", "-c", EVAL_BATCH_SCRIPT],
+        cwd=context["oracle"], env=context["env"],
+        input_text=json.dumps(payload), timeout=60,
+    )
+    if proc.returncode != 0:
+        error = {"ok": False, "error": "batch eval failed: " + proc.stderr.strip()[-300:]}
+        return [dict(error) for _ in roots]
+    try:
+        values = json.loads(proc.stdout.strip().splitlines()[-1])
+        if isinstance(values, list) and len(values) == len(roots):
+            return values
+    except (ValueError, IndexError):
+        pass
+    error = {"ok": False, "error": "bad batch eval output: " + proc.stdout.strip()[-300:]}
+    return [dict(error) for _ in roots]
+
+
+def _collect_scalars(obj) -> list:
+    result = []
+    if isinstance(obj, dict):
+        for value in obj.values():
+            result.extend(_collect_scalars(value))
+    elif isinstance(obj, list):
+        for item in obj:
+            result.extend(_collect_scalars(item))
+    elif isinstance(obj, (bool, int, float, str)):
+        result.append(obj)
+    return result
+
+
+def _collect_fresh_input_scalars(record: dict) -> list:
+    scalars = []
+    for case in record.get("fresh_inputs") or []:
+        scalars.extend(_collect_scalars(case.get("args", [])))
+        scalars.extend(_collect_scalars(case.get("kwargs", {})))
+    return scalars
+
+
+def _forbidden_scalar(candidate, forbidden: list) -> bool:
+    if not isinstance(candidate, (bool, int, float, str)):
+        return False
+    return any(
+        type(candidate) is type(value) and candidate == value
+        for value in forbidden
+        if isinstance(value, (bool, int, float, str))
+    )
+
+
 def _mutate_root(original_root: dict, template, info: dict, target_name: str,
-                 context: dict, avoid_root: dict | None = None):
+                 context: dict, avoid_root: dict | None = None,
+                 avoid_roots: list | None = None,
+                 forbid_scalars: list | None = None,
+                 max_changes: int | None = None,
+                 one_per_slot: bool = False):
     root = copy.deepcopy(original_root)
-    avoid = copy.deepcopy(avoid_root) if avoid_root is not None else None
+    avoid_list = []
+    if avoid_root is not None:
+        avoid_list.append(copy.deepcopy(avoid_root))
+    if avoid_roots:
+        avoid_list.extend(copy.deepcopy(avoid_roots))
     changes = []
-    for path in _mutation_paths(root):
-        node = _get_path(root, path)
-        avoid_values = []
-        if avoid is not None:
-            try:
-                avoid_value = _get_path(avoid, path)
-                if isinstance(node, list) == isinstance(avoid_value, list):
-                    avoid_values = [avoid_value]
-            except (KeyError, IndexError, TypeError):
-                avoid_values = []
-        prefer = None
-        if (avoid_values and isinstance(node, (int, float)) and not isinstance(node, bool)
-                and isinstance(avoid_values[0], (int, float))):
-            prefer = avoid_values[0]
-        for candidate in _node_candidates(node, avoid_values, prefer):
-            trial = copy.deepcopy(root)
-            _set_path(trial, path, candidate)
-            res = _expected_for(context, template, info, target_name, trial)
-            if res.get("ok"):
-                root = trial
-                changes.append(f"{_path_string(path)}: {node!r} -> {candidate!r}")
+    all_paths = _mutation_paths(root)
+    if one_per_slot:
+        slots = []
+        seen = set()
+        for path in all_paths:
+            prefix = path[:4]
+            if prefix not in seen:
+                seen.add(prefix)
+                slots.append(prefix)
+        path_groups = [
+            [path for path in all_paths if path[:4] == prefix] for prefix in slots
+        ]
+    else:
+        path_groups = [[path] for path in all_paths]
+    for group_paths in path_groups:
+        for path in group_paths:
+            node = _get_path(root, path)
+            avoid_values = []
+            for avoid in avoid_list:
+                try:
+                    avoid_value = _get_path(avoid, path)
+                    if isinstance(node, list) == isinstance(avoid_value, list):
+                        avoid_values.append(avoid_value)
+                except (KeyError, IndexError, TypeError):
+                    continue
+            prefer = None
+            if (avoid_values and isinstance(node, (int, float)) and not isinstance(node, bool)
+                    and isinstance(avoid_values[0], (int, float))):
+                prefer = avoid_values[0]
+            candidates = []
+            trials = []
+            for candidate in _node_candidates(node, avoid_values, prefer):
+                if forbid_scalars and _forbidden_scalar(candidate, forbid_scalars):
+                    continue
+                trial = copy.deepcopy(root)
+                _set_path(trial, path, candidate)
+                candidates.append(candidate)
+                trials.append(trial)
+            if not trials:
+                continue
+            results = _expected_for_many(context, template, info, target_name, trials)
+            changed = False
+            for candidate, trial, res in zip(candidates, trials, results):
+                if res.get("ok"):
+                    root = trial
+                    changes.append(f"{_path_string(path)}: {node!r} -> {candidate!r}")
+                    changed = True
+                    break
+            if changed:
+                if max_changes is not None and len(changes) >= max_changes:
+                    return root, changes
                 break
     return root, changes
 
@@ -1477,9 +1627,12 @@ def _copy_repo_tree(source: Path, dest: Path) -> Path:
     return dest
 
 
-def _next_tier4_root(original_root, template, info, target_name, context, avoid):
+def _next_tier4_root(original_root, template, info, target_name, context,
+                     avoid_root=None, avoid_roots=None, forbid_scalars=None):
     root, changes = _mutate_root(
-        original_root, template, info, target_name, context, avoid_root=avoid,
+        original_root, template, info, target_name, context,
+        avoid_root=avoid_root, avoid_roots=avoid_roots,
+        forbid_scalars=forbid_scalars, one_per_slot=True,
     )
     if not changes or root == original_root:
         return None, []
@@ -1488,7 +1641,7 @@ def _next_tier4_root(original_root, template, info, target_name, context, avoid)
 
 def mutation_tier4_check(record: dict, fixed: Path, base: Path, env: dict,
                          case_dir: Path, test_command, base_ran,
-                         hand_diff: str) -> dict:
+                         hand_diff: str, old_mutation: dict | None = None) -> dict:
     """Generate and run four alternative case shapes against the fixed source.
 
     Cases come from the row hand-fix oracle, not from the CLI worker:
@@ -1561,36 +1714,58 @@ def mutation_tier4_check(record: dict, fixed: Path, base: Path, env: dict,
         _, template, info = found
         context = {"oracle": oracle, "test_file": test_path, "env": env}
 
+        fresh_scalars = _collect_fresh_input_scalars(record)
+        old_roots = []
+        if old_mutation:
+            for key in ("mutated_calls", "other_side_calls"):
+                old_calls = old_mutation.get(key)
+                if old_calls:
+                    old_roots.append({"calls": copy.deepcopy(old_calls)})
         root_lit, changes_lit = _next_tier4_root(
-            original_root, template, info, target_name, context, None,
+            original_root, template, info, target_name, context,
+            avoid_roots=old_roots, forbid_scalars=fresh_scalars,
         )
         if root_lit is None:
             detail["reason"] = "no safe literal value mutation for tier 4"
             return detail
         root_var, changes_var = _next_tier4_root(
-            original_root, template, info, target_name, context, root_lit,
+            original_root, template, info, target_name, context,
+            avoid_roots=old_roots + [root_lit], forbid_scalars=fresh_scalars,
         )
         if root_var is None:
-            root_var, changes_var = root_lit, changes_lit
+            detail["reason"] = "no distinct variable-name mutation for tier 4"
+            return detail
         root_call, changes_call = _next_tier4_root(
-            original_root, template, info, target_name, context, root_var,
+            original_root, template, info, target_name, context,
+            avoid_roots=old_roots + [root_lit, root_var],
+            forbid_scalars=fresh_scalars,
         )
         if root_call is None:
-            root_call, changes_call = root_lit, changes_lit
+            detail["reason"] = "no distinct call-site mutation for tier 4"
+            return detail
+        root_fn, changes_fn = _next_tier4_root(
+            original_root, template, info, target_name, context,
+            avoid_roots=old_roots + [root_lit, root_var, root_call],
+            forbid_scalars=fresh_scalars,
+        )
+        if root_fn is None:
+            detail["reason"] = "no distinct function-name mutation for tier 4"
+            return detail
 
         expected_lit = _expected_for(context, template, info, target_name, root_lit)
         expected_var = _expected_for(context, template, info, target_name, root_var)
         expected_call = _expected_for(context, template, info, target_name, root_call)
+        expected_fn = _expected_for(context, template, info, target_name, root_fn)
         for label, res in (
             ("literal", expected_lit), ("variable", expected_var),
-            ("call-site", expected_call),
+            ("call-site", expected_call), ("function-name", expected_fn),
         ):
             if not res.get("ok"):
                 detail["reason"] = "oracle rejected tier 4 " + label + " case: " + str(res.get("error"))
                 return detail
-        exp_lit, exp_var, exp_call = (
+        exp_lit, exp_var, exp_call, exp_fn = (
             expected_lit.get("value"), expected_var.get("value"),
-            expected_call.get("value"),
+            expected_call.get("value"), expected_fn.get("value"),
         )
 
         oracle_tree = ast.parse(test_path.read_text(encoding="utf-8"))
@@ -1641,7 +1816,7 @@ def mutation_tier4_check(record: dict, fixed: Path, base: Path, env: dict,
             return detail
         _, template_r, info_r = renamed_found
         stmt_fn = _build_mutation_stmt(
-            template_r, info_r, new_func, root_lit["calls"], exp_lit,
+            template_r, info_r, new_func, root_fn["calls"], exp_fn,
             info_r["kind"] != "raises",
         )
 
@@ -1667,8 +1842,8 @@ def mutation_tier4_check(record: dict, fixed: Path, base: Path, env: dict,
             },
             {
                 "kind": "function_name", "test_method": fn_method,
-                "calls": root_lit["calls"], "expected": exp_lit,
-                "changes": changes_lit, "passed": None,
+                "calls": root_fn["calls"], "expected": exp_fn,
+                "changes": changes_fn, "passed": None,
                 "renamed_function": new_func,
                 "description": "target function renamed across source and tests",
             },
