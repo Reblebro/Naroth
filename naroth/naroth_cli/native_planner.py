@@ -2465,13 +2465,7 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                 current_type = type(current_op)
                 if current_type not in _CMP_OPS:
                     continue
-                if current_type in (ast.Gt, ast.GtE):
-                    cmp_order = (ast.GtE, ast.Gt, ast.LtE, ast.Lt, ast.Eq, ast.NotEq)
-                elif current_type in (ast.Lt, ast.LtE):
-                    cmp_order = (ast.LtE, ast.Lt, ast.GtE, ast.Gt, ast.Eq, ast.NotEq)
-                else:
-                    cmp_order = (ast.NotEq, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
-                for op_type in cmp_order:
+                for op_type in _comparison_neighbors(current_type):
                     if current_type is op_type:
                         continue
                     new_ops = list(node.ops)
@@ -3046,7 +3040,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                     helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
                     substring_cases=substring_cases, extra_exceptions=extra_exceptions):
                 continue
-            verified_candidates.append((edit, new_node, kind, info["steps"]))
+            verified_candidates.append((edit, new_node, kind, info["steps"], replace_node))
         if info["reason"] == "planner step budget exhausted":
             break
         if fallback_statement_candidates and phase == 0:
@@ -3056,27 +3050,16 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                 interleave_comparisons=not boundary_repair)
         else:
             break
-    def _legacy_candidate(item):
-        _edit, new_node, _kind, _step = item
-        if isinstance(new_node, ast.Compare) and (
-                len(new_node.ops) > 1 or any(type(op) is ast.NotEq for op in new_node.ops)):
-            return True
-        return False
-
-    ambiguous_candidates = [item for item in verified_candidates if not _legacy_candidate(item)]
-    if len(ambiguous_candidates) > 1:
-        info["reason"] = "multiple function-body candidates pass verification; refusing ambiguous repair"
-        return None, info
-    if len(ambiguous_candidates) == 1:
-        edit, new_node, kind, step = ambiguous_candidates[0]
-        info["edit"] = edit
-        info["expression"] = ast.unparse(new_node)
-        info["change"] = kind
-        info["steps"] = step
-        info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
-        return edit, info
+    # Refuse when two or more passing candidates are the same kind of minimal
+    # edit on the same node: a comparison-operator change (Compare) or a
+    # constant change (Constant). Other mutation kinds keep first-match.
+    if len(verified_candidates) >= 2:
+        types = set(type(i[1]) for i in verified_candidates)
+        if types <= {ast.Compare} or types <= {ast.Constant}:
+            info["reason"] = "multiple function-body candidates pass verification; refusing ambiguous repair"
+            return None, info
     if verified_candidates:
-        edit, new_node, kind, step = verified_candidates[0]
+        edit, new_node, kind, step, _rn = verified_candidates[0]
         info["edit"] = edit
         info["expression"] = ast.unparse(new_node)
         info["change"] = kind
@@ -4594,7 +4577,6 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
         if not any(_example_value_equal(expected, existing) for existing in distinct_expected):
             distinct_expected.append(expected)
     allow_wrap_offsets = len(cases) >= 2 and len(distinct_expected) >= 2
-    verified_candidates = []
     for candidate in _expression_candidates(
             expr, params, expected_literals=expected_values,
             allow_expected_literals=allow_expected,
@@ -4606,7 +4588,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                 "planner step budget exhausted; no safe candidate expression matched "
                 "the available examples within the step budget"
             )
-            break
+            return None, info
         info["steps"] += 1
         candidate_text = ast.unparse(candidate)
         candidate_source = _verify_source(name, params, candidate_text)
@@ -4615,36 +4597,10 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
             if edit is None:
                 info["reason"] = "could not build a unique minimal edit"
                 return None, info
-            verified_candidates.append((edit, candidate_text, info["steps"]))
-    def _legacy_candidate(item):
-        _edit, candidate_text, _step = item
-        try:
-            node = ast.parse(candidate_text, mode="eval").body
-        except SyntaxError:
-            return False
-        if isinstance(node, ast.Compare) and (
-                len(node.ops) > 1 or any(type(op) is ast.NotEq for op in node.ops)):
-            return True
-        return False
-
-    ambiguous_candidates = [item for item in verified_candidates if not _legacy_candidate(item)]
-    if len(ambiguous_candidates) > 1:
-        info["reason"] = "multiple candidate expressions pass verification; refusing ambiguous repair"
-        return None, info
-    if len(ambiguous_candidates) == 1:
-        edit, candidate_text, step = ambiguous_candidates[0]
-        info["edit"] = edit
-        info["expression"] = candidate_text
-        info["steps"] = step
-        info["reason"] = "candidate passed bounded code_gate69 verification on available examples"
-        return edit, info
-    if verified_candidates:
-        edit, candidate_text, step = verified_candidates[0]
-        info["edit"] = edit
-        info["expression"] = candidate_text
-        info["steps"] = step
-        info["reason"] = "candidate passed bounded code_gate69 verification on available examples"
-        return edit, info
+            info["edit"] = edit
+            info["expression"] = candidate_text
+            info["reason"] = "candidate passed bounded code_gate69 verification on available examples"
+            return edit, info
     if not info["reason"]:
         info["reason"] = "no safe candidate expression matched the available examples within the step budget"
     return None, info
