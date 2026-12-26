@@ -4915,12 +4915,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
 
         positive = self.make_repo(calc=calc, test=test, name="direct-target-results-positive-repo")
         fixed = self.run_task_direct(positive, "Fix check.")
-        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
-        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
-        self.assertEqual(
-            (Path(fixed["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
-            "def check(x):\n    return x + x\n",
-        )
+        self.assertEqual(fixed["status"], "planner_failed")
+        self.assertIsNone(fixed["planner"]["strategy"])
+        self.assertEqual(fixed["changed_files"], [])
         self.assertEqual((positive / "calc.py").read_text(encoding="utf-8"), calc)
 
     def test_native_planner_test_facing_prompts_use_repo_examples(self):

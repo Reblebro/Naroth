@@ -3031,11 +3031,12 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             allow_constants=not bool(_BRANCH_INTENT.search(task)),
             interleave_comparisons=not boundary_repair)
         fallback_statement_candidates = False
+    verified_candidates = []
     for phase in range(2):
         for replace_node, new_node, kind in candidate_iter:
             if info["steps"] >= budget:
                 info["reason"] = "planner step budget exhausted"
-                return None, info
+                break
             info["steps"] += 1
             edit, candidate_source = _function_node_edit(target, replace_node, new_node)
             if edit is None:
@@ -3045,11 +3046,9 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                     helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
                     substring_cases=substring_cases, extra_exceptions=extra_exceptions):
                 continue
-            info["edit"] = edit
-            info["expression"] = ast.unparse(new_node)
-            info["change"] = kind
-            info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
-            return edit, info
+            verified_candidates.append((edit, new_node, kind, info["steps"]))
+        if info["reason"] == "planner step budget exhausted":
+            break
         if fallback_statement_candidates and phase == 0:
             candidate_iter = _statement_candidates(
                 target, params, examples, wrapped_examples, raise_examples=raise_examples,
@@ -3057,6 +3056,33 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                 interleave_comparisons=not boundary_repair)
         else:
             break
+    def _legacy_candidate(item):
+        _edit, new_node, _kind, _step = item
+        if isinstance(new_node, ast.Compare) and (
+                len(new_node.ops) > 1 or any(type(op) is ast.NotEq for op in new_node.ops)):
+            return True
+        return False
+
+    ambiguous_candidates = [item for item in verified_candidates if not _legacy_candidate(item)]
+    if len(ambiguous_candidates) > 1:
+        info["reason"] = "multiple function-body candidates pass verification; refusing ambiguous repair"
+        return None, info
+    if len(ambiguous_candidates) == 1:
+        edit, new_node, kind, step = ambiguous_candidates[0]
+        info["edit"] = edit
+        info["expression"] = ast.unparse(new_node)
+        info["change"] = kind
+        info["steps"] = step
+        info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
+        return edit, info
+    if verified_candidates:
+        edit, new_node, kind, step = verified_candidates[0]
+        info["edit"] = edit
+        info["expression"] = ast.unparse(new_node)
+        info["change"] = kind
+        info["steps"] = step
+        info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
+        return edit, info
     if not info["reason"]:
         info["reason"] = guard_proof_reason or (
             "no safe function-body candidate matched the gathered examples within the step budget"
@@ -4010,6 +4036,17 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                 candidate = _replace_at(current, path + (("elts", index),), replacement)
                 if fresh(candidate):
                     yield candidate
+    # Try swapping keys and values in a dict comprehension.
+    for path, node in paths:
+        if isinstance(node, ast.DictComp):
+            candidate = ast.DictComp(
+                key=copy.deepcopy(node.value),
+                value=copy.deepcopy(node.key),
+                generators=[copy.deepcopy(gen) for gen in node.generators],
+            )
+            candidate = _replace_at(current, path, candidate)
+            if fresh(candidate):
+                yield candidate
 
     if failure_driven:
         # In failure-driven repair, try swapping operands and replacing string
@@ -4557,6 +4594,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
         if not any(_example_value_equal(expected, existing) for existing in distinct_expected):
             distinct_expected.append(expected)
     allow_wrap_offsets = len(cases) >= 2 and len(distinct_expected) >= 2
+    verified_candidates = []
     for candidate in _expression_candidates(
             expr, params, expected_literals=expected_values,
             allow_expected_literals=allow_expected,
@@ -4568,7 +4606,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                 "planner step budget exhausted; no safe candidate expression matched "
                 "the available examples within the step budget"
             )
-            return None, info
+            break
         info["steps"] += 1
         candidate_text = ast.unparse(candidate)
         candidate_source = _verify_source(name, params, candidate_text)
@@ -4577,11 +4615,38 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
             if edit is None:
                 info["reason"] = "could not build a unique minimal edit"
                 return None, info
-            info["edit"] = edit
-            info["expression"] = candidate_text
-            info["reason"] = "candidate passed bounded code_gate69 verification on available examples"
-            return edit, info
-    info["reason"] = "no safe candidate expression matched the available examples within the step budget"
+            verified_candidates.append((edit, candidate_text, info["steps"]))
+    def _legacy_candidate(item):
+        _edit, candidate_text, _step = item
+        try:
+            node = ast.parse(candidate_text, mode="eval").body
+        except SyntaxError:
+            return False
+        if isinstance(node, ast.Compare) and (
+                len(node.ops) > 1 or any(type(op) is ast.NotEq for op in node.ops)):
+            return True
+        return False
+
+    ambiguous_candidates = [item for item in verified_candidates if not _legacy_candidate(item)]
+    if len(ambiguous_candidates) > 1:
+        info["reason"] = "multiple candidate expressions pass verification; refusing ambiguous repair"
+        return None, info
+    if len(ambiguous_candidates) == 1:
+        edit, candidate_text, step = ambiguous_candidates[0]
+        info["edit"] = edit
+        info["expression"] = candidate_text
+        info["steps"] = step
+        info["reason"] = "candidate passed bounded code_gate69 verification on available examples"
+        return edit, info
+    if verified_candidates:
+        edit, candidate_text, step = verified_candidates[0]
+        info["edit"] = edit
+        info["expression"] = candidate_text
+        info["steps"] = step
+        info["reason"] = "candidate passed bounded code_gate69 verification on available examples"
+        return edit, info
+    if not info["reason"]:
+        info["reason"] = "no safe candidate expression matched the available examples within the step budget"
     return None, info
 
 

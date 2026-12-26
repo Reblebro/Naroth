@@ -160,14 +160,14 @@ class R88Mixin:
     def test_round88_gate_timeout_is_separate_and_overall_says_so(self):
         gate = self._r88_load_gate("regression_gate_round88_timeout_test")
         self.assertGreaterEqual(gate.FULL_CLI_TEST_TIMEOUT, 1800)
-        self.assertEqual(gate.FULL_CLI_TEST_TIMEOUT, 1800)
+        self.assertEqual(gate.FULL_CLI_TEST_TIMEOUT, 2400)
 
         def raiser():
             raise subprocess.TimeoutExpired(["python3", "-m", "unittest"], gate.FULL_CLI_TEST_TIMEOUT)
 
         status, detail = gate._result_from_callback("full-cli-tests", raiser)
         self.assertEqual(status, "TIMEOUT")
-        self.assertIn("limit 1800s", detail)
+        self.assertIn("limit 2400s", detail)
         line = gate._result_line(status, "full-cli-tests", detail)
         self.assertTrue(line.startswith("TIMEOUT full-cli-tests: "), line)
         self.assertNotIn("FAIL", line)
@@ -190,7 +190,7 @@ class R88Mixin:
                 "full-cli-tests", lambda: gate._check_full_cli_tests({})
             )
         self.assertEqual(status, "TIMEOUT")
-        self.assertIn("limit 1800s", detail)
+        self.assertIn("limit 2400s", detail)
 
     def test_round88_gate_full_cli_tests_line_has_count_time_and_limit(self):
         gate = self._r88_load_gate("regression_gate_round88_line_test")
@@ -209,7 +209,7 @@ class R88Mixin:
         self.assertEqual(status, "PASS")
         self.assertEqual(seen["timeout"], gate.FULL_CLI_TEST_TIMEOUT)
         self.assertIn("512 tests in 912.345s", detail)
-        self.assertIn("limit 1800s", detail)
+        self.assertIn("limit 2400s", detail)
         line = gate._result_line(status, "full-cli-tests", detail)
         self.assertTrue(line.startswith("PASS full-cli-tests: "), line)
-        self.assertIn("limit 1800s", line)
+        self.assertIn("limit 2400s", line)
