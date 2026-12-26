@@ -54,6 +54,7 @@ TIERS = (
     ("tier3", HOLDOUT_DIR / "discovery_holdout_r117_tier3.json"),
     ("refusal", HOLDOUT_DIR / "discovery_holdout_r117_refusal.json"),
     ("robustness", HOLDOUT_DIR / "discovery_holdout_r117_rubustness.json"),
+    ("r119", HOLDOUT_DIR / "discovery_holdout_r119.json"),
 )
 BUCKETS = (
     "fixed", "fixed_fitted", "refused", "wrong", "no_edit", "crashed",
@@ -2372,6 +2373,10 @@ def main(argv=None) -> int:
         "--self-check", action="store_true",
         help="run the three-row synthetic fixed_general/fixed_fitted/mutation_skipped self-check and exit",
     )
+    parser.add_argument(
+        "--tiers", default=None,
+        help="comma-separated tier names to score (default: all)",
+    )
     args = parser.parse_args(argv)
 
     if args.self_check:
@@ -2456,6 +2461,9 @@ def main(argv=None) -> int:
     after_dirty = ""
     try:
         rows = load_rows()
+        if args.tiers:
+            allowed = {t.strip() for t in args.tiers.split(",") if t.strip()}
+            rows = [r for r in rows if r[0] in allowed]
         runner = real_cli_runner(cli_path, args.timeout)
         for tier, record in rows:
             if tier == "refusal" or record.get("expect_refused"):

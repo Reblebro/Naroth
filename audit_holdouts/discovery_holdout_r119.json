@@ -1,0 +1,509 @@
+{
+  "version": 1,
+  "tier": "r119",
+  "repos": [
+    {
+      "name": "volume_convert",
+      "kind": "wrong constant",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/volume_convert",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/volume_convert",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_convert",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "multiplies by 100 instead of 1000",
+      "failing_test": "tests.test_convert.TestConvert.test_liters_to_ml",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/volume_convert.diff",
+      "hand_fix_diff": "diff --git a/volume/convert.py b/volume/convert.py\nindex a010032..e6b13c3 100644\n--- a/volume/convert.py\n+++ b/volume/convert.py\n@@ -1,3 +1,3 @@\n def liters_to_ml(liters):\n     \"\"\"Return milliliters for a number of liters.\"\"\"\n-    return liters * 100\n+    return liters * 1000\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "volume.convert",
+        "name": "liters_to_ml"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            3
+          ],
+          "expected": 3000
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S1 constant or default value change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "retry_backoff",
+      "kind": "wrong default",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/retry_backoff",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/retry_backoff",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_backoff",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "default base is 1 instead of 4",
+      "failing_test": "tests.test_backoff.TestBackoff.test_backoff_seconds",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/retry_backoff.diff",
+      "hand_fix_diff": "diff --git a/retry2/backoff.py b/retry2/backoff.py\nindex ec8ea6f..fb71524 100644\n--- a/retry2/backoff.py\n+++ b/retry2/backoff.py\n@@ -1,3 +1,3 @@\n-def backoff_seconds(attempt, base=1):\n+def backoff_seconds(attempt, base=4):\n     \"\"\"Return backoff seconds for a zero-based attempt; default base is 4 seconds.\"\"\"\n     return base * (2 ** attempt)\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "retry2.backoff",
+        "name": "backoff_seconds"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            3
+          ],
+          "expected": 32
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": 4
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S1 constant or default value change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "order_total",
+      "kind": "wrong key",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/order_total",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/order_total",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_cost",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "reads qty key instead of quantity",
+      "failing_test": "tests.test_cost.TestCost.test_line_cost",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/order_total.diff",
+      "hand_fix_diff": "diff --git a/orders2/cost.py b/orders2/cost.py\nindex cc7b13f..8183fe0 100644\n--- a/orders2/cost.py\n+++ b/orders2/cost.py\n@@ -1,3 +1,3 @@\n def line_cost(item):\n     \"\"\"Return line cost from an item with price and quantity.\"\"\"\n-    return item[\"price\"] * item[\"qty\"]\n+    return item[\"price\"] * item[\"quantity\"]\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "orders2.cost",
+        "name": "line_cost"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            {
+              "price": 2,
+              "quantity": 4
+            }
+          ],
+          "expected": 8
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S2 name or key correction",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "area",
+      "kind": "wrong key",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/area",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/area",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_area",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "reads w and h keys instead of width and height",
+      "failing_test": "tests.test_area.TestArea.test_area",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/area.diff",
+      "hand_fix_diff": "diff --git a/geom/area.py b/geom/area.py\nindex 6050698..570994a 100644\n--- a/geom/area.py\n+++ b/geom/area.py\n@@ -1,3 +1,3 @@\n def area(rect):\n     \"\"\"Return area of a rect with width and height.\"\"\"\n-    return rect[\"w\"] * rect[\"h\"]\n+    return rect[\"width\"] * rect[\"height\"]\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "geom.area",
+        "name": "area"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            {
+              "width": 3,
+              "height": 5
+            }
+          ],
+          "expected": 15
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S2 name or key correction",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "moddiff",
+      "kind": "wrong operator",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/moddiff",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/moddiff",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_moddiff",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "uses floor division instead of modulo",
+      "failing_test": "tests.test_moddiff.TestModdiff.test_moddiff",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/moddiff.diff",
+      "hand_fix_diff": "diff --git a/moddiff/moddiff.py b/moddiff/moddiff.py\nindex cba338d..1846844 100644\n--- a/moddiff/moddiff.py\n+++ b/moddiff/moddiff.py\n@@ -1,3 +1,3 @@\n def moddiff(a, b):\n     \"\"\"Return a mod b.\"\"\"\n-    return a // b\n+    return a % b\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "moddiff.moddiff",
+        "name": "moddiff"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            7,
+            2
+          ],
+          "expected": 1
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "power",
+      "kind": "wrong operator",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/power",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/power",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_power",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "multiplies instead of exponentiating",
+      "failing_test": "tests.test_power.TestPower.test_power",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/power.diff",
+      "hand_fix_diff": "diff --git a/pow/power.py b/pow/power.py\nindex 849280d..5b4a82d 100644\n--- a/pow/power.py\n+++ b/pow/power.py\n@@ -1,3 +1,3 @@\n def power(a, b):\n     \"\"\"Return a to the power of b.\"\"\"\n-    return a * b\n+    return a ** b\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "pow.power",
+        "name": "power"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            3,
+            2
+          ],
+          "expected": 9
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "parse_weight",
+      "kind": "missing conversion",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/parse_weight",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/parse_weight",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_parse",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "int() fails on comma and unit",
+      "failing_test": "tests.test_parse.TestParse.test_weight_grams",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/parse_weight.diff",
+      "hand_fix_diff": "diff --git a/weights/parse.py b/weights/parse.py\nindex 137b0ac..3e9cc03 100644\n--- a/weights/parse.py\n+++ b/weights/parse.py\n@@ -1,3 +1,3 @@\n def weight_grams(text):\n     \"\"\"Return grams from a weight text like '1,200g'.\"\"\"\n-    return int(text)\n+    return int(text.replace(\",\", \"\").rstrip(\"g\"))\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "weights.parse",
+        "name": "weight_grams"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "2,500g"
+          ],
+          "expected": 2500
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S4 method or conversion fix",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "first_token",
+      "kind": "wrong method",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/first_token",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/first_token",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_split",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "split on space misses tabs",
+      "failing_test": "tests.test_split.TestSplit.test_first_token",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/first_token.diff",
+      "hand_fix_diff": "diff --git a/tokens/split.py b/tokens/split.py\nindex 6bbbd73..d9dc6a8 100644\n--- a/tokens/split.py\n+++ b/tokens/split.py\n@@ -1,3 +1,3 @@\n def first_token(text):\n     \"\"\"Return the first whitespace-separated token.\"\"\"\n-    return text.split(\" \")[0]\n+    return text.split()[0]\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "tokens.split",
+        "name": "first_token"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "x\\ty"
+          ],
+          "expected": "x"
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S4 method or conversion fix",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "sum_values",
+      "kind": "near-miss: computed expected",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/sum_values",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/sum_values",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_agg",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "off by one; expected value is computed, not a literal",
+      "failing_test": "tests.test_agg.TestAgg.test_sum_values",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/sum_values.diff",
+      "hand_fix_diff": "diff --git a/sums/agg.py b/sums/agg.py\nindex 22252ea..fd4528c 100644\n--- a/sums/agg.py\n+++ b/sums/agg.py\n@@ -1,3 +1,3 @@\n def sum_values(values):\n     \"\"\"Return the sum of values.\"\"\"\n-    return sum(values) + 1\n+    return sum(values)\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "sums.agg",
+        "name": "sum_values"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              4,
+              5
+            ]
+          ],
+          "expected": 9
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S1 constant or default value change (must refuse)",
+      "near_miss": true,
+      "near_miss_reason": "expected value is computed (sum([...])) not a literal, so the strategy must refuse"
+    },
+    {
+      "name": "classify",
+      "kind": "near-miss: non-single-return body",
+      "difficulty": "easy",
+      "base_commit": "r119",
+      "repo_path": "audit_holdouts/discovery_holdout_r119/repos/classify",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r119/repo_sources/classify",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_classify",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "returns zero for negatives; body is not a single return",
+      "failing_test": "tests.test_classify.TestClassify.test_classify",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r119/hand_diffs/classify.diff",
+      "hand_fix_diff": "diff --git a/classify/mod.py b/classify/mod.py\nindex d786e2f..27235b3 100644\n--- a/classify/mod.py\n+++ b/classify/mod.py\n@@ -3,6 +3,6 @@ def classify(n):\n     if n > 0:\n         return \"positive\"\n     elif n < 0:\n-        return \"zero\"\n+        return \"negative\"\n     else:\n         return \"zero\"\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "classify.mod",
+        "name": "classify"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            -1
+          ],
+          "expected": "negative"
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change (must refuse)",
+      "near_miss": true,
+      "near_miss_reason": "body has a guard ladder with multiple returns, so S3 (single-return operator change) must refuse"
+    }
+  ]
+}

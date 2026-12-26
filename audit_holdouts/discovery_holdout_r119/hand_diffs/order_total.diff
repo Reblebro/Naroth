@@ -1,0 +1,9 @@
+diff --git a/orders2/cost.py b/orders2/cost.py
+index cc7b13f..8183fe0 100644
+--- a/orders2/cost.py
++++ b/orders2/cost.py
+@@ -1,3 +1,3 @@
+ def line_cost(item):
+     """Return line cost from an item with price and quantity."""
+-    return item["price"] * item["qty"]
++    return item["price"] * item["quantity"]

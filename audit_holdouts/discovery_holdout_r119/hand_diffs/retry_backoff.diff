@@ -1,0 +1,9 @@
+diff --git a/retry2/backoff.py b/retry2/backoff.py
+index ec8ea6f..fb71524 100644
+--- a/retry2/backoff.py
++++ b/retry2/backoff.py
+@@ -1,3 +1,3 @@
+-def backoff_seconds(attempt, base=1):
++def backoff_seconds(attempt, base=4):
+     """Return backoff seconds for a zero-based attempt; default base is 4 seconds."""
+     return base * (2 ** attempt)

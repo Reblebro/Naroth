@@ -1,0 +1,346 @@
+{
+  "schema": "naroth-discovery-holdout-score-v1",
+  "head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "requested_head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "cli_head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "cli_bin_sha256": "cf268ef3d5b0302acb4ee13a96418173db0d4035a1e0753c4f0eee9d68f32a17",
+  "cli_worktree_clean_before": true,
+  "cli_worktree_clean_after": true,
+  "cli_worktree_status_after": "",
+  "started_at_utc": "2026-12-26T03:56:01+00:00",
+  "run_time_seconds": 13.838,
+  "tier_totals": {
+    "tier1": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "tier2": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "tier3": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "refusal": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "robustness": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "r119": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 10,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 10
+    }
+  },
+  "rows": [
+    {
+      "tier": "r119",
+      "name": "volume_convert",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 2 invalid or unsafe file(s): tests/__init__.py (empty), volume/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_convert -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner path=volume/convert.py\nreason=target has no supported positional default argument; target function has\nno simple division or modulo divisor to guard; planner step budget exhausted; no\nsafe candidate expression matched the available examples within the step budget;\nno supported synthesis65 list wording matched the target function",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_convert.TestConvert.test_liters_to_ml",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r119",
+      "name": "retry_backoff",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: no single default change matched all gathered examples; function body may also need a change; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression ",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: no single default change matched all gathered examples; function body may also need a change; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-parameter simple function; no clear operator intent found; task does not ask for an absolute or positive difference; task does not ask for an average or mean; task does not ask for twice or double; task does not ask to negate the operator result. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 2 invalid or unsafe file(s): retry2/__init__.py (empty), tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_backoff -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner path=retry2/backoff.py\nreason=no single default change matched all gathered examples; function body may\nalso need a change; target function has no simple division or modulo divisor to\nguard; planner step budget exhausted; no safe candidate expression matched the\navailable examples within the step budget; synthesis65 list grammar",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_backoff.TestBackoff.test_backoff_seconds",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r119",
+      "name": "order_total",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 2 invalid or unsafe file(s): orders2/__init__.py (empty), tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_cost -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner path=orders2/cost.py\nreason=target has no supported positional default argument; target function has\nno simple division or modulo divisor to guard; planner step budget exhausted; no\nsafe candidate expression matched the available examples within the step budget;\nno supported synthesis65 list wording matched the target function",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_cost.TestCost.test_line_cost",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r119",
+      "name": "area",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 2 invalid or unsafe file(s): geom/__init__.py (empty), tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_area -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner path=geom/area.py\nreason=target has no supported positional default argument; target function has\nno simple division or modulo divisor to guard; planner step budget exhausted; no\nsafe candidate expression matched the available examples within the step budget;\nno supported synthesis65 list wording matched the target function",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_area.TestArea.test_area",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r119",
+      "name": "moddiff",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; no guard return value found in task or examples; planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synt",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; no guard return value found in task or examples; planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-parameter simple function; no clear operator intent found; task does not ask for an absolute or positive difference; task does not ask for an average or mean; task does not ask for twice or double; task does not ask to negate the operator result. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 2 invalid or unsafe file(s): moddiff/__init__.py (empty), tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_moddiff -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner path=moddiff/moddiff.py\nreason=target has no supported positional default argument; no guard return\nvalue found in task or examples; planner step budget exhausted; no safe\ncandidate expression matched the available examples within the step budget;\nsynthesis65 list grammar needs one-parameter simple function; no clear operator\nint",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_moddiff.TestModdiff.test_moddiff",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r119",
+      "name": "power",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; synthesis65 list grammar needs one-parameter simple function; no clear operator intent found; task does not ask for an absolute or positive difference; task does not ask for an average or mean; task does not ask for twice or double; task does not ask to negate the operator result. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 2 invalid or unsafe file(s): pow/__init__.py (empty), tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_power -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner path=pow/power.py\nreason=target has no supported positional default argument; target function has\nno simple division or modulo divisor to guard; planner step budget exhausted; no\nsafe candidate expression matched the available examples within the step budget;\nsynthesis65 list grammar needs one-parameter simple function; no",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_power.TestPower.test_power",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r119",
+      "name": "parse_weight",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 2 invalid or unsafe file(s): tests/__init__.py (empty), weights/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_parse -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner path=weights/parse.py\nreason=target has no supported positional default argument; target function has\nno simple division or modulo divisor to guard; planner step budget exhausted; no\nsafe candidate expression matched the available examples within the step budget;\nno supported synthesis65 list wording matched the target function",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_parse.TestParse.test_weight_grams",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r119",
+      "name": "first_token",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: target has no supported positional default argument; target function has no simple division or modulo divisor to guard; planner step budget exhausted; no safe candidate expression matched the available examples within the step budget; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 2 invalid or unsafe file(s): tests/__init__.py (empty), tokens/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_split -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner path=tokens/split.py\nreason=target has no supported positional default argument; target function has\nno simple division or modulo divisor to guard; planner step budget exhausted; no\nsafe candidate expression matched the available examples within the step budget;\nno supported synthesis65 list wording matched the target function",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_split.TestSplit.test_first_token",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r119",
+      "name": "sum_values",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: pytho",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_agg -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_agg.TestAgg.test_sum_values",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r119",
+      "name": "classify",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: argument-default repair needs one return statement; target function is not a simple single-return function; empty-input guard needs one simple name assignment; need at least two gathered examples to distinguish a bounded ",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: argument-default repair needs one return statement; target function is not a simple single-return function; empty-input guard needs one simple name assignment; need at least two gathered examples to distinguish a bounded elif-chain candidate; synthesis65 list grammar needs one-parameter simple function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argument function; double fallback needs a simple two-argument function; negated operator fallback needs a simple two-argument function. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 2 invalid or unsafe file(s): classify/__init__.py (empty), tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_classify -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner path=classify/mod.py\nreason=argument-default repair needs one return statement; target function is\nnot a simple single-return function; empty-input guard needs one simple name\nassignment; need at least two gathered examples to distinguish a bounded\nelif-chain candidate; synthesis65 list grammar needs one-parameter simple funct",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_classify.TestClassify.test_classify",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    }
+  ]
+}

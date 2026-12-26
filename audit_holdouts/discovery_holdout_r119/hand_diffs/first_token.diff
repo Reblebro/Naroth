@@ -1,0 +1,9 @@
+diff --git a/tokens/split.py b/tokens/split.py
+index 6bbbd73..d9dc6a8 100644
+--- a/tokens/split.py
++++ b/tokens/split.py
+@@ -1,3 +1,3 @@
+ def first_token(text):
+     """Return the first whitespace-separated token."""
+-    return text.split(" ")[0]
++    return text.split()[0]
