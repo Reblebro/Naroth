@@ -1,0 +1,841 @@
+{
+  "schema": "naroth-example-extraction-gap-v1",
+  "head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "scope": "24 refused rows in tier1, tier2, tier3.",
+  "ranked_assertion_forms": [
+    {
+      "assertion_form": "assertEqual(call, literal)",
+      "rows": 16,
+      "row_ids": [
+        "access_guard",
+        "cart_rounding",
+        "config_exit",
+        "default_delay",
+        "dict_key",
+        "discount_guard",
+        "empty_input",
+        "kitchen_units",
+        "order_parser",
+        "paged_list",
+        "report_filter",
+        "result_summary",
+        "retry_schedule",
+        "slug_tools",
+        "text_utils",
+        "two_edits"
+      ],
+      "gap": "repair",
+      "single_change_to_extract_example": "none (parser already extracts; fix repair strategies)"
+    },
+    {
+      "assertion_form": "assertEqual(call(variable), literal)",
+      "rows": 4,
+      "row_ids": [
+        "agenda_spans",
+        "coupon_order",
+        "ranking_pipeline",
+        "stock_rows"
+      ],
+      "gap": "parser",
+      "single_change_to_extract_example": "capture the variable's value in the test frame (evaluate test-module bindings)"
+    },
+    {
+      "assertion_form": "assertEqual(call(variable), computed_expr)",
+      "rows": 1,
+      "row_ids": [
+        "tag_limit"
+      ],
+      "gap": "parser",
+      "single_change_to_extract_example": "evaluate the right-hand expression in the test module's namespace"
+    },
+    {
+      "assertion_form": "assertEqual(list_of_calls, literal_list)",
+      "rows": 1,
+      "row_ids": [
+        "two_calls"
+      ],
+      "gap": "parser",
+      "single_change_to_extract_example": "handle list literals containing function calls"
+    },
+    {
+      "assertion_form": "assertEqual(listcomp_over_call, literal_list)",
+      "rows": 1,
+      "row_ids": [
+        "task_queue"
+      ],
+      "gap": "parser",
+      "single_change_to_extract_example": "detect function calls inside list comprehensions"
+    },
+    {
+      "assertion_form": "assertEqual(subscript(call), literal)",
+      "rows": 1,
+      "row_ids": [
+        "grade_summary"
+      ],
+      "gap": "parser",
+      "single_change_to_extract_example": "detect function calls inside subscripts"
+    }
+  ],
+  "rows": [
+    {
+      "row_id": "tier1/kitchen_units",
+      "tier": "tier1",
+      "name": "kitchen_units",
+      "failing_test_line": "self.assertEqual(tablespoons_to_teaspoons(4), 12)",
+      "full_failing_output_block": "======================================================================\nFAIL: test_tablespoons_to_teaspoons (tests.test_conversions.ConversionTests.test_tablespoons_to_teaspoons)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-wvbmh81b/repo/tests/test_conversions.py\", line 14, in test_tablespoons_to_teaspoons\n    self.assertEqual(tablespoons_to_teaspoons(4), 12)\nAssertionError: 7 != 12\n\n----------------------------------------------------------------------\nRan 3 tests in 0.000s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "12",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_conversions.ConversionTests.test_tablespoons_to_teaspoons",
+        "failing_assertion": "self.assertEqual(tablespoons_to_teaspoons(4), 12)",
+        "error_line": "AssertionError: 7 != 12",
+        "example": {
+          "function": "tablespoons_to_teaspoons",
+          "args": [
+            4
+          ],
+          "expected": 12,
+          "source": "failure:tests/test_conversions.py:14",
+          "assertion": "self.assertEqual(tablespoons_to_teaspoons(4), 12)",
+          "module_path": "kitchen/conversions.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier1/paged_list",
+      "tier": "tier1",
+      "name": "paged_list",
+      "failing_test_line": "self.assertEqual(page_slice([\"red\", \"green\", \"blue\"], 1, 2), [\"red\", \"green\"])",
+      "full_failing_output_block": "======================================================================\nFAIL: test_page_slice (tests.test_slices.SliceTests.test_page_slice)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-61rhjx_x/repo/tests/test_slices.py\", line 11, in test_page_slice\n    self.assertEqual(page_slice([\"red\", \"green\", \"blue\"], 1, 2), [\"red\", \"green\"])\nAssertionError: Lists differ: ['red'] != ['red', 'green']\n\nSecond list contains 1 additional elements.\nFirst extra element 1:\n'green'\n\n- ['red']\n+ ['red', 'green']\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "['red', 'green']",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_slices.SliceTests.test_page_slice",
+        "failing_assertion": "self.assertEqual(page_slice(['red', 'green', 'blue'], 1, 2), ['red', 'green'])",
+        "error_line": "AssertionError: Lists differ: ['red'] != ['red', 'green']",
+        "example": {
+          "function": "page_slice",
+          "args": [
+            [
+              "red",
+              "green",
+              "blue"
+            ],
+            1,
+            2
+          ],
+          "expected": [
+            "red",
+            "green"
+          ],
+          "source": "failure:tests/test_slices.py:11",
+          "assertion": "self.assertEqual(page_slice(['red', 'green', 'blue'], 1, 2), ['red', 'green'])",
+          "module_path": "paging/slices.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier1/retry_schedule",
+      "tier": "tier1",
+      "name": "retry_schedule",
+      "failing_test_line": "self.assertEqual(retry_delays(3), [5, 10, 20])",
+      "full_failing_output_block": "======================================================================\nFAIL: test_default_schedule (tests.test_delays.DelayTests.test_default_schedule)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-tp0ycmo1/repo/tests/test_delays.py\", line 8, in test_default_schedule\n    self.assertEqual(retry_delays(3), [5, 10, 20])\nAssertionError: Lists differ: [1, 2, 4] != [5, 10, 20]\n\nFirst differing element 0:\n1\n5\n\n- [1, 2, 4]\n+ [5, 10, 20]\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "[5, 10, 20]",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_delays.DelayTests.test_default_schedule",
+        "failing_assertion": "self.assertEqual(retry_delays(3), [5, 10, 20])",
+        "error_line": "AssertionError: Lists differ: [1, 2, 4] != [5, 10, 20]",
+        "example": {
+          "function": "retry_delays",
+          "args": [
+            3
+          ],
+          "expected": [
+            5,
+            10,
+            20
+          ],
+          "source": "failure:tests/test_delays.py:8",
+          "assertion": "self.assertEqual(retry_delays(3), [5, 10, 20])",
+          "module_path": "retry/delays.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier1/config_exit",
+      "tier": "tier1",
+      "name": "config_exit",
+      "failing_test_line": "self.assertEqual(config_exit_code({\"name\": \"shop\", \"port\": 8080}), 0)",
+      "full_failing_output_block": "======================================================================\nFAIL: test_valid_config_exits_zero (tests.test_validator.ValidatorTests.test_valid_config_exits_zero)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-8wrx3gr2/repo/tests/test_validator.py\", line 8, in test_valid_config_exits_zero\n    self.assertEqual(config_exit_code({\"name\": \"shop\", \"port\": 8080}), 0)\nAssertionError: 1 != 0\n\n----------------------------------------------------------------------\nRan 4 tests in 0.001s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "0",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_validator.ValidatorTests.test_valid_config_exits_zero",
+        "failing_assertion": "self.assertEqual(config_exit_code({'name': 'shop', 'port': 8080}), 0)",
+        "error_line": "AssertionError: 1 != 0",
+        "example": {
+          "function": "config_exit_code",
+          "args": [
+            {
+              "name": "shop",
+              "port": 8080
+            }
+          ],
+          "expected": 0,
+          "source": "failure:tests/test_validator.py:8",
+          "assertion": "self.assertEqual(config_exit_code({'name': 'shop', 'port': 8080}), 0)",
+          "module_path": "confcheck/validator.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier1/result_summary",
+      "tier": "tier1",
+      "name": "result_summary",
+      "failing_test_line": "self.assertEqual(",
+      "full_failing_output_block": "======================================================================\nFAIL: test_summary_with_counts (tests.test_summary.SummaryTests.test_summary_with_counts)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-6kmp1n5h/repo/tests/test_summary.py\", line 8, in test_summary_with_counts\n    self.assertEqual(\nAssertionError: '0 passed, 1 failed, 0 skipped (1 total)' != '3 passed, 1 failed, 0 skipped (4 total)'\n- 0 passed, 1 failed, 0 skipped (1 total)\n? ^                              ^\n+ 3 passed, 1 failed, 0 skipped (4 total)\n? ^                              ^\n\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "'3 passed, 1 failed, 0 skipped (4 total)'",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_summary.SummaryTests.test_summary_with_counts",
+        "failing_assertion": "self.assertEqual(summary_line({'passed': 3, 'failed': 1, 'skipped': 0}), '3 passed, 1 failed, 0 skipped (4 total)')",
+        "error_line": "AssertionError: '0 passed, 1 failed, 0 skipped (1 total)' != '3 passed, 1 failed, 0 skipped (4 total)'",
+        "example": {
+          "function": "summary_line",
+          "args": [
+            {
+              "passed": 3,
+              "failed": 1,
+              "skipped": 0
+            }
+          ],
+          "expected": "3 passed, 1 failed, 0 skipped (4 total)",
+          "source": "failure:tests/test_summary.py:8",
+          "assertion": "self.assertEqual(summary_line({'passed': 3, 'failed': 1, 'skipped': 0}), '3 passed, 1 failed, 0 skipped (4 total)')",
+          "module_path": "reports/summary.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier1/task_queue",
+      "tier": "tier1",
+      "name": "task_queue",
+      "failing_test_line": "self.assertEqual(",
+      "full_failing_output_block": "======================================================================\nFAIL: test_sort_tasks (tests.test_ordering.OrderingTests.test_sort_tasks)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-84fvs9b5/repo/tests/test_ordering.py\", line 13, in test_sort_tasks\n    self.assertEqual(\nAssertionError: Lists differ: ['backup', 'cleanup', 'alert'] != ['alert', 'backup', 'cleanup']\n\nFirst differing element 0:\n'backup'\n'alert'\n\n- ['backup', 'cleanup', 'alert']\n+ ['alert', 'backup', 'cleanup']\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(listcomp_over_call, literal_list)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "['alert', 'backup', 'cleanup']",
+      "function_call_directness": "not direct (call inside list comprehension)",
+      "cli_parse": {
+        "test_id": "tests.test_ordering.OrderingTests.test_sort_tasks",
+        "failing_assertion": "self.assertEqual([item['name'] for item in sort_tasks(tasks)], ['alert', 'backup', 'cleanup'])",
+        "error_line": "AssertionError: Lists differ: ['backup', 'cleanup', 'alert'] != ['alert', 'backup', 'cleanup']",
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "sort_tasks",
+            "module_path": "queuekit/ordering.py"
+          }
+        ],
+        "target_candidates": [],
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      },
+      "verdict": "parser (call wrapped in list comprehension is not detected)"
+    },
+    {
+      "row_id": "tier1/text_utils",
+      "tier": "tier1",
+      "name": "text_utils",
+      "failing_test_line": "self.assertEqual(first_word(\"\"), \"\")",
+      "full_failing_output_block": "======================================================================\nERROR: test_first_word_empty (tests.test_words.WordTests.test_first_word_empty)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-qwkbxlqj/repo/tests/test_words.py\", line 14, in test_first_word_empty\n    self.assertEqual(first_word(\"\"), \"\")\n                     ^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-qwkbxlqj/repo/textkit/words.py\", line 11, in first_word\n    return text.split()[0]\n           ~~~~~~~~~~~~^^^\nIndexError: list index out of range\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "''",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_words.WordTests.test_first_word_empty",
+        "failing_assertion": "self.assertEqual(first_word(''), '')",
+        "error_line": "IndexError: list index out of range",
+        "example": {
+          "function": "first_word",
+          "args": [
+            ""
+          ],
+          "expected": "",
+          "source": "failure:tests/test_words.py:14",
+          "assertion": "self.assertEqual(first_word(''), '')",
+          "module_path": "textkit/words.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier1/stock_rows",
+      "tier": "tier1",
+      "name": "stock_rows",
+      "failing_test_line": "self.assertEqual(total_units(rows), 10)",
+      "full_failing_output_block": "======================================================================\nERROR: test_total_units (tests.test_totals.TotalsTests.test_total_units)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-t6yt53qt/repo/tests/test_totals.py\", line 9, in test_total_units\n    self.assertEqual(total_units(rows), 10)\n                     ^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-t6yt53qt/repo/stock/totals.py\", line 6, in total_units\n    return sum(row[\"units\"] for row in rows)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: unsupported operand type(s) for +: 'int' and 'str'\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call(variable), literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "10",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_totals.TotalsTests.test_total_units",
+        "failing_assertion": "self.assertEqual(total_units(rows), 10)",
+        "error_line": "TypeError: unsupported operand type(s) for +: 'int' and 'str'",
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "total_units",
+            "module_path": "stock/totals.py"
+          }
+        ],
+        "target_candidates": [
+          {
+            "function": "total_units",
+            "path": "stock/totals.py",
+            "line": 6
+          }
+        ],
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      },
+      "verdict": "parser (non-literal argument blocks _call_example; target resolution partial)"
+    },
+    {
+      "row_id": "tier1/tag_limit",
+      "tier": "tier1",
+      "name": "tag_limit",
+      "failing_test_line": "self.assertEqual(trim_tags(tags), tags[:MAX_TAGS])",
+      "full_failing_output_block": "======================================================================\nFAIL: test_trim_tags_limit (tests.test_limits.LimitsTests.test_trim_tags_limit)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-lkb01_y9/repo/tests/test_limits.py\", line 15, in test_trim_tags_limit\n    self.assertEqual(trim_tags(tags), tags[:MAX_TAGS])\nAssertionError: Lists differ: ['tag0', 'tag1', 'tag2', 'tag3', 'tag4'] != ['tag0', 'tag1', 'tag2', 'tag3', 'tag4', 'tag5', 'tag6', 'tag7', 'tag8', 'tag9']\n\nSecond list contains 5 additional elements.\nFirst extra element 5:\n'tag5'\n\n- ['tag0', 'tag1', 'tag2', 'tag3', 'tag4']\n+ ['tag0', 'tag1', 'tag2', 'tag3', 'tag4', 'tag5', 'tag6', 'tag7', 'tag8', 'tag9']\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call(variable), computed_expr)",
+      "literal_expected_exists": false,
+      "literal_expected_value": "none (computed: tags[:MAX_TAGS])",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_limits.LimitsTests.test_trim_tags_limit",
+        "failing_assertion": "self.assertEqual(trim_tags(tags), tags[:MAX_TAGS])",
+        "error_line": "AssertionError: Lists differ: ['tag0', 'tag1', 'tag2', 'tag3', 'tag4'] != ['tag0', 'tag1', 'tag2', 'tag3', 'tag4', 'tag5', 'tag6', 'tag7', 'tag8', 'tag9']",
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "trim_tags",
+            "module_path": "tagging/limits.py"
+          }
+        ],
+        "target_candidates": [],
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      },
+      "verdict": "parser (no literal expected value; example cannot be extracted)"
+    },
+    {
+      "row_id": "tier2/cart_rounding",
+      "tier": "tier2",
+      "name": "cart_rounding",
+      "failing_test_line": "self.assertEqual(tax_from_text(\"1,200\"), 120)",
+      "full_failing_output_block": "======================================================================\nERROR: test_tax_with_thousands_separator (tests.test_tax.TaxTests.test_tax_with_thousands_separator)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-u4j1p9x3/repo/tests/test_tax.py\", line 8, in test_tax_with_thousands_separator\n    self.assertEqual(tax_from_text(\"1,200\"), 120)\n                     ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-u4j1p9x3/repo/cart/charges.py\", line 16, in tax_from_text\n    return parse_cents(text) * 10 // 100\n           ^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-u4j1p9x3/repo/cart/money.py\", line 6, in parse_cents\n    return int(text)\n           ^^^^^^^^^\nValueError: invalid literal for int() with base 10: '1,200'\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "120",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_tax.TaxTests.test_tax_with_thousands_separator",
+        "failing_assertion": "self.assertEqual(tax_from_text('1,200'), 120)",
+        "error_line": "ValueError: invalid literal for int() with base 10: '1,200'",
+        "example": {
+          "function": "tax_from_text",
+          "args": [
+            "1,200"
+          ],
+          "expected": 120,
+          "source": "failure:tests/test_tax.py:8",
+          "assertion": "self.assertEqual(tax_from_text('1,200'), 120)",
+          "module_path": "cart/charges.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier2/agenda_spans",
+      "tier": "tier2",
+      "name": "agenda_spans",
+      "failing_test_line": "self.assertEqual(total_minutes(events), 135)",
+      "full_failing_output_block": "======================================================================\nERROR: test_total_minutes_sum (tests.test_agenda.AgendaTests.test_total_minutes_sum)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-3r2vanx4/repo/tests/test_agenda.py\", line 14, in test_total_minutes_sum\n    self.assertEqual(total_minutes(events), 135)\n                     ^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-3r2vanx4/repo/scheduling/agenda.py\", line 16, in total_minutes\n    return sum(event_span(event) for event in events)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-3r2vanx4/repo/scheduling/agenda.py\", line 16, in <genexpr>\n    return sum(event_span(event) for event in events)\n               ^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-3r2vanx4/repo/scheduling/agenda.py\", line 11, in event_span\n    return span_minutes(end, start)\n           ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-3r2vanx4/repo/scheduling/spans.py\", line 7, in span_minutes\n    raise ValueError(\"end must not be before start\")\nValueError: end must not be before start\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call(variable), literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "135",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_agenda.AgendaTests.test_total_minutes_sum",
+        "failing_assertion": "self.assertEqual(total_minutes(events), 135)",
+        "error_line": "ValueError: end must not be before start",
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "total_minutes",
+            "module_path": "scheduling/agenda.py"
+          }
+        ],
+        "target_candidates": [
+          {
+            "function": "span_minutes",
+            "path": "scheduling/spans.py",
+            "line": 7
+          },
+          {
+            "function": "event_span",
+            "path": "scheduling/agenda.py",
+            "line": 11
+          },
+          {
+            "function": "<genexpr>",
+            "path": "scheduling/agenda.py",
+            "line": 16
+          },
+          {
+            "function": "total_minutes",
+            "path": "scheduling/agenda.py",
+            "line": 16
+          }
+        ],
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      },
+      "verdict": "parser (non-literal argument blocks _call_example; target resolution partial)"
+    },
+    {
+      "row_id": "tier2/grade_summary",
+      "tier": "tier2",
+      "name": "grade_summary",
+      "failing_test_line": "self.assertEqual(summarize([59, 60, 61, 90])[\"passed\"], 3)",
+      "full_failing_output_block": "======================================================================\nFAIL: test_summary_count_with_boundary (tests.test_report.ReportTests.test_summary_count_with_boundary)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-krekqv2n/repo/tests/test_report.py\", line 8, in test_summary_count_with_boundary\n    self.assertEqual(summarize([59, 60, 61, 90])[\"passed\"], 3)\nAssertionError: 2 != 3\n\n----------------------------------------------------------------------\nRan 3 tests in 0.002s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(subscript(call), literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "3",
+      "function_call_directness": "not direct (call inside subscript)",
+      "cli_parse": {
+        "test_id": "tests.test_report.ReportTests.test_summary_count_with_boundary",
+        "failing_assertion": "self.assertEqual(summarize([59, 60, 61, 90])['passed'], 3)",
+        "error_line": "AssertionError: 2 != 3",
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "summarize",
+            "module_path": "grades/report.py"
+          }
+        ],
+        "target_candidates": [],
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      },
+      "verdict": "parser (call wrapped in subscript is not detected)"
+    },
+    {
+      "row_id": "tier2/discount_guard",
+      "tier": "tier2",
+      "name": "discount_guard",
+      "failing_test_line": "self.assertEqual(discount_price(250, 20), 200)",
+      "full_failing_output_block": "======================================================================\nERROR: test_high_price_discount (tests.test_discounts.DiscountTests.test_high_price_discount)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-kbnur3n3/repo/tests/test_discounts.py\", line 8, in test_high_price_discount\n    self.assertEqual(discount_price(250, 20), 200)\n                     ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-kbnur3n3/repo/pricing/discounts.py\", line 7, in discount_price\n    raise ValueError(\"price must be between 0 and 100\")\nValueError: price must be between 0 and 100\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "200",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_discounts.DiscountTests.test_high_price_discount",
+        "failing_assertion": "self.assertEqual(discount_price(250, 20), 200)",
+        "error_line": "ValueError: price must be between 0 and 100",
+        "example": {
+          "function": "discount_price",
+          "args": [
+            250,
+            20
+          ],
+          "expected": 200,
+          "source": "failure:tests/test_discounts.py:8",
+          "assertion": "self.assertEqual(discount_price(250, 20), 200)",
+          "module_path": "pricing/discounts.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier2/slug_tools",
+      "tier": "tier2",
+      "name": "slug_tools",
+      "failing_test_line": "self.assertEqual(word_count(\"one\\ttwo\\nthree\"), 3)",
+      "full_failing_output_block": "======================================================================\nFAIL: test_whitespace_word_count (tests.test_wording.WordingTests.test_whitespace_word_count)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-aghyx_b7/repo/tests/test_wording.py\", line 9, in test_whitespace_word_count\n    self.assertEqual(word_count(\"one\\ttwo\\nthree\"), 3)\nAssertionError: 1 != 3\n\n----------------------------------------------------------------------\nRan 3 tests in 0.000s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "3",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_wording.WordingTests.test_whitespace_word_count",
+        "failing_assertion": "self.assertEqual(word_count('one\\ttwo\\nthree'), 3)",
+        "error_line": "AssertionError: 1 != 3",
+        "example": {
+          "function": "word_count",
+          "args": [
+            "one\ttwo\nthree"
+          ],
+          "expected": 3,
+          "source": "failure:tests/test_wording.py:9",
+          "assertion": "self.assertEqual(word_count('one\\ttwo\\nthree'), 3)",
+          "module_path": "textops/core.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier2/coupon_order",
+      "tier": "tier2",
+      "name": "coupon_order",
+      "failing_test_line": "self.assertEqual(apply_codes(coupons), [\"SAVE25\", \"SAVE10\", \"SAVE10B\"])",
+      "full_failing_output_block": "======================================================================\nFAIL: test_apply_order (tests.test_engine.EngineTests.test_apply_order)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-budn77wh/repo/tests/test_engine.py\", line 13, in test_apply_order\n    self.assertEqual(apply_codes(coupons), [\"SAVE25\", \"SAVE10\", \"SAVE10B\"])\nAssertionError: Lists differ: ['SAVE10', 'SAVE10B', 'SAVE25'] != ['SAVE25', 'SAVE10', 'SAVE10B']\n\nFirst differing element 0:\n'SAVE10'\n'SAVE25'\n\n- ['SAVE10', 'SAVE10B', 'SAVE25']\n+ ['SAVE25', 'SAVE10', 'SAVE10B']\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call(variable), literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "['SAVE25', 'SAVE10', 'SAVE10B']",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_engine.EngineTests.test_apply_order",
+        "failing_assertion": "self.assertEqual(apply_codes(coupons), ['SAVE25', 'SAVE10', 'SAVE10B'])",
+        "error_line": "AssertionError: Lists differ: ['SAVE10', 'SAVE10B', 'SAVE25'] != ['SAVE25', 'SAVE10', 'SAVE10B']",
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "apply_codes",
+            "module_path": "promotions/engine.py"
+          }
+        ],
+        "target_candidates": [],
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      },
+      "verdict": "parser (non-literal argument blocks _call_example; target resolution partial)"
+    },
+    {
+      "row_id": "tier2/order_parser",
+      "tier": "tier2",
+      "name": "order_parser",
+      "failing_test_line": "self.assertEqual(line_total({\"price_cents\": 250, \"quantity\": 3}), 750)",
+      "full_failing_output_block": "======================================================================\nERROR: test_line_total_with_quantity (tests.test_total.TotalTests.test_line_total_with_quantity)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-q64d96_2/repo/tests/test_total.py\", line 9, in test_line_total_with_quantity\n    self.assertEqual(line_total({\"price_cents\": 250, \"quantity\": 3}), 750)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-q64d96_2/repo/orders/normalize.py\", line 9, in line_total\n    quantity = require_positive(record.get(\"count\"), \"quantity\")\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-q64d96_2/repo/orders/fields.py\", line 6, in require_positive\n    if value <= 0:\n       ^^^^^^^^^^\nTypeError: '<=' not supported between instances of 'NoneType' and 'int'\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "750",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_total.TotalTests.test_line_total_with_quantity",
+        "failing_assertion": "self.assertEqual(line_total({'price_cents': 250, 'quantity': 3}), 750)",
+        "error_line": "TypeError: '<=' not supported between instances of 'NoneType' and 'int'",
+        "example": {
+          "function": "line_total",
+          "args": [
+            {
+              "price_cents": 250,
+              "quantity": 3
+            }
+          ],
+          "expected": 750,
+          "source": "failure:tests/test_total.py:9",
+          "assertion": "self.assertEqual(line_total({'price_cents': 250, 'quantity': 3}), 750)",
+          "module_path": "orders/normalize.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier2/report_filter",
+      "tier": "tier2",
+      "name": "report_filter",
+      "failing_test_line": "self.assertEqual(count_over([10, 45, 80], \"40%\"), 2)",
+      "full_failing_output_block": "======================================================================\nERROR: test_count_over_percent_limit (tests.test_metrics.MetricTests.test_count_over_percent_limit)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-lsp2w1zg/repo/tests/test_metrics.py\", line 8, in test_count_over_percent_limit\n    self.assertEqual(count_over([10, 45, 80], \"40%\"), 2)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-lsp2w1zg/repo/reports/metrics.py\", line 8, in count_over\n    bound = to_int(limit)\n            ^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-lsp2w1zg/repo/reports/coerce.py\", line 6, in to_int\n    return int(str(value).strip())\n           ^^^^^^^^^^^^^^^^^^^^^^^\nValueError: invalid literal for int() with base 10: '40%'\n\n----------------------------------------------------------------------\nRan 4 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "2",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_metrics.MetricTests.test_count_over_percent_limit",
+        "failing_assertion": "self.assertEqual(count_over([10, 45, 80], '40%'), 2)",
+        "error_line": "ValueError: invalid literal for int() with base 10: '40%'",
+        "example": {
+          "function": "count_over",
+          "args": [
+            [
+              10,
+              45,
+              80
+            ],
+            "40%"
+          ],
+          "expected": 2,
+          "source": "failure:tests/test_metrics.py:8",
+          "assertion": "self.assertEqual(count_over([10, 45, 80], '40%'), 2)",
+          "module_path": "reports/metrics.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier2/access_guard",
+      "tier": "tier2",
+      "name": "access_guard",
+      "failing_test_line": "self.assertEqual(access_level(\"staff\", 2), 4)",
+      "full_failing_output_block": "======================================================================\nERROR: test_access_level_valid (tests.test_access.AccessTests.test_access_level_valid)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-qy_90cew/repo/tests/test_access.py\", line 8, in test_access_level_valid\n    self.assertEqual(access_level(\"staff\", 2), 4)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-qy_90cew/repo/shipping/access.py\", line 14, in access_level\n    raise ValueError(\"unknown role: \" + str(years))\nValueError: unknown role: 2\n\n----------------------------------------------------------------------\nRan 4 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "4",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_access.AccessTests.test_access_level_valid",
+        "failing_assertion": "self.assertEqual(access_level('staff', 2), 4)",
+        "error_line": "ValueError: unknown role: 2",
+        "example": {
+          "function": "access_level",
+          "args": [
+            "staff",
+            2
+          ],
+          "expected": 4,
+          "source": "failure:tests/test_access.py:8",
+          "assertion": "self.assertEqual(access_level('staff', 2), 4)",
+          "module_path": "shipping/access.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier2/ranking_pipeline",
+      "tier": "tier2",
+      "name": "ranking_pipeline",
+      "failing_test_line": "self.assertEqual(rank_rows(records), [\"1. Ada\", \"2. Zoe\", \"3. Mia\"])",
+      "full_failing_output_block": "======================================================================\nERROR: test_rank_labels_order (tests.test_ranks.RankTests.test_rank_labels_order)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-yuerflqd/repo/tests/test_ranks.py\", line 14, in test_rank_labels_order\n    self.assertEqual(rank_rows(records), [\"1. Ada\", \"2. Zoe\", \"3. Mia\"])\n                     ^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-yuerflqd/repo/ranking/order.py\", line 9, in rank_rows\n    return [rank_label(index, item.get(\"title\")) for index, item in enumerate(ordered, 1)]\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-yuerflqd/repo/ranking/formatting.py\", line 7, in rank_label\n    raise ValueError(\"name must be a non-empty string\")\nValueError: name must be a non-empty string\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call(variable), literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "['1. Ada', '2. Zoe', '3. Mia']",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_ranks.RankTests.test_rank_labels_order",
+        "failing_assertion": "self.assertEqual(rank_rows(records), ['1. Ada', '2. Zoe', '3. Mia'])",
+        "error_line": "ValueError: name must be a non-empty string",
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "rank_rows",
+            "module_path": "ranking/order.py"
+          }
+        ],
+        "target_candidates": [
+          {
+            "function": "rank_label",
+            "path": "ranking/formatting.py",
+            "line": 7
+          },
+          {
+            "function": "rank_rows",
+            "path": "ranking/order.py",
+            "line": 9
+          }
+        ],
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      },
+      "verdict": "parser (non-literal argument blocks _call_example; target resolution partial)"
+    },
+    {
+      "row_id": "tier3/two_calls",
+      "tier": "tier3",
+      "name": "two_calls",
+      "failing_test_line": "self.assertEqual(",
+      "full_failing_output_block": "======================================================================\nFAIL: test_two_labels (tests.test_items.ItemTests.test_two_labels)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-e9r3nn5b/repo/tests/test_items.py\", line 8, in test_two_labels\n    self.assertEqual(\nAssertionError: Lists differ: ['3 item', '1 items'] != ['3 items', '1 item']\n\nFirst differing element 0:\n'3 item'\n'3 items'\n\n- ['3 item', '1 items']\n+ ['3 items', '1 item']\n\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(list_of_calls, literal_list)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "['3 items', '1 item']",
+      "function_call_directness": "not direct (calls inside list literal)",
+      "cli_parse": {
+        "test_id": "tests.test_items.ItemTests.test_two_labels",
+        "failing_assertion": "self.assertEqual([item_label(3, 'item'), item_label(1, 'item')], ['3 items', '1 item'])",
+        "error_line": "AssertionError: Lists differ: ['3 item', '1 items'] != ['3 items', '1 item']",
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "item_label",
+            "module_path": "labels/items.py"
+          }
+        ],
+        "target_candidates": [],
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      },
+      "verdict": "parser (list literal containing calls is not handled)"
+    },
+    {
+      "row_id": "tier3/default_delay",
+      "tier": "tier3",
+      "name": "default_delay",
+      "failing_test_line": "self.assertEqual(wait_seconds(2), 20)",
+      "full_failing_output_block": "======================================================================\nFAIL: test_default_base (tests.test_delay.DelayTests.test_default_base)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-e7vw4ykd/repo/tests/test_delay.py\", line 8, in test_default_base\n    self.assertEqual(wait_seconds(2), 20)\nAssertionError: 4 != 20\n\n----------------------------------------------------------------------\nRan 4 tests in 0.000s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "20",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_delay.DelayTests.test_default_base",
+        "failing_assertion": "self.assertEqual(wait_seconds(2), 20)",
+        "error_line": "AssertionError: 4 != 20",
+        "example": {
+          "function": "wait_seconds",
+          "args": [
+            2
+          ],
+          "expected": 20,
+          "source": "failure:tests/test_delay.py:8",
+          "assertion": "self.assertEqual(wait_seconds(2), 20)",
+          "module_path": "scheduler/delay.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier3/empty_input",
+      "tier": "tier3",
+      "name": "empty_input",
+      "failing_test_line": "self.assertEqual(average([]), 0)",
+      "full_failing_output_block": "======================================================================\nERROR: test_average_empty (tests.test_stats.StatsTests.test_average_empty)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-c2ty56kn/repo/tests/test_stats.py\", line 8, in test_average_empty\n    self.assertEqual(average([]), 0)\n                     ^^^^^^^^^^^\n  File \"/tmp/naroth-test-c2ty56kn/repo/stats/aggregate.py\", line 7, in average\n    raise ValueError(\"values must not be empty\")\nValueError: values must not be empty\n\n----------------------------------------------------------------------\nRan 4 tests in 0.001s\n\nFAILED (errors=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "0",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_stats.StatsTests.test_average_empty",
+        "failing_assertion": "self.assertEqual(average([]), 0)",
+        "error_line": "ValueError: values must not be empty",
+        "example": {
+          "function": "average",
+          "args": [
+            []
+          ],
+          "expected": 0,
+          "source": "failure:tests/test_stats.py:8",
+          "assertion": "self.assertEqual(average([]), 0)",
+          "module_path": "stats/aggregate.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier3/dict_key",
+      "tier": "tier3",
+      "name": "dict_key",
+      "failing_test_line": "self.assertEqual(stock_total({\"warehouse\": 4, \"store\": 6}), 10)",
+      "full_failing_output_block": "======================================================================\nFAIL: test_total_with_store (tests.test_summary.SummaryTests.test_total_with_store)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-phw70ta0/repo/tests/test_summary.py\", line 8, in test_total_with_store\n    self.assertEqual(stock_total({\"warehouse\": 4, \"store\": 6}), 10)\nAssertionError: 4 != 10\n\n----------------------------------------------------------------------\nRan 4 tests in 0.000s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "10",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_summary.SummaryTests.test_total_with_store",
+        "failing_assertion": "self.assertEqual(stock_total({'warehouse': 4, 'store': 6}), 10)",
+        "error_line": "AssertionError: 4 != 10",
+        "example": {
+          "function": "stock_total",
+          "args": [
+            {
+              "warehouse": 4,
+              "store": 6
+            }
+          ],
+          "expected": 10,
+          "source": "failure:tests/test_summary.py:8",
+          "assertion": "self.assertEqual(stock_total({'warehouse': 4, 'store': 6}), 10)",
+          "module_path": "inventory/summary.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    },
+    {
+      "row_id": "tier3/two_edits",
+      "tier": "tier3",
+      "name": "two_edits",
+      "failing_test_line": "self.assertEqual(discounted_total(\"$50\", 20), 4000)",
+      "full_failing_output_block": "======================================================================\nFAIL: test_discounted_total (tests.test_pricing.PricingTests.test_discounted_total)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-egx1mb5d/repo/tests/test_pricing.py\", line 9, in test_discounted_total\n    self.assertEqual(discounted_total(\"$50\", 20), 4000)\nAssertionError: 600 != 4000\n\n----------------------------------------------------------------------\nRan 4 tests in 0.000s\n\nFAILED (failures=1)\n",
+      "assertion_form": "assertEqual(call, literal)",
+      "literal_expected_exists": true,
+      "literal_expected_value": "4000",
+      "function_call_directness": "direct",
+      "cli_parse": {
+        "test_id": "tests.test_pricing.PricingTests.test_discounted_total",
+        "failing_assertion": "self.assertEqual(discounted_total('$50', 20), 4000)",
+        "error_line": "AssertionError: 600 != 4000",
+        "example": {
+          "function": "discounted_total",
+          "args": [
+            "$50",
+            20
+          ],
+          "expected": 4000,
+          "source": "failure:tests/test_pricing.py:9",
+          "assertion": "self.assertEqual(discounted_total('$50', 20), 4000)",
+          "module_path": "pricing/discount.py"
+        },
+        "assertion_calls": null,
+        "target_candidates": null,
+        "refusal_reason": null
+      },
+      "verdict": "repair (parser and target resolution both work; example extracted; gap is no repair strategy)"
+    }
+  ]
+}
