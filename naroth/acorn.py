@@ -274,14 +274,33 @@ def module_aliases(tree,module):
                         nested.add(alias.asname)
     return aliases,nested
 
-def enclosing_scope(node,parents):
+def imported_functions(tree,module):
+    top={id(node) for node in tree.body}
+    imported={};nested={}
+    for node in ast.walk(tree):
+        if isinstance(node,ast.ImportFrom) and node.level==0 and node.module==module:
+            for alias in node.names:
+                if alias.name=="*":
+                    continue
+                bound=alias.asname or alias.name
+                if id(node) in top:
+                    imported[bound]=alias.name
+                else:
+                    nested[bound]=alias.name
+    return imported,nested
+
+def has_wildcard_import(tree,module):
+    return any(isinstance(node,ast.ImportFrom) and node.level==0 and node.module==module
+               and any(alias.name=="*" for alias in node.names) for node in ast.walk(tree))
+
+def _enclosing_scope(node,parents):
     current=parents.get(node)
     while current is not None and not isinstance(current,SCOPE_NODES) and not isinstance(current,ast.Module):
         current=parents.get(current)
     return current
 
 
-def scope_contains_call(scope,call,parents):
+def _scope_contains_call(scope,call,parents):
     node=call
     while node is not None:
         if node is scope:
@@ -290,7 +309,7 @@ def scope_contains_call(scope,call,parents):
     return False
 
 
-def direct_class_body_call(scope,call,parents):
+def _direct_class_body_call(scope,call,parents):
     node=parents.get(call)
     while node is not None and node is not scope:
         if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.Lambda)):
@@ -299,12 +318,12 @@ def direct_class_body_call(scope,call,parents):
     return node is scope
 
 
-def shadow_scope_relevant(scope,call,parents):
+def _shadow_scope_relevant(scope,call,parents):
     if isinstance(scope,ast.Module):
         return True
     if isinstance(scope,ast.ClassDef):
-        return direct_class_body_call(scope,call,parents)
-    return scope_contains_call(scope,call,parents)
+        return _direct_class_body_call(scope,call,parents)
+    return _scope_contains_call(scope,call,parents)
 
 
 def name_shadowed(tree,bound,module,call,parents):
@@ -321,7 +340,7 @@ def name_shadowed(tree,bound,module,call,parents):
         elif isinstance(node,ast.Import):
             for alias in node.names:
                 name=alias.asname or alias.name.split(".")[0]
-                if name==bound and not import_binds_module(alias,module,bound):
+                if name==bound and not _import_binds_module(alias,module,bound):
                     shadow=True
                     break
         elif isinstance(node,ast.ImportFrom):
@@ -336,12 +355,12 @@ def name_shadowed(tree,bound,module,call,parents):
         elif isinstance(node,ast.MatchMapping) and node.rest==bound:
             shadow=True
         if shadow:
-            scope=enclosing_scope(node,parents)
-            if scope is None or shadow_scope_relevant(scope,call,parents):
+            scope=_enclosing_scope(node,parents)
+            if scope is None or _shadow_scope_relevant(scope,call,parents):
                 return True
     return False
 
-def type_parameter_shadowed(call,bound,parents):
+def _type_parameter_shadowed(call,bound,parents):
     node=call
     parent=parents.get(call)
     while parent is not None:
@@ -357,14 +376,14 @@ def type_parameter_shadowed(call,bound,parents):
         parent=parents.get(parent)
     return False
 
-def parent_map(tree):
+def _parent_map(tree):
     parents={}
     for node in ast.walk(tree):
         for child in ast.iter_child_nodes(node):
             parents[child]=node
     return parents
 
-def expression_body(call,parents):
+def _expression_body(call,parents):
     child=call
     node=parents.get(call)
     while node is not None:
@@ -389,20 +408,20 @@ SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 FUNCTION_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
-def import_binds_module(alias,module,bound):
+def _import_binds_module(alias,module,bound):
     if alias.asname is None:
         return bound==module and (alias.name==module or alias.name.startswith(module+"."))
     return alias.name==module and alias.asname==bound
 
 
-def scope_target_imports(scope,module,bound):
+def _scope_target_imports(scope,module,bound):
     found=[]
     def walk(node):
         if node is not scope and isinstance(node,SCOPE_NODES):
             return
         if isinstance(node,ast.Import):
             for alias in node.names:
-                if import_binds_module(alias,module,bound):
+                if _import_binds_module(alias,module,bound):
                     found.append(alias)
             return
         for child in ast.iter_child_nodes(node):
@@ -412,7 +431,7 @@ def scope_target_imports(scope,module,bound):
     return found
 
 
-def ancestor_scopes(call,parents):
+def _ancestor_scopes(call,parents):
     scopes=[]
     child=call
     node=parents.get(call)
@@ -430,19 +449,19 @@ TRY_NODES = tuple(getattr(ast,name) for name in ("Try","TryStar") if hasattr(ast
 LOOP_NODES = (ast.For,ast.AsyncFor,ast.While)
 
 
-def pattern_irrefutable(pattern):
+def _pattern_irrefutable(pattern):
     if isinstance(pattern,ast.MatchAs):
-        return pattern.pattern is None or pattern_irrefutable(pattern.pattern)
+        return pattern.pattern is None or _pattern_irrefutable(pattern.pattern)
     if isinstance(pattern,ast.MatchOr):
-        return any(pattern_irrefutable(item) for item in pattern.patterns)
+        return any(_pattern_irrefutable(item) for item in pattern.patterns)
     return False
 
 
-def match_exhaustive(statement):
-    return any(case.guard is None and pattern_irrefutable(case.pattern) for case in statement.cases)
+def _match_exhaustive(statement):
+    return any(case.guard is None and _pattern_irrefutable(case.pattern) for case in statement.cases)
 
 
-def suite_contains_break(body):
+def _suite_contains_break(body):
     def walk(node):
         if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):
             return False
@@ -454,53 +473,53 @@ def suite_contains_break(body):
     return any(walk(statement) for statement in body)
 
 
-def try_guarantees_import(statement,bound,module):
-    if getattr(statement,"finalbody",None) and suite_guarantees_import(statement.finalbody,bound,module):
+def _try_guarantees_import(statement,bound,module):
+    if getattr(statement,"finalbody",None) and _suite_guarantees_import(statement.finalbody,bound,module):
         return True
-    normal=suite_guarantees_import(statement.body,bound,module)
+    normal=_suite_guarantees_import(statement.body,bound,module)
     if statement.orelse:
-        normal=normal and suite_guarantees_import(statement.orelse,bound,module)
+        normal=normal and _suite_guarantees_import(statement.orelse,bound,module)
     if statement.handlers:
-        return normal and all(suite_guarantees_import(handler.body,bound,module)
+        return normal and all(_suite_guarantees_import(handler.body,bound,module)
                              for handler in statement.handlers)
     return normal
 
 
-def statement_guarantees_import(statement,bound,module):
+def _statement_guarantees_import(statement,bound,module):
     if isinstance(statement,ast.If):
         return (bool(statement.orelse)
-                and suite_guarantees_import(statement.body,bound,module)
-                and suite_guarantees_import(statement.orelse,bound,module))
+                and _suite_guarantees_import(statement.body,bound,module)
+                and _suite_guarantees_import(statement.orelse,bound,module))
     if TRY_NODES and isinstance(statement,TRY_NODES):
-        return try_guarantees_import(statement,bound,module)
+        return _try_guarantees_import(statement,bound,module)
     if isinstance(statement,(ast.With,ast.AsyncWith)):
-        return suite_guarantees_import(statement.body,bound,module)
+        return _suite_guarantees_import(statement.body,bound,module)
     if isinstance(statement,LOOP_NODES):
         return (bool(statement.orelse)
-                and not suite_contains_break(statement.body)
-                and suite_guarantees_import(statement.body,bound,module)
-                and suite_guarantees_import(statement.orelse,bound,module))
+                and not _suite_contains_break(statement.body)
+                and _suite_guarantees_import(statement.body,bound,module)
+                and _suite_guarantees_import(statement.orelse,bound,module))
     if isinstance(statement,ast.Match):
         return (bool(statement.cases)
-                and match_exhaustive(statement)
-                and all(suite_guarantees_import(case.body,bound,module) for case in statement.cases))
+                and _match_exhaustive(statement)
+                and all(_suite_guarantees_import(case.body,bound,module) for case in statement.cases))
     return False
 
 
-def suite_guarantees_import(body,bound,module):
+def _suite_guarantees_import(body,bound,module):
     for statement in reversed(body):
         if isinstance(statement,ast.Import):
-            if any(import_binds_module(alias,module,bound) for alias in statement.names):
+            if any(_import_binds_module(alias,module,bound) for alias in statement.names):
                 return True
         elif isinstance(statement,ast.ImportFrom):
             if any(alias.name=="*" for alias in statement.names):
                 return False
-        elif statement_guarantees_import(statement,bound,module):
+        elif _statement_guarantees_import(statement,bound,module):
             return True
     return False
 
 
-def scan_suite_import(body,child,bound,module):
+def _scan_suite_import(body,child,bound,module):
     index=None
     for i,statement in enumerate(body):
         if statement is child:
@@ -511,28 +530,28 @@ def scan_suite_import(body,child,bound,module):
     for statement in reversed(body[:index]):
         if isinstance(statement,ast.Import):
             for alias in statement.names:
-                if import_binds_module(alias,module,bound):
+                if _import_binds_module(alias,module,bound):
                     return True
         elif isinstance(statement,ast.ImportFrom):
             if any(alias.name=="*" for alias in statement.names):
                 return False
-        elif statement_guarantees_import(statement,bound,module):
+        elif _statement_guarantees_import(statement,bound,module):
             return True
     return None
 
 
-def scan_node_suites(node,child,bound,module):
+def _scan_node_suites(node,child,bound,module):
     for attr in ("body","orelse","finalbody"):
         body=getattr(node,attr,None)
         if isinstance(body,list):
-            result=scan_suite_import(body,child,bound,module)
+            result=_scan_suite_import(body,child,bound,module)
             if result is not None:
                 return result
     return None
 
 
-def visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_class_shadow=True):
-    scopes=ancestor_scopes(call,parents)
+def _visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_class_shadow=True):
+    scopes=_ancestor_scopes(call,parents)
     if stop_scope is None:
         for node,direct in scopes:
             if isinstance(node,FUNCTION_SCOPE_NODES) and direct:
@@ -555,14 +574,14 @@ def visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_cl
                 node=parents.get(node)
                 continue
             if not seen_scope:
-                if scope_target_imports(node,module,bound):
-                    result=scan_suite_import(node.body,child,bound,module)
+                if _scope_target_imports(node,module,bound):
+                    result=_scan_suite_import(node.body,child,bound,module)
                     if result is True:
                         return True
                     if enforce_class_shadow or result is False:
                         return False
                 else:
-                    result=scan_suite_import(node.body,child,bound,module)
+                    result=_scan_suite_import(node.body,child,bound,module)
                     if result is not None:
                         return result
             seen_scope=True
@@ -579,7 +598,7 @@ def visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_cl
                 child=node
                 node=parents.get(node)
                 continue
-            result=scan_suite_import(node.body,child,bound,module)
+            result=_scan_suite_import(node.body,child,bound,module)
             if result is not None:
                 return result
             seen_scope=True
@@ -589,9 +608,9 @@ def visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_cl
             node=parents.get(node)
             continue
         if isinstance(node,ast.Module):
-            result=scan_suite_import(node.body,child,bound,module)
+            result=_scan_suite_import(node.body,child,bound,module)
         else:
-            result=scan_node_suites(node,child,bound,module)
+            result=_scan_node_suites(node,child,bound,module)
         if result is not None:
             return result
         if node is stop_scope:
@@ -601,8 +620,8 @@ def visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_cl
     return False
 
 
-def local_target_import_shadowed(call,bound,module,parents):
-    scopes=ancestor_scopes(call,parents)
+def _local_target_import_shadowed(call,bound,module,parents):
+    scopes=_ancestor_scopes(call,parents)
     nested_scope=False
     for node,direct in scopes:
         if isinstance(node,ast.Lambda):
@@ -612,22 +631,22 @@ def local_target_import_shadowed(call,bound,module,parents):
             if not direct or nested_scope:
                 nested_scope=True
                 continue
-            if scope_target_imports(node,module,bound):
-                if visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=True):
+            if _scope_target_imports(node,module,bound):
+                if _visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=True):
                     return False
                 return True
             nested_scope=True
             continue
         if not direct:
             continue
-        if scope_target_imports(node,module,bound):
-            if visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=False):
+        if _scope_target_imports(node,module,bound):
+            if _visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=False):
                 return False
             return True
         nested_scope=True
     return False
 
-def deferred_boundary(call,parents):
+def _deferred_boundary(call,parents):
     child=call
     node=parents.get(call)
     while node is not None:
@@ -648,14 +667,14 @@ def deferred_boundary(call,parents):
         node=parents.get(node)
     return None
 
-def wildcard_shadowed(tree,bound,module,call,parents):
+def _wildcard_shadowed(tree,bound,module,call,parents):
     """Return True when a wildcard import can rebind bound before the call."""
     top={id(node) for node in tree.body}
     events=[]
     for node in tree.body:
         if isinstance(node,ast.Import):
             for alias in node.names:
-                if import_binds_module(alias,module,bound):
+                if _import_binds_module(alias,module,bound):
                     events.append((node.lineno,node.col_offset,1))
         elif isinstance(node,ast.ImportFrom) and any(alias.name=="*" for alias in node.names):
             events.append((node.lineno,node.col_offset,0))
@@ -663,12 +682,12 @@ def wildcard_shadowed(tree,bound,module,call,parents):
         if (isinstance(node,ast.ImportFrom) and id(node) not in top
             and any(alias.name=="*" for alias in node.names)):
             return True
-    if expression_body(call,parents) and any(kind==0 for _,_,kind in events):
+    if _expression_body(call,parents) and any(kind==0 for _,_,kind in events):
         return True
-    if visible_import_restores(call,bound,module,parents):
+    if _visible_import_restores(call,bound,module,parents):
         return False
     events.sort()
-    boundary=deferred_boundary(call,parents)
+    boundary=_deferred_boundary(call,parents)
     if boundary is not None:
         point=(boundary.lineno,boundary.col_offset)
         if any(kind==0 and (line,col)>point for line,col,kind in events):
@@ -685,7 +704,7 @@ UNBOUND_STATE=frozenset({"unbound"})
 OTHER_STATE=frozenset({"other"})
 
 
-def join_binding_states(states):
+def _join_binding_states(states):
     merged=set(); found=False
     for state in states:
         if state is None:
@@ -697,17 +716,17 @@ def join_binding_states(states):
     return frozenset(merged)
 
 
-def contains_target_import(node,bound,module):
+def _contains_target_import(node,bound,module):
     if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):
         return False
     if isinstance(node,ast.Import):
-        return any(import_binds_module(alias,module,bound) for alias in node.names)
+        return any(_import_binds_module(alias,module,bound) for alias in node.names)
     if isinstance(node,ast.ImportFrom):
         return False
-    return any(contains_target_import(child,bound,module) for child in ast.iter_child_nodes(node))
+    return any(_contains_target_import(child,bound,module) for child in ast.iter_child_nodes(node))
 
 
-def binding_flow_statement(statement,state,bound,module):
+def _binding_flow_statement(statement,state,bound,module):
     if state is None:
         return None
     if isinstance(statement,ast.Import):
@@ -716,7 +735,7 @@ def binding_flow_statement(statement,state,bound,module):
             name=alias.asname or alias.name.split(".")[0]
             if name!=bound:
                 continue
-            current=BOUND_STATE if import_binds_module(alias,module,bound) else OTHER_STATE
+            current=BOUND_STATE if _import_binds_module(alias,module,bound) else OTHER_STATE
         return current
     if isinstance(statement,ast.ImportFrom):
         if any(alias.name=="*" for alias in statement.names):
@@ -727,57 +746,57 @@ def binding_flow_statement(statement,state,bound,module):
     if isinstance(statement,(ast.Break,ast.Continue)):
         return None
     if isinstance(statement,ast.If):
-        body=binding_flow_suite(statement.body,state,bound,module)
-        other=binding_flow_suite(statement.orelse,state,bound,module) if statement.orelse else state
-        return join_binding_states([body,other])
+        body=_binding_flow_suite(statement.body,state,bound,module)
+        other=_binding_flow_suite(statement.orelse,state,bound,module) if statement.orelse else state
+        return _join_binding_states([body,other])
     if TRY_NODES and isinstance(statement,TRY_NODES):
-        return binding_flow_try(statement,state,bound,module)
+        return _binding_flow_try(statement,state,bound,module)
     if isinstance(statement,(ast.With,ast.AsyncWith)):
-        return binding_flow_suite(statement.body,state,bound,module)
+        return _binding_flow_suite(statement.body,state,bound,module)
     if isinstance(statement,LOOP_NODES):
-        body=binding_flow_suite(statement.body,state,bound,module)
-        loop_exit=join_binding_states([state,body])
-        exit_state=binding_flow_suite(statement.orelse,loop_exit,bound,module) if statement.orelse else loop_exit
-        if suite_contains_break(statement.body):
-            exit_state=join_binding_states([exit_state,reachable_binding_states(statement.body,state,bound,module)])
+        body=_binding_flow_suite(statement.body,state,bound,module)
+        loop_exit=_join_binding_states([state,body])
+        exit_state=_binding_flow_suite(statement.orelse,loop_exit,bound,module) if statement.orelse else loop_exit
+        if _suite_contains_break(statement.body):
+            exit_state=_join_binding_states([exit_state,_reachable_binding_states(statement.body,state,bound,module)])
         return exit_state
     if isinstance(statement,ast.Match):
-        exits=[binding_flow_suite(case.body,state,bound,module) for case in statement.cases]
-        if not match_exhaustive(statement):
+        exits=[_binding_flow_suite(case.body,state,bound,module) for case in statement.cases]
+        if not _match_exhaustive(statement):
             exits.append(state)
-        return join_binding_states(exits)
+        return _join_binding_states(exits)
     if isinstance(statement,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):
         return state
     return state
 
 
-def binding_flow_suite(body,state,bound,module):
+def _binding_flow_suite(body,state,bound,module):
     current=state
     for statement in body:
         if current is None:
             return None
-        current=binding_flow_statement(statement,current,bound,module)
+        current=_binding_flow_statement(statement,current,bound,module)
     return current
 
 
-def binding_flow_try(statement,state,bound,module):
-    body_exit=binding_flow_suite(statement.body,state,bound,module)
+def _binding_flow_try(statement,state,bound,module):
+    body_exit=_binding_flow_suite(statement.body,state,bound,module)
     orelse_exit=body_exit
     if statement.orelse and body_exit is not None:
-        orelse_exit=binding_flow_suite(statement.orelse,body_exit,bound,module)
+        orelse_exit=_binding_flow_suite(statement.orelse,body_exit,bound,module)
     normal_exit=orelse_exit if statement.orelse else body_exit
-    try_states=reachable_binding_states(statement.body,state,bound,module)
-    handler_entry=join_binding_states([state,try_states]) or state
-    handler_exits=[binding_flow_suite(handler.body,handler_entry,bound,module)
+    try_states=_reachable_binding_states(statement.body,state,bound,module)
+    handler_entry=_join_binding_states([state,try_states]) or state
+    handler_exits=[_binding_flow_suite(handler.body,handler_entry,bound,module)
                    for handler in statement.handlers]
-    pre_final=join_binding_states([normal_exit]+handler_exits)
+    pre_final=_join_binding_states([normal_exit]+handler_exits)
     if statement.finalbody:
-        final_entry=join_binding_states([state,try_states,pre_final]+handler_exits) or state
-        return binding_flow_suite(statement.finalbody,final_entry,bound,module)
+        final_entry=_join_binding_states([state,try_states,pre_final]+handler_exits) or state
+        return _binding_flow_suite(statement.finalbody,final_entry,bound,module)
     return pre_final
 
 
-def reachable_binding_states(body,state,bound,module):
+def _reachable_binding_states(body,state,bound,module):
     if state is None:
         return frozenset()
     found=set(state)
@@ -785,134 +804,134 @@ def reachable_binding_states(body,state,bound,module):
     for statement in body:
         if current is None:
             break
-        found.update(reachable_binding_statement(statement,current,bound,module))
-        current=binding_flow_statement(statement,current,bound,module)
+        found.update(_reachable_binding_statement(statement,current,bound,module))
+        current=_binding_flow_statement(statement,current,bound,module)
         if current is not None:
             found.update(current)
     return frozenset(found)
 
 
-def reachable_binding_statement(statement,state,bound,module):
+def _reachable_binding_statement(statement,state,bound,module):
     if state is None:
         return frozenset()
     found=set(state)
     if isinstance(statement,ast.If):
-        found.update(reachable_binding_states(statement.body,state,bound,module))
+        found.update(_reachable_binding_states(statement.body,state,bound,module))
         if statement.orelse:
-            found.update(reachable_binding_states(statement.orelse,state,bound,module))
+            found.update(_reachable_binding_states(statement.orelse,state,bound,module))
     elif TRY_NODES and isinstance(statement,TRY_NODES):
-        try_states=reachable_binding_states(statement.body,state,bound,module)
+        try_states=_reachable_binding_states(statement.body,state,bound,module)
         found.update(try_states)
-        handler_entry=join_binding_states([state,try_states]) or state
+        handler_entry=_join_binding_states([state,try_states]) or state
         for handler in statement.handlers:
-            found.update(reachable_binding_states(handler.body,handler_entry,bound,module))
-        body_exit=binding_flow_suite(statement.body,state,bound,module)
+            found.update(_reachable_binding_states(handler.body,handler_entry,bound,module))
+        body_exit=_binding_flow_suite(statement.body,state,bound,module)
         if statement.orelse and body_exit is not None:
-            found.update(reachable_binding_states(statement.orelse,body_exit,bound,module))
+            found.update(_reachable_binding_states(statement.orelse,body_exit,bound,module))
         if statement.finalbody:
-            final_entry=join_binding_states([state,try_states,body_exit]) or state
-            found.update(reachable_binding_states(statement.finalbody,final_entry,bound,module))
+            final_entry=_join_binding_states([state,try_states,body_exit]) or state
+            found.update(_reachable_binding_states(statement.finalbody,final_entry,bound,module))
     elif isinstance(statement,(ast.With,ast.AsyncWith)):
-        found.update(reachable_binding_states(statement.body,state,bound,module))
+        found.update(_reachable_binding_states(statement.body,state,bound,module))
     elif isinstance(statement,LOOP_NODES):
-        found.update(reachable_binding_states(statement.body,state,bound,module))
+        found.update(_reachable_binding_states(statement.body,state,bound,module))
         if statement.orelse:
-            found.update(reachable_binding_states(statement.orelse,state,bound,module))
+            found.update(_reachable_binding_states(statement.orelse,state,bound,module))
     elif isinstance(statement,ast.Match):
         for case in statement.cases:
-            found.update(reachable_binding_states(case.body,state,bound,module))
+            found.update(_reachable_binding_states(case.body,state,bound,module))
     return frozenset(found)
 
 
-def suite_flow_at_call(body,state,saw,ancestors,bound,module,call):
+def _suite_flow_at_call(body,state,saw,ancestors,bound,module,call):
     for statement in body:
         if id(statement) in ancestors:
-            return statement_flow_at_call(statement,call,state,saw,ancestors,bound,module)
-        state=binding_flow_statement(statement,state,bound,module)
-        if contains_target_import(statement,bound,module):
+            return _statement_flow_at_call(statement,call,state,saw,ancestors,bound,module)
+        state=_binding_flow_statement(statement,state,bound,module)
+        if _contains_target_import(statement,bound,module):
             saw=True
         if state is None:
             return None
     return None
 
 
-def statement_flow_at_call(statement,call,state,saw,ancestors,bound,module):
+def _statement_flow_at_call(statement,call,state,saw,ancestors,bound,module):
     if not isinstance(statement,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
-        if contains_target_import(statement,bound,module):
+        if _contains_target_import(statement,bound,module):
             saw=True
     if isinstance(statement,ast.If):
         if id(statement.test) in ancestors:
             return state,saw
         if any(id(item) in ancestors for item in statement.body):
-            return suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
+            return _suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
         if statement.orelse and any(id(item) in ancestors for item in statement.orelse):
-            return suite_flow_at_call(statement.orelse,state,saw,ancestors,bound,module,call)
+            return _suite_flow_at_call(statement.orelse,state,saw,ancestors,bound,module,call)
         return state,saw
     if TRY_NODES and isinstance(statement,TRY_NODES):
         if any(id(item) in ancestors for item in statement.body):
-            return suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
-        try_states=reachable_binding_states(statement.body,state,bound,module)
-        try_saw=saw or any(contains_target_import(item,bound,module) for item in statement.body)
+            return _suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
+        try_states=_reachable_binding_states(statement.body,state,bound,module)
+        try_saw=saw or any(_contains_target_import(item,bound,module) for item in statement.body)
         for handler in statement.handlers:
             if id(handler) in ancestors:
-                handler_entry=join_binding_states([state,try_states]) or state
+                handler_entry=_join_binding_states([state,try_states]) or state
                 if any(id(item) in ancestors for item in handler.body):
-                    return suite_flow_at_call(handler.body,handler_entry,try_saw,ancestors,bound,module,call)
+                    return _suite_flow_at_call(handler.body,handler_entry,try_saw,ancestors,bound,module,call)
                 return handler_entry,try_saw
         if statement.orelse and any(id(item) in ancestors for item in statement.orelse):
-            body_exit=binding_flow_suite(statement.body,state,bound,module)
+            body_exit=_binding_flow_suite(statement.body,state,bound,module)
             if body_exit is None:
                 body_exit=state
-            return suite_flow_at_call(statement.orelse,body_exit,try_saw,ancestors,bound,module,call)
+            return _suite_flow_at_call(statement.orelse,body_exit,try_saw,ancestors,bound,module,call)
         if statement.finalbody and any(id(item) in ancestors for item in statement.finalbody):
             final_states=set(try_states)|set(state)
-            body_exit=binding_flow_suite(statement.body,state,bound,module)
+            body_exit=_binding_flow_suite(statement.body,state,bound,module)
             if body_exit is not None:
                 final_states.update(body_exit)
             if statement.orelse and body_exit is not None:
-                orelse_exit=binding_flow_suite(statement.orelse,body_exit,bound,module)
+                orelse_exit=_binding_flow_suite(statement.orelse,body_exit,bound,module)
                 if orelse_exit is not None:
                     final_states.update(orelse_exit)
-            handler_entry=join_binding_states([state,try_states]) or state
+            handler_entry=_join_binding_states([state,try_states]) or state
             final_saw=try_saw
             for handler in statement.handlers:
-                handler_exit=binding_flow_suite(handler.body,handler_entry,bound,module)
+                handler_exit=_binding_flow_suite(handler.body,handler_entry,bound,module)
                 if handler_exit is not None:
                     final_states.update(handler_exit)
-                if any(contains_target_import(item,bound,module) for item in handler.body):
+                if any(_contains_target_import(item,bound,module) for item in handler.body):
                     final_saw=True
-            if statement.orelse and any(contains_target_import(item,bound,module) for item in statement.orelse):
+            if statement.orelse and any(_contains_target_import(item,bound,module) for item in statement.orelse):
                 final_saw=True
-            return suite_flow_at_call(statement.finalbody,frozenset(final_states),final_saw,
+            return _suite_flow_at_call(statement.finalbody,frozenset(final_states),final_saw,
                                       ancestors,bound,module,call)
         return state,try_saw
     if isinstance(statement,(ast.For,ast.AsyncFor)):
         if id(statement.iter) in ancestors:
             return state,saw
         if any(id(item) in ancestors for item in statement.body):
-            return suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
+            return _suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
         if statement.orelse and any(id(item) in ancestors for item in statement.orelse):
-            body_exit=binding_flow_suite(statement.body,state,bound,module)
-            loop_entry=join_binding_states([state,body_exit]) or state
-            loop_saw=saw or any(contains_target_import(item,bound,module) for item in statement.body)
-            return suite_flow_at_call(statement.orelse,loop_entry,loop_saw,ancestors,bound,module,call)
+            body_exit=_binding_flow_suite(statement.body,state,bound,module)
+            loop_entry=_join_binding_states([state,body_exit]) or state
+            loop_saw=saw or any(_contains_target_import(item,bound,module) for item in statement.body)
+            return _suite_flow_at_call(statement.orelse,loop_entry,loop_saw,ancestors,bound,module,call)
         return state,saw
     if isinstance(statement,ast.While):
         if id(statement.test) in ancestors:
             return state,saw
         if any(id(item) in ancestors for item in statement.body):
-            return suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
+            return _suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
         if statement.orelse and any(id(item) in ancestors for item in statement.orelse):
-            body_exit=binding_flow_suite(statement.body,state,bound,module)
-            loop_entry=join_binding_states([state,body_exit]) or state
-            loop_saw=saw or any(contains_target_import(item,bound,module) for item in statement.body)
-            return suite_flow_at_call(statement.orelse,loop_entry,loop_saw,ancestors,bound,module,call)
+            body_exit=_binding_flow_suite(statement.body,state,bound,module)
+            loop_entry=_join_binding_states([state,body_exit]) or state
+            loop_saw=saw or any(_contains_target_import(item,bound,module) for item in statement.body)
+            return _suite_flow_at_call(statement.orelse,loop_entry,loop_saw,ancestors,bound,module,call)
         return state,saw
     if isinstance(statement,(ast.With,ast.AsyncWith)):
         if any(id(item) in ancestors for item in statement.items):
             return state,saw
         if any(id(item) in ancestors for item in statement.body):
-            return suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
+            return _suite_flow_at_call(statement.body,state,saw,ancestors,bound,module,call)
         return state,saw
     if isinstance(statement,ast.Match):
         if id(statement.subject) in ancestors:
@@ -922,7 +941,7 @@ def statement_flow_at_call(statement,call,state,saw,ancestors,bound,module):
                 if case.guard is not None and id(case.guard) in ancestors:
                     return state,saw
                 if any(id(item) in ancestors for item in case.body):
-                    return suite_flow_at_call(case.body,state,saw,ancestors,bound,module,call)
+                    return _suite_flow_at_call(case.body,state,saw,ancestors,bound,module,call)
                 return state,saw
         return state,saw
     if isinstance(statement,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
@@ -930,7 +949,7 @@ def statement_flow_at_call(statement,call,state,saw,ancestors,bound,module):
     return state,saw
 
 
-def flow_state_at_call(scope,call,bound,module,parents,initial):
+def _flow_state_at_call(scope,call,bound,module,parents,initial):
     body=getattr(scope,"body",None)
     if not isinstance(body,list):
         return None
@@ -939,11 +958,11 @@ def flow_state_at_call(scope,call,bound,module,parents,initial):
     while node is not None:
         ancestors.add(id(node))
         node=parents.get(node)
-    return suite_flow_at_call(body,initial,False,ancestors,bound,module,call)
+    return _suite_flow_at_call(body,initial,False,ancestors,bound,module,call)
 
 
-def module_binding_shadowed(tree,call,bound,module,parents):
-    result=flow_state_at_call(tree,call,bound,module,parents,DEFAULT_STATE)
+def _module_binding_shadowed(tree,call,bound,module,parents):
+    result=_flow_state_at_call(tree,call,bound,module,parents,DEFAULT_STATE)
     if result is None:
         return True
     state,saw=result
@@ -954,8 +973,8 @@ def module_binding_shadowed(tree,call,bound,module,parents):
     return True
 
 
-def local_target_import_restores(call,bound,module,parents):
-    scopes=ancestor_scopes(call,parents)
+def _local_target_import_restores(call,bound,module,parents):
+    scopes=_ancestor_scopes(call,parents)
     nested_scope=False
     for node,direct in scopes:
         if isinstance(node,ast.Lambda):
@@ -965,19 +984,19 @@ def local_target_import_restores(call,bound,module,parents):
             if not direct or nested_scope:
                 nested_scope=True
                 continue
-            if scope_target_imports(node,module,bound):
-                return visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=True)
+            if _scope_target_imports(node,module,bound):
+                return _visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=True)
             nested_scope=True
             continue
         if not direct:
             continue
-        if scope_target_imports(node,module,bound):
-            return visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=False)
+        if _scope_target_imports(node,module,bound):
+            return _visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=False)
         nested_scope=True
     return False
 
 
-def scope_has_global_name(scope,bound):
+def _scope_has_global_name(scope,bound):
     def walk(node):
         if isinstance(node,ast.Global) and bound in node.names:
             return True
@@ -987,7 +1006,7 @@ def scope_has_global_name(scope,bound):
     return any(walk(statement) for statement in getattr(scope,"body",[]))
 
 
-def scope_rebinds_name(scope,bound,module):
+def _scope_rebinds_name(scope,bound,module):
     found=False
     def walk(node):
         nonlocal found
@@ -1005,7 +1024,7 @@ def scope_rebinds_name(scope,bound,module):
         if isinstance(node,ast.Import):
             for alias in node.names:
                 name=alias.asname or alias.name.split(".")[0]
-                if name==bound and not import_binds_module(alias,module,bound):
+                if name==bound and not _import_binds_module(alias,module,bound):
                     found=True
                     return
         elif isinstance(node,ast.ImportFrom):
@@ -1032,7 +1051,7 @@ def scope_rebinds_name(scope,bound,module):
     return found
 
 
-def node_inside(node,ancestor,parents):
+def _node_inside(node,ancestor,parents):
     current=node
     while current is not None:
         if current is ancestor:
@@ -1041,7 +1060,7 @@ def node_inside(node,ancestor,parents):
     return False
 
 
-def enclosing_function_ancestor(node,parents):
+def _enclosing_function_ancestor(node,parents):
     current=parents.get(node)
     while current is not None:
         if isinstance(current,(ast.FunctionDef,ast.AsyncFunctionDef)):
@@ -1050,7 +1069,7 @@ def enclosing_function_ancestor(node,parents):
     return None
 
 
-def calls_in_function_body(function_node,parents):
+def _calls_in_function_body(function_node,parents):
     found=[]
     def walk(node):
         if node is not function_node and isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):
@@ -1064,20 +1083,20 @@ def calls_in_function_body(function_node,parents):
     return found
 
 
-def functions_named(tree,name):
+def _functions_named(tree,name):
     return [node for node in ast.walk(tree)
             if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) and node.name==name]
 
 
-def functions_called_before_target(tree,call,parents):
-    call_scope=enclosing_scope(call,parents)
+def _functions_called_before_target(tree,call,parents):
+    call_scope=_enclosing_scope(call,parents)
     call_position=(call.lineno,call.col_offset)
-    target_function=enclosing_function_ancestor(call,parents)
+    target_function=_enclosing_function_ancestor(call,parents)
     called=set()
     queue=[]
 
     def mark_name(name):
-        for candidate in functions_named(tree,name):
+        for candidate in _functions_named(tree,name):
             if id(candidate) not in called:
                 called.add(id(candidate))
                 queue.append(candidate)
@@ -1085,7 +1104,7 @@ def functions_called_before_target(tree,call,parents):
     for invocation in ast.walk(tree):
         if not isinstance(invocation,ast.Call) or not isinstance(invocation.func,ast.Name):
             continue
-        inv_scope=enclosing_scope(invocation,parents)
+        inv_scope=_enclosing_scope(invocation,parents)
         inv_position=(invocation.lineno,invocation.col_offset)
         before=False
         if inv_scope is call_scope:
@@ -1097,7 +1116,7 @@ def functions_called_before_target(tree,call,parents):
                 module_calls=[candidate for candidate in ast.walk(inv_scope)
                               if isinstance(candidate,ast.Call) and isinstance(candidate.func,ast.Name)
                               and candidate.func.id==target_function.name
-                              and enclosing_scope(candidate,parents) is inv_scope]
+                              and _enclosing_scope(candidate,parents) is inv_scope]
                 before=(not module_calls
                         or any((candidate.lineno,candidate.col_offset)>inv_position for candidate in module_calls))
         if before:
@@ -1105,47 +1124,47 @@ def functions_called_before_target(tree,call,parents):
 
     while queue:
         function_node=queue.pop()
-        is_target=node_inside(call,function_node,parents)
-        for invocation in calls_in_function_body(function_node,parents):
+        is_target=_node_inside(call,function_node,parents)
+        for invocation in _calls_in_function_body(function_node,parents):
             if is_target and (invocation.lineno,invocation.col_offset)>call_position:
                 continue
-            if node_inside(invocation,function_node,parents) and invocation is call:
+            if _node_inside(invocation,function_node,parents) and invocation is call:
                 continue
             mark_name(invocation.func.id)
     return called
 
 
-def global_rebind_shadowed(tree,call,bound,module,parents):
-    call_scope=enclosing_scope(call,parents)
+def _global_rebind_shadowed(tree,call,bound,module,parents):
+    call_scope=_enclosing_scope(call,parents)
     call_position=(call.lineno,call.col_offset)
-    called_before=functions_called_before_target(tree,call,parents)
+    called_before=_functions_called_before_target(tree,call,parents)
     for scope in ast.walk(tree):
         if not isinstance(scope,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
             continue
-        if not scope_has_global_name(scope,bound):
+        if not _scope_has_global_name(scope,bound):
             continue
-        if not scope_rebinds_name(scope,bound,module):
+        if not _scope_rebinds_name(scope,bound,module):
             continue
         if isinstance(scope,ast.ClassDef):
-            if node_inside(call,scope,parents):
+            if _node_inside(call,scope,parents):
                 return True
-            if enclosing_scope(scope,parents) is call_scope and (scope.lineno,scope.col_offset)<call_position:
+            if _enclosing_scope(scope,parents) is call_scope and (scope.lineno,scope.col_offset)<call_position:
                 return True
             continue
         if id(scope) in called_before:
             return True
     return False
 
-def dotted_callee(node):
+def _dotted_callee(node):
     if isinstance(node,ast.Name):
         return node.id
     if isinstance(node,ast.Attribute):
-        base=dotted_callee(node.value)
+        base=_dotted_callee(node.value)
         return base+"."+node.attr if base else None
     return None
 
 
-def callable_names_in_file(tree):
+def _callable_names_in_file(tree):
     names=set()
     for node in ast.walk(tree):
         if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
@@ -1172,7 +1191,7 @@ def callable_names_in_file(tree):
                 continue
             if value is None:
                 continue
-            if looks_like_function(value,names):
+            if _looks_like_function(value,names):
                 for target in targets:
                     if isinstance(target,ast.Name) and target.id not in names:
                         names.add(target.id)
@@ -1180,7 +1199,7 @@ def callable_names_in_file(tree):
     return names
 
 
-def looks_like_function(node,names):
+def _looks_like_function(node,names):
     if isinstance(node,ast.Lambda):
         return True
     if isinstance(node,ast.Name):
@@ -1188,12 +1207,12 @@ def looks_like_function(node,names):
     if isinstance(node,ast.Attribute):
         return True
     if (isinstance(node,ast.Call) and node.args
-        and (dotted_callee(node.func) or "").split(".")[-1] in ("staticmethod","classmethod")):
-        return looks_like_function(node.args[0],names)
+        and (_dotted_callee(node.func) or "").split(".")[-1] in ("staticmethod","classmethod")):
+        return _looks_like_function(node.args[0],names)
     return False
 
 
-def container_stores_function(node,names):
+def _container_stores_function(node,names):
     items=[]
     if isinstance(node,ast.Dict):
         items=list(node.keys)+list(node.values)
@@ -1214,36 +1233,36 @@ def container_stores_function(node,names):
     for item in items:
         if item is None:
             continue
-        if looks_like_function(item,names) or container_stores_function(item,names):
+        if _looks_like_function(item,names) or _container_stores_function(item,names):
             return True
     return False
 
 
-def call_passes_function(node,names):
+def _call_passes_function(node,names):
     for arg in node.args:
         value=arg.value if isinstance(arg,ast.Starred) else arg
-        if looks_like_function(value,names) or container_stores_function(value,names):
+        if _looks_like_function(value,names) or _container_stores_function(value,names):
             return True
     for keyword in node.keywords:
-        if looks_like_function(keyword.value,names) or container_stores_function(keyword.value,names):
+        if _looks_like_function(keyword.value,names) or _container_stores_function(keyword.value,names):
             return True
     return False
 
 
-def is_getattr_call(node):
+def _is_getattr_call(node):
     if not isinstance(node,ast.Call):
         return False
-    name=dotted_callee(node.func)
+    name=_dotted_callee(node.func)
     return bool(name) and name.split(".")[-1]=="getattr"
 
 
 INDIRECT_BUILTIN_NAMES={"exec","eval","compile","setattr","globals","locals"}
 
 
-def builtin_call_name(node):
+def _builtin_call_name(node):
     if not isinstance(node,ast.Call):
         return None
-    name=dotted_callee(node.func)
+    name=_dotted_callee(node.func)
     if not name:
         return None
     parts=name.split(".")
@@ -1254,11 +1273,11 @@ def builtin_call_name(node):
     return None
 
 
-def is_scope_dict_call(node):
-    return isinstance(node,ast.Call) and builtin_call_name(node) in ("globals","locals")
+def _is_scope_dict_call(node):
+    return isinstance(node,ast.Call) and _builtin_call_name(node) in ("globals","locals")
 
 
-def target_subscript_assigns_bound(target,bound):
+def _target_subscript_assigns_bound(target,bound):
     for node in ast.walk(target):
         if (isinstance(node,ast.Subscript)
             and isinstance(node.slice,ast.Constant)
@@ -1268,7 +1287,7 @@ def target_subscript_assigns_bound(target,bound):
     return False
 
 
-def code_binds_bound(parsed,bound):
+def _code_binds_bound(parsed,bound):
     for node in ast.walk(parsed):
         if isinstance(node,ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)) and node.id==bound:
             return True
@@ -1277,10 +1296,10 @@ def code_binds_bound(parsed,bound):
                 targets=node.targets
             else:
                 targets=[node.target]
-            if any(target_subscript_assigns_bound(target,bound) for target in targets):
+            if any(_target_subscript_assigns_bound(target,bound) for target in targets):
                 return True
         if isinstance(node,ast.Call):
-            name=builtin_call_name(node)
+            name=_builtin_call_name(node)
             if name in ("exec","eval"):
                 return True
             if name=="setattr":
@@ -1295,7 +1314,7 @@ def code_binds_bound(parsed,bound):
                     return True
                 continue
             func=node.func
-            if isinstance(func,ast.Attribute) and is_scope_dict_call(func.value):
+            if isinstance(func,ast.Attribute) and _is_scope_dict_call(func.value):
                 if func.attr=="__setitem__":
                     key=node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg is None),None)
                     if key is None:
@@ -1337,7 +1356,7 @@ def code_binds_bound(parsed,bound):
     return False
 
 
-def exec_text_rebinds_name(text,bound,module):
+def _exec_text_rebinds_name(text,bound,module):
     try:
         parsed=ast.parse(text)
     except (SyntaxError,RecursionError,MemoryError,ValueError):
@@ -1345,12 +1364,12 @@ def exec_text_rebinds_name(text,bound,module):
             parsed=ast.parse(text,mode="eval")
         except (SyntaxError,RecursionError,MemoryError,ValueError):
             return True
-    if file_rebinds_name(parsed,bound,module):
+    if _file_rebinds_name(parsed,bound,module):
         return True
-    return code_binds_bound(parsed,bound)
+    return _code_binds_bound(parsed,bound)
 
 
-def exec_eval_rebinds_name(node,bound,module):
+def _exec_eval_rebinds_name(node,bound,module):
     argument=None
     if node.args:
         first=node.args[0]
@@ -1372,41 +1391,41 @@ def exec_eval_rebinds_name(node,bound,module):
             except UnicodeDecodeError:
                 return True
         if isinstance(value,str):
-            return exec_text_rebinds_name(value,bound,module)
+            return _exec_text_rebinds_name(value,bound,module)
         return False
     return True
 
 
-def collect_target_names(target,names):
+def _collect_target_names(target,names):
     if isinstance(target,ast.Name):
         names.add(target.id)
     elif isinstance(target,(ast.Tuple,ast.List)):
         for element in target.elts:
-            collect_target_names(element,names)
+            _collect_target_names(element,names)
     elif isinstance(target,ast.Starred):
-        collect_target_names(target.value,names)
+        _collect_target_names(target.value,names)
 
 
-def file_defined_object_names(tree):
+def _file_defined_object_names(tree):
     names=set()
     for node in ast.walk(tree):
         if isinstance(node,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
             names.add(node.name)
         elif isinstance(node,ast.Assign):
             for target in node.targets:
-                collect_target_names(target,names)
+                _collect_target_names(target,names)
         elif isinstance(node,(ast.AnnAssign,ast.AugAssign,ast.NamedExpr)):
-            collect_target_names(node.target,names)
+            _collect_target_names(node.target,names)
         elif isinstance(node,(ast.For,ast.AsyncFor)):
-            collect_target_names(node.target,names)
+            _collect_target_names(node.target,names)
         elif isinstance(node,(ast.With,ast.AsyncWith)):
             for item in node.items:
                 if item.optional_vars is not None:
-                    collect_target_names(item.optional_vars,names)
+                    _collect_target_names(item.optional_vars,names)
         elif isinstance(node,ast.ExceptHandler) and node.name:
             names.add(node.name)
         elif isinstance(node,ast.comprehension):
-            collect_target_names(node.target,names)
+            _collect_target_names(node.target,names)
     for node in ast.walk(tree):
         if isinstance(node,ast.ClassDef):
             for child in ast.walk(node):
@@ -1426,7 +1445,7 @@ def file_defined_object_names(tree):
     return names-imported
 
 
-def root_object_name(node):
+def _root_object_name(node):
     while node is not None:
         if isinstance(node,ast.Name):
             return node.id
@@ -1445,17 +1464,17 @@ def root_object_name(node):
     return None
 
 
-def attribute_base_defined(base,names):
+def _attribute_base_defined(base,names):
     if isinstance(base,(ast.Dict,ast.List,ast.Set,ast.Tuple,ast.JoinedStr,
                         ast.ListComp,ast.SetComp,ast.DictComp,ast.GeneratorExp,ast.Lambda)):
         return True
-    if isinstance(base,ast.Call) and dotted_callee(base.func)=="super":
+    if isinstance(base,ast.Call) and _dotted_callee(base.func)=="super":
         return True
-    root=root_object_name(base)
+    root=_root_object_name(base)
     return root is not None and root in names
 
 
-def import_module_names(tree):
+def _import_module_names(tree):
     roots={"importlib"}
     functions={"import_module"}
     for node in ast.walk(tree):
@@ -1470,22 +1489,22 @@ def import_module_names(tree):
     return roots,functions
 
 
-def is_import_module_call(node,roots,functions):
+def _is_import_module_call(node,roots,functions):
     if not isinstance(node,ast.Call):
         return False
     func=node.func
     if isinstance(func,ast.Name):
         return func.id in functions
     if isinstance(func,ast.Attribute) and func.attr=="import_module":
-        base=dotted_callee(func.value)
+        base=_dotted_callee(func.value)
         return base in roots or (base or "").split(".")[-1]=="importlib"
     return False
 
 
-def indirect_call_possible(tree):
-    names=callable_names_in_file(tree)
-    roots,functions=import_module_names(tree)
-    object_names=file_defined_object_names(tree)
+def _indirect_call_possible(tree):
+    names=_callable_names_in_file(tree)
+    roots,functions=_import_module_names(tree)
+    object_names=_file_defined_object_names(tree)
     module_vars=set()
     indirect_vars=set()
     for node in ast.walk(tree):
@@ -1505,9 +1524,9 @@ def indirect_call_possible(tree):
         for target in targets:
             if not isinstance(target,ast.Name):
                 continue
-            if is_import_module_call(value,roots,functions):
+            if _is_import_module_call(value,roots,functions):
                 module_vars.add(target.id)
-            elif (isinstance(value,ast.Subscript) or is_getattr_call(value)
+            elif (isinstance(value,ast.Subscript) or _is_getattr_call(value)
                   or (isinstance(value,ast.Attribute) and isinstance(value.value,ast.Name)
                       and value.value.id in module_vars)):
                 indirect_vars.add(target.id)
@@ -1515,48 +1534,48 @@ def indirect_call_possible(tree):
         if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.decorator_list:
             return True
         if isinstance(node,ast.Call):
-            if builtin_call_name(node) is not None:
+            if _builtin_call_name(node) is not None:
                 return True
             func=node.func
             if isinstance(func,ast.Subscript):
                 return True
-            if is_getattr_call(func):
+            if _is_getattr_call(func):
                 return True
             if isinstance(func,ast.Name) and func.id in indirect_vars:
                 return True
             if isinstance(func,ast.Attribute):
                 base=func.value
-                if is_import_module_call(base,roots,functions):
+                if _is_import_module_call(base,roots,functions):
                     return True
                 if isinstance(base,ast.Name) and base.id in module_vars:
                     return True
-                if attribute_base_defined(base,object_names):
+                if _attribute_base_defined(base,object_names):
                     return True
-            if call_passes_function(node,names):
+            if _call_passes_function(node,names):
                 return True
         elif isinstance(node,(ast.Dict,ast.List,ast.Set,ast.Tuple,ast.ListComp,ast.SetComp,ast.DictComp,ast.GeneratorExp)):
-            if container_stores_function(node,names):
+            if _container_stores_function(node,names):
                 return True
         elif isinstance(node,(ast.Assign,ast.AnnAssign)):
             targets=node.targets if isinstance(node,ast.Assign) else [node.target]
             value=node.value
-            if value is not None and (looks_like_function(value,names) or container_stores_function(value,names)):
+            if value is not None and (_looks_like_function(value,names) or _container_stores_function(value,names)):
                 for target in targets:
                     if isinstance(target,(ast.Attribute,ast.Subscript)):
                         return True
     return False
 
 
-def file_rebinds_name(tree,bound,module):
+def _file_rebinds_name(tree,bound,module):
     for node in ast.walk(tree):
         if isinstance(node,ast.Module):
-            if scope_rebinds_name(node,bound,module):
+            if _scope_rebinds_name(node,bound,module):
                 return True
         elif isinstance(node,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
-            if scope_has_global_name(node,bound) and scope_rebinds_name(node,bound,module):
+            if _scope_has_global_name(node,bound) and _scope_rebinds_name(node,bound,module):
                 return True
-        elif isinstance(node,ast.Call) and builtin_call_name(node) in ("exec","eval"):
-            if exec_eval_rebinds_name(node,bound,module):
+        elif isinstance(node,ast.Call) and _builtin_call_name(node) in ("exec","eval"):
+            if _exec_eval_rebinds_name(node,bound,module):
                 return True
     return False
 
@@ -1574,25 +1593,25 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
     if matches:
         if any(node.func.value.id in nested for node in matches):
             return dict(status="unsupported_source",reason="module alias must be top-level",source_executed=False)
-        parents=parent_map(tree)
-        indirect=indirect_call_possible(tree)
+        parents=_parent_map(tree)
+        indirect=_indirect_call_possible(tree)
         for node in matches:
             bound=node.func.value.id
             shadow_reason="module name shadowed" if bound==module else "module alias shadowed"
             if (name_shadowed(tree,bound,module,node,parents)
-                or type_parameter_shadowed(node,bound,parents)
-                or local_target_import_shadowed(node,bound,module,parents)
-                or wildcard_shadowed(tree,bound,module,node,parents)):
+                or _type_parameter_shadowed(node,bound,parents)
+                or _local_target_import_shadowed(node,bound,module,parents)
+                or _wildcard_shadowed(tree,bound,module,node,parents)):
                 return dict(status="unsupported_source",reason=shadow_reason,source_executed=False)
-            if global_rebind_shadowed(tree,node,bound,module,parents):
+            if _global_rebind_shadowed(tree,node,bound,module,parents):
                 reason="module name rebound" if bound==module else "module alias rebound"
                 return dict(status="unsupported_source",reason=reason,source_executed=False)
-            if indirect and file_rebinds_name(tree,bound,module):
+            if indirect and _file_rebinds_name(tree,bound,module):
                 reason=("module name may be rebound through an indirect call" if bound==module
                         else "module alias may be rebound through an indirect call")
                 return dict(status="unsupported_source",reason=reason,source_executed=False)
-            if (not local_target_import_restores(node,bound,module,parents)
-                and module_binding_shadowed(tree,node,bound,module,parents)):
+            if (not _local_target_import_restores(node,bound,module,parents)
+                and _module_binding_shadowed(tree,node,bound,module,parents)):
                 reason="module name may be unbound" if bound==module else "module alias may be unbound"
                 return dict(status="unsupported_source",reason=reason,source_executed=False)
     if len(matches)>CALL_LIMIT:

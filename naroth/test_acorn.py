@@ -1390,5 +1390,31 @@ class AcornTests(unittest.TestCase):
             "unsupported_source",
             "module name may be rebound through an indirect call")
 
+    def test_internal_helpers_stay_private_for_discovery(self):
+        import ast
+        import selfdev_finder101
+        root = Path(__file__).resolve().parent.parent
+        identifiers = selfdev_finder101._test_identifiers(root)
+        tree = ast.parse((Path(__file__).resolve().parent / "acorn.py").read_text(encoding="utf-8"))
+        public_untested = {
+            node.name for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and not node.name.startswith("_") and node.name != "main"
+            and node.name not in identifiers
+        }
+        self.assertEqual(public_untested, {
+            "bind_signature", "declaration", "has_wildcard_import",
+            "identifier", "imported_functions", "module_aliases",
+            "name_shadowed", "title", "verified_signature"})
+
+    def test_public_import_helpers_preserved(self):
+        import ast
+        imported = getattr(acorn, "imported_functions")
+        wildcard = getattr(acorn, "has_wildcard_import")
+        tree = ast.parse("from sample import f as g\nfrom sample import *\n")
+        self.assertEqual(imported(tree, "sample"), ({"g": "f"}, {}))
+        self.assertTrue(wildcard(tree, "sample"))
+        self.assertFalse(wildcard(ast.parse("from sample import f\n"), "sample"))
+
 if __name__ == "__main__":
     unittest.main()
