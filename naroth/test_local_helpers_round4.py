@@ -22,7 +22,7 @@ class NativeRepair95BranchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'group'):
             native_repair95.templates('unknown-group', random.Random(1), 'train')
         with self.assertRaisesRegex(ValueError, 'could not generate fixture'):
-            native_repair95.fixture(random.Random(1), 'test', 'arithmetic', 20)
+            native_repair95.fixture(random.Random(1), 'test', depth=20, group='arithmetic')
         self.assertFalse(native_repair95.lower_verify('def f(a, b):\n    return a @ b\n', []))
 
 
