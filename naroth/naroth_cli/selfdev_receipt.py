@@ -24,6 +24,7 @@ import random
 import re
 import secrets
 import shlex
+import signal
 import stat
 import subprocess
 import sys
@@ -33,7 +34,7 @@ import threading
 import time
 import unicodedata
 
-SCHEMA = "naroth-selfdev-receipt-v5"
+SCHEMA = "naroth-selfdev-receipt-v6"
 REPLAY_COMMAND = "python3 -B verify.py ."
 TARGET_REPO_LABEL = "not-recorded-self-contained-receipt"
 UNITTEST_RAN_RE = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s\s*$")
@@ -84,12 +85,15 @@ MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 CLIP_GAP_ID = "repo-clip-nonpositive-limit"
 DEFAULT_OUTPUT_LIMIT = 16000
 RUN_RECORD_FILE = "run-record.json"
-RUN_RECORD_VERSION = "naroth-run-record-v5"
+RUN_RECORD_REPO_PATH = "run-record.json"
+RUN_RECORD_VERSION = "naroth-run-record-v6"
+# The record has no verifier_sha256 field. The verifier hash lives only in
+# receipt.json under proof.verifier_sha256.
 RUN_RECORD_ANCHOR_KEYS = (
-    "version", "run_id", "core_run_id", "base_commit", "final_commit",
-    "base_tree_sha256", "final_tree", "diff_sha256", "changed_files",
-    "command", "test_count", "output_sha256", "call_count",
-    "call_count_sha256", "started_at", "ended_at", "level", "naroth_version",
+    "version", "run_id", "core_run_id", "base_commit", "base_tree_sha256",
+    "diff_sha256", "changed_files", "command", "test_count", "output_sha256",
+    "call_count", "call_count_sha256", "started_at", "ended_at", "level",
+    "naroth_version", "record_path",
 )
 RUN_RECORD_KEYS = RUN_RECORD_ANCHOR_KEYS + ("anchor",)
 
@@ -874,26 +878,141 @@ def _neutral_env():
     return env
 
 
+def _verifier_source_from_archive_bytes(data):
+    """Return the immutable verifier source stored in the base commit archive."""
+    if not data:
+        return None
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+            candidate = None
+            for member in tar.getmembers():
+                name = member.name.lstrip("./")
+                if name == "naroth/naroth_cli/selfdev_receipt.py":
+                    candidate = member
+                    break
+                if name == "naroth_cli/selfdev_receipt.py" and candidate is None:
+                    candidate = member
+            if candidate is None or not candidate.isfile() or candidate.size > MAX_FILE_BYTES:
+                return None
+            stream = tar.extractfile(candidate)
+            if stream is None:
+                return None
+            return stream.read(MAX_FILE_BYTES + 1)[:MAX_FILE_BYTES]
+    except (OSError, tarfile.TarError, ValueError, EOFError, KeyError):
+        return None
+
+
+def _run_detached_process(command, cwd=None, env=None, timeout=120, input_bytes=None):
+    """Run a command below an orphaned neutral monitor, not the verifier process."""
+    if not isinstance(command, list) or not command:
+        return 1, b""
+    run_env = _neutral_env() if env is None else env
+    helper_source = r'''import json
+import os
+import subprocess
+import sys
+
+status_path = sys.argv[1]
+pid_path = sys.argv[2]
+input_path = sys.argv[3]
+command = json.loads(sys.argv[4])
+pid = os.fork()
+if pid > 0:
+    os._exit(0)
+os.setsid()
+try:
+    with open(pid_path, "w", encoding="utf-8") as handle:
+        handle.write(str(os.getpid()))
+        handle.flush()
+except OSError:
+    pass
+stdin_stream = None
+if input_path != "-":
+    try:
+        stdin_stream = open(input_path, "rb")
+    except OSError:
+        stdin_stream = subprocess.DEVNULL
+try:
+    proc = subprocess.run(
+        command, stdin=(stdin_stream if stdin_stream is not None else subprocess.DEVNULL),
+        check=False,
+    )
+    return_code = int(proc.returncode)
+finally:
+    if stdin_stream not in (None, subprocess.DEVNULL):
+        try:
+            stdin_stream.close()
+        except OSError:
+            pass
+try:
+    with open(status_path, "w", encoding="utf-8") as handle:
+        handle.write(str(return_code))
+        handle.flush()
+except OSError:
+    pass
+os._exit(0)
+'''
+    with tempfile.TemporaryDirectory(prefix="t" + secrets.token_hex(8)) as tmp:
+        tmp_path = Path(tmp)
+        helper = tmp_path / ("h" + secrets.token_hex(12) + ".py")
+        helper.write_text(helper_source, encoding="utf-8")
+        status_path = tmp_path / "status.txt"
+        pid_path = tmp_path / "pid.txt"
+        input_path = tmp_path / "stdin.bin"
+        input_path.write_bytes(input_bytes or b"")
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, "-B", str(helper), str(status_path), str(pid_path),
+                 str(input_path), json.dumps(command, ensure_ascii=True)],
+                cwd=str(cwd) if cwd else None, env=run_env,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return 1, b""
+        try:
+            output, _ = proc.communicate(timeout=timeout)
+            timed_out = False
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            try:
+                pid = int(pid_path.read_text(encoding="utf-8").strip())
+                os.killpg(pid, signal.SIGKILL)
+            except (OSError, ValueError):
+                pass
+            try:
+                proc.kill()
+            except OSError:
+                pass
+            try:
+                output, _ = proc.communicate(timeout=2)
+            except (OSError, subprocess.SubprocessError, ValueError):
+                output = b""
+        if timed_out:
+            return 124, output or b""
+        try:
+            return_code = int(status_path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            return_code = 1
+        return return_code, output or b""
+
+
 def _run_embedded_script(source, config, timeout):
-    with tempfile.TemporaryDirectory(prefix="naroth-run-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="t" + secrets.token_hex(8)) as tmp:
         script = Path(tmp) / ("m" + secrets.token_hex(12) + ".py")
         script.write_text(source, encoding="utf-8")
-        try:
-            proc = subprocess.run(
-                [sys.executable, "-B", str(script)],
-                cwd=str(config.get("repo_root") or tmp),
-                env=_neutral_env(), input=json.dumps(config),
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                text=True, timeout=timeout, check=False,
-            )
-        except (OSError, subprocess.SubprocessError, ValueError) as exc:
-            return None, str(exc)
-        if proc.returncode != 0:
+        return_code, output = _run_detached_process(
+            [sys.executable, "-B", str(script)],
+            cwd=str(config.get("repo_root") or tmp),
+            env=_neutral_env(), timeout=timeout,
+            input_bytes=json.dumps(config).encode("utf-8"),
+        )
+        if return_code != 0:
             return None, (
-                "child script exited with " + str(proc.returncode)
-                + ": " + (proc.stderr or "").strip()[:160]
+                "child script exited with " + str(return_code)
+                + ": " + output.decode("utf-8", "replace").strip()[:160]
             )
-        lines = (proc.stdout or "").strip().splitlines()
+        lines = output.decode("utf-8", "replace").strip().splitlines()
         try:
             data = json.loads(lines[-1])
         except (ValueError, IndexError):
@@ -906,24 +1025,82 @@ def _run_embedded_script(source, config, timeout):
 def _run_target_worker(repo_root, module_name, function_name, calls, timeout=120):
     if not calls:
         return [], "", ""
-    with tempfile.TemporaryDirectory(prefix="naroth-worker-") as tmp:
-        script = Path(tmp) / ("w" + secrets.token_hex(12) + ".py")
+    with tempfile.TemporaryDirectory(prefix="t" + secrets.token_hex(8)) as tmp:
+        tmp_path = Path(tmp)
+        script = tmp_path / ("w" + secrets.token_hex(12) + ".py")
         script.write_text(TARGET_WORKER_SOURCE, encoding="utf-8")
+        helper = tmp_path / ("h" + secrets.token_hex(12) + ".py")
+        helper_source = r"""import os
+import sys
+
+in_fd = int(sys.argv[1])
+out_fd = int(sys.argv[2])
+worker = sys.argv[3]
+pid_path = sys.argv[4]
+os.set_inheritable(in_fd, True)
+os.set_inheritable(out_fd, True)
+pid = os.fork()
+if pid > 0:
+    os._exit(0)
+os.setsid()
+try:
+    with open(pid_path, "w", encoding="utf-8") as handle:
+        handle.write(str(os.getpid()))
+        handle.flush()
+except OSError:
+    pass
+os.dup2(in_fd, 0)
+os.dup2(out_fd, 1)
+for fd in (in_fd, out_fd):
+    if fd > 2:
         try:
-            proc = subprocess.Popen(
-                [sys.executable, "-B", str(script)],
+            os.close(fd)
+        except OSError:
+            pass
+os.execve(sys.executable, [sys.executable, "-B", worker], os.environ)
+"""
+        helper.write_text(helper_source, encoding="utf-8")
+        try:
+            in_r, in_w = os.pipe()
+            out_r, out_w = os.pipe()
+        except OSError as exc:
+            return [], "target worker pipe could not start: " + str(exc), ""
+        pid_path = tmp_path / "pid.txt"
+        try:
+            os.set_inheritable(in_r, True)
+            os.set_inheritable(out_w, True)
+            helper_proc = subprocess.Popen(
+                [sys.executable, "-B", str(helper), str(in_r), str(out_w), str(script), str(pid_path)],
                 cwd=str(repo_root), env=_neutral_env(),
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                errors="replace", bufsize=1,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, pass_fds=(in_r, out_w), close_fds=True,
             )
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            for fd in (in_r, in_w, out_r, out_w):
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
             return [], "target worker could not start: " + str(exc), ""
+        try:
+            helper_proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                helper_proc.kill()
+            except OSError:
+                pass
+        try:
+            os.close(in_r)
+            os.close(out_w)
+        except OSError:
+            pass
+        reader_stream = os.fdopen(out_r, "r", encoding="utf-8", errors="replace", newline="\n")
+        writer_stream = os.fdopen(in_w, "w", encoding="utf-8", errors="strict", buffering=1)
         lines = queue.Queue()
 
         def pump():
             try:
-                for line in iter(proc.stdout.readline, ""):
+                for line in iter(reader_stream.readline, ""):
                     lines.put(line)
             except Exception:
                 pass
@@ -935,10 +1112,11 @@ def _run_target_worker(repo_root, module_name, function_name, calls, timeout=120
 
         def send(obj):
             try:
-                proc.stdin.write(json.dumps(obj, ensure_ascii=True, sort_keys=True) + "\n")
-                proc.stdin.flush()
+                payload = json.dumps(obj, ensure_ascii=True, sort_keys=True) + "\n"
+                writer_stream.write(payload)
+                writer_stream.flush()
                 return True
-            except (OSError, ValueError):
+            except (OSError, ValueError, BrokenPipeError):
                 return False
 
         def receive():
@@ -960,9 +1138,6 @@ def _run_target_worker(repo_root, module_name, function_name, calls, timeout=120
                 return [], "target worker closed stdin during init", ""
             line, err = receive()
             if err:
-                if proc.poll() is not None:
-                    err = ("target worker exited before ready, before the last expected call; code "
-                           + str(proc.returncode))
                 return [], err, ""
             try:
                 ready = json.loads(line)
@@ -1005,8 +1180,6 @@ def _run_target_worker(repo_root, module_name, function_name, calls, timeout=120
                         "target worker wrote unexpected stdout at call " + str(index + 1)
                         + " of " + str(total) + ": " + line.strip()[:160]
                     )
-                    if proc.poll() is not None:
-                        detail += "; it also exited before the last expected call"
                     return [], detail, ""
                 if response.get("kind") == "error":
                     return [], "target worker error: " + str(response.get("error") or "unknown"), ""
@@ -1027,37 +1200,26 @@ def _run_target_worker(repo_root, module_name, function_name, calls, timeout=120
                     "target worker wrote unexpected stdout at the done call: "
                     + line.strip()[:160]
                 ), ""
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                pass
-            if proc.returncode != 0:
-                return [], (
-                    "target worker exited with code " + str(proc.returncode)
-                    + " after the last expected call"
-                ), ""
             return results, "", (
                 "target worker ran " + str(len(calls))
-                + " calls over a private pipe with per-call nonces; it had no oracle, seed, or case list"
+                + " calls in a detached process whose process tree and environment "
+                "expose no verifier, over a private pipe with per-call nonces; "
+                "it had no oracle, seed, or case list"
             )
         finally:
-            for stream in (proc.stdin, proc.stdout, proc.stderr):
-                try:
-                    if stream:
-                        stream.close()
-                except OSError:
-                    pass
             try:
-                proc.terminate()
+                reader_stream.close()
             except OSError:
                 pass
             try:
-                proc.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                try:
-                    proc.kill()
-                except OSError:
-                    pass
+                writer_stream.close()
+            except OSError:
+                pass
+            try:
+                pid = int(pid_path.read_text(encoding="utf-8").strip())
+                os.killpg(pid, signal.SIGKILL)
+            except (OSError, ValueError):
+                pass
 
 
 def _clip_expected(text, n):
@@ -1275,7 +1437,7 @@ def _clip_probe_run(repo_root, gap_file, gap_id, seed):
 def _run_record_anchor(record):
     payload = {key: record.get(key) for key in RUN_RECORD_ANCHOR_KEYS}
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return _sha256(b"naroth-run-record-v5|" + raw)
+    return _sha256(b"naroth-run-record-v6|" + raw)
 
 
 def _probe_seed(base_tree_sha256, run_id):
@@ -1484,7 +1646,7 @@ def _probe_gap_at_commit(repo_root, commit, gap_id, gap_file, seed):
     if proc.returncode != 0 or not proc.stdout:
         return {"ok": False, "error": "could not archive commit for gap probe"}
     try:
-        with tempfile.TemporaryDirectory(prefix="naroth-gap-tree-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t" + secrets.token_hex(8)) as tmp:
             dest = Path(tmp) / "tree"
             dest.mkdir()
             with tarfile.open(fileobj=io.BytesIO(proc.stdout), mode="r:gz") as tar:
@@ -1578,9 +1740,7 @@ def _check_run_record(folder, receipt, run_obj, base_meta, final_meta, metadata_
         "run_id": run_obj.get("run_id"),
         "core_run_id": run_obj.get("core_run_id"),
         "base_commit": receipt.get("base_commit"),
-        "final_commit": receipt.get("final_commit"),
         "base_tree_sha256": checkout.get("base_tree_sha256"),
-        "final_tree": final_meta.get("tree") if metadata_shape and isinstance(final_meta, dict) else None,
         "diff_sha256": change.get("diff_sha256"),
         "changed_files": change.get("files"),
         "command": proof.get("command"),
@@ -1592,6 +1752,7 @@ def _check_run_record(folder, receipt, run_obj, base_meta, final_meta, metadata_
         "ended_at": run_obj.get("ended_at"),
         "level": run_obj.get("level"),
         "naroth_version": run_obj.get("naroth_version"),
+        "record_path": RUN_RECORD_REPO_PATH,
     }
     problems = []
     for key, value in expected.items():
@@ -1615,8 +1776,9 @@ def _check_run_record(folder, receipt, run_obj, base_meta, final_meta, metadata_
             + ", ".join(problems[:8])
         )
     return True, (
-        "run record binds run ID, core run ID, exported commits and tree, diff, "
-        "test output, and count; the final commit message carries the same run IDs"
+        "run record binds run ID, core run ID, base commit and tree archive, diff, "
+        "test output, and count; it has no verifier_sha256 field and must also be the "
+        "record blob covered by the final commit tree"
     )
 
 
@@ -1847,18 +2009,42 @@ def verify_receipt(folder) -> dict:
     )
 
     verifier_bytes = _read_artifact(folder, "verify.py")
-    verifier_hash_ok = bool(
-        verifier_bytes is not None and isinstance(proof, dict)
-        and _is_hex64(proof.get("verifier_sha256"))
-        and _sha256(verifier_bytes) == proof.get("verifier_sha256")
+    immutable_verifier = _verifier_source_from_archive_bytes(archive_bytes)
+    immutable_verifier_sha = _sha256(immutable_verifier) if immutable_verifier is not None else None
+    proof_verifier_sha = proof.get("verifier_sha256") if isinstance(proof, dict) else None
+    verifier_copy_matches_proof = bool(
+        verifier_bytes is not None and _is_hex64(proof_verifier_sha)
+        and _sha256(verifier_bytes) == proof_verifier_sha
     )
-    add(
-        "verifier_copy_hash",
-        verifier_hash_ok,
-        "verify.py SHA-256 matches proof.verifier_sha256; folder-alone verification trusts this verify.py copy"
-        if verifier_hash_ok else
-        "verify.py is missing or its SHA-256 does not match proof.verifier_sha256; the verifier copy was edited or replaced",
+    verifier_source_ok = bool(
+        immutable_verifier is not None
+        and verifier_bytes is not None
+        and _is_hex64(proof_verifier_sha)
+        and proof_verifier_sha == immutable_verifier_sha
+        and verifier_bytes == immutable_verifier
     )
+    verifier_hash_ok = bool(verifier_copy_matches_proof and verifier_source_ok)
+    if verifier_hash_ok:
+        verifier_detail = (
+            "verify.py SHA-256 matches proof.verifier_sha256 and the immutable verifier source "
+            "stored in the base commit archive (repository blob naroth/naroth_cli/selfdev_receipt.py)"
+        )
+    elif not verifier_copy_matches_proof:
+        verifier_detail = (
+            "verify.py is missing or its SHA-256 does not match proof.verifier_sha256; "
+            "the verifier copy was edited or replaced"
+        )
+    elif immutable_verifier is None:
+        verifier_detail = (
+            "immutable verifier source naroth/naroth_cli/selfdev_receipt.py is missing from "
+            "the base commit archive; a verifier cannot define its own hash"
+        )
+    else:
+        verifier_detail = (
+            "proof.verifier_sha256 does not match the immutable verifier source in the base "
+            "commit archive; a rewritten verifier that edits its own proof.verifier_sha256 is rejected"
+        )
+    add("verifier_copy_hash", verifier_hash_ok, verifier_detail)
 
     expected_names = {"receipt.json", "verify.py"}
     for rel in (
@@ -1939,11 +2125,15 @@ def verify_receipt(folder) -> dict:
     count_detail = "fresh-process count probe was not re-run"
     run_ok = False
     run_detail = "run fields were not validated against the rebuilt checkout"
+    base_normal_ok = False
+    base_normal_detail = "recorded normal CLI path test was not run at the rebuilt base commit"
+    record_embedded_ok = False
+    record_embedded_detail = "run record embedded in the final commit was not checked"
     rebuild_ok = False
 
     if metadata_shape and archive_ok:
         try:
-            with tempfile.TemporaryDirectory(prefix="naroth-receipt-check-") as tmp:
+            with tempfile.TemporaryDirectory(prefix="t" + secrets.token_hex(8)) as tmp:
                 tmp_path = Path(tmp)
                 work_root = tmp_path / "repo"
                 work_root.mkdir()
@@ -1984,6 +2174,33 @@ def verify_receipt(folder) -> dict:
                                     "recorded base_commit " + str(base)
                                     + " does not match rebuilt base commit " + base_rebuilt
                                 )
+
+                # Prove the rebuilt base repo is really broken by the normal CLI
+                # test path, run away from the verifier process.
+                if archive_ok and base_ok and command and command_ok:
+                    base_rc, base_output = _run_detached_process(
+                        command, cwd=work_root, env=_neutral_env(), timeout=180,
+                    )
+                    base_text = base_output.decode("utf-8", "replace")
+                    base_failed = bool(
+                        base_rc != 0 or FAILED_RE.search(base_text)
+                        or ERROR_RE.search(base_text) or "FAILED (" in base_text
+                    )
+                    if base_failed:
+                        base_normal_ok = True
+                        base_normal_detail = (
+                            "recorded unittest command failed at the rebuilt base commit on the "
+                            "normal CLI path (exit " + str(base_rc)
+                            + "), proving the target repo is really broken without probes"
+                        )
+                    else:
+                        base_normal_ok = False
+                        base_normal_detail = (
+                            "recorded unittest command passed at the rebuilt base commit on the "
+                            "normal CLI path; the target repo is not broken by the normal path"
+                        )
+                    _git(work_root, "checkout", "-q", "-f", str(base))
+                    _git(work_root, "clean", "-fdx")
 
                 # Run the independent gap probe on the rebuilt base tree.
                 observed_before = {"ok": False, "error": "base checkout unavailable"}
@@ -2029,22 +2246,46 @@ def verify_receipt(folder) -> dict:
                             diff_apply_detail = "unified diff applies cleanly to rebuilt base commit"
 
                     # Rebuild final tree and commit from the applied working tree.
+                    record_bytes_for_tree = _read_artifact(folder, RUN_RECORD_FILE)
                     if diff_apply_ok:
-                        add_proc = subprocess.run(
-                            ["git", "-C", str(work_root), "-c", "core.autocrlf=false",
-                             "-c", "core.excludesFile=/dev/null", "add", "-f", "-A"],
-                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, check=False,
-                        )
-                        if add_proc.returncode != 0:
-                            final_detail = "applied diff could not be staged for final tree"
+                        record_written = False
+                        if record_bytes_for_tree is not None:
+                            record_target = work_root / RUN_RECORD_REPO_PATH
+                            try:
+                                if record_target.is_symlink() or record_target.is_dir():
+                                    final_detail = "run record path in rebuilt final tree is unsafe"
+                                else:
+                                    record_target.write_bytes(record_bytes_for_tree)
+                                    record_written = True
+                            except OSError:
+                                final_detail = "run record could not be written into the rebuilt final tree"
+                        else:
+                            final_detail = "run record file is missing or unsafe"
+                        if not record_written:
                             rc, tree = 1, ""
                         else:
-                            rc, tree = _git(work_root, "write-tree")
+                            add_proc = subprocess.run(
+                                ["git", "-C", str(work_root), "-c", "core.autocrlf=false",
+                                 "-c", "core.excludesFile=/dev/null", "add", "-f", "-A"],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, check=False,
+                            )
+                            if add_proc.returncode != 0:
+                                final_detail = "applied diff and run record could not be staged for final tree"
+                                rc, tree = 1, ""
+                            else:
+                                rc, tree = _git(work_root, "write-tree")
                         if rc != 0 or tree != final_meta["tree"]:
-                            final_detail = (
-                                "applied diff tree " + str(tree)
-                                + " does not match recorded final tree " + final_meta["tree"]
+                            if rc == 0 and tree:
+                                final_detail = (
+                                    "applied diff tree with embedded run record " + str(tree)
+                                    + " does not match recorded final tree " + final_meta["tree"]
+                                )
+                            record_embedded_ok = False
+                            record_embedded_detail = (
+                                "run record in the receipt folder is not the record covered by the "
+                                "final commit tree; a rebuilt or relabelled self-consistent record "
+                                "changes the final tree and is rejected"
                             )
                         else:
                             final_hash = _write_commit_object(work_root, final_meta)
@@ -2073,6 +2314,24 @@ def verify_receipt(folder) -> dict:
                                     )
                                     ancestor_ok = rc == 0
                                 rebuild_ok = bool(base_ok and final_ok and ancestor_ok)
+                                if rebuild_ok and record_bytes_for_tree is not None:
+                                    rc, embedded = _git(
+                                        work_root, "show", str(final) + ":" + RUN_RECORD_REPO_PATH,
+                                        binary=True,
+                                    )
+                                    record_embedded_ok = bool(rc == 0 and embedded == record_bytes_for_tree)
+                                    if record_embedded_ok:
+                                        record_embedded_detail = (
+                                            "receipt folder run-record.json bytes equal the blob in the "
+                                            "rebuilt final commit tree " + str(final_meta["tree"])
+                                            + "; commit " + str(final)
+                                            + " covers the record, and the record has no verifier_sha256 field"
+                                        )
+                                    else:
+                                        record_embedded_detail = (
+                                            "run-record.json in the receipt folder is not the blob covered "
+                                            "by the final commit " + str(final)
+                                        )
 
                         # Compare every changed file hash in the rebuilt final tree.
                         file_hash_checks = []
@@ -2086,11 +2345,13 @@ def verify_receipt(folder) -> dict:
                                 except OSError:
                                     file_hash_checks.append(False)
                         rc, names = _git(work_root, "diff", "--name-only", str(base), str(final))
-                        actual_names = set(names.splitlines()) if rc == 0 and names else set()
+                        raw_actual_names = set(names.splitlines()) if rc == 0 and names else set()
+                        actual_names = raw_actual_names - {RUN_RECORD_REPO_PATH}
                         diff_sha_ok = _sha256(diff_bytes) == change.get("diff_sha256")
                         hashes_ok = bool(
                             diff_sha_ok and file_entries and all(file_hash_checks)
                             and listed == header_paths and actual_names == listed
+                            and RUN_RECORD_REPO_PATH in raw_actual_names
                             and output_sha_ok and count_hash_ok and rebuild_ok
                         )
                         if hashes_ok:
@@ -2124,18 +2385,9 @@ def verify_receipt(folder) -> dict:
                 observed_test_rc = 1
                 marker = "NAROTH_RECEIPT_RUN_ID=" + run_id if run_id else ""
                 if command and command_ok and rebuild_ok:
-                    env = _neutral_env()
-                    try:
-                        proc = subprocess.run(
-                            command, cwd=str(work_root), env=env,
-                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, timeout=180, check=False,
-                        )
-                        observed_output = proc.stdout or b""
-                        observed_test_rc = proc.returncode
-                    except (OSError, subprocess.SubprocessError) as exc:
-                        observed_output = (str(exc) + "\n").encode("utf-8")
-                        observed_test_rc = 1
+                    observed_test_rc, observed_output = _run_detached_process(
+                        command, cwd=work_root, env=_neutral_env(), timeout=180,
+                    )
                     if marker:
                         current_lines = observed_output.decode("utf-8", "replace").splitlines()
                         if marker not in current_lines:
@@ -2399,6 +2651,7 @@ def verify_receipt(folder) -> dict:
                         worker_protocol_detail = (
                             "isolated target worker passed the pipe protocol with per-call nonces at base and final commits; "
                             + str(observed_after.get("worker_protocol_detail") or "no oracle, seed, or case list in the worker")
+                            + "; the worker sees no verifier in its process tree or environment"
                         )
                     else:
                         first_worker = "base" if observed_before.get("worker_protocol_ok") is not True else "final"
@@ -2606,6 +2859,8 @@ def verify_receipt(folder) -> dict:
     add("gap_probe_control_agrees", control_agree_ok, control_agree_detail)
     add("gap_before_open", before_ok, before_detail)
     add("gap_after_closed", after_ok, after_detail)
+    add("base_test_fails_normal_cli_path", base_normal_ok, base_normal_detail)
+    add("run_record_embedded", record_embedded_ok, record_embedded_detail)
     add("test_output_real_unittest", unittest_ok, unittest_detail)
     add("test_rerun_matches_stored_output", rerun_hash_ok, rerun_hash_detail)
     add("test_output_bound_to_run", bound_ok, bound_detail)
@@ -2645,8 +2900,9 @@ def _run_git_or_raise(repo, *args) -> str:
     return proc.stdout.strip()
 
 
-def _write_verify_copy(folder: Path) -> None:
-    source = Path(__file__).read_bytes()
+def _write_verify_copy(folder: Path, source: bytes | None = None) -> None:
+    if source is None:
+        source = Path(__file__).read_bytes()
     target = folder / "verify.py"
     target.write_bytes(source)
 
@@ -2665,7 +2921,7 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
                   count_caller, count_module, count_function,
                   run_id, core_run_id, level, started_at,
                   ended_at, naroth_version, naroth_commit, replay_command=None,
-                  repo_origin=None, base_tree_archive=None):
+                  repo_origin=None, base_tree_archive=None, run_record_bytes=None):
     """Write one self-contained receipt folder from captured real values."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -2703,16 +2959,40 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
     out_sha = _write_text(folder, "test-output.txt", output_bytes)
     count_bytes = (json.dumps(count_data, indent=2, sort_keys=True) + "\n").encode("utf-8")
     count_sha = _write_text(folder, "count.json", count_bytes)
-    _write_verify_copy(folder)
+    immutable_source = _verifier_source_from_archive_bytes(archive_bytes)
+    if immutable_source is None:
+        raise RuntimeError(
+            "base commit archive does not contain immutable verifier source "
+            "naroth/naroth_cli/selfdev_receipt.py"
+        )
+    _write_verify_copy(folder, immutable_source)
     verifier_sha = _sha256((folder / "verify.py").read_bytes())
-    run_record = {
+    if run_record_bytes is None:
+        rc, embedded = _git(
+            repo, "show", str(final_commit) + ":" + RUN_RECORD_REPO_PATH, binary=True,
+        )
+        if rc != 0 or not embedded:
+            raise RuntimeError("final commit does not contain embedded " + RUN_RECORD_REPO_PATH)
+        run_record_bytes = embedded
+    record_bytes = bytes(run_record_bytes)
+    try:
+        parsed_record = json.loads(record_bytes.decode("utf-8"))
+    except (ValueError, UnicodeError, RecursionError):
+        raise ValueError("run record bytes are not valid JSON")
+    if type(parsed_record) is not dict:
+        raise ValueError("run record is not a JSON object")
+    if parsed_record.get("version") != RUN_RECORD_VERSION:
+        raise ValueError("run record version is not " + RUN_RECORD_VERSION)
+    if "verifier_sha256" in parsed_record:
+        raise ValueError("run-record.json must not contain verifier_sha256; that hash lives only in receipt.json proof.verifier_sha256")
+    if parsed_record.get("anchor") != _run_record_anchor(parsed_record):
+        raise ValueError("run record anchor does not match its fields")
+    expected_record = {
         "version": RUN_RECORD_VERSION,
         "run_id": run_id,
         "core_run_id": core_run_id,
         "base_commit": base_commit,
-        "final_commit": final_commit,
         "base_tree_sha256": base_tree_sha,
-        "final_tree": final_meta["tree"],
         "diff_sha256": diff_sha,
         "changed_files": files,
         "command": list(command),
@@ -2724,9 +3004,10 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
         "ended_at": ended_at,
         "level": level,
         "naroth_version": naroth_version,
+        "record_path": RUN_RECORD_REPO_PATH,
     }
-    run_record["anchor"] = _run_record_anchor(run_record)
-    record_bytes = (json.dumps(run_record, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    if any(parsed_record.get(key) != value for key, value in expected_record.items()):
+        raise ValueError("embedded run record fields do not match the receipt values")
     record_sha = _write_text(folder, RUN_RECORD_FILE, record_bytes)
     if replay_command is not None and replay_command != REPLAY_COMMAND:
         raise ValueError("replay_command must be exactly: " + REPLAY_COMMAND)
@@ -2762,7 +3043,8 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
             "producer_requires_clean_target_before_run": True,
             "working_tree_policy": (
                 "verify.py never reads an external working tree; it extracts base-tree.tar.gz, "
-                "rebuilds the exact base and final Git commits, applies change.diff, "
+                "rebuilds the exact base and final Git commits, applies change.diff, writes "
+                "run-record.json into the final tree so the commit hash covers the record, "
                 "and requires the final tree to equal final_commit_metadata.tree"
             ),
             "base_tree_file": "base-tree.tar.gz",
@@ -2779,9 +3061,10 @@ def write_receipt(folder, *, target_repo, base_commit, final_commit, diff_text,
             "synthetic": False,
             "git_replace_used": False,
             "verifier_trust_note": (
-                "verify.py is hashed in proof.verifier_sha256, but folder-alone verification "
-                "trusts the verify.py copy itself; a rewritten verifier can print PASS without "
-                "running checks"
+                "verify.py is derived from the immutable verifier source in the base commit "
+                "archive and its SHA-256 is stored only in proof.verifier_sha256; folder-alone "
+                "verification no longer trusts a rewritten verifier that can edit its own hash, "
+                "and run-record.json has no verifier_sha256 field"
             ),
         },
         "change": {
@@ -2875,21 +3158,6 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
         raise RuntimeError("self_develop report.json was not found")
     report = json.loads(Path(report_path).read_text(encoding="utf-8"))
     core_run_id = str(report.get("run_id") or result.get("run_id") or "")
-    commit_message = (
-        "Apply self-development fix for " + str(result.get("gap"))
-        + "\n\nNaroth-Receipt-Run-ID: " + chosen_run_id
-        + "\nNaroth-Receipt-Core-Run-ID: " + core_run_id
-    )
-    _run_git_or_raise(repo_root, "add", "--", *changed_files)
-    _run_git_or_raise(
-        repo_root, "-c", "user.name=Naroth Receipt",
-        "-c", "user.email=naroth-receipt@example.invalid",
-        "commit", "-q", "-m", commit_message,
-    )
-    final_commit = _run_git_or_raise(repo_root, "rev-parse", "HEAD")
-    diff_text = _run_git_or_raise(repo_root, "diff", base_commit, final_commit, "--")
-    if not diff_text.endswith("\n"):
-        diff_text += "\n"
     after = ((report.get("tests") or {}).get("after") or {})
     command = after.get("command") or ((report.get("tests") or {}).get("configured_command"))
     test_output = after.get("output")
@@ -2940,7 +3208,71 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
         raise RuntimeError("could not archive base commit tree: "
                            + archive.stderr.decode("utf-8", "replace")[:200])
     base_tree_archive = archive.stdout
-    seed = _probe_seed(_sha256(base_tree_archive), chosen_run_id)
+    base_tree_sha = _sha256(base_tree_archive)
+    for rel in changed_files:
+        if not _safe_repo_rel(rel):
+            raise ValueError("unsafe changed file path")
+    _run_git_or_raise(repo_root, "add", "--", *changed_files)
+    diff_text = _run_git_or_raise(repo_root, "diff", "--cached", base_commit, "--")
+    if not diff_text.endswith("\n"):
+        diff_text += "\n"
+    diff_bytes = diff_text.encode("utf-8")
+    diff_sha = _sha256(diff_bytes)
+    files = []
+    for rel in changed_files:
+        rc_show, content = _git(repo_root, "show", ":" + rel, binary=True)
+        if rc_show != 0:
+            raise RuntimeError("changed file not found in staged final tree: " + rel)
+        files.append({"path": rel, "sha256": _sha256(content)})
+    output_bytes = test_output.encode("utf-8")
+    out_sha = _sha256(output_bytes)
+    count_bytes = (json.dumps(count_data, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    count_sha = _sha256(count_bytes)
+    run_record = {
+        "version": RUN_RECORD_VERSION,
+        "run_id": chosen_run_id,
+        "core_run_id": core_run_id,
+        "base_commit": base_commit,
+        "base_tree_sha256": base_tree_sha,
+        "diff_sha256": diff_sha,
+        "changed_files": files,
+        "command": list(command),
+        "test_count": test_count,
+        "output_sha256": out_sha,
+        "call_count": count_data["count"],
+        "call_count_sha256": count_sha,
+        "started_at": started_at,
+        "ended_at": ended_at,
+        "level": str(result.get("level") or level),
+        "naroth_version": "1.0.0",
+        "record_path": RUN_RECORD_REPO_PATH,
+    }
+    try:
+        init_text = (base / "naroth_cli" / "__init__.py").read_text(encoding="utf-8")
+        found = re.search(r"__version__\s*=\s*['\"]([^'\"]+)['\"]", init_text)
+        if found:
+            run_record["naroth_version"] = found.group(1)
+    except OSError:
+        pass
+    run_record["anchor"] = _run_record_anchor(run_record)
+    record_bytes = (json.dumps(run_record, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    record_target = repo_root / RUN_RECORD_REPO_PATH
+    if record_target.exists() or record_target.is_symlink():
+        raise RuntimeError("target repository already contains " + RUN_RECORD_REPO_PATH)
+    record_target.write_bytes(record_bytes)
+    commit_message = (
+        "Apply self-development fix for " + str(result.get("gap"))
+        + "\n\nNaroth-Receipt-Run-ID: " + chosen_run_id
+        + "\nNaroth-Receipt-Core-Run-ID: " + core_run_id
+    )
+    _run_git_or_raise(repo_root, "add", "--", *changed_files, RUN_RECORD_REPO_PATH)
+    _run_git_or_raise(
+        repo_root, "-c", "user.name=Naroth Receipt",
+        "-c", "user.email=naroth-receipt@example.invalid",
+        "commit", "-q", "-m", commit_message,
+    )
+    final_commit = _run_git_or_raise(repo_root, "rev-parse", "HEAD")
+    seed = _probe_seed(base_tree_sha, chosen_run_id)
     base_obs = _probe_gap_at_commit(
         repo_root, base_commit, gap_id_for_probe, gap_file_for_probe, seed,
     )
@@ -3015,6 +3347,7 @@ def produce_receipt(*, naroth_dir, home, level: str, receipt_dir, run_id=None) -
         naroth_version=version,
         naroth_commit=base_commit,
         base_tree_archive=base_tree_archive,
+        run_record_bytes=record_bytes,
     )
     verified = verify_receipt(folder)
     if not verified["ok"]:

@@ -72,6 +72,9 @@ def _r113_comment_only_receipt(folder, receipt):
         repo_file = root / "naroth" / "naroth_cli" / "repo.py"
         source = repo_file.read_text(encoding="utf-8")
         repo_file.write_text(source + "# trailing comment only; gap stays open\n", encoding="utf-8")
+        record_source = folder / "run-record.json"
+        if record_source.is_file() and not (root / "run-record.json").exists():
+            (root / "run-record.json").write_bytes(record_source.read_bytes())
         _r113_git(root, "add", "-f", "-A")
         new_tree = _r113_git(root, "write-tree")
         final_meta["tree"] = new_tree
@@ -81,7 +84,8 @@ def _r113_comment_only_receipt(folder, receipt):
                   input_bytes=_r113_commit_bytes(final_meta))
         _r113_git(root, "update-ref", "refs/heads/final", final_new)
         diff = subprocess.run(
-            ["git", "-C", str(root), "diff", base, final_new, "--"],
+            ["git", "-C", str(root), "diff", base, final_new, "--", ".",
+             ":(exclude)run-record.json"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
         )
         if diff.returncode != 0 or not diff.stdout:

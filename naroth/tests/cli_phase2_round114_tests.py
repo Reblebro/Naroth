@@ -56,6 +56,9 @@ def _r114_rewrite_receipt(folder, receipt, mutate):
         _r113_git(root, "update-ref", "refs/heads/base", base)
         _r113_git(root, "checkout", "-q", "-f", "-B", "forge", base)
         mutate(root)
+        record_source = folder / "run-record.json"
+        if record_source.is_file() and not (root / "run-record.json").exists():
+            (root / "run-record.json").write_bytes(record_source.read_bytes())
         _r113_git(root, "add", "-f", "-A")
         new_tree = _r113_git(root, "write-tree")
         final_meta["tree"] = new_tree
@@ -65,12 +68,16 @@ def _r114_rewrite_receipt(folder, receipt, mutate):
                   input_bytes=_r113_commit_bytes(final_meta))
         _r113_git(root, "update-ref", "refs/heads/final", final_new)
         diff = subprocess.run(
-            ["git", "-C", str(root), "diff", base, final_new, "--"],
+            ["git", "-C", str(root), "diff", base, final_new, "--", ".",
+             ":(exclude)run-record.json"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
         )
         if diff.returncode != 0 or not diff.stdout:
             raise RuntimeError(diff.stderr.decode("utf-8", "replace"))
-        names = _r113_git(root, "diff", "--name-only", base, final_new).splitlines()
+        names = _r113_git(
+            root, "diff", "--name-only", base, final_new, "--", ".",
+            ":(exclude)run-record.json",
+        ).splitlines()
         files = []
         for rel in names:
             files.append({
