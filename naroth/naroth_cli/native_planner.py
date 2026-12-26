@@ -2393,6 +2393,17 @@ def _guard_chain_candidates(shape: tuple, examples: dict, *, raise_examples: dic
                 yield return_stmt.value, candidate, "guard-chain-return"
 
 
+_METHOD_CANDIDATES = (
+    "lower", "upper", "strip", "lstrip", "rstrip", "title", "capitalize",
+    "swapcase", "casefold", "split", "rsplit", "join", "replace", "get",
+    "items", "keys", "values", "append", "extend", "count", "index",
+)
+_CONVERSION_CANDIDATES = (
+    "int", "str", "float", "bool", "round", "abs", "len", "sum", "list",
+    "tuple", "set", "sorted", "repr",
+)
+
+
 def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False,
                                         include_chained_ops: bool = False):
     """Yield one-node expression mutations for a bounded function-body expression."""
@@ -2488,6 +2499,41 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                 candidate = _replace_at(
                     current, path + (("keywords", index), ("value", None)), replacement
                 )
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.Attribute):
+            for method in _METHOD_CANDIDATES:
+                if method == node.attr:
+                    continue
+                candidate = _replace_at(
+                    current, path,
+                    ast.Attribute(value=copy.deepcopy(node.value), attr=method, ctx=ast.Load()),
+                )
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in _CONVERSION_CANDIDATES:
+                for name in _CONVERSION_CANDIDATES:
+                    if name == node.func.id:
+                        continue
+                    candidate = _replace_at(
+                        current, path,
+                        ast.Call(
+                            func=ast.Name(id=name, ctx=ast.Load()),
+                            args=[copy.deepcopy(arg) for arg in node.args],
+                            keywords=[copy.deepcopy(kw) for kw in node.keywords],
+                        ),
+                    )
+                    if fresh(candidate):
+                        yield candidate
+        if isinstance(node, ast.Name):
+            for name in _CONVERSION_CANDIDATES:
+                wrapped = ast.Call(
+                    func=ast.Name(id=name, ctx=ast.Load()),
+                    args=[copy.deepcopy(node)],
+                    keywords=[],
+                )
+                candidate = _replace_at(current, path, wrapped)
                 if fresh(candidate):
                     yield candidate
     if not constants:
@@ -4071,6 +4117,40 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                 if other == node.id:
                     continue
                 candidate = _replace_at(current, path, ast.Name(id=other, ctx=ast.Load()))
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.Attribute):
+            for method in _METHOD_CANDIDATES:
+                if method == node.attr:
+                    continue
+                candidate = _replace_at(
+                    current, path,
+                    ast.Attribute(value=copy.deepcopy(node.value), attr=method, ctx=ast.Load()),
+                )
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _CONVERSION_CANDIDATES:
+            for name in _CONVERSION_CANDIDATES:
+                if name == node.func.id:
+                    continue
+                candidate = _replace_at(
+                    current, path,
+                    ast.Call(
+                        func=ast.Name(id=name, ctx=ast.Load()),
+                        args=[copy.deepcopy(arg) for arg in node.args],
+                        keywords=[copy.deepcopy(kw) for kw in node.keywords],
+                    ),
+                )
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.Name):
+            for name in _CONVERSION_CANDIDATES:
+                wrapped = ast.Call(
+                    func=ast.Name(id=name, ctx=ast.Load()),
+                    args=[copy.deepcopy(node)],
+                    keywords=[],
+                )
+                candidate = _replace_at(current, path, wrapped)
                 if fresh(candidate):
                     yield candidate
         if isinstance(node, (ast.List, ast.Tuple)):

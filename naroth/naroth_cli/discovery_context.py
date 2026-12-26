@@ -399,6 +399,10 @@ def _call_example(node, path: str, line: int, env=None):
         if expected_node is None:
             expected = name == "assertTrue"
         else:
+            if isinstance(expected_node, ast.Name):
+                # A bare variable expected value is an indirect oracle: refuse
+                # rather than silently resolving it.
+                continue
             expected, good = _eval_node(expected_node, env)
             if not good:
                 continue
@@ -628,6 +632,8 @@ def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Pa
         if not good:
             return None, [], None, {"non_literal_assertion": True}
         args.append(value)
+    if isinstance(expected_node, ast.Name):
+        return None, [], None, {"non_literal_assertion": True}
     expected, good = _eval_node(expected_node, env)
     if not good:
         return None, [], None, {"non_literal_assertion": True}
