@@ -195,7 +195,7 @@ def templates(group,rng,split):
         return f"def {h}({a}, {b}):\n    return ({a} {o()} {k}) if {a} {cmp()} {b} else ({b} {o()} {j})\n\ndef {f}({a}, {b}):\n    {t} = {h}({a}, {b})\n    return {t} {o()} ({a} {o()} {b})\n"
     raise ValueError("group")
 
-def fixture(rng,split,group,depth):
+def fixture(rng,split,depth,group):
     lo,hi={"train":(0,14),"dev":(15,26),"test":(27,60)}[split]
     for attempt in range(150):
         p=Program(templates(group,rng,split));target=p.initial;bad=list(target)
@@ -221,7 +221,7 @@ def fixture(rng,split,group,depth):
 
 def fixtures(split,seed,n,groups,depths):
     rng=random.Random(seed)
-    return [fixture(rng,split,groups[i%len(groups)],depths[(i//len(groups))%len(depths)]) for i in range(n)]
+    return [fixture(rng,split,depths[(i//len(groups))%len(depths)],groups[i%len(groups)]) for i in range(n)]
 
 def training_data(rows,rng):
     x=[];y=[]
