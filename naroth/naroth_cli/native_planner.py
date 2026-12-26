@@ -4094,7 +4094,7 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                     candidate = _replace_at(current, path, ast.Constant(value=value))
                     if fresh(candidate):
                         yield candidate
-    # Then try minimal single-node mutations of the existing expression.
+    # Then try core minimal single-node mutations of the existing expression.
     for path, node in paths:
         if isinstance(node, ast.BinOp) and type(node.op) in ops:
             for op_type in ops:
@@ -4119,6 +4119,18 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                 candidate = _replace_at(current, path, ast.Name(id=other, ctx=ast.Load()))
                 if fresh(candidate):
                     yield candidate
+    # Then try wrapping the whole expression with +1/-1 and simplifying, before
+    # broader method/conversion mutations that can exhaust the step budget.
+    if allow_wrap_offsets and not isinstance(current, (ast.Constant, ast.Compare, ast.BoolOp)):
+        for op_type in (ast.Add, ast.Sub):
+            if not _wrap_offset_proven(current, params, wrap_cases, op_type):
+                continue
+            wrapped = ast.BinOp(left=copy.deepcopy(current), op=op_type(), right=ast.Constant(value=1))
+            candidate = _simplify_arithmetic(wrapped)
+            if fresh(candidate):
+                yield candidate
+    # Then try method and conversion minimal mutations.
+    for path, node in paths:
         if isinstance(node, ast.Attribute):
             for method in _METHOD_CANDIDATES:
                 if method == node.attr:
@@ -4173,17 +4185,6 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
             except ValueError:
                 continue
             candidate = ast.Constant(value=value)
-            if fresh(candidate):
-                yield candidate
-    # Then try wrapping the whole expression with +1/-1 and simplifying.
-    # A single example cannot distinguish a real wrap from a guessed offset,
-    # and string len() offsets need a plain-ASCII base value plus an offset match.
-    if allow_wrap_offsets and not isinstance(current, (ast.Constant, ast.Compare, ast.BoolOp)):
-        for op_type in (ast.Add, ast.Sub):
-            if not _wrap_offset_proven(current, params, wrap_cases, op_type):
-                continue
-            wrapped = ast.BinOp(left=copy.deepcopy(current), op=op_type(), right=ast.Constant(value=1))
-            candidate = _simplify_arithmetic(wrapped)
             if fresh(candidate):
                 yield candidate
     # Then try simple two-parameter arithmetic combinations.
