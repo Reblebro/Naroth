@@ -1139,6 +1139,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         report["tests"] = tests_report
         report["all_after_tests_passed"] = (
             tests_report.get("after", {}).get("status") in runner_mod.PASS_STATUSES
+            and bool(report["apply"].get("requested"))
+            and report["apply"].get("status") == "applied"
         )
         report["apply"]["counts_as_self_development"] = False
         if report["apply"].get("evidence") is None:

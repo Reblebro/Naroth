@@ -174,7 +174,7 @@ class R117Mixin(R116Mixin):
                 self.assertEqual(report["changed_files"], [case["file"]])
                 self.assertEqual(report["tests"]["baseline"]["status"], "failed")
                 self.assertIn(report["tests"]["after"]["status"], runner.PASS_STATUSES)
-                self.assertTrue(report["all_after_tests_passed"])
+                self.assertFalse(report["all_after_tests_passed"])
                 work_file = Path(report["work_copy"]) / case["file"]
                 self.assertEqual(work_file.read_text(encoding="utf-8"), case["new"])
 

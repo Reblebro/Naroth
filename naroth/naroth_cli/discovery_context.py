@@ -70,7 +70,294 @@ def _literal(node):
     return None, False
 
 
-def _call_example(node, path: str, line: int):
+_SAFE_BUILTINS = {
+    "abs": abs, "all": all, "any": any, "bool": bool, "dict": dict,
+    "float": float, "frozenset": frozenset, "int": int, "len": len,
+    "list": list, "max": max, "min": min, "range": range, "round": round,
+    "set": set, "sorted": sorted, "str": str, "sum": sum, "tuple": tuple,
+}
+
+
+def _eval_node(node, env=None):
+    """Safely evaluate a small AST expression to a concrete value.
+
+    Returns ``(value, True)`` on success and ``(None, False)`` when the node
+    cannot be reduced without guessing or executing unsafe code.
+    """
+    env = env or {}
+    if node is None:
+        return None, False
+    if isinstance(node, ast.Constant):
+        if type(node.value) in (bool, int, float, str, type(None), bytes):
+            return node.value, True
+        return None, False
+    if isinstance(node, ast.Name):
+        if node.id in env:
+            return env[node.id], True
+        return None, False
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub, ast.Not, ast.Invert)):
+        value, good = _eval_node(node.operand, env)
+        if not good:
+            return None, False
+        try:
+            if isinstance(node.op, ast.UAdd):
+                return +value, True
+            if isinstance(node.op, ast.USub):
+                return -value, True
+            if isinstance(node.op, ast.Not):
+                return not value, True
+            if isinstance(node.op, ast.Invert):
+                return ~value, True
+        except (ArithmeticError, TypeError, ValueError):
+            return None, False
+    if isinstance(node, ast.BinOp):
+        left, good_left = _eval_node(node.left, env)
+        right, good_right = _eval_node(node.right, env)
+        if not (good_left and good_right):
+            return None, False
+        op = node.op
+        try:
+            if isinstance(op, ast.Add):
+                return left + right, True
+            if isinstance(op, ast.Sub):
+                return left - right, True
+            if isinstance(op, ast.Mult):
+                return left * right, True
+            if isinstance(op, ast.Div):
+                return left / right, True
+            if isinstance(op, ast.FloorDiv):
+                return left // right, True
+            if isinstance(op, ast.Mod):
+                return left % right, True
+            if isinstance(op, ast.Pow):
+                return left ** right, True
+            if isinstance(op, ast.LShift):
+                return left << right, True
+            if isinstance(op, ast.RShift):
+                return left >> right, True
+            if isinstance(op, ast.BitOr):
+                return left | right, True
+            if isinstance(op, ast.BitXor):
+                return left ^ right, True
+            if isinstance(op, ast.BitAnd):
+                return left & right, True
+        except (ArithmeticError, TypeError, ValueError, OverflowError):
+            return None, False
+        return None, False
+    if isinstance(node, ast.BoolOp):
+        values = []
+        for item in node.values:
+            value, good = _eval_node(item, env)
+            if not good:
+                return None, False
+            values.append(value)
+        try:
+            if isinstance(node.op, ast.And):
+                result = values[0]
+                for item in values[1:]:
+                    result = result and item
+                return result, True
+            if isinstance(node.op, ast.Or):
+                result = values[0]
+                for item in values[1:]:
+                    result = result or item
+                return result, True
+        except (TypeError, ValueError):
+            return None, False
+        return None, False
+    if isinstance(node, ast.Compare):
+        left, good = _eval_node(node.left, env)
+        if not good:
+            return None, False
+        current = left
+        result = True
+        for op, comparator in zip(node.ops, node.comparators):
+            right, good = _eval_node(comparator, env)
+            if not good:
+                return None, False
+            try:
+                if isinstance(op, ast.Eq):
+                    ok = current == right
+                elif isinstance(op, ast.NotEq):
+                    ok = current != right
+                elif isinstance(op, ast.Lt):
+                    ok = current < right
+                elif isinstance(op, ast.LtE):
+                    ok = current <= right
+                elif isinstance(op, ast.Gt):
+                    ok = current > right
+                elif isinstance(op, ast.GtE):
+                    ok = current >= right
+                elif isinstance(op, ast.In):
+                    ok = current in right
+                elif isinstance(op, ast.NotIn):
+                    ok = current not in right
+                elif isinstance(op, ast.Is):
+                    ok = current is right
+                elif isinstance(op, ast.IsNot):
+                    ok = current is not right
+                else:
+                    return None, False
+            except (TypeError, ValueError):
+                return None, False
+            result = result and ok
+            current = right
+        return bool(result), True
+    if isinstance(node, ast.IfExp):
+        test_value, good = _eval_node(node.test, env)
+        if not good:
+            return None, False
+        branch = node.body if test_value else node.orelse
+        return _eval_node(branch, env)
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        items = []
+        for item in node.elts:
+            value, good = _eval_node(item, env)
+            if not good:
+                return None, False
+            items.append(value)
+        if isinstance(node, ast.Tuple):
+            return tuple(items), True
+        if isinstance(node, ast.List):
+            return items, True
+        return set(items), True
+    if isinstance(node, ast.Dict):
+        result = {}
+        for key_node, value_node in zip(node.keys, node.values):
+            if key_node is None:
+                return None, False
+            key, good_key = _eval_node(key_node, env)
+            if not good_key:
+                return None, False
+            value, good_value = _eval_node(value_node, env)
+            if not good_value:
+                return None, False
+            result[key] = value
+        return result, True
+    if isinstance(node, ast.Subscript):
+        base, good_base = _eval_node(node.value, env)
+        if not good_base:
+            return None, False
+        if isinstance(node.slice, ast.Slice):
+            lower, good_lower = _eval_node(node.slice.lower, env) if node.slice.lower is not None else (None, True)
+            upper, good_upper = _eval_node(node.slice.upper, env) if node.slice.upper is not None else (None, True)
+            step, good_step = _eval_node(node.slice.step, env) if node.slice.step is not None else (None, True)
+            if not (good_lower and good_upper and good_step):
+                return None, False
+            try:
+                return base[lower:upper:step], True
+            except (TypeError, ValueError, IndexError, KeyError):
+                return None, False
+        index, good_index = _eval_node(node.slice, env)
+        if not good_index:
+            return None, False
+        try:
+            return base[index], True
+        except (TypeError, ValueError, IndexError, KeyError):
+            return None, False
+    if isinstance(node, ast.Call):
+        if not isinstance(node.func, ast.Name) or node.func.id not in _SAFE_BUILTINS:
+            return None, False
+        if node.keywords:
+            return None, False
+        args = []
+        for arg in node.args:
+            value, good = _eval_node(arg, env)
+            if not good:
+                return None, False
+            args.append(value)
+        try:
+            return _SAFE_BUILTINS[node.func.id](*args), True
+        except (TypeError, ValueError, ArithmeticError, OverflowError, ZeroDivisionError):
+            return None, False
+    if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp)):
+        # Evaluate with a restricted comprehension over safe iterables.
+        try:
+            result = []
+            # Build loop variables by evaluating iterables.
+            # Support a single generator for simplicity and safety.
+            if len(node.generators) != 1:
+                return None, False
+            gen = node.generators[0]
+            if gen.ifs or gen.is_async:
+                return None, False
+            iterable, good = _eval_node(gen.iter, env)
+            if not good:
+                return None, False
+            for item in iterable:
+                local_env = dict(env)
+                target = gen.target
+                if isinstance(target, ast.Name):
+                    local_env[target.id] = item
+                elif isinstance(target, (ast.Tuple, ast.List)):
+                    if not isinstance(item, (tuple, list)) or len(item) != len(target.elts):
+                        return None, False
+                    for name_node, value in zip(target.elts, item):
+                        if not isinstance(name_node, ast.Name):
+                            return None, False
+                        local_env[name_node.id] = value
+                else:
+                    return None, False
+                value, good = _eval_node(node.elt, local_env)
+                if not good:
+                    return None, False
+                result.append(value)
+            if isinstance(node, ast.SetComp):
+                return set(result), True
+            if isinstance(node, ast.GeneratorExp):
+                return result, True
+            return result, True
+        except (TypeError, ValueError, RuntimeError):
+            return None, False
+    if isinstance(node, ast.DictComp):
+        try:
+            if len(node.generators) != 1:
+                return None, False
+            gen = node.generators[0]
+            if gen.ifs or gen.is_async:
+                return None, False
+            iterable, good = _eval_node(gen.iter, env)
+            if not good:
+                return None, False
+            result = {}
+            for item in iterable:
+                local_env = dict(env)
+                target = gen.target
+                if isinstance(target, ast.Name):
+                    local_env[target.id] = item
+                elif isinstance(target, (ast.Tuple, ast.List)):
+                    if not isinstance(item, (tuple, list)) or len(item) != len(target.elts):
+                        return None, False
+                    for name_node, value in zip(target.elts, item):
+                        if not isinstance(name_node, ast.Name):
+                            return None, False
+                        local_env[name_node.id] = value
+                else:
+                    return None, False
+                key, good_key = _eval_node(node.key, local_env)
+                value, good_value = _eval_node(node.value, local_env)
+                if not (good_key and good_value):
+                    return None, False
+                result[key] = value
+            return result, True
+        except (TypeError, ValueError, RuntimeError):
+            return None, False
+    return None, False
+
+
+def _method_env_up_to(method_node, line):
+    env = {}
+    for stmt in getattr(method_node, "body", []) or []:
+        if getattr(stmt, "lineno", 0) and getattr(stmt, "lineno", 0) >= line:
+            break
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            value, good = _eval_node(stmt.value, env)
+            if good:
+                env[stmt.targets[0].id] = value
+    return env
+
+
+def _call_example(node, path: str, line: int, env=None):
     if not isinstance(node, ast.Call):
         return None
     if isinstance(node.func, ast.Name):
@@ -95,7 +382,14 @@ def _call_example(node, path: str, line: int):
         args = []
         ok = True
         for arg in call_node.args:
-            value, good = _literal(arg)
+            if isinstance(arg, ast.Starred):
+                value, good = _eval_node(arg.value, env)
+                if not good or not isinstance(value, (list, tuple)):
+                    ok = False
+                    break
+                args.extend(list(value))
+                continue
+            value, good = _eval_node(arg, env)
             if not good:
                 ok = False
                 break
@@ -105,7 +399,7 @@ def _call_example(node, path: str, line: int):
         if expected_node is None:
             expected = name == "assertTrue"
         else:
-            expected, good = _literal(expected_node)
+            expected, good = _eval_node(expected_node, env)
             if not good:
                 continue
         return {
@@ -243,6 +537,7 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
                     "source": f"failure:{test_path.name}:{getattr(node, 'lineno', frame_line)}",
                 },
             }
+        env = _method_env_up_to(method_node, getattr(node, "lineno", frame_line))
         example = None
         if isinstance(node, ast.Assert):
             inner = node.test
@@ -252,15 +547,15 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
                     func=ast.Name(id="assertEqual", ctx=ast.Load()),
                     args=[inner.left, inner.comparators[0]], keywords=[],
                 )
-                example = _call_example(fake, method, getattr(node, "lineno", frame_line))
+                example = _call_example(fake, method, getattr(node, "lineno", frame_line), env)
             elif isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name):
                 fake = ast.Call(
                     func=ast.Name(id="assertTrue", ctx=ast.Load()),
                     args=[inner], keywords=[],
                 )
-                example = _call_example(fake, method, getattr(node, "lineno", frame_line))
+                example = _call_example(fake, method, getattr(node, "lineno", frame_line), env)
         else:
-            example = _call_example(node, method, getattr(node, "lineno", frame_line))
+            example = _call_example(node, method, getattr(node, "lineno", frame_line), env)
         if example:
             example["assertion"] = ast.unparse(node)
             example["module_path"] = imports.get(example["function"])
@@ -278,6 +573,7 @@ def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Pa
     if not methods:
         return None, [], None, {}
     method_node = min(methods, key=lambda node: node.lineno)
+    env = _method_env_up_to(method_node, frame_line)
     candidates = []
     for node in ast.walk(method_node):
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
@@ -328,11 +624,11 @@ def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Pa
         return None, [], None, {}
     args = []
     for arg in actual_node.args:
-        value, good = _literal(arg)
+        value, good = _eval_node(arg, env)
         if not good:
             return None, [], None, {"non_literal_assertion": True}
         args.append(value)
-    expected, good = _literal(expected_node)
+    expected, good = _eval_node(expected_node, env)
     if not good:
         return None, [], None, {"non_literal_assertion": True}
     calls = [item for item in _assertion_calls(expr_node, imports) if item["function"] != helper_name]
