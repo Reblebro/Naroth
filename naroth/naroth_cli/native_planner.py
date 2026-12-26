@@ -2501,41 +2501,6 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                 )
                 if fresh(candidate):
                     yield candidate
-        if isinstance(node, ast.Attribute):
-            for method in _METHOD_CANDIDATES:
-                if method == node.attr:
-                    continue
-                candidate = _replace_at(
-                    current, path,
-                    ast.Attribute(value=copy.deepcopy(node.value), attr=method, ctx=ast.Load()),
-                )
-                if fresh(candidate):
-                    yield candidate
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            if node.func.id in _CONVERSION_CANDIDATES:
-                for name in _CONVERSION_CANDIDATES:
-                    if name == node.func.id:
-                        continue
-                    candidate = _replace_at(
-                        current, path,
-                        ast.Call(
-                            func=ast.Name(id=name, ctx=ast.Load()),
-                            args=[copy.deepcopy(arg) for arg in node.args],
-                            keywords=[copy.deepcopy(kw) for kw in node.keywords],
-                        ),
-                    )
-                    if fresh(candidate):
-                        yield candidate
-        if isinstance(node, ast.Name):
-            for name in _CONVERSION_CANDIDATES:
-                wrapped = ast.Call(
-                    func=ast.Name(id=name, ctx=ast.Load()),
-                    args=[copy.deepcopy(node)],
-                    keywords=[],
-                )
-                candidate = _replace_at(current, path, wrapped)
-                if fresh(candidate):
-                    yield candidate
     if not constants:
         return
     for path, node in _paths(current):
