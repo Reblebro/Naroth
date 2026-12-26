@@ -24,8 +24,8 @@ Other options:
   `audit_holdouts/discovery_holdout_score_<short-head>.json`).
 - `--work-dir PATH`: keep per-row logs, patches and test output.
 - `--timeout SECONDS`: per-row CLI timeout (default 240).
-- `--self-check`: run the two synthetic mutation self-check rows (one true
-  fix, one fitted fix) and exit.
+- `--self-check`: run the three synthetic mutation self-check rows
+  (`fixed_general`, `fixed_fitted`, `mutation_skipped`) and exit.
 
 The commit must exist in the local object store. Fetch the branch first, for
 example `git fetch origin work/laptop-coding-cli`.
@@ -113,6 +113,10 @@ mutation point, the failing test has no supported assertion shape, the target
 call count is not one, or the oracle cannot verify the mutation, it says
 `mutation_skipped` and gives the reason.
 
+For tier 1, tier 2 and tier 3 rows, mutation tier 4 runs after this check. It
+generates literal value, variable name, call site position and function name
+cases. See `audit_holdouts/discovery_mutation_tier4_usage.md`.
+
 ## Result labels
 
 - `refused_ok`: refusal row made no edits and returned `status="refused"`
@@ -175,9 +179,10 @@ A fixed row also has:
 ## Limits
 
 - It judges only the round 117 holdout rows in this repository.
-- The mutation check mutates only the failing test inputs and adds one
-  other-side case. A fix fitted to every mutation candidate both tests and
-  fresh inputs can still pass; it is not a proof of full generalization.
+- The mutation check mutates the failing test inputs and adds one other-side
+  case. Mutation tier 4 adds literal value, variable name, call site position
+  and function name cases. A fix fitted to every generated case can still pass;
+  tier 4 is not a proof of full generalization.
 - The mutation check supports `assertEqual`, `assertAlmostEqual`, `check(actual,
   expected)`, pytest `==` asserts and `assertRaises`, including several calls to
   the row function in one assertion. Rows whose failing test uses another

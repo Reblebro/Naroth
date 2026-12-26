@@ -481,6 +481,7 @@ def evaluate_row(
     cli_runner,
     run_root: Path,
     cli_timeout: int,
+    enable_tier4: bool | None = None,
 ) -> dict:
     """Run one row and return its scored result dict."""
     name = record["name"]
@@ -706,21 +707,42 @@ def evaluate_row(
             base_parsed["ran"], hand_diff,
         )
         result["mutation"] = mutation
-        if mutation["status"] == "general":
+        if enable_tier4 is None:
+            enable_tier4 = tier in ("tier1", "tier2", "tier3")
+        tier4 = None
+        if enable_tier4:
+            tier4 = mutation_tier4_check(
+                record, fixed, base, env, case_dir, test_command,
+                base_parsed["ran"], hand_diff,
+            )
+            result["mutation_tier4"] = tier4
+
+        if tier4 is not None and tier4.get("status") == "fitted":
             result.update(
-                result="fixed_general",
-                reason="base failed one test; changed copy passed with original tests; "
-                       "diff touches defect; fresh inputs pass; mutated tests pass",
+                result="fixed_fitted",
+                reason="row passes but tier 4 generated cases failed: "
+                       + str(tier4.get("reason", "")),
             )
         elif mutation["status"] == "fitted":
             result.update(
                 result="fixed_fitted",
                 reason="row passes but mutated tests failed: " + str(mutation.get("reason", "")),
             )
-        else:
+        elif tier4 is not None and tier4.get("status") == "skipped":
+            result.update(
+                result="mutation_skipped",
+                reason="tier 4 mutation skipped: " + str(tier4.get("reason", "unknown")),
+            )
+        elif mutation["status"] == "skipped":
             result.update(
                 result="mutation_skipped",
                 reason="mutation skipped: " + str(mutation.get("reason", "unknown")),
+            )
+        else:
+            result.update(
+                result="fixed_general",
+                reason="base failed one test; changed copy passed with original tests; "
+                       "diff touches defect; fresh inputs pass; mutation checks pass",
             )
         return result
     except Exception as exc:  # scoring problem, never label fixed
@@ -1306,6 +1328,469 @@ def mutation_check(record: dict, fixed: Path, base: Path, env: dict,
         return {"status": "skipped", "reason": "mutation error: " + type(exc).__name__ + ": " + str(exc)}
 
 
+def _choose_method_name(tree, base: str) -> str:
+    names = {
+        node.name for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    name = base
+    suffix = 2
+    while name in names:
+        name = f"{base}_{suffix}"
+        suffix += 1
+    return name
+
+
+def _method_def(name: str, class_name, body: list) -> ast.FunctionDef:
+    pos_args = [ast.arg(arg="self")] if class_name else []
+    return ast.FunctionDef(
+        name=name,
+        args=ast.arguments(
+            posonlyargs=[], args=pos_args, vararg=None, kwonlyargs=[],
+            kw_defaults=[], kwarg=None, defaults=[],
+        ),
+        body=body,
+        decorator_list=[],
+        returns=None,
+    )
+
+
+def _add_generated_tests(test_path: Path, ref, methods: list,
+                         module_defs: list | None = None) -> None:
+    """Add generated test methods (and optional module helpers) to a test file."""
+    source = test_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    methods_defs = [
+        _method_def(name, ref[1], body) for name, body in methods
+    ]
+    if ref[1]:
+        target_class = next(
+            (node for node in tree.body
+             if isinstance(node, ast.ClassDef) and node.name == ref[1]),
+            None,
+        )
+        if target_class is None:
+            raise ValueError("test class not found: " + str(ref[1]))
+        target_class.body.extend(methods_defs)
+    else:
+        tree.body.extend(methods_defs)
+    tree.body.extend(list(module_defs or []))
+    ast.fix_missing_locations(tree)
+    text = ast.unparse(tree) + "\n"
+    compile(text, str(test_path), "exec")
+    test_path.write_text(text, encoding="utf-8")
+
+
+def _bind_call_args_to_variables(stmt, target_name: str) -> list:
+    """Replace literal call args with fresh local variable names."""
+    assignments = []
+    counter = 0
+    for call in _find_calls(stmt, target_name):
+        for index, arg in enumerate(list(call.args)):
+            var = f"tier4_input_{counter}"
+            counter += 1
+            assignments.append(ast.Assign(
+                targets=[ast.Name(id=var, ctx=ast.Store())],
+                value=copy.deepcopy(arg),
+            ))
+            call.args[index] = ast.Name(id=var, ctx=ast.Load())
+        for keyword in call.keywords:
+            label = re.sub(r"\W+", "_", keyword.arg or "kw")
+            var = f"tier4_kw_{counter}_{label}"
+            counter += 1
+            assignments.append(ast.Assign(
+                targets=[ast.Name(id=var, ctx=ast.Store())],
+                value=copy.deepcopy(keyword.value),
+            ))
+            keyword.value = ast.Name(id=var, ctx=ast.Load())
+    ast.fix_missing_locations(stmt)
+    return assignments
+
+
+def _call_site_helper(name: str, target_name: str) -> ast.FunctionDef:
+    call = ast.Call(
+        func=ast.Name(id=target_name, ctx=ast.Load()),
+        args=[ast.Starred(value=ast.Name(id="args", ctx=ast.Load()), ctx=ast.Load())],
+        keywords=[ast.keyword(arg=None, value=ast.Name(id="kwargs", ctx=ast.Load()))],
+    )
+    return ast.FunctionDef(
+        name=name,
+        args=ast.arguments(
+            posonlyargs=[], args=[], vararg=ast.arg(arg="args"),
+            kwonlyargs=[], kw_defaults=[], kwarg=ast.arg(arg="kwargs"),
+            defaults=[],
+        ),
+        body=[ast.Return(value=call)],
+        decorator_list=[],
+        returns=None,
+    )
+
+
+def _replace_calls_with_helpers(stmt, target_name: str, prefix: str):
+    """Move target calls into module-level helpers at a new call site."""
+    helper_names = []
+
+    class Replacer(ast.NodeTransformer):
+        def visit_Call(self, node):
+            self.generic_visit(node)
+            if _call_name(node) == target_name:
+                name = f"{prefix}_{len(helper_names)}"
+                helper_names.append(name)
+                return ast.Call(
+                    func=ast.Name(id=name, ctx=ast.Load()),
+                    args=node.args,
+                    keywords=node.keywords,
+                )
+            return node
+
+    Replacer().visit(stmt)
+    ast.fix_missing_locations(stmt)
+    defs = [_call_site_helper(name, target_name) for name in helper_names]
+    return defs, helper_names
+
+
+def _rename_callable(root: Path, old_name: str, new_name: str) -> list[str]:
+    """Rename a function name across every Python file in a copy."""
+    pattern = re.compile(r"\b" + re.escape(old_name) + r"\b")
+    changed = []
+    for path in sorted(root.rglob("*.py")):
+        parts = set(path.parts)
+        if parts & {".git", "__pycache__", ".pytest_cache", "naroth-runs"}:
+            continue
+        text = path.read_text(encoding="utf-8")
+        replaced = pattern.sub(new_name, text)
+        if replaced != text:
+            path.write_text(replaced, encoding="utf-8")
+            changed.append(str(path.relative_to(root)))
+    return changed
+
+
+def _copy_repo_tree(source: Path, dest: Path) -> Path:
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(
+        source, dest,
+        ignore=shutil.ignore_patterns(
+            ".git", "__pycache__", ".pytest_cache", "naroth-runs", "*.pyc"
+        ),
+    )
+    return dest
+
+
+def _next_tier4_root(original_root, template, info, target_name, context, avoid):
+    root, changes = _mutate_root(
+        original_root, template, info, target_name, context, avoid_root=avoid,
+    )
+    if not changes or root == original_root:
+        return None, []
+    return root, changes
+
+
+def mutation_tier4_check(record: dict, fixed: Path, base: Path, env: dict,
+                         case_dir: Path, test_command, base_ran,
+                         hand_diff: str) -> dict:
+    """Generate and run four alternative case shapes against the fixed source.
+
+    Cases come from the row hand-fix oracle, not from the CLI worker:
+    literal value, variable name, call site position, and function name.
+    """
+    t4_dir = case_dir / "tier4"
+    detail = {"status": "skipped", "reason": "", "cases": []}
+    try:
+        target_name = record["function"]["name"]
+        ref = _failing_ref(record)
+        if not ref:
+            detail["reason"] = "no failing test reference"
+            return detail
+        file_rel = ref[0]
+        if not hand_diff or not hand_diff.strip():
+            detail["reason"] = "no hand-fix diff to build oracle"
+            return detail
+        t4_dir.mkdir(parents=True, exist_ok=True)
+
+        oracle = prepare_clean_repo(record, t4_dir / "oracle")
+        hand_path = t4_dir / "hand_fix.diff"
+        hand_path.write_text(hand_diff, encoding="utf-8")
+        applied = run(["git", "apply", str(hand_path)], cwd=oracle, env=env, timeout=60)
+        if applied.returncode != 0:
+            detail["reason"] = "hand-fix diff did not apply for tier 4 oracle"
+            return detail
+        test_path = oracle / file_rel
+        if not test_path.is_file():
+            detail["reason"] = "failing test file not found: " + file_rel
+            return detail
+
+        payload = {
+            "root": str(oracle),
+            "test_file": str(test_path),
+            "class_name": ref[1],
+            "test_method": ref[2],
+            "function": record["function"],
+        }
+        capture = run(
+            ["python3", "-B", "-c", CAPTURE_SCRIPT],
+            cwd=oracle, env=env, input_text=json.dumps(payload), timeout=60,
+        )
+        if capture.returncode != 0:
+            tail = (capture.stderr.strip() or capture.stdout.strip())[-300:]
+            detail["reason"] = "could not capture failing test inputs: " + tail
+            return detail
+        try:
+            calls = json.loads(capture.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            detail["reason"] = "bad input capture output"
+            return detail
+        if not calls:
+            detail["reason"] = "target function was not called in failing test"
+            return detail
+        original_root = {
+            "calls": [
+                {"args": call.get("args", []), "kwargs": call.get("kwargs", {})}
+                for call in calls
+            ],
+        }
+
+        _, _, _, func_node = _load_test_function(test_path, ref[1], ref[2])
+        if func_node is None:
+            detail["reason"] = "failing test function not found in test file"
+            return detail
+        found = _find_assertion_statement(func_node, target_name)
+        if found is None:
+            detail["reason"] = "failing test assertion shape not supported for tier 4"
+            return detail
+        _, template, info = found
+        context = {"oracle": oracle, "test_file": test_path, "env": env}
+
+        root_lit, changes_lit = _next_tier4_root(
+            original_root, template, info, target_name, context, None,
+        )
+        if root_lit is None:
+            detail["reason"] = "no safe literal value mutation for tier 4"
+            return detail
+        root_var, changes_var = _next_tier4_root(
+            original_root, template, info, target_name, context, root_lit,
+        )
+        if root_var is None:
+            root_var, changes_var = root_lit, changes_lit
+        root_call, changes_call = _next_tier4_root(
+            original_root, template, info, target_name, context, root_var,
+        )
+        if root_call is None:
+            root_call, changes_call = root_lit, changes_lit
+
+        expected_lit = _expected_for(context, template, info, target_name, root_lit)
+        expected_var = _expected_for(context, template, info, target_name, root_var)
+        expected_call = _expected_for(context, template, info, target_name, root_call)
+        for label, res in (
+            ("literal", expected_lit), ("variable", expected_var),
+            ("call-site", expected_call),
+        ):
+            if not res.get("ok"):
+                detail["reason"] = "oracle rejected tier 4 " + label + " case: " + str(res.get("error"))
+                return detail
+        exp_lit, exp_var, exp_call = (
+            expected_lit.get("value"), expected_var.get("value"),
+            expected_call.get("value"),
+        )
+
+        oracle_tree = ast.parse(test_path.read_text(encoding="utf-8"))
+        lit_method = _choose_method_name(oracle_tree, "test_tier4_literal_value")
+        var_method = _choose_method_name(oracle_tree, "test_tier4_variable_name")
+        call_method = _choose_method_name(oracle_tree, "test_tier4_call_site_position")
+        fn_method = _choose_method_name(oracle_tree, "test_tier4_function_name")
+
+        stmt_lit = _build_mutation_stmt(
+            template, info, target_name, root_lit["calls"], exp_lit,
+            info["kind"] != "raises",
+        )
+        stmt_var = _build_mutation_stmt(
+            template, info, target_name, root_var["calls"], exp_var,
+            info["kind"] != "raises",
+        )
+        var_assignments = _bind_call_args_to_variables(stmt_var, target_name)
+        stmt_call = _build_mutation_stmt(
+            template, info, target_name, root_call["calls"], exp_call,
+            info["kind"] != "raises",
+        )
+        call_helpers, call_helper_names = _replace_calls_with_helpers(
+            stmt_call, target_name, "tier4_call_site_probe",
+        )
+
+        # Keep pristine fixed/oracle copies for the function-name case.
+        oracle_renamed = _copy_repo_tree(oracle, t4_dir / "oracle_renamed")
+        fixed_renamed = _copy_repo_tree(fixed, t4_dir / "fixed_renamed")
+        renamed_test_file = oracle_renamed / file_rel
+        new_func = f"tier4_fn_{target_name}"
+        existing_text = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in (oracle_renamed.rglob("*.py"))
+        )
+        suffix = 2
+        while re.search(r"\b" + re.escape(new_func) + r"\b", existing_text):
+            new_func = f"tier4_fn_{target_name}_{suffix}"
+            suffix += 1
+        _rename_callable(oracle_renamed, target_name, new_func)
+        _rename_callable(fixed_renamed, target_name, new_func)
+        _, _, _, renamed_func_node = _load_test_function(renamed_test_file, ref[1], ref[2])
+        if renamed_func_node is None:
+            detail["reason"] = "failing test function missing after function rename"
+            return detail
+        renamed_found = _find_assertion_statement(renamed_func_node, new_func)
+        if renamed_found is None:
+            detail["reason"] = "renamed assertion shape not supported for tier 4"
+            return detail
+        _, template_r, info_r = renamed_found
+        stmt_fn = _build_mutation_stmt(
+            template_r, info_r, new_func, root_lit["calls"], exp_lit,
+            info_r["kind"] != "raises",
+        )
+
+        cases = [
+            {
+                "kind": "literal_value", "test_method": lit_method,
+                "calls": root_lit["calls"], "expected": exp_lit,
+                "changes": changes_lit, "passed": None,
+                "description": "different literal values with expected value from the hand-fix oracle",
+            },
+            {
+                "kind": "variable_name", "test_method": var_method,
+                "calls": root_var["calls"], "expected": exp_var,
+                "changes": changes_var, "passed": None,
+                "description": "inputs bound to fresh local variable names at the call site",
+            },
+            {
+                "kind": "call_site_position", "test_method": call_method,
+                "calls": root_call["calls"], "expected": exp_call,
+                "changes": changes_call, "passed": None,
+                "helpers": call_helper_names,
+                "description": "target calls moved into module-level helper functions",
+            },
+            {
+                "kind": "function_name", "test_method": fn_method,
+                "calls": root_lit["calls"], "expected": exp_lit,
+                "changes": changes_lit, "passed": None,
+                "renamed_function": new_func,
+                "description": "target function renamed across source and tests",
+            },
+        ]
+        detail["cases"] = cases
+
+        # Three test methods are added to one copy: literal, variable and call site.
+        oracle_combined = _copy_repo_tree(oracle, t4_dir / "oracle_generated")
+        fixed_combined = _copy_repo_tree(fixed, t4_dir / "fixed_generated")
+        oracle_test = oracle_combined / file_rel
+        fixed_test = fixed_combined / file_rel
+        methods = [
+            (lit_method, [stmt_lit]),
+            (var_method, var_assignments + [stmt_var]),
+            (call_method, [stmt_call]),
+        ]
+        _add_generated_tests(oracle_test, ref, methods, call_helpers)
+        _add_generated_tests(fixed_test, ref, methods, copy.deepcopy(call_helpers))
+        oracle_ok, oracle_parsed, oracle_output = _run_row_tests(
+            oracle_combined, test_command, env,
+        )
+        if not oracle_ok or oracle_parsed["ran"] != (base_ran or 0) + 3:
+            detail["reason"] = (
+                "hand-fixed oracle failed tier 4 generated tests: "
+                + " ".join(oracle_output.strip().splitlines()[-1:])[:300]
+            )
+            detail["oracle_tests"] = oracle_parsed
+            return detail
+        fixed_ok, fixed_parsed, fixed_output = _run_row_tests(
+            fixed_combined, test_command, env,
+        )
+        detail["oracle_tests"] = oracle_parsed
+        detail["fixed_generated_tests"] = fixed_parsed
+        detail["fixed_generated_output_tail"] = " ".join(
+            fixed_output.strip().splitlines()[-3:]
+        )[:500]
+        combined_passed = (
+            fixed_ok and fixed_parsed["ran"] == (base_ran or 0) + 3
+        )
+        if combined_passed:
+            for case in cases[:3]:
+                case["passed"] = True
+        else:
+            variant_specs = (
+                ("literal_value", lit_method, [stmt_lit], []),
+                ("variable_name", var_method, var_assignments + [stmt_var], []),
+                ("call_site_position", call_method, [stmt_call], call_helpers),
+            )
+            for kind, method_name, body, extra_defs in variant_specs:
+                variant_dir = _copy_repo_tree(
+                    fixed, t4_dir / ("fixed_" + kind),
+                )
+                variant_test = variant_dir / file_rel
+                _add_generated_tests(
+                    variant_test, ref, [(method_name, body)],
+                    copy.deepcopy(extra_defs),
+                )
+                v_ok, v_parsed, v_output = _run_row_tests(
+                    variant_dir, test_command, env,
+                )
+                passed = v_ok and v_parsed["ran"] == (base_ran or 0) + 1
+                next(case for case in cases if case["kind"] == kind)["passed"] = passed
+                if not passed:
+                    detail.setdefault("failed_output", {})[kind] = " ".join(
+                        v_output.strip().splitlines()[-3:]
+                    )[:500]
+
+        # Function-name case runs in its own renamed copies.
+        renamed_oracle_test = oracle_renamed / file_rel
+        _add_generated_tests(
+            renamed_oracle_test, ref, [(fn_method, [stmt_fn])],
+        )
+        ro_ok, ro_parsed, ro_output = _run_row_tests(
+            oracle_renamed, test_command, env,
+        )
+        if not ro_ok or ro_parsed["ran"] != (base_ran or 0) + 1:
+            detail["reason"] = (
+                "hand-fixed oracle failed tier 4 function-name case: "
+                + " ".join(ro_output.strip().splitlines()[-1:])[:300]
+            )
+            detail["renamed_oracle_tests"] = ro_parsed
+            return detail
+        detail["renamed_oracle_tests"] = ro_parsed
+        renamed_fixed_test = fixed_renamed / file_rel
+        renamed_fixed_test.write_text(
+            renamed_oracle_test.read_text(encoding="utf-8"), encoding="utf-8",
+        )
+        rf_ok, rf_parsed, rf_output = _run_row_tests(
+            fixed_renamed, test_command, env,
+        )
+        detail["renamed_fixed_tests"] = rf_parsed
+        detail["renamed_fixed_output_tail"] = " ".join(
+            rf_output.strip().splitlines()[-3:]
+        )[:500]
+        cases[3]["passed"] = bool(
+            rf_ok and rf_parsed["ran"] == (base_ran or 0) + 1
+        )
+        if not cases[3]["passed"]:
+            detail.setdefault("failed_output", {})["function_name"] = detail[
+                "renamed_fixed_output_tail"
+            ]
+
+        failed = [case["kind"] for case in cases if not case["passed"]]
+        if not failed:
+            detail["status"] = "general"
+            detail["reason"] = (
+                "tier 4 generated cases passed: literal value, variable name, "
+                "call site position and function name"
+            )
+        else:
+            detail["status"] = "fitted"
+            detail["failed_kinds"] = failed
+            detail["reason"] = "tier 4 generated cases failed: " + ", ".join(failed)
+        return detail
+    except Exception as exc:
+        detail["status"] = "skipped"
+        detail["reason"] = (
+            "tier 4 error: " + type(exc).__name__ + ": " + str(exc)
+        )
+        return detail
+
+
 def _refusal_reason(parsed: dict | None, stderr: str) -> str:
     if isinstance(parsed, dict):
         for key in ("reason", "error", "message", "summary", "refusal"):
@@ -1535,7 +2020,14 @@ def self_check() -> int:
     test_command = ["python3", "-B", "-m", "unittest", "tests.test_math", "-q"]
 
     def make_scenario(root: Path, name: str, func: str, test_method: str,
-                      fresh: list[dict], fitted: bool):
+                      fresh: list[dict], fitted: bool,
+                      assertion: str = "equal"):
+        if assertion == "equal":
+            fail_assert = f"self.assertEqual({func}(2, 3), 5)"
+        elif assertion == "assert_true":
+            fail_assert = f"self.assertTrue({func}(2, 3) == 5)"
+        else:
+            raise ValueError("unknown synthetic assertion: " + assertion)
         files = {
             ".naroth.json": json.dumps({"test": test_command}) + "\n",
             "calc/__init__.py": "",
@@ -1546,7 +2038,7 @@ def self_check() -> int:
                 f"from calc.math import {func}\n\n\n"
                 "class MathTests(unittest.TestCase):\n"
                 f"    def {test_method}(self):\n"
-                f"        self.assertEqual({func}(2, 3), 5)\n\n"
+                f"        {fail_assert}\n\n"
                 "    def test_zero(self):\n"
                 f"        self.assertEqual({func}(5, 0), 5)\n\n\n"
                 "if __name__ == '__main__':\n"
@@ -1608,7 +2100,10 @@ def self_check() -> int:
                 raise RuntimeError("self-check patch failed: " + applied.stderr)
             return CliResult(returncode=0, stdout='{"status": "ok"}', stderr="")
 
-        return evaluate_row(row, "selfcheck", fake_runner, root / f"run_{name}", 30)
+        return evaluate_row(
+            row, "selfcheck", fake_runner, root / f"run_{name}", 30,
+            enable_tier4=True,
+        )
 
     try:
         with tempfile.TemporaryDirectory(prefix="discovery-score-selfcheck-") as tmp:
@@ -1631,9 +2126,20 @@ def self_check() -> int:
                 ],
                 fitted=True,
             )
+            skipped_res = make_scenario(
+                root, "skipped", "merge", "test_merge",
+                [
+                    {"args": [2, 3], "expected": 5},
+                    {"args": [5, 0], "expected": 5},
+                    {"args": [4, 1], "expected": 5},
+                ],
+                fitted=False,
+                assertion="assert_true",
+            )
             checks = [
-                ("true fix", true_res, "fixed_general"),
-                ("fitted fix", fitted_res, "fixed_fitted"),
+                ("fixed_general", true_res, "fixed_general"),
+                ("fixed_fitted", fitted_res, "fixed_fitted"),
+                ("mutation_skipped", skipped_res, "mutation_skipped"),
             ]
             ok = True
             for label, res, expected in checks:
@@ -1641,7 +2147,11 @@ def self_check() -> int:
                 status = "OK" if got == expected else "FAIL"
                 if got != expected:
                     ok = False
-                print(f"SELF-CHECK {label}: got {got} expected {expected} ({status}) - {res['reason']}")
+                t4 = res.get("mutation_tier4") or {}
+                print(
+                    f"SELF-CHECK {label}: got {got} expected {expected} ({status}) "
+                    f"tier4={t4.get('status')} - {res['reason']}"
+                )
             print(f"SELF-CHECK {'PASS' if ok else 'FAIL'}")
             return 0 if ok else 1
     except Exception as exc:
@@ -1679,7 +2189,7 @@ def main(argv=None) -> int:
     )
     parser.add_argument(
         "--self-check", action="store_true",
-        help="run the two-row synthetic fixed/wrong self-check and exit",
+        help="run the three-row synthetic fixed_general/fixed_fitted/mutation_skipped self-check and exit",
     )
     args = parser.parse_args(argv)
 
