@@ -1,0 +1,409 @@
+{
+  "schema": "naroth-repair-shape-map-v1",
+  "head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "scope": "refused rows in tier1, tier2, tier3 only (24 rows); refusal tier and robustness tier excluded. Total refused across all tiers is 29; the 5 robustness refused rows are excluded by instruction.",
+  "cli_extracted_example_note": "The CLI extracted no literal example for any of these rows (all planner_failed or refused with 'does not expose a direct literal expected value').",
+  "ranked_shapes": [
+    {
+      "shape": "comparison or guard condition fix",
+      "rows_covered": 4,
+      "row_ids": [
+        "access_guard",
+        "discount_guard",
+        "grade_summary",
+        "paged_list"
+      ],
+      "evidence_needed": "a boundary pair or swapped-variable example (at-limit input)"
+    },
+    {
+      "shape": "constant or default value change",
+      "rows_covered": 4,
+      "row_ids": [
+        "config_exit",
+        "default_delay",
+        "retry_schedule",
+        "tag_limit"
+      ],
+      "evidence_needed": "a literal expected value exposing the constant (e.g. 0, 10, 5)"
+    },
+    {
+      "shape": "operator change in a return expression",
+      "rows_covered": 4,
+      "row_ids": [
+        "coupon_order",
+        "kitchen_units",
+        "task_queue",
+        "two_edits"
+      ],
+      "evidence_needed": "a literal expected value that differs only by the operator (e.g. 12 vs 7)"
+    },
+    {
+      "shape": "dict key / attribute name change",
+      "rows_covered": 3,
+      "row_ids": [
+        "dict_key",
+        "ranking_pipeline",
+        "result_summary"
+      ],
+      "evidence_needed": "a failing assertion with a literal dict key or attribute name"
+    },
+    {
+      "shape": "type conversion or string parsing fix",
+      "rows_covered": 3,
+      "row_ids": [
+        "cart_rounding",
+        "report_filter",
+        "stock_rows"
+      ],
+      "evidence_needed": "an input containing a non-integer string (e.g. '1,200')"
+    },
+    {
+      "shape": "empty or missing input handling",
+      "rows_covered": 2,
+      "row_ids": [
+        "empty_input",
+        "text_utils"
+      ],
+      "evidence_needed": "an empty input example (e.g. '' or [])"
+    },
+    {
+      "shape": "helper call argument order",
+      "rows_covered": 2,
+      "row_ids": [
+        "agenda_spans",
+        "order_parser"
+      ],
+      "evidence_needed": "an asymmetric input where order changes the result"
+    },
+    {
+      "shape": "inverted boolean condition in helper",
+      "rows_covered": 1,
+      "row_ids": [
+        "two_calls"
+      ],
+      "evidence_needed": "inputs for count=1 and count=2 showing the flipped result"
+    },
+    {
+      "shape": "whitespace tokenization",
+      "rows_covered": 1,
+      "row_ids": [
+        "slug_tools"
+      ],
+      "evidence_needed": "a tab or newline separated input"
+    }
+  ],
+  "rows": [
+    {
+      "row_id": "tier1/kitchen_units",
+      "tier": "tier1",
+      "name": "kitchen_units",
+      "target_function": "kitchen.conversions.tablespoons_to_teaspoons",
+      "target_function_body": "def tablespoons_to_teaspoons(tablespoons):\n    \"\"\"Return teaspoons for a number of tablespoons.\"\"\"\n    return tablespoons + 3",
+      "failing_test": "tests.test_conversions.ConversionTests.test_tablespoons_to_teaspoons",
+      "failing_test_line": "self.assertEqual(tablespoons_to_teaspoons(4), 12)",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, arithmetic expression (operator)",
+      "strategy_group": "operator change in a return expression",
+      "hand_fix_diff": "diff --git a/kitchen/conversions.py b/kitchen/conversions.py\nindex bf85e44..3fc946d 100644\n--- a/kitchen/conversions.py\n+++ b/kitchen/conversions.py\n@@ -8,7 +8,7 @@ def cups_to_milliliters(cups):\n \n def tablespoons_to_teaspoons(tablespoons):\n     \"\"\"Return teaspoons for a number of tablespoons.\"\"\"\n-    return tablespoons + 3\n+    return tablespoons * 3\n \n \n def grams_to_ounces(grams):\n"
+    },
+    {
+      "row_id": "tier1/paged_list",
+      "tier": "tier1",
+      "name": "paged_list",
+      "target_function": "paging.slices.page_slice",
+      "target_function_body": "def page_slice(items, page, per_page):\n    \"\"\"Return the items on a 1-based page.\"\"\"\n    if page < 1 or per_page < 1:\n        raise ValueError(\"page and per_page must be positive\")\n    start = (page - 1) * per_page\n    end = start + per_page - 1\n    return items[start:end]",
+      "failing_test": "tests.test_slices.SliceTests.test_page_slice",
+      "failing_test_line": "self.assertEqual(page_slice([\"red\", \"green\", \"blue\"], 1, 2), [\"red\", \"green\"])",
+      "cli_extracted_example": "none",
+      "body_shape": "guard + two assignments + return",
+      "strategy_group": "comparison or guard condition fix",
+      "hand_fix_diff": "diff --git a/paging/slices.py b/paging/slices.py\nindex 7945362..c0b9dfc 100644\n--- a/paging/slices.py\n+++ b/paging/slices.py\n@@ -13,5 +13,5 @@ def page_slice(items, page, per_page):\n     if page < 1 or per_page < 1:\n         raise ValueError(\"page and per_page must be positive\")\n     start = (page - 1) * per_page\n-    end = start + per_page - 1\n+    end = start + per_page\n     return items[start:end]\n"
+    },
+    {
+      "row_id": "tier1/retry_schedule",
+      "tier": "tier1",
+      "name": "retry_schedule",
+      "target_function": "retry.delays.retry_delays",
+      "target_function_body": "def retry_delays(attempts, base_seconds=DEFAULT_BASE_SECONDS):\n    \"\"\"Return the delay in seconds before each retry attempt.\"\"\"\n    if attempts < 0:\n        raise ValueError(\"attempts must not be negative\")\n    return [base_seconds * (2 ** index) for index in range(attempts)]",
+      "failing_test": "tests.test_delays.DelayTests.test_default_schedule",
+      "failing_test_line": "self.assertEqual(retry_delays(3), [5, 10, 20])",
+      "cli_extracted_example": "none",
+      "body_shape": "guard + list comprehension return, default arg",
+      "strategy_group": "constant or default value change",
+      "hand_fix_diff": "diff --git a/retry/delays.py b/retry/delays.py\nindex eccc8f0..34edcc5 100644\n--- a/retry/delays.py\n+++ b/retry/delays.py\n@@ -1,6 +1,6 @@\n \"\"\"Retry delay helpers for a small job runner.\"\"\"\n \n-DEFAULT_BASE_SECONDS = 1\n+DEFAULT_BASE_SECONDS = 5\n \n \n def retry_delays(attempts, base_seconds=DEFAULT_BASE_SECONDS):\n"
+    },
+    {
+      "row_id": "tier1/config_exit",
+      "tier": "tier1",
+      "name": "config_exit",
+      "target_function": "confcheck.validator.config_exit_code",
+      "target_function_body": "def config_exit_code(config):\n    \"\"\"Return 0 for a valid config, 1 for a missing field, 2 for a non-mapping.\"\"\"\n    if not isinstance(config, dict):\n        return 2\n    if not config.get(\"name\") or not config.get(\"port\"):\n        return 1\n    return 1",
+      "failing_test": "tests.test_validator.ValidatorTests.test_valid_config_exits_zero",
+      "failing_test_line": "self.assertEqual(config_exit_code({\"name\": \"shop\", \"port\": 8080}), 0)",
+      "cli_extracted_example": "none",
+      "body_shape": "guard ladder with early returns",
+      "strategy_group": "constant or default value change",
+      "hand_fix_diff": "diff --git a/confcheck/validator.py b/confcheck/validator.py\nindex 6d26474..654ae0f 100644\n--- a/confcheck/validator.py\n+++ b/confcheck/validator.py\n@@ -7,4 +7,4 @@ def config_exit_code(config):\n         return 2\n     if not config.get(\"name\") or not config.get(\"port\"):\n         return 1\n-    return 1\n+    return 0\n"
+    },
+    {
+      "row_id": "tier1/result_summary",
+      "tier": "tier1",
+      "name": "result_summary",
+      "target_function": "reports.summary.summary_line",
+      "target_function_body": "def summary_line(result):\n    \"\"\"Return a short text line for a result mapping with passed, failed, skipped keys.\"\"\"\n    passed = result.get(\"pass\", 0)\n    failed = result.get(\"failed\", 0)\n    skipped = result.get(\"skipped\", 0)\n    total = result.get(\"total\")\n    if total is None:\n        total = passed + failed + skipped\n    return f\"{passed} passed, {failed} failed, {skipped} skipped ({total} total)\"",
+      "failing_test": "tests.test_summary.SummaryTests.test_summary_with_counts",
+      "failing_test_line": "self.assertEqual(",
+      "cli_extracted_example": "none",
+      "body_shape": "multi-statement: assignments, conditional, f-string return",
+      "strategy_group": "dict key / attribute name change",
+      "hand_fix_diff": "diff --git a/reports/summary.py b/reports/summary.py\nindex a445684..d99653c 100644\n--- a/reports/summary.py\n+++ b/reports/summary.py\n@@ -3,7 +3,7 @@\n \n def summary_line(result):\n     \"\"\"Return a short text line for a result mapping with passed, failed, skipped keys.\"\"\"\n-    passed = result.get(\"pass\", 0)\n+    passed = result.get(\"passed\", 0)\n     failed = result.get(\"failed\", 0)\n     skipped = result.get(\"skipped\", 0)\n     total = result.get(\"total\")\n"
+    },
+    {
+      "row_id": "tier1/task_queue",
+      "tier": "tier1",
+      "name": "task_queue",
+      "target_function": "queuekit.ordering.sort_tasks",
+      "target_function_body": "def sort_tasks(tasks):\n    \"\"\"Return tasks ordered by highest priority first, then by name.\"\"\"\n    return sorted(tasks, key=lambda item: (item[\"priority\"], item[\"name\"]))",
+      "failing_test": "tests.test_ordering.OrderingTests.test_sort_tasks",
+      "failing_test_line": "self.assertEqual(",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, sorted with lambda key",
+      "strategy_group": "operator change in a return expression",
+      "hand_fix_diff": "diff --git a/queuekit/ordering.py b/queuekit/ordering.py\nindex 0dead8d..e22defb 100644\n--- a/queuekit/ordering.py\n+++ b/queuekit/ordering.py\n@@ -3,7 +3,7 @@\n \n def sort_tasks(tasks):\n     \"\"\"Return tasks ordered by highest priority first, then by name.\"\"\"\n-    return sorted(tasks, key=lambda item: (item[\"priority\"], item[\"name\"]))\n+    return sorted(tasks, key=lambda item: (-item[\"priority\"], item[\"name\"]))\n \n \n def count_high_priority(tasks, threshold=5):\n"
+    },
+    {
+      "row_id": "tier1/text_utils",
+      "tier": "tier1",
+      "name": "text_utils",
+      "target_function": "textkit.words.first_word",
+      "target_function_body": "def first_word(text):\n    \"\"\"Return the first word of text, or an empty string when there is none.\"\"\"\n    return text.split()[0]",
+      "failing_test": "tests.test_words.WordTests.test_first_word_empty",
+      "failing_test_line": "self.assertEqual(first_word(\"\"), \"\")",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, chained method + index",
+      "strategy_group": "empty or missing input handling",
+      "hand_fix_diff": "diff --git a/textkit/words.py b/textkit/words.py\nindex ebbc7e5..957333f 100644\n--- a/textkit/words.py\n+++ b/textkit/words.py\n@@ -8,4 +8,5 @@ def word_count(text):\n \n def first_word(text):\n     \"\"\"Return the first word of text, or an empty string when there is none.\"\"\"\n-    return text.split()[0]\n+    words = text.split()\n+    return words[0] if words else \"\"\n"
+    },
+    {
+      "row_id": "tier1/stock_rows",
+      "tier": "tier1",
+      "name": "stock_rows",
+      "target_function": "stock.totals.total_units",
+      "target_function_body": "def total_units(rows):\n    \"\"\"Return the total units from rows of text values.\"\"\"\n    return sum(row[\"units\"] for row in rows)",
+      "failing_test": "tests.test_totals.TotalsTests.test_total_units",
+      "failing_test_line": "self.assertEqual(total_units(rows), 10)",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, generator sum",
+      "strategy_group": "type conversion or string parsing fix",
+      "hand_fix_diff": "diff --git a/stock/totals.py b/stock/totals.py\nindex 9619cce..0951cf3 100644\n--- a/stock/totals.py\n+++ b/stock/totals.py\n@@ -3,7 +3,7 @@\n \n def total_units(rows):\n     \"\"\"Return the total units from rows of text values.\"\"\"\n-    return sum(row[\"units\"] for row in rows)\n+    return sum(int(row[\"units\"]) for row in rows)\n \n \n def low_stock(rows, threshold):\n"
+    },
+    {
+      "row_id": "tier1/tag_limit",
+      "tier": "tier1",
+      "name": "tag_limit",
+      "target_function": "tagging.limits.trim_tags",
+      "target_function_body": "def trim_tags(tags):\n    \"\"\"Return at most MAX_TAGS tags, keeping the first ones.\"\"\"\n    return list(tags)[:5]",
+      "failing_test": "tests.test_limits.LimitsTests.test_trim_tags_limit",
+      "failing_test_line": "self.assertEqual(trim_tags(tags), tags[:MAX_TAGS])",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, slice with constant",
+      "strategy_group": "constant or default value change",
+      "hand_fix_diff": "diff --git a/tagging/limits.py b/tagging/limits.py\nindex f8d1ae9..27d2498 100644\n--- a/tagging/limits.py\n+++ b/tagging/limits.py\n@@ -5,7 +5,7 @@ MAX_TAGS = 10\n \n def trim_tags(tags):\n     \"\"\"Return at most MAX_TAGS tags, keeping the first ones.\"\"\"\n-    return list(tags)[:5]\n+    return list(tags)[:MAX_TAGS]\n \n \n def normalize_tag(tag):\n"
+    },
+    {
+      "row_id": "tier2/cart_rounding",
+      "tier": "tier2",
+      "name": "cart_rounding",
+      "target_function": "cart.charges.tax_from_text",
+      "target_function_body": "def tax_from_text(text):\n    \"\"\"Return 10 percent tax in cents, rounded down.\"\"\"\n    return parse_cents(text) * 10 // 100",
+      "failing_test": "tests.test_tax.TaxTests.test_tax_with_thousands_separator",
+      "failing_test_line": "self.assertEqual(tax_from_text(\"1,200\"), 120)",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, helper call chain",
+      "strategy_group": "type conversion or string parsing fix",
+      "hand_fix_diff": "diff --git a/cart/money.py b/cart/money.py\nindex 802a0d1..ab79b25 100644\n--- a/cart/money.py\n+++ b/cart/money.py\n@@ -3,4 +3,4 @@\n \n def parse_cents(text):\n     \"\"\"Return an integer number of cents from text like '1,200' or '35'.\"\"\"\n-    return int(text)\n+    return int(text.replace(\",\", \"\"))\n"
+    },
+    {
+      "row_id": "tier2/agenda_spans",
+      "tier": "tier2",
+      "name": "agenda_spans",
+      "target_function": "scheduling.agenda.total_minutes",
+      "target_function_body": "def total_minutes(events):\n    \"\"\"Return the total minutes for a list of events.\"\"\"\n    return sum(event_span(event) for event in events)",
+      "failing_test": "tests.test_agenda.AgendaTests.test_total_minutes_sum",
+      "failing_test_line": "self.assertEqual(total_minutes(events), 135)",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, generator sum over helper",
+      "strategy_group": "helper call argument order",
+      "hand_fix_diff": "diff --git a/scheduling/agenda.py b/scheduling/agenda.py\nindex b35e11e..393255d 100644\n--- a/scheduling/agenda.py\n+++ b/scheduling/agenda.py\n@@ -8,7 +8,7 @@ def event_span(event):\n     \"\"\"Return the minutes of an event with start and end clock times.\"\"\"\n     start = parse_clock(event[\"start\"])\n     end = parse_clock(event[\"end\"])\n-    return span_minutes(end, start)\n+    return span_minutes(start, end)\n \n \n def total_minutes(events):\n"
+    },
+    {
+      "row_id": "tier2/grade_summary",
+      "tier": "tier2",
+      "name": "grade_summary",
+      "target_function": "grades.report.summarize",
+      "target_function_body": "def summarize(scores):\n    \"\"\"Return total, passed and failed counts for a list of scores.\"\"\"\n    passed = pass_count(scores)\n    return {\"total\": len(scores), \"passed\": passed, \"failed\": len(scores) - passed}",
+      "failing_test": "tests.test_report.ReportTests.test_summary_count_with_boundary",
+      "failing_test_line": "self.assertEqual(summarize([59, 60, 61, 90])[\"passed\"], 3)",
+      "cli_extracted_example": "none",
+      "body_shape": "two statements, helper call + dict literal",
+      "strategy_group": "comparison or guard condition fix",
+      "hand_fix_diff": "diff --git a/grades/rules.py b/grades/rules.py\nindex 9d3311b..2b69888 100644\n--- a/grades/rules.py\n+++ b/grades/rules.py\n@@ -3,4 +3,4 @@\n \n def is_passing(score):\n     \"\"\"Return True when score is a passing grade (60 or higher).\"\"\"\n-    return score > 60\n+    return score >= 60\n"
+    },
+    {
+      "row_id": "tier2/discount_guard",
+      "tier": "tier2",
+      "name": "discount_guard",
+      "target_function": "pricing.discounts.discount_price",
+      "target_function_body": "def discount_price(price, percent):\n    \"\"\"Return price after a percent discount; percent must be 0 to 100.\"\"\"\n    if price < 0 or price > 100:\n        raise ValueError(\"price must be between 0 and 100\")\n    return price - price * percent // 100",
+      "failing_test": "tests.test_discounts.DiscountTests.test_high_price_discount",
+      "failing_test_line": "self.assertEqual(discount_price(250, 20), 200)",
+      "cli_extracted_example": "none",
+      "body_shape": "guard + arithmetic return",
+      "strategy_group": "comparison or guard condition fix",
+      "hand_fix_diff": "diff --git a/pricing/discounts.py b/pricing/discounts.py\nindex 06688b5..d9df164 100644\n--- a/pricing/discounts.py\n+++ b/pricing/discounts.py\n@@ -3,6 +3,6 @@\n \n def discount_price(price, percent):\n     \"\"\"Return price after a percent discount; percent must be 0 to 100.\"\"\"\n-    if price < 0 or price > 100:\n-        raise ValueError(\"price must be between 0 and 100\")\n+    if percent < 0 or percent > 100:\n+        raise ValueError(\"percent must be between 0 and 100\")\n     return price - price * percent // 100\n"
+    },
+    {
+      "row_id": "tier2/slug_tools",
+      "tier": "tier2",
+      "name": "slug_tools",
+      "target_function": "textops.core.word_count",
+      "target_function_body": "def word_count(text):\n    \"\"\"Return the number of words in text.\"\"\"\n    return len([part for part in text.split(\" \") if part])",
+      "failing_test": "tests.test_wording.WordingTests.test_whitespace_word_count",
+      "failing_test_line": "self.assertEqual(word_count(\"one\\ttwo\\nthree\"), 3)",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, len of list comprehension",
+      "strategy_group": "whitespace tokenization",
+      "hand_fix_diff": "diff --git a/textops/core.py b/textops/core.py\nindex 53939ed..8cffa95 100644\n--- a/textops/core.py\n+++ b/textops/core.py\n@@ -3,4 +3,4 @@\n \n def word_count(text):\n     \"\"\"Return the number of words in text.\"\"\"\n-    return len([part for part in text.split(\" \") if part])\n+    return len(text.split())\n"
+    },
+    {
+      "row_id": "tier2/coupon_order",
+      "tier": "tier2",
+      "name": "coupon_order",
+      "target_function": "promotions.engine.apply_codes",
+      "target_function_body": "def apply_codes(coupons):\n    \"\"\"Return coupon codes in the order they apply.\"\"\"\n    return [coupon[\"code\"] for coupon in ordered_coupons(coupons)]",
+      "failing_test": "tests.test_engine.EngineTests.test_apply_order",
+      "failing_test_line": "self.assertEqual(apply_codes(coupons), [\"SAVE25\", \"SAVE10\", \"SAVE10B\"])",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, list comprehension over helper",
+      "strategy_group": "operator change in a return expression",
+      "hand_fix_diff": "diff --git a/promotions/ordering.py b/promotions/ordering.py\nindex 3d09d3b..71f1c43 100644\n--- a/promotions/ordering.py\n+++ b/promotions/ordering.py\n@@ -3,4 +3,4 @@\n \n def ordered_coupons(coupons):\n     \"\"\"Return coupons sorted by highest value first, then by code.\"\"\"\n-    return sorted(coupons, key=lambda item: (item[\"value\"], item[\"code\"]))\n+    return sorted(coupons, key=lambda item: (-item[\"value\"], item[\"code\"]))\n"
+    },
+    {
+      "row_id": "tier2/order_parser",
+      "tier": "tier2",
+      "name": "order_parser",
+      "target_function": "orders.normalize.line_total",
+      "target_function_body": "def line_total(record):\n    \"\"\"Return quantity times unit price in cents.\"\"\"\n    price = require_positive(record[\"price_cents\"], \"price_cents\")\n    quantity = require_positive(record.get(\"count\"), \"quantity\")\n    return quantity * price",
+      "failing_test": "tests.test_total.TotalTests.test_line_total_with_quantity",
+      "failing_test_line": "self.assertEqual(line_total({\"price_cents\": 250, \"quantity\": 3}), 750)",
+      "cli_extracted_example": "none",
+      "body_shape": "three statements, helper calls + return",
+      "strategy_group": "helper call argument order",
+      "hand_fix_diff": "diff --git a/orders/normalize.py b/orders/normalize.py\nindex a5fd2df..667a0e7 100644\n--- a/orders/normalize.py\n+++ b/orders/normalize.py\n@@ -6,5 +6,5 @@ from orders.fields import require_positive\n def line_total(record):\n     \"\"\"Return quantity times unit price in cents.\"\"\"\n     price = require_positive(record[\"price_cents\"], \"price_cents\")\n-    quantity = require_positive(record.get(\"count\"), \"quantity\")\n+    quantity = require_positive(record[\"quantity\"], \"quantity\")\n     return quantity * price\n"
+    },
+    {
+      "row_id": "tier2/report_filter",
+      "tier": "tier2",
+      "name": "report_filter",
+      "target_function": "reports.metrics.count_over",
+      "target_function_body": "def count_over(values, limit):\n    \"\"\"Return how many values are above limit.\"\"\"\n    bound = to_int(limit)\n    return sum(1 for value in values if to_int(value) > bound)",
+      "failing_test": "tests.test_metrics.MetricTests.test_count_over_percent_limit",
+      "failing_test_line": "self.assertEqual(count_over([10, 45, 80], \"40%\"), 2)",
+      "cli_extracted_example": "none",
+      "body_shape": "two statements, helper + generator sum",
+      "strategy_group": "type conversion or string parsing fix",
+      "hand_fix_diff": "diff --git a/reports/coerce.py b/reports/coerce.py\nindex bc66989..d9638ef 100644\n--- a/reports/coerce.py\n+++ b/reports/coerce.py\n@@ -3,4 +3,4 @@\n \n def to_int(value):\n     \"\"\"Return an integer from a number or text like '12' or '12%'.\"\"\"\n-    return int(str(value).strip())\n+    return int(str(value).strip().rstrip(\"%\"))\n"
+    },
+    {
+      "row_id": "tier2/access_guard",
+      "tier": "tier2",
+      "name": "access_guard",
+      "target_function": "shipping.access.access_level",
+      "target_function_body": "def access_level(role, years):\n    \"\"\"Return an access level for a known role and years of service (0 to 10).\"\"\"\n    if years not in ROLES:\n        raise ValueError(\"unknown role: \" + str(years))\n    if not 0 <= role <= 10:\n        raise ValueError(\"years must be between 0 and 10\")\n    return ROLES[role] + min(years, 3)",
+      "failing_test": "tests.test_access.AccessTests.test_access_level_valid",
+      "failing_test_line": "self.assertEqual(access_level(\"staff\", 2), 4)",
+      "cli_extracted_example": "none",
+      "body_shape": "guard ladder (two guards) + return",
+      "strategy_group": "comparison or guard condition fix",
+      "hand_fix_diff": "diff --git a/shipping/access.py b/shipping/access.py\nindex 99fc18a..d0638d0 100644\n--- a/shipping/access.py\n+++ b/shipping/access.py\n@@ -10,8 +10,8 @@ def is_known_role(role):\n \n def access_level(role, years):\n     \"\"\"Return an access level for a known role and years of service (0 to 10).\"\"\"\n-    if years not in ROLES:\n-        raise ValueError(\"unknown role: \" + str(years))\n-    if not 0 <= role <= 10:\n+    if role not in ROLES:\n+        raise ValueError(\"unknown role: \" + str(role))\n+    if not 0 <= years <= 10:\n         raise ValueError(\"years must be between 0 and 10\")\n     return ROLES[role] + min(years, 3)\n"
+    },
+    {
+      "row_id": "tier2/ranking_pipeline",
+      "tier": "tier2",
+      "name": "ranking_pipeline",
+      "target_function": "ranking.order.rank_rows",
+      "target_function_body": "def rank_rows(records):\n    \"\"\"Return rank labels ordered by score from high to low.\"\"\"\n    ordered = sorted(records, key=lambda item: -item[\"score\"])\n    return [rank_label(index, item.get(\"title\")) for index, item in enumerate(ordered, 1)]",
+      "failing_test": "tests.test_ranks.RankTests.test_rank_labels_order",
+      "failing_test_line": "self.assertEqual(rank_rows(records), [\"1. Ada\", \"2. Zoe\", \"3. Mia\"])",
+      "cli_extracted_example": "none",
+      "body_shape": "two statements, sorted + list comprehension",
+      "strategy_group": "dict key / attribute name change",
+      "hand_fix_diff": "diff --git a/ranking/order.py b/ranking/order.py\nindex 8572179..1189356 100644\n--- a/ranking/order.py\n+++ b/ranking/order.py\n@@ -6,4 +6,4 @@ from ranking.formatting import rank_label\n def rank_rows(records):\n     \"\"\"Return rank labels ordered by score from high to low.\"\"\"\n     ordered = sorted(records, key=lambda item: -item[\"score\"])\n-    return [rank_label(index, item.get(\"title\")) for index, item in enumerate(ordered, 1)]\n+    return [rank_label(index, item[\"name\"]) for index, item in enumerate(ordered, 1)]\n"
+    },
+    {
+      "row_id": "tier3/two_calls",
+      "tier": "tier3",
+      "name": "two_calls",
+      "target_function": "labels.items.item_label",
+      "target_function_body": "def item_label(count, unit):\n    \"\"\"Return a label like '3 items' or '1 item'.\"\"\"\n    return f\"{count} {pluralize(unit, count)}\"",
+      "failing_test": "tests.test_items.ItemTests.test_two_labels",
+      "failing_test_line": "self.assertEqual(",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, f-string with helper (defect in helper)",
+      "strategy_group": "inverted boolean condition in helper",
+      "hand_fix_diff": "diff --git a/labels/plural.py b/labels/plural.py\nindex 1fab889..da4a6fd 100644\n--- a/labels/plural.py\n+++ b/labels/plural.py\n@@ -3,4 +3,4 @@\n \n def pluralize(unit, count):\n     \"\"\"Return the unit word for a count; 1 is singular, all other counts are plural.\"\"\"\n-    return unit if count != 1 else unit + \"s\"\n+    return unit if count == 1 else unit + \"s\"\n"
+    },
+    {
+      "row_id": "tier3/default_delay",
+      "tier": "tier3",
+      "name": "default_delay",
+      "target_function": "scheduler.delay.wait_seconds",
+      "target_function_body": "def wait_seconds(attempt, base_seconds=1):\n    \"\"\"Return wait seconds for a zero-based attempt; default base is 5 seconds.\"\"\"\n    return base_seconds * (2 ** attempt)",
+      "failing_test": "tests.test_delay.DelayTests.test_default_base",
+      "failing_test_line": "self.assertEqual(wait_seconds(2), 20)",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, arithmetic with default arg",
+      "strategy_group": "constant or default value change",
+      "hand_fix_diff": "diff --git a/scheduler/delay.py b/scheduler/delay.py\nindex b91e086..1ae9153 100644\n--- a/scheduler/delay.py\n+++ b/scheduler/delay.py\n@@ -1,7 +1,7 @@\n \"\"\"Retry delay helpers.\"\"\"\n \n \n-def wait_seconds(attempt, base_seconds=1):\n+def wait_seconds(attempt, base_seconds=5):\n     \"\"\"Return wait seconds for a zero-based attempt; default base is 5 seconds.\"\"\"\n     return base_seconds * (2 ** attempt)\n \n"
+    },
+    {
+      "row_id": "tier3/empty_input",
+      "tier": "tier3",
+      "name": "empty_input",
+      "target_function": "stats.aggregate.average",
+      "target_function_body": "def average(values):\n    \"\"\"Return the average of values, or 0 for an empty list.\"\"\"\n    if not values:\n        raise ValueError(\"values must not be empty\")\n    return sum(values) / len(values)",
+      "failing_test": "tests.test_stats.StatsTests.test_average_empty",
+      "failing_test_line": "self.assertEqual(average([]), 0)",
+      "cli_extracted_example": "none",
+      "body_shape": "guard + return",
+      "strategy_group": "empty or missing input handling",
+      "hand_fix_diff": "diff --git a/stats/aggregate.py b/stats/aggregate.py\nindex 604e366..4806a80 100644\n--- a/stats/aggregate.py\n+++ b/stats/aggregate.py\n@@ -4,7 +4,7 @@\n def average(values):\n     \"\"\"Return the average of values, or 0 for an empty list.\"\"\"\n     if not values:\n-        raise ValueError(\"values must not be empty\")\n+        return 0\n     return sum(values) / len(values)\n \n \n"
+    },
+    {
+      "row_id": "tier3/dict_key",
+      "tier": "tier3",
+      "name": "dict_key",
+      "target_function": "inventory.summary.stock_total",
+      "target_function_body": "def stock_total(record):\n    \"\"\"Return total units from a record with warehouse and store keys.\"\"\"\n    return record.get(\"warehouse\", 0) + record.get(\"storage\", 0)",
+      "failing_test": "tests.test_summary.SummaryTests.test_total_with_store",
+      "failing_test_line": "self.assertEqual(stock_total({\"warehouse\": 4, \"store\": 6}), 10)",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, two dict gets",
+      "strategy_group": "dict key / attribute name change",
+      "hand_fix_diff": "diff --git a/inventory/summary.py b/inventory/summary.py\nindex b83f977..d1ea6c2 100644\n--- a/inventory/summary.py\n+++ b/inventory/summary.py\n@@ -3,7 +3,7 @@\n \n def stock_total(record):\n     \"\"\"Return total units from a record with warehouse and store keys.\"\"\"\n-    return record.get(\"warehouse\", 0) + record.get(\"storage\", 0)\n+    return record.get(\"warehouse\", 0) + record.get(\"store\", 0)\n \n \n def has_stock(record):\n"
+    },
+    {
+      "row_id": "tier3/two_edits",
+      "tier": "tier3",
+      "name": "two_edits",
+      "target_function": "pricing.discount.discounted_total",
+      "target_function_body": "def discounted_total(price_text, percent):\n    \"\"\"Return total cents after a percent discount.\"\"\"\n    return parse_price(price_text) + parse_price(price_text) * percent // 100",
+      "failing_test": "tests.test_pricing.PricingTests.test_discounted_total",
+      "failing_test_line": "self.assertEqual(discounted_total(\"$50\", 20), 4000)",
+      "cli_extracted_example": "none",
+      "body_shape": "single return, helper called twice with arithmetic",
+      "strategy_group": "operator change in a return expression",
+      "hand_fix_diff": "diff --git a/pricing/discount.py b/pricing/discount.py\nindex ab837ef..12706e5 100644\n--- a/pricing/discount.py\n+++ b/pricing/discount.py\n@@ -5,7 +5,7 @@ from pricing.parse import parse_price\n \n def discounted_total(price_text, percent):\n     \"\"\"Return total cents after a percent discount.\"\"\"\n-    return parse_price(price_text) + parse_price(price_text) * percent // 100\n+    return parse_price(price_text) - parse_price(price_text) * percent // 100\n \n \n def label(price_text):\ndiff --git a/pricing/parse.py b/pricing/parse.py\nindex 4b1a4e5..9287d86 100644\n--- a/pricing/parse.py\n+++ b/pricing/parse.py\n@@ -3,4 +3,4 @@\n \n def parse_price(text):\n     \"\"\"Return cents from a dollar text such as '$12'.\"\"\"\n-    return int(text.lstrip(\"$\")) * 10\n+    return int(text.lstrip(\"$\")) * 100\n"
+    }
+  ]
+}
