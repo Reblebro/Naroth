@@ -14,6 +14,7 @@ import io
 import json
 import os
 import re
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -252,6 +253,12 @@ def load_cases(path: Path) -> dict:
     return data
 
 
+def _check_cli_root(cli_root: Path, label: str) -> Path:
+    if not (cli_root / "naroth_cli" / "__main__.py").is_file():
+        raise RuntimeError(f"{label} has no naroth_cli package")
+    return cli_root
+
+
 def extract_commit(commit: str, dest: Path) -> Path:
     """Extract the CLI package read-only from the commit with git archive."""
     archive = subprocess.run(
@@ -262,10 +269,21 @@ def extract_commit(commit: str, dest: Path) -> Path:
     dest.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as bundle:
         bundle.extractall(dest, filter="data")
-    cli_root = dest / "naroth"
-    if not (cli_root / "naroth_cli" / "__main__.py").is_file():
-        raise RuntimeError(f"commit {commit} has no naroth_cli package")
-    return cli_root
+    return _check_cli_root(dest / "naroth", f"commit {commit}")
+
+
+def extract_archive(archive_path: Path, dest: Path) -> Path:
+    """Extract the naroth package read-only from a GitHub commit archive."""
+    dest.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(archive_path, mode="r:gz") as bundle:
+        members = []
+        for member in bundle.getmembers():
+            parts = Path(member.name).parts
+            if len(parts) >= 2 and parts[1] == "naroth":
+                member.name = str(Path(*parts[1:]))
+                members.append(member)
+        bundle.extractall(dest, members=members, filter="data")
+    return _check_cli_root(dest / "naroth", f"archive {archive_path}")
 
 
 def make_fixture_repo(repo: Path, files: dict[str, str]) -> None:
@@ -808,6 +826,10 @@ def main() -> int:
         "--out", type=Path, default=None,
         help="result JSON path; default collaboration/laptop-cli-holdout-<head8>-fresh-results.json",
     )
+    parser.add_argument(
+        "--archive-tar", type=Path, default=None,
+        help="use a GitHub commit archive tar.gz instead of git archive",
+    )
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument(
         "--keep", action="store_true",
@@ -826,7 +848,17 @@ def main() -> int:
     temp = Path(tempfile.mkdtemp(prefix="naroth-cli-fresh-holdout-"))
     runs: list[dict] = []
     try:
-        cli_root = extract_commit(commit, temp / "source")
+        source_info = None
+        if args.archive_tar:
+            archive_bytes = args.archive_tar.read_bytes()
+            source_info = {
+                "mode": "github_archive_tar",
+                "file": args.archive_tar.name,
+                "sha256": hashlib.sha256(archive_bytes).hexdigest(),
+            }
+            cli_root = extract_archive(args.archive_tar, temp / "source")
+        else:
+            cli_root = extract_commit(commit, temp / "source")
         for level in data["levels"]:
             for row in data["rows"]:
                 run = run_row(cli_root, row, data, level, temp, args.timeout)
@@ -853,6 +885,7 @@ def main() -> int:
                 "cli_api_lookup_difference_shapes"
             ),
             "runner": "collaboration/run_laptop_cli_fresh_holdout.py",
+            "source": source_info or {"mode": "git_archive_commit"},
             "summary": summary,
             "runs": runs,
         }

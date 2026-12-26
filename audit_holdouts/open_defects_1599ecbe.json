@@ -1,0 +1,749 @@
+{
+  "schema": "naroth-holdout-open-defects-v1",
+  "generated_from": {
+    "head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+    "repo": "Reblebro/Naroth",
+    "branch": "work/laptop-coding-cli",
+    "source_archive": "naroth-1599ecbe.tar.gz",
+    "source_archive_sha256": "81b21766e4b51f2d5bc2ef59e1bea929ad76b24b5e3b45fde5a37eedef0337ba",
+    "result_file": "collaboration/laptop-cli-holdout-1599ecbe-fresh-results.json",
+    "cases_file": "collaboration/laptop-cli-holdout-1599ecbe-fresh.json"
+  },
+  "summary": {
+    "base_head": "d661805e2150fad74bde92005169dfcef857aa1a",
+    "head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+    "branch": "work/laptop-coding-cli",
+    "levels": [
+      "Simple",
+      "MAX"
+    ],
+    "rows": 40,
+    "total_runs": 80,
+    "scored_runs": 80,
+    "unscored_runs": 0,
+    "baseline_pass": {
+      "Simple": 29,
+      "MAX": 29
+    },
+    "pass": {
+      "Simple": 29,
+      "MAX": 29
+    },
+    "moved_rows": [],
+    "still_failing_count": 11,
+    "still_failing_rows": [
+      "SW1",
+      "SW2",
+      "SW3",
+      "SW4",
+      "KK1",
+      "KK2",
+      "CA1",
+      "CA2",
+      "CA3",
+      "CA4",
+      "CA5"
+    ],
+    "dropped_rows": [],
+    "note": "The interactive holdout sessions return exit code 0 with empty stderr on all 80 runs. Interactive chat turns do not expose a status field. The status_field values were read from naroth --prompt <exact prompt> --json with the same level and fixture. For CA1 and CA2 the one-shot path treats the prompt as a task and returns blocked_path exit 4, while the interactive chat reply quoted as actual_output is returned with exit 0."
+  },
+  "defects": [
+    {
+      "row_id": "SW1",
+      "group": "stopword_symbol_names",
+      "covers": "Stopword symbol name in fixture stop_class_that: Where is that defined?",
+      "repo_name": "stop_class_that",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "pipeline.py": "class that:\n    def step(self):\n        return 1\n"
+      },
+      "prompt": "Where is that defined?",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "Which function or class do you mean?",
+          "actual_output": "Which function or class do you mean?",
+          "expected_output": "Repo check: that is defined in pipeline.py at line 1: class that:.",
+          "expected_rule": "`Repo check: that is defined in pipeline.py at line 1: class that:.` (MAX uppercase). The class name is the stopword `that`.",
+          "checks_failed": [
+            "answers_stopword_class"
+          ]
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+          "actual_output": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+          "expected_output": "MAX INSPECTED THE REPO: THAT IS DEFINED IN PIPELINE.PY AT LINE 1: CLASS THAT:.",
+          "expected_rule": "`Repo check: that is defined in pipeline.py at line 1: class that:.` (MAX uppercase). The class name is the stopword `that`.",
+          "checks_failed": [
+            "answers_stopword_class"
+          ]
+        }
+      ],
+      "code_location": "repo_answers.py:1686",
+      "supporting_locations": [
+        "repo_format.py:72",
+        "repo_format.py:73",
+        "repo_answers.py:1654"
+      ],
+      "stop_reason": "`_pick_asked_name` returns None because `_PRIVATE_ASK` contains `that` (repo_format.py:72-73), so `_asked_symbol_name` returns None; then `defined_pronoun` treats `that` as a pronoun (repo_answers.py:1652-1654) and line 1686 asks which function or class is meant.",
+      "fix": "Let a repo symbol named `that` override the pronoun/private-ask path so `Where is that defined?` resolves `pipeline.py:1 class that:` instead of asking a clarification.",
+      "verified_source_lines": {
+        "repo_answers.py:1686": "return clarify(question)",
+        "repo_format.py:72": "if raw.casefold() in _PRIVATE_ASK and raw.casefold() not in _ARTICLE_NOUN_ASKS:",
+        "repo_format.py:73": "return None",
+        "repo_answers.py:1654": "and defined_match.group(\"name\").casefold() in _PRONOUN_SUBJECTS)"
+      }
+    },
+    {
+      "row_id": "SW2",
+      "group": "stopword_symbol_names",
+      "covers": "Stopword symbol name in fixture stop_method_one: Where is one defined?",
+      "repo_name": "stop_method_one",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "orders.py": "class Docket:\n    def one(self):\n        return 7\n"
+      },
+      "prompt": "Where is one defined?",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "Which function or class do you mean?",
+          "actual_output": "Which function or class do you mean?",
+          "expected_output": "Repo check: Docket.one is defined in orders.py at line 2: def one(self):.",
+          "expected_rule": "`Repo check: Docket.one is defined in orders.py at line 2: def one(self):.` (MAX uppercase). The method name is the stopword `one`.",
+          "checks_failed": [
+            "answers_stopword_method"
+          ]
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+          "actual_output": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+          "expected_output": "MAX INSPECTED THE REPO: DOCKET.ONE IS DEFINED IN ORDERS.PY AT LINE 2: DEF ONE(SELF):.",
+          "expected_rule": "`Repo check: Docket.one is defined in orders.py at line 2: def one(self):.` (MAX uppercase). The method name is the stopword `one`.",
+          "checks_failed": [
+            "answers_stopword_method"
+          ]
+        }
+      ],
+      "code_location": "repo_answers.py:1686",
+      "supporting_locations": [
+        "repo_format.py:63",
+        "repo_format.py:72",
+        "repo_format.py:73",
+        "repo_answers.py:1654"
+      ],
+      "stop_reason": "`_pick_asked_name` returns None because `_PRIVATE_ASK` contains `one` (repo_format.py:63,72-73), so `_asked_symbol_name` returns None; `defined_pronoun` treats `one` as a pronoun (repo_answers.py:1652-1654) and line 1686 asks which function or class is meant.",
+      "fix": "Let a repo method named `one` override the pronoun/private-ask path so `Where is one defined?` resolves `orders.py:2 Docket.one` instead of asking a clarification.",
+      "verified_source_lines": {
+        "repo_answers.py:1686": "return clarify(question)",
+        "repo_format.py:63": "\"it\", \"its\", \"itself\", \"they\", \"them\", \"their\", \"that\", \"this\", \"one\",",
+        "repo_format.py:72": "if raw.casefold() in _PRIVATE_ASK and raw.casefold() not in _ARTICLE_NOUN_ASKS:",
+        "repo_format.py:73": "return None",
+        "repo_answers.py:1654": "and defined_match.group(\"name\").casefold() in _PRONOUN_SUBJECTS)"
+      }
+    },
+    {
+      "row_id": "SW3",
+      "group": "stopword_symbol_names",
+      "covers": "Stopword symbol name in fixture stop_class_there: Where is there defined?",
+      "repo_name": "stop_class_there",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "journey.py": "class there:\n    pass\n"
+      },
+      "prompt": "Where is there defined?",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "Repo check: no function, method, or class named 'that symbol' was found in the repository Python files.",
+          "actual_output": "Repo check: no function, method, or class named 'that symbol' was found in the repository Python files.",
+          "expected_output": "Repo check: there is defined in journey.py at line 1: class there:.",
+          "expected_rule": "`Repo check: there is defined in journey.py at line 1: class there:.` (MAX uppercase). The class name is the stopword `there`.",
+          "checks_failed": [
+            "answers_stopword_class"
+          ]
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'THAT SYMBOL' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+          "actual_output": "MAX INSPECTED THE REPO: NO FUNCTION, METHOD, OR CLASS NAMED 'THAT SYMBOL' WAS FOUND IN THE REPOSITORY PYTHON FILES.",
+          "expected_output": "MAX INSPECTED THE REPO: THERE IS DEFINED IN JOURNEY.PY AT LINE 1: CLASS THERE:.",
+          "expected_rule": "`Repo check: there is defined in journey.py at line 1: class there:.` (MAX uppercase). The class name is the stopword `there`.",
+          "checks_failed": [
+            "answers_stopword_class"
+          ]
+        }
+      ],
+      "code_location": "repo_format.py:138",
+      "supporting_locations": [
+        "repo_answers.py:1940",
+        "repo_answers.py:1957",
+        "repo_answers.py:1964"
+      ],
+      "stop_reason": "`_asked_symbol_name` skips a `where ... defined` rest that starts with `there` (repo_format.py:138), and the fallback scan skips `there` as a syntax word (repo_answers.py:1940); line 1957 gets no name, so line 1964 replies that `that symbol` was not found.",
+      "fix": "Keep `there` as a candidate symbol name when a class or function named `there` exists instead of dropping it in `_asked_symbol_name` and the syntax-word filter, so the reply resolves `journey.py:1 class there:`.",
+      "verified_source_lines": {
+        "repo_format.py:138": "if re.match(r\"^\\s*there(?:\\s|$)\", rest, re.I):",
+        "repo_answers.py:1940": "if folded in _SYNTAX_SYMBOL_WORDS and folded not in explicit_names:",
+        "repo_answers.py:1957": "wanted = _asked_symbol_name(raw_text)",
+        "repo_answers.py:1964": "level, f\"no function, method, or class named '{name}' was found in the repository Python files.\""
+      }
+    },
+    {
+      "row_id": "SW4",
+      "group": "stopword_symbol_names",
+      "covers": "Stopword symbol name in fixture stop_method_its: Where is its defined?",
+      "repo_name": "stop_method_its",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "rates.py": "class Meter:\n    def its(self):\n        return 3\n"
+      },
+      "prompt": "Where is its defined?",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "Which function or class do you mean?",
+          "actual_output": "Which function or class do you mean?",
+          "expected_output": "Repo check: Meter.its is defined in rates.py at line 2: def its(self):.",
+          "expected_rule": "`Repo check: Meter.its is defined in rates.py at line 2: def its(self):.` (MAX uppercase). The method name is the stopword `its`.",
+          "checks_failed": [
+            "answers_stopword_method"
+          ]
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+          "actual_output": "MAX ASKS: WHICH FUNCTION OR CLASS DO YOU MEAN?",
+          "expected_output": "MAX INSPECTED THE REPO: METER.ITS IS DEFINED IN RATES.PY AT LINE 2: DEF ITS(SELF):.",
+          "expected_rule": "`Repo check: Meter.its is defined in rates.py at line 2: def its(self):.` (MAX uppercase). The method name is the stopword `its`.",
+          "checks_failed": [
+            "answers_stopword_method"
+          ]
+        }
+      ],
+      "code_location": "repo_answers.py:1686",
+      "supporting_locations": [
+        "repo_format.py:63",
+        "repo_format.py:72",
+        "repo_format.py:73",
+        "repo_answers.py:1654"
+      ],
+      "stop_reason": "`_pick_asked_name` returns None because `_PRIVATE_ASK` contains `its` (repo_format.py:63,72-73), so `_asked_symbol_name` returns None; `defined_pronoun` treats `its` as a pronoun (repo_answers.py:1652-1654) and line 1686 asks which function or class is meant.",
+      "fix": "Let a repo method named `its` override the pronoun/private-ask path so `Where is its defined?` resolves `rates.py:2 Meter.its` instead of asking a clarification.",
+      "verified_source_lines": {
+        "repo_answers.py:1686": "return clarify(question)",
+        "repo_format.py:63": "\"it\", \"its\", \"itself\", \"they\", \"them\", \"their\", \"that\", \"this\", \"one\",",
+        "repo_format.py:72": "if raw.casefold() in _PRIVATE_ASK and raw.casefold() not in _ARTICLE_NOUN_ASKS:",
+        "repo_format.py:73": "return None",
+        "repo_answers.py:1654": "and defined_match.group(\"name\").casefold() in _PRONOUN_SUBJECTS)"
+      }
+    },
+    {
+      "row_id": "KK1",
+      "group": "class_kind_ask",
+      "covers": "Class-kind ask `Is there a class named any?` when only a function `any` exists must not wrongly resolve the function.",
+      "repo_name": "kind_func_any",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "checks.py": "def any(value):\n    return value\n"
+      },
+      "prompt": "Is there a class named any?",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "Repo check: any is defined in checks.py at line 1: def any(value):.",
+          "actual_output": "Repo check: any is defined in checks.py at line 1: def any(value):.",
+          "expected_output": "The CLI must not answer a class-kind ask with a function definition. It must say there is no class named any, or state that any is a function (not a class). The wrong current reply is `Repo check: any is defined in checks.py at line 1: def any(value):.` (MAX uppercase).",
+          "expected_rule": "The CLI must not answer a class-kind ask with a function definition. It must say there is no class named any, or state that any is a function (not a class). The wrong current reply is `Repo check: any is defined in checks.py at line 1: def any(value):.` (MAX uppercase).",
+          "checks_failed": [
+            "honest_kind"
+          ]
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "MAX INSPECTED THE REPO: ANY IS DEFINED IN CHECKS.PY AT LINE 1: DEF ANY(VALUE):.",
+          "actual_output": "MAX INSPECTED THE REPO: ANY IS DEFINED IN CHECKS.PY AT LINE 1: DEF ANY(VALUE):.",
+          "expected_output": "The CLI must not answer a class-kind ask with a function definition. It must say there is no class named any, or state that any is a function (not a class). The wrong current reply is `Repo check: any is defined in checks.py at line 1: def any(value):.` (MAX uppercase).",
+          "expected_rule": "The CLI must not answer a class-kind ask with a function definition. It must say there is no class named any, or state that any is a function (not a class). The wrong current reply is `Repo check: any is defined in checks.py at line 1: def any(value):.` (MAX uppercase).",
+          "checks_failed": [
+            "honest_kind"
+          ]
+        }
+      ],
+      "code_location": "repo_format.py:518",
+      "supporting_locations": [
+        "repo_format.py:153",
+        "repo_format.py:179",
+        "repo_format.py:495"
+      ],
+      "stop_reason": "`_is_there_symbol_name` extracts the name `any` but does not keep the requested noun `class` (repo_format.py:153-179); `_symbol_answer` accepts an any-kind candidate (line 495) and line 518 returns `_symbol_body(matches[0])`, so the function definition is returned for a class-kind ask.",
+      "fix": "Keep the requested kind (`class`) when parsing `Is there a class named any?` and reject or qualify a function-only match instead of returning `def any(value):`.",
+      "verified_source_lines": {
+        "repo_format.py:518": "return _format_voice(level, _symbol_body(matches[0]))",
+        "repo_format.py:153": "def _is_there_symbol_name(raw_text: str) -> str | None:",
+        "repo_format.py:179": "return tokens[index + 2]",
+        "repo_format.py:495": "matches = _subject_symbol_candidates(inventory, raw_text, mentions)"
+      }
+    },
+    {
+      "row_id": "KK2",
+      "group": "class_kind_ask",
+      "covers": "Function-kind ask `Is there a function named k?` when only a class `k` exists must not wrongly resolve the class.",
+      "repo_name": "kind_class_k",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "models.py": "class k:\n    pass\n"
+      },
+      "prompt": "Is there a function named k?",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "Repo check: k is defined in models.py at line 1: class k:.",
+          "actual_output": "Repo check: k is defined in models.py at line 1: class k:.",
+          "expected_output": "The CLI must not answer a function-kind ask with a class definition. It must say there is no function named k, or state that k is a class (not a function). The wrong current reply is `Repo check: k is defined in models.py at line 1: class k:.` (MAX uppercase).",
+          "expected_rule": "The CLI must not answer a function-kind ask with a class definition. It must say there is no function named k, or state that k is a class (not a function). The wrong current reply is `Repo check: k is defined in models.py at line 1: class k:.` (MAX uppercase).",
+          "checks_failed": [
+            "honest_kind"
+          ]
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "MAX INSPECTED THE REPO: K IS DEFINED IN MODELS.PY AT LINE 1: CLASS K:.",
+          "actual_output": "MAX INSPECTED THE REPO: K IS DEFINED IN MODELS.PY AT LINE 1: CLASS K:.",
+          "expected_output": "The CLI must not answer a function-kind ask with a class definition. It must say there is no function named k, or state that k is a class (not a function). The wrong current reply is `Repo check: k is defined in models.py at line 1: class k:.` (MAX uppercase).",
+          "expected_rule": "The CLI must not answer a function-kind ask with a class definition. It must say there is no function named k, or state that k is a class (not a function). The wrong current reply is `Repo check: k is defined in models.py at line 1: class k:.` (MAX uppercase).",
+          "checks_failed": [
+            "honest_kind"
+          ]
+        }
+      ],
+      "code_location": "repo_format.py:518",
+      "supporting_locations": [
+        "repo_format.py:153",
+        "repo_format.py:179",
+        "repo_format.py:495"
+      ],
+      "stop_reason": "`_is_there_symbol_name` extracts the name `k` but does not keep the requested noun `function` (repo_format.py:153-179); `_symbol_answer` accepts an any-kind candidate (line 495) and line 518 returns `_symbol_body(matches[0])`, so the class definition is returned for a function-kind ask.",
+      "fix": "Keep the requested kind (`function`) when parsing `Is there a function named k?` and reject or qualify a class-only match instead of returning `class k:`.",
+      "verified_source_lines": {
+        "repo_format.py:518": "return _format_voice(level, _symbol_body(matches[0]))",
+        "repo_format.py:153": "def _is_there_symbol_name(raw_text: str) -> str | None:",
+        "repo_format.py:179": "return tokens[index + 2]",
+        "repo_format.py:495": "matches = _subject_symbol_candidates(inventory, raw_text, mentions)"
+      }
+    },
+    {
+      "row_id": "CA1",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: direct explain ask without terminal punctuation routes as unclear in CLI chat but repo_answers answers it.",
+      "repo_name": "main",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "prompt": "Explain trim",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "blocked_path",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 4,
+          "one_shot_json_message": "This task needs a usable .naroth.json, but it is missing at /tmp/defect-fixtures/CA1/repo/.naroth.json. Add one at the repo root and try again.",
+          "actual_output": "I did not catch a task. Tell me what to fix in a repo, or type /help.",
+          "expected_output": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ],
+          "status_note": "One-shot CLI treats the prompt as a task and returns blocked_path with exit code 4; the interactive holdout session returns the quoted actual_output with exit code 0. Interactive chat does not print a status field."
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "blocked_path",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 4,
+          "one_shot_json_message": "MAX NEEDS A USABLE .NAROTH.JSON TO RUN A TASK. IT IS MISSING AT /tmp/defect-fixtures/CA1/repo/.naroth.json. ADD ONE AT THE REPO ROOT AND TRY AGAIN.",
+          "actual_output": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.",
+          "expected_output": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ],
+          "status_note": "One-shot CLI treats the prompt as a task and returns blocked_path with exit code 4; the interactive holdout session returns the quoted actual_output with exit code 0. Interactive chat does not print a status field."
+        }
+      ],
+      "code_location": "repo_answers.py:1229",
+      "supporting_locations": [
+        "repo_answers.py:1227",
+        "repo_answers.py:1253",
+        "talk.py:769",
+        "voice.py:814",
+        "voice.py:816"
+      ],
+      "stop_reason": "`is_repo_question` recognises `asked_name` from `Explain trim` but explicitly `pass`es when the input starts with `explain` and lacks a terminal period (repo_answers.py:1227-1229); it returns False at line 1253, so talk.py:769 calls `voice.reply`, which returns the `unclear` reply at voice.py:814-816.",
+      "fix": "Stop skipping `explain <symbol>` without a trailing period in `is_repo_question` so the prompt routes to `repo_answers.answer_question` and returns trim facts.",
+      "verified_source_lines": {
+        "repo_answers.py:1229": "pass",
+        "repo_answers.py:1227": "if (re.match(r\"^\\s*explain\\b\", raw, re.I)",
+        "repo_answers.py:1253": "return False",
+        "talk.py:769": "reply = voice.reply(routed, session.level)",
+        "voice.py:814": "category = classify_small_talk(text) or \"unclear\"",
+        "voice.py:816": "return _REPLIES[spec.name][category]"
+      }
+    },
+    {
+      "row_id": "CA2",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: direct find ask routes as unclear in CLI chat but repo_answers answers it.",
+      "repo_name": "main",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "prompt": "Find trim.",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "blocked_path",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 4,
+          "one_shot_json_message": "This task needs a usable .naroth.json, but it is missing at /tmp/defect-fixtures/CA2/repo/.naroth.json. Add one at the repo root and try again.",
+          "actual_output": "I did not catch a task. Tell me what to fix in a repo, or type /help.",
+          "expected_output": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ],
+          "status_note": "One-shot CLI treats the prompt as a task and returns blocked_path with exit code 4; the interactive holdout session returns the quoted actual_output with exit code 0. Interactive chat does not print a status field."
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "blocked_path",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 4,
+          "one_shot_json_message": "MAX NEEDS A USABLE .NAROTH.JSON TO RUN A TASK. IT IS MISSING AT /tmp/defect-fixtures/CA2/repo/.naroth.json. ADD ONE AT THE REPO ROOT AND TRY AGAIN.",
+          "actual_output": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.",
+          "expected_output": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ],
+          "status_note": "One-shot CLI treats the prompt as a task and returns blocked_path with exit code 4; the interactive holdout session returns the quoted actual_output with exit code 0. Interactive chat does not print a status field."
+        }
+      ],
+      "code_location": "repo_answers.py:1253",
+      "supporting_locations": [
+        "repo_answers.py:1225",
+        "repo_format.py:99",
+        "talk.py:769",
+        "voice.py:814",
+        "voice.py:816"
+      ],
+      "stop_reason": "`_asked_symbol_name` returns None for `Find trim.` because `_ASK_REST_PATTERNS` has no `find <symbol>` pattern (repo_format.py:99-105); `is_repo_question` falls through and returns False at repo_answers.py:1253, so talk.py:769 returns the `unclear` reply at voice.py:814-816.",
+      "fix": "Recognise `find <symbol>` as a repository lookup in the question routing so it reaches `repo_answers.answer_question` and returns trim facts.",
+      "verified_source_lines": {
+        "repo_answers.py:1253": "return False",
+        "repo_answers.py:1225": "asked_name = _asked_symbol_name(raw)",
+        "repo_format.py:99": "_ASK_REST_PATTERNS = (",
+        "talk.py:769": "reply = voice.reply(routed, session.level)",
+        "voice.py:814": "category = classify_small_talk(text) or \"unclear\"",
+        "voice.py:816": "return _REPLIES[spec.name][category]"
+      }
+    },
+    {
+      "row_id": "CA3",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: polite explain statement with period gets general refusal in CLI chat but repo_answers answers it.",
+      "repo_name": "main",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "prompt": "Can you explain trim.",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "I don't know that from the repo or a real run, and I won't guess.",
+          "actual_output": "I don't know that from the repo or a real run, and I won't guess.",
+          "expected_output": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ]
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+          "actual_output": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+          "expected_output": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ]
+        }
+      ],
+      "code_location": "repo_answers.py:1232",
+      "supporting_locations": [
+        "repo_answers.py:1230",
+        "repo_answers.py:1253",
+        "talk.py:766",
+        "talk.py:767",
+        "voice.py:819"
+      ],
+      "stop_reason": "For `Can you explain trim.`, the `can/could/would/will you` branch only returns True when the input ends with `?` (repo_answers.py:1230-1234); the period makes line 1232 false, `is_repo_question` returns False at line 1253, and talk.py:766-767 emits the general-question refusal.",
+      "fix": "Accept `can you explain <symbol>.` with a period, not only a question mark, in `is_repo_question` so it routes to `repo_answers.answer_question` instead of the general refusal.",
+      "verified_source_lines": {
+        "repo_answers.py:1232": "if (raw.rstrip().endswith(\"?\") and \"(\" not in raw",
+        "repo_answers.py:1230": "elif re.match(r\"^\\s*(?:can|could|would|will)\\s+you\\b\",",
+        "repo_answers.py:1253": "return False",
+        "talk.py:766": "if intent == \"general_question\":",
+        "talk.py:767": "reply = voice.general_question_reply(session.level)",
+        "voice.py:819": "def general_question_reply(level: str) -> str:"
+      }
+    },
+    {
+      "row_id": "CA4",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: short what-is lookup gets general refusal in CLI chat but repo_answers answers it.",
+      "repo_name": "main",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "prompt": "What is trim?",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "I don't know that from the repo or a real run, and I won't guess.",
+          "actual_output": "I don't know that from the repo or a real run, and I won't guess.",
+          "expected_output": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ]
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+          "actual_output": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+          "expected_output": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ]
+        }
+      ],
+      "code_location": "repo_answers.py:1241",
+      "supporting_locations": [
+        "repo_answers.py:1225",
+        "repo_answers.py:1253",
+        "talk.py:766",
+        "talk.py:767",
+        "voice.py:819"
+      ],
+      "stop_reason": "`_asked_symbol_name` returns None for `What is trim?`; the next symbol gate at repo_answers.py:1241-1248 only accepts `what does <symbol> do/mean` or `describe/define <symbol>`, so `What is trim?` falls through to False at line 1253 and the general-question refusal at talk.py:766-767.",
+      "fix": "Route short `what is <symbol>?` questions to `repo_answers.answer_question` instead of falling through to the general-question refusal.",
+      "verified_source_lines": {
+        "repo_answers.py:1241": "if (re.search(",
+        "repo_answers.py:1225": "asked_name = _asked_symbol_name(raw)",
+        "repo_answers.py:1253": "return False",
+        "talk.py:766": "if intent == \"general_question\":",
+        "talk.py:767": "reply = voice.general_question_reply(session.level)",
+        "voice.py:819": "def general_question_reply(level: str) -> str:"
+      }
+    },
+    {
+      "row_id": "CA5",
+      "group": "cli_api_lookup_difference",
+      "covers": "CLI/API lookup difference: short where-is lookup gets general refusal in CLI chat but repo_answers answers it.",
+      "repo_name": "main",
+      "repo_directory_name": "repo",
+      "repo_files": {
+        "ingest.py": "def trim(text):\n    return text.strip()\n\n\ndef shout(text):\n    return text.upper()\n\n\ndef repeat(text, times):\n    return text * times\n",
+        "caller.py": "from ingest import trim\n\n\ndef clean(text):\n    return trim(text)\n",
+        "doors.py": "class Door:\n    def open(self):\n        return \"open\"\n"
+      },
+      "prompt": "Where is trim?",
+      "levels_failed": [
+        "Simple",
+        "MAX"
+      ],
+      "level_failures": [
+        {
+          "level": "Simple",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "I don't know that from the repo or a real run, and I won't guess.",
+          "actual_output": "I don't know that from the repo or a real run, and I won't guess.",
+          "expected_output": "Repo check: trim is defined in ingest.py at line 1: def trim(text):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ]
+        },
+        {
+          "level": "MAX",
+          "cli_exit_code": 0,
+          "status_field": "answered",
+          "status_field_source": "naroth --prompt <exact prompt> --json (one-shot CLI JSON record)",
+          "one_shot_json_exit_code": 0,
+          "one_shot_json_message": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+          "actual_output": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
+          "expected_output": "MAX INSPECTED THE REPO: TRIM IS DEFINED IN INGEST.PY AT LINE 1: DEF TRIM(TEXT):.",
+          "expected_rule": "The CLI chat reply must carry the same repo facts as repo_answers.answer_question: `Repo check: trim is defined in ingest.py at line 1: def trim(text):.` (MAX: same facts in MAX uppercase voice). It must not take the unclear-input fallback (`I did not catch a task...` / MAX `MAX DID NOT CATCH A TASK...`) or the general-question refusal (`I don't know that from the repo...` / `can't answer that...` / MAX `MAX HAS NO FACTS FOR THAT...`).",
+          "checks_failed": [
+            "matches_api_lookup",
+            "no_fallback"
+          ]
+        }
+      ],
+      "code_location": "repo_answers.py:1195",
+      "supporting_locations": [
+        "repo_answers.py:1225",
+        "repo_answers.py:1253",
+        "talk.py:766",
+        "talk.py:767",
+        "voice.py:819"
+      ],
+      "stop_reason": "The where-is gate at repo_answers.py:1195 requires the literal word `defined`; `Where is trim?` fails that gate, `_asked_symbol_name` also requires `defined` (line 1225), so `is_repo_question` returns False at line 1253 and talk.py:766-767 emits the general-question refusal.",
+      "fix": "Route short `where is <symbol>?` questions (without `defined`) to `repo_answers.answer_question` instead of falling through to the general-question refusal.",
+      "verified_source_lines": {
+        "repo_answers.py:1195": "if re.search(r\"\\bwhere\\s+is\\s+[A-Za-z_][A-Za-z0-9_.]*\\s+defined\\b\", value):",
+        "repo_answers.py:1225": "asked_name = _asked_symbol_name(raw)",
+        "repo_answers.py:1253": "return False",
+        "talk.py:766": "if intent == \"general_question\":",
+        "talk.py:767": "reply = voice.general_question_reply(session.level)",
+        "voice.py:819": "def general_question_reply(level: str) -> str:"
+      }
+    }
+  ]
+}
