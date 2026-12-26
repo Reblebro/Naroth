@@ -553,7 +553,13 @@ def evaluate_row(
         if not changed:
             rtext = refusal_text(cli, parsed)
             result["refusal_text"] = rtext
-            if "Traceback (most recent call last)" in combined:
+            # A "Traceback" string can appear inside the CLI JSON as part of the
+            # captured baseline test output (the failing test's own traceback).
+            # Only treat it as a real CLI crash when there is no structured
+            # status from the CLI, i.e. the process did not return a plan result.
+            if "Traceback (most recent call last)" in combined and (
+                parsed is None or not parsed.get("status")
+            ):
                 result.update(result="crashed", reason="CLI raised a traceback")
                 return result
             if is_refusal(cli, parsed, combined):
