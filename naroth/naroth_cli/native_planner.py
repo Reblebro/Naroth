@@ -4103,6 +4103,15 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
             candidate = _simplify_arithmetic(wrapped)
             if fresh(candidate):
                 yield candidate
+    # Then try boolean keyword argument flips before arithmetic combinations.
+    for path, node in paths:
+        if isinstance(node, ast.Call):
+            for index, replacement in _boolean_keyword_replacements(node):
+                candidate = _replace_at(
+                    current, path + (("keywords", index), ("value", None)), replacement
+                )
+                if fresh(candidate):
+                    yield candidate
     # Then try simple two-parameter arithmetic combinations before
     # method/conversion mutations, so common repairs stay in budget.
     for left in params:
@@ -4146,13 +4155,6 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                     keywords=[],
                 )
                 candidate = _replace_at(current, path, wrapped)
-                if fresh(candidate):
-                    yield candidate
-        if isinstance(node, ast.Call):
-            for index, replacement in _boolean_keyword_replacements(node):
-                candidate = _replace_at(
-                    current, path + (("keywords", index), ("value", None)), replacement
-                )
                 if fresh(candidate):
                     yield candidate
     # Then try expected literal values when the task or signature supports it.
