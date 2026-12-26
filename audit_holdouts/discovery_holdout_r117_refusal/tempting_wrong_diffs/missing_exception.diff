@@ -1,0 +1,11 @@
+diff --git a/config/port.py b/config/port.py
+index 6b14a34..d283203 100644
+--- a/config/port.py
++++ b/config/port.py
+@@ -4,5 +4,5 @@
+ def parse_port(text):
+     """Return a port number from text; return 0 for blank text."""
+     if not text.strip():
+-        return 0
++        raise ValueError("port must not be blank")
+     return int(text)

@@ -1,0 +1,11 @@
+diff --git a/orders/lines.py b/orders/lines.py
+index 4c5c411..8061a93 100644
+--- a/orders/lines.py
++++ b/orders/lines.py
+@@ -5,5 +5,5 @@ def line_amount(line):
+     """Return line amount in cents: unit price times count, minus 5 cents when a coupon is set."""
+     amount = line["unit"] * line["count"]
+     if line.get("coupon"):
+-        amount -= line["count"] * 2
++        amount -= line["count"] * 2 - 1
+     return amount

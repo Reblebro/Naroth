@@ -1,0 +1,13 @@
+diff --git a/textfmt/format.py b/textfmt/format.py
+index ad655b9..dba1875 100644
+--- a/textfmt/format.py
++++ b/textfmt/format.py
+@@ -3,7 +3,7 @@
+ 
+ def compact(text):
+     """Return text with spaces removed."""
+-    return text.replace("-", "")
++    return text.replace(" ", "")
+ 
+ 
+ def initials(name):

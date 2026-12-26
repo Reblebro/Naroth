@@ -1,0 +1,10 @@
+diff --git a/text/beta.py b/text/beta.py
+index 6b5439a..c34cced 100644
+--- a/text/beta.py
++++ b/text/beta.py
+@@ -3,4 +3,4 @@
+ 
+ def normalize(value):
+     """Return text in lowercase."""
+-    return value.lower()
++    return value.strip().lower()

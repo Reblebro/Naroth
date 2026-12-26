@@ -1,0 +1,10 @@
+diff --git a/guard/limit.py b/guard/limit.py
+index 229510c..443073d 100644
+--- a/guard/limit.py
++++ b/guard/limit.py
+@@ -4,4 +4,4 @@
+ def load_limit(text):
+     """Return a positive integer limit from text; raise ValueError for zero or negative."""
+     value = int(text)
+-    return value
++    raise ValueError("limit must be positive")
