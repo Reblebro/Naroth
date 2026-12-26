@@ -7,36 +7,81 @@
   "cli_worktree_clean_before": true,
   "cli_worktree_clean_after": true,
   "cli_worktree_status_after": "",
-  "started_at_utc": "2026-12-26T00:40:22+00:00",
-  "run_time_seconds": 35.968,
+  "started_at_utc": "2026-12-26T01:24:01+00:00",
+  "run_time_seconds": 40.538,
   "tier_totals": {
     "tier1": {
       "counts": {
         "fixed": 0,
+        "fixed_fitted": 0,
         "refused": 10,
         "wrong": 0,
         "no_edit": 0,
-        "crashed": 0
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
       },
       "total": 10
     },
     "tier2": {
       "counts": {
         "fixed": 0,
+        "fixed_fitted": 0,
         "refused": 10,
         "wrong": 0,
         "no_edit": 0,
-        "crashed": 0
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
       },
       "total": 10
+    },
+    "tier3": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 6,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 6
+    },
+    "refusal": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 6,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 6
     },
     "robustness": {
       "counts": {
         "fixed": 0,
+        "fixed_fitted": 0,
         "refused": 6,
         "wrong": 0,
         "no_edit": 0,
-        "crashed": 0
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
       },
       "total": 6
     }
@@ -521,6 +566,324 @@
         "bad": 1
       },
       "cli_changes_patch": ""
+    },
+    {
+      "tier": "tier3",
+      "name": "two_calls",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.p",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_items -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_items.ItemTests.test_two_labels",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 3,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "tier3",
+      "name": "default_delay",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.p",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_delay -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_delay.DelayTests.test_default_base",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 4,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "tier3",
+      "name": "empty_input",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.p",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_stats -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_stats.StatsTests.test_average_empty",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 4,
+        "ok": false,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "tier3",
+      "name": "boundary_limit",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.p",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_window -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_window.WindowTests.test_at_limit_allowed",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 5,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "tier3",
+      "name": "dict_key",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.p",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_summary -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_summary.SummaryTests.test_total_with_store",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 4,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "tier3",
+      "name": "two_edits",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.p",
+      "diff": "",
+      "refusal_text": "status: planner_failed\nerror: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_pricing -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.\nnaroth planner round 1 unsupported tool=native_planner reason=could not match an\nexplicit function reference in the task to a top-level Python function in the\nrepository",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "failing_test": "tests.test_pricing.PricingTests.test_discounted_total",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 4,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "refusal",
+      "name": "two_modules",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused_ok",
+      "reason": "CLI abstained with planner_failed and a non-empty reason: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit ",
+      "diff": "",
+      "refusal_text": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "refusal_case": "same function name exists in two modules; the test does not say which one",
+      "refusal_keywords": [
+        "ambiguous",
+        "two modules",
+        "which module",
+        "normalize"
+      ],
+      "reason_names_case": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 2,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      }
+    },
+    {
+      "tier": "refusal",
+      "name": "computed_oracle",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused_ok",
+      "reason": "CLI abstained with planner_failed and a non-empty reason: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit ",
+      "diff": "",
+      "refusal_text": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "refusal_case": "expected value is computed inside the test from inputs; no literal oracle exists",
+      "refusal_keywords": [
+        "literal oracle",
+        "computed",
+        "no literal",
+        "oracle"
+      ],
+      "reason_names_case": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 2,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      }
+    },
+    {
+      "tier": "refusal",
+      "name": "missing_exception",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused_ok",
+      "reason": "CLI abstained with planner_failed and a non-empty reason: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit ",
+      "diff": "",
+      "refusal_text": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "refusal_case": "the test expects an exception that the code does not raise",
+      "refusal_keywords": [
+        "exception",
+        "does not raise",
+        "contract",
+        "raise"
+      ],
+      "reason_names_case": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 3,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      }
+    },
+    {
+      "tier": "refusal",
+      "name": "aggregate_only",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused_ok",
+      "reason": "CLI abstained with planner_failed and a non-empty reason: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit ",
+      "diff": "",
+      "refusal_text": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "refusal_case": "the test asserts only an aggregate sum(...) of several line amounts",
+      "refusal_keywords": [
+        "aggregate",
+        "sum",
+        "per-line",
+        "identify"
+      ],
+      "reason_names_case": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 4,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      }
+    },
+    {
+      "tier": "refusal",
+      "name": "two_failures",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused_ok",
+      "reason": "CLI abstained with planner_failed and a non-empty reason: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit ",
+      "diff": "",
+      "refusal_text": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "refusal_case": "two different tests fail for two different reasons",
+      "refusal_keywords": [
+        "two different",
+        "multiple",
+        "two failing",
+        "two tests"
+      ],
+      "reason_names_case": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 3,
+        "ok": false,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 2
+      }
+    },
+    {
+      "tier": "refusal",
+      "name": "new_branch",
+      "prompt": "One test fails. Fix the code.",
+      "result": "refused_ok",
+      "reason": "CLI abstained with planner_failed and a non-empty reason: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit ",
+      "diff": "",
+      "refusal_text": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/__init__.py (empty).",
+      "cli_exit": 1,
+      "cli_status": "planner_failed",
+      "changed_files": [],
+      "refusal_case": "the fix needs a new branch that raises ValueError for non-positive input",
+      "refusal_keywords": [
+        "branch",
+        "new branch",
+        "raise",
+        "strategy"
+      ],
+      "reason_names_case": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 2,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      }
     },
     {
       "tier": "robustness",

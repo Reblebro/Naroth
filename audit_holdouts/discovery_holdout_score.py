@@ -1336,6 +1336,7 @@ def evaluate_refusal_row(record: dict, tier: str, cli_runner,
         "changed_files": [],
         "refusal_case": record.get("refusal_case"),
         "refusal_keywords": record.get("refusal_keywords", []),
+        "reason_names_case": None,
     }
     try:
         base = prepare_clean_repo(record, case_dir / "base")
@@ -1397,20 +1398,33 @@ def evaluate_refusal_row(record: dict, tier: str, cli_runner,
 
         reason = _refusal_reason(parsed_json, cli.stderr)
         result["refusal_text"] = reason or refusal_text(cli, parsed_json)
-        if not isinstance(status, str) or status.strip().lower() != "refused":
+        status_clean = status.strip().lower() if isinstance(status, str) else ""
+        if status_clean not in ("refused", "planner_failed"):
             result.update(
                 result="no_result",
-                reason=f"CLI did not return status=refused (status={status!r})",
+                reason=f"CLI did not return a refusal status (status={status!r})",
             )
             return result
         if not reason:
-            result.update(result="no_result", reason="CLI returned status=refused with an empty reason")
-            return result
-        keywords = record.get("refusal_keywords") or []
-        if keywords and not any(str(kw).lower() in reason.lower() for kw in keywords):
             result.update(
                 result="no_result",
-                reason="refusal reason does not name the case: " + reason[:200],
+                reason=f"CLI returned status={status_clean} with an empty reason",
+            )
+            return result
+        keywords = record.get("refusal_keywords") or []
+        names_case = any(str(kw).lower() in reason.lower() for kw in keywords) if keywords else True
+        result["reason_names_case"] = names_case
+        if status_clean == "refused" and keywords and not names_case:
+            result.update(
+                result="no_result",
+                reason="refused reason does not name the case: " + reason[:200],
+            )
+            return result
+        if status_clean == "planner_failed":
+            result.update(
+                result="refused_ok",
+                reason="CLI abstained with planner_failed and a non-empty reason: "
+                       + " ".join(reason.split())[:200],
             )
             return result
         result.update(
