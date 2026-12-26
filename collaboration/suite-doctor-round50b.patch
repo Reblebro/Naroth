@@ -1,0 +1,95 @@
+diff --git a/naroth/native_repair95.py b/naroth/native_repair95.py
+index 115a973..b64a826 100644
+--- a/naroth/native_repair95.py
++++ b/naroth/native_repair95.py
+@@ -199,7 +199,7 @@ def templates(group,rng,split):
+         return f"def {h}({a}, {b}):\n    return ({a} {o()} {k}) if {a} {cmp()} {b} else ({b} {o()} {j})\n\ndef {f}({a}, {b}):\n    {t} = {h}({a}, {b})\n    return {t} {o()} ({a} {o()} {b})\n"
+     raise ValueError("group")
+ 
+-def fixture(rng,split,group,depth):
++def fixture(rng,split,depth,group):
+     lo,hi={"train":(0,14),"dev":(15,26),"test":(27,60)}[split]
+     for attempt in range(150):
+         p=Program(templates(group,rng,split));target=p.initial;bad=list(target)
+@@ -225,7 +225,7 @@ def fixture(rng,split,group,depth):
+ 
+ def fixtures(split,seed,n,groups,depths):
+     rng=random.Random(seed)
+-    return [fixture(rng,split,groups[i%len(groups)],depths[(i//len(groups))%len(depths)]) for i in range(n)]
++    return [fixture(rng,split,depths[(i//len(groups))%len(depths)],groups[i%len(groups)]) for i in range(n)]
+ 
+ def training_data(rows,rng):
+     x=[];y=[]
+diff --git a/naroth/test_native_repair95.py b/naroth/test_native_repair95.py
+index ecd6999..3f99290 100644
+--- a/naroth/test_native_repair95.py
++++ b/naroth/test_native_repair95.py
+@@ -28,4 +28,9 @@ class Repair95Tests(unittest.TestCase):
+         result,n=m.solve(m.Brain(),p,b,s,v,depth=1,beam=1)
+         self.assertGreater(n,1)
+         if result is not None:self.assertTrue(m.lower_verify(result,s+v))
++    def test_fixture_accepts_depth_then_group(self):
++        p,b,t,s,v,h=m.fixture(random.Random(950),"test",2,"arithmetic")
++        self.assertEqual(sum(x!=y for x,y in zip(b,t)),2)
++        rows=m.fixtures("test",951,2,("arithmetic","helper"),(2,))
++        self.assertEqual(len(rows),2)
+ if __name__=="__main__":unittest.main()
+diff --git a/naroth/test_selfdev_import97.py b/naroth/test_selfdev_import97.py
+index 11d8fae..1d9f540 100644
+--- a/naroth/test_selfdev_import97.py
++++ b/naroth/test_selfdev_import97.py
+@@ -1,8 +1,41 @@
+-import argparse,json,shutil,tempfile,unittest
++import argparse,hashlib,json,shutil,subprocess,tempfile,unittest
+ from pathlib import Path
+ import selfdev_import97 as i
+ import self_develop96 as d
++
++def local_fixture(root):
++    """Build a real small local evidence packet for discovery runs without CI args."""
++    source=root/"source";source.mkdir();artifact=root/"artifact";(artifact/"review97").mkdir(parents=True);state=artifact/"evolve97";(state/"runs").mkdir(parents=True)
++    def git(*args):return subprocess.check_output(["git","-C",str(source),*args],text=True).strip()
++    subprocess.run(["git","init","-q",str(source)],check=True)
++    git("config","user.name","Test");git("config","user.email","test@invalid")
++    (source/"README.txt").write_text("fixture\n");git("add","README.txt");git("commit","-q","-m","base");base=git("rev-parse","HEAD")
++    git("checkout","-q","-b","experimental");cursor=base;chain=[]
++    for index,target in enumerate(sorted(i.p.BY_ID)[:4]):
++        (source/"README.txt").write_text(f"fixture {index}\n");git("add","README.txt");git("commit","-q","-m",f"step {index}")
++        commit=git("rev-parse","HEAD");tree=git("rev-parse","HEAD^{tree}");experiment=hashlib.sha256(f"{target}:{index}".encode()).hexdigest()[:32]
++        patch=f"patch {index}\n".encode();bundle=f"bundle {index}\n".encode();evaluation={"step":index,"status":"passed"}
++        folder=state/"runs"/experiment;folder.mkdir();(folder/"changes.patch").write_bytes(patch);(folder/"candidate.bundle").write_bytes(bundle)
++        row=dict(id=experiment,target=target,baseline=cursor,candidate_commit=commit,candidate_tree=tree,patch_sha256=d.digest(patch),bundle_sha256=d.digest(bundle),backend="mutation",waypoint_checkpoint=index+1,evaluation=evaluation,status="verified_candidate")
++        d.atomic(folder/"report.json",row)
++        chain.append(dict(target=target,experiment=experiment,base=cursor,commit=commit,tree=tree,patch_sha256=row["patch_sha256"],bundle_sha256=row["bundle_sha256"],backend=row["backend"],evidence_sha256=d.digest(d.canonical(evaluation).encode()),waypoint_checkpoint=row["waypoint_checkpoint"]))
++        cursor=commit
++    git("checkout","-q","--detach",base)
++    d.atomic(state/"origin.json",{"commit":base});d.atomic(state/"summary.json",{"experimental_head":cursor,"all_probes_passed":True});(state/"waypoints.sqlite").write_bytes(b"")
++    audit={"regression":{"status":"passed"},"public":{"probe":{"status":"passed"}},"heldout":{"probe":{"status":"passed"}}}
++    bundle=b"integration bundle\n";(artifact/"review97"/"integration.bundle").write_bytes(bundle)
++    packet=dict(format="seth-cumulative-review-v1",original_commit=base,experimental_commit=cursor,integration_branch="review/evolution",tree=chain[-1]["tree"],chain=chain,trusted_digests=i.e.trusted_digests(),sandbox_image="sha256:"+"0"*64,audit=audit,integration_bundle_sha256=d.digest(bundle),rollback_commit=base,eligibility="review_only",production_authorized=False,installed=False,required=[],risk="Synthetic local fixture for discovery tests.")
++    d.atomic(artifact/"review97"/"review.json",packet)
++    digest=d.digest((artifact/"review97"/"review.json").read_bytes());d.atomic(artifact/"review97"/"review-digest.json",{"sha256":digest})
++    return artifact,source,digest
++
+ class ImportTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        global ART,SOURCE,DIGEST
++        if "ART" not in globals():
++            cls._fixture=tempfile.TemporaryDirectory();cls.addClassCleanup(cls._fixture.cleanup)
++            ART,SOURCE,DIGEST=local_fixture(Path(cls._fixture.name))
+     def setUp(self):
+         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+         self.root=Path(tmp.name);self.art=self.root/"artifact";shutil.copytree(ART,self.art)
+@@ -43,6 +76,11 @@ class ImportTests(unittest.TestCase):
+         with self.assertRaisesRegex(ValueError,"dirty or stale"):i.exact(repo,a)
+     def test_actual_packet(self):
+         a,_=i.packet(self.art,DIGEST);i.evidence(self.art/"evolve97",a);self.assertEqual(len(a["chain"]),4)
++    def test_discovery_fixture_is_built_without_cli_args(self):
++        self.assertRegex(DIGEST,"^[0-9a-f]{64}$")
++        self.assertTrue(ART.is_dir() and SOURCE.is_dir())
++        a,bundle=i.packet(self.art,DIGEST)
++        self.assertEqual(len(a["chain"]),4)
+ if __name__=="__main__":
+     q=argparse.ArgumentParser();q.add_argument("--artifact",type=Path,required=True);q.add_argument("--source",type=Path,required=True);q.add_argument("--digest",required=True)
+     a=q.parse_args();ART=a.artifact;SOURCE=a.source;DIGEST=a.digest
