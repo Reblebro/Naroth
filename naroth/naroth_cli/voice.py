@@ -1056,6 +1056,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             "passed_verified": "passed, verified",
             "passed_unverified": "passed, not verified",
             "planner_failed": "could not plan",
+            "no_defect": "no defect; nothing needs to change",
+            "refused": "refused",
             "task_rejected": "refused",
         }.get(status, status.replace("_", " "))
         plain_tests = {

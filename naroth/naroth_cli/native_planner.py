@@ -478,6 +478,82 @@ def _find_target(functions: dict, task: str) -> tuple[str | None, str, dict | No
     return name, "", functions[name][0]
 
 
+def _bounded_literal_shape(value) -> bool:
+    if type(value) in (bool, int, str, type(None)):
+        return True
+    if type(value) in (list, tuple, set, frozenset):
+        return all(_bounded_literal_shape(item) for item in value)
+    if type(value) is dict:
+        return all(
+            _bounded_literal_shape(key) and _bounded_literal_shape(item)
+            for key, item in value.items()
+        )
+    return False
+
+
+def _find_target_from_failure(functions: dict, failure_context: dict | None) -> tuple[str | None, str, dict | None]:
+    """Pick one top-level target from traceback frames or the failing test call."""
+    if not isinstance(failure_context, dict):
+        return None, "no failing test context", None
+    for item in failure_context.get("target_candidates") or []:
+        if not isinstance(item, dict):
+            continue
+        function = item.get("function")
+        path = item.get("path")
+        if not isinstance(function, str) or not isinstance(path, str):
+            continue
+        entries = [entry for entry in functions.get(function) or [] if entry.get("path") == path]
+        if len(entries) == 1:
+            return function, "", entries[0]
+    ambiguous = []
+    candidates = []
+    example = failure_context.get("example")
+    if isinstance(example, dict):
+        candidates.append(example)
+    candidates.extend(
+        item for item in failure_context.get("assertion_calls") or []
+        if isinstance(item, dict)
+    )
+    for item in candidates:
+        function = item.get("function")
+        if not isinstance(function, str) or function not in functions:
+            continue
+        entries = functions[function]
+        module_path = item.get("module_path")
+        if isinstance(module_path, str) and module_path:
+            matching = [entry for entry in entries if entry.get("path") == module_path]
+            if len(matching) == 1:
+                return function, "", matching[0]
+        if len(entries) == 1:
+            return function, "", entries[0]
+        if function not in ambiguous:
+            ambiguous.append(function)
+    if len(ambiguous) == 1:
+        return None, f"function {ambiguous[0]} is defined more than once and the failing test import does not name one path", None
+    if ambiguous:
+        return None, "failing test matches more than one repository function: " + ", ".join(sorted(ambiguous)), None
+    return None, "could not match a failing test frame or assertion call to a top-level Python function", None
+
+
+def _failure_examples(failure_context: dict | None, name: str, params: list[str],
+                      issues: list[str] | None = None) -> dict:
+    store = {}
+    if not isinstance(failure_context, dict):
+        return store
+    example = failure_context.get("example")
+    if not isinstance(example, dict) or example.get("function") != name:
+        return store
+    args = example.get("args")
+    if not isinstance(args, list) or len(args) != len(params):
+        return store
+    expected = example.get("expected")
+    if not _bounded_literal_shape(expected) or not all(_bounded_literal_shape(arg) for arg in args):
+        return store
+    source = str(example.get("source") or "failure")
+    _add_example(store, tuple(args), expected, source, params, issues)
+    return store
+
+
 def _literal(node):
     try:
         value = ast.literal_eval(node)
@@ -2469,7 +2545,8 @@ def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
         for candidate in _expression_candidates(
                 expr, names, expected_literals=expected_values,
                 allow_expected_literals=allow_expected,
-                allow_wrap_offsets=allow_wrap_offsets, wrap_cases=normal_cases):
+                allow_wrap_offsets=allow_wrap_offsets, wrap_cases=normal_cases,
+                string_literals=_example_string_literals(examples)):
             if ast.dump(candidate, include_attributes=False) == ast.dump(expr, include_attributes=False):
                 continue
             key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
@@ -3224,6 +3301,200 @@ def _try_default_value(name: str, target: dict, task: str, files: dict, *,
     return edit, info
 
 
+def _failure_default_candidates(value, cases) -> list:
+    kind = type(value).__name__
+    candidates = []
+    seen = set()
+
+    def add(candidate):
+        if candidate is _UNSET:
+            return
+        if kind != type(candidate).__name__:
+            if not (kind == "NoneType" and type(candidate) in (bool, int, str)):
+                return
+        try:
+            candidate = code_gate69.bounded(candidate)
+        except (ValueError, TypeError):
+            return
+        if type(candidate) is type(value) and candidate == value:
+            return
+        key = (type(candidate).__name__, repr(candidate))
+        if key in seen:
+            return
+        seen.add(key)
+        candidates.append(candidate)
+
+    if type(value) is int and type(value) is not bool:
+        for delta in (-1, 1, -2, 2, -5, 5, -10, 10):
+            add(value + delta)
+        for item in (0, 1, 2, -1):
+            add(item)
+    elif type(value) is float:
+        for delta in (-1.0, 1.0, -0.5, 0.5, -2.0, 2.0):
+            add(value + delta)
+        for item in (0.0, 1.0, -1.0, 2.0, 0.5, -0.5):
+            add(item)
+    elif type(value) is bool:
+        add(not value)
+    elif value is None:
+        for item in (False, True, 0, 1, "", "x"):
+            add(item)
+    values = []
+    for args, expected in cases:
+        for item in list(args) + [expected]:
+            values.append(item)
+            if type(item) is int and type(value) is int and type(item) is not bool:
+                for other in list(args) + [expected]:
+                    if type(other) is int and type(other) is not bool:
+                        add(item - other)
+                        add(other - item)
+                        add(abs(item - other))
+    for item in values:
+        add(item)
+    if type(value) is str:
+        for item in values:
+            if type(item) is str and item:
+                for size in range(1, min(len(item), 16) + 1):
+                    add(item[:size])
+                    add(item[-size:])
+    return candidates[:160]
+
+
+def _try_failure_default(name: str, target: dict, failure_context: dict | None,
+                         budget: int, *, files: dict, test_command=None,
+                         work=None) -> tuple[dict | None, dict]:
+    """Infer one default argument value from a failing omitted-argument call."""
+    info = {"strategy": "argument-default", "steps": 0, "reason": ""}
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    raw = failure_context.get("example")
+    if not isinstance(raw, dict) or raw.get("function") != name:
+        info["reason"] = "failing assertion does not call the target function directly"
+        return None, info
+    params, expr = _simple_return(target)
+    if params is None:
+        info["reason"] = "argument-default repair needs one return statement"
+        return None, info
+    entries = _parameter_defaults(target["node"])
+    if not entries or any(entry["kwonly"] for entry in entries):
+        info["reason"] = "target has no supported positional default argument"
+        return None, info
+    defaults = {}
+    for entry in entries:
+        value = _literal(entry["node"])
+        if value is _UNSET:
+            info["reason"] = "default value is outside bounded literals"
+            return None, info
+        defaults[entry["param"]] = value
+    raw_args = raw.get("args")
+    expected = raw.get("expected")
+    if not isinstance(raw_args, list) or not _bounded_literal_shape(expected):
+        info["reason"] = "failing example is not bounded literal data"
+        return None, info
+    if len(raw_args) >= len(params):
+        info["reason"] = "failing call does not omit a default argument"
+        return None, info
+    if not all(_bounded_literal_shape(arg) for arg in raw_args):
+        info["reason"] = "failing call arguments are outside bounded literals"
+        return None, info
+    cases = [(tuple(raw_args), expected)]
+    positional_defaults = sum(1 for entry in entries if not entry["kwonly"])
+    omitted, omitted_issues = _repo_default_omitted_calls(
+        files, name, params, positional_defaults, test_command=test_command, work=work,
+    )
+    if omitted_issues:
+        info["reason"] = "; ".join(omitted_issues[:3])
+        return None, info
+    for args, value, _source in omitted:
+        if (tuple(args), value) not in cases:
+            cases.append((tuple(args), value))
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    source = _verify_source(name, params, ast.unparse(expr))
+    passing = []
+    for entry in entries:
+        param = entry["param"]
+        index = params.index(param)
+        if not any(len(args) <= index for args, _expected in cases):
+            continue
+        for candidate in _failure_default_candidates(defaults[param], cases):
+            trial = dict(defaults)
+            trial[param] = candidate
+            full_cases = []
+            ok = True
+            for args, wanted in cases:
+                values = list(args)
+                if len(values) < len(params):
+                    for missing in params[len(values):]:
+                        if missing not in trial:
+                            ok = False
+                            break
+                        values.append(trial[missing])
+                if not ok:
+                    break
+                full_cases.append((tuple(values), wanted))
+            if not ok:
+                continue
+            try:
+                verified = code_gate69.verify(
+                    source, name, params, full_cases, constants=target.get("constants"),
+                )
+            except (ValueError, TypeError, KeyError, ArithmeticError, IndexError, RecursionError):
+                verified = False
+            if verified:
+                passing.append((entry, candidate))
+    unique = {}
+    for entry, candidate in passing:
+        key = (entry["param"], type(candidate).__name__, repr(candidate))
+        unique[key] = (entry, candidate)
+    if not unique:
+        info["reason"] = (
+            "no single default change matched all gathered examples; "
+            "function body may also need a change"
+        )
+        return None, info
+    if len(unique) != 1:
+        info["reason"] = "more than one default change could explain the failure; refusing to guess"
+        return None, info
+    entry, candidate = next(iter(unique.values()))
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    text = target["data"]["text"]
+    raw_data = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, target["node"])
+    default_start, default_end = _byte_offsets(text, entry["node"])
+    literal_node = _literal_ast_from_value(candidate)
+    if literal_node is None:
+        info["reason"] = "replacement default value is outside bounded literals"
+        return None, info
+    new_func = (
+        raw_data[func_start:default_start].decode("utf-8")
+        + ast.unparse(literal_node)
+        + raw_data[default_end:func_end].decode("utf-8")
+    )
+    try:
+        ast.parse(new_func)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "default edit produced invalid Python"
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build a unique argument-default edit"
+        return None, info
+    info["steps"] = 1
+    info["edit"] = edit
+    info["parameter"] = entry["param"]
+    info["default_value"] = ast.unparse(literal_node)
+    info["expression"] = f"{entry['param']}={ast.unparse(literal_node)}"
+    info["reason"] = (
+        f"failing omitted-argument call pinpoints one default value for {entry['param']}"
+    )
+    return edit, info
+
+
 def _desired_exception_from_task(task: str):
     found = []
     for match in re.finditer(
@@ -3706,7 +3977,8 @@ def _simplify_arithmetic(node):
 
 def _expression_candidates(current: ast.AST, params: list[str], *,
                            expected_literals=(), allow_expected_literals: bool = False,
-                           allow_wrap_offsets: bool = True, wrap_cases=()):
+                           allow_wrap_offsets: bool = True, wrap_cases=(),
+                           string_literals=(), failure_driven: bool = False):
     original_key = ast.dump(current, include_attributes=False)
     seen = set()
     paths = list(_paths(current))
@@ -3719,6 +3991,30 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
         seen.add(key)
         return True
 
+    if failure_driven:
+        # In failure-driven repair, try swapping operands and replacing string
+        # keys first so wrong-order and wrong-key defects stay within the cap.
+        for path, node in paths:
+            if isinstance(node, ast.BinOp):
+                candidate = _replace_at(current, path, ast.BinOp(
+                    left=copy.deepcopy(node.right), op=copy.deepcopy(node.op),
+                    right=copy.deepcopy(node.left),
+                ))
+                if fresh(candidate):
+                    yield candidate
+        if string_literals:
+            for path, node in paths:
+                if isinstance(node, ast.Constant) and type(node.value) is str:
+                    for value in string_literals:
+                        if value == node.value:
+                            continue
+                        try:
+                            code_gate69.bounded(value)
+                        except ValueError:
+                            continue
+                        candidate = _replace_at(current, path, ast.Constant(value=value))
+                        if fresh(candidate):
+                            yield candidate
     # First try comparison operator changes, before integer boundary shifts.
     for path, node in paths:
         if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_OPS:
@@ -4024,10 +4320,147 @@ def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
     return None, info
 
 
+def _example_string_literals(examples: dict) -> list[str]:
+    values: list[str] = []
+
+    def add(value):
+        if type(value) is str and value not in values:
+            values.append(value)
+        elif type(value) in (list, tuple):
+            for item in value:
+                add(item)
+        elif type(value) is dict:
+            for key, item in value.items():
+                add(key)
+                add(item)
+
+    for args, expected, _source in examples.values():
+        add(args)
+        add(expected)
+    return values[:64]
+
+
+def _literal_ast_from_value(value):
+    try:
+        return ast.parse(repr(value), mode="eval").body
+    except (SyntaxError, ValueError, TypeError, MemoryError, RecursionError):
+        return None
+
+
+def _try_empty_input_guard(name: str, target: dict, examples: dict,
+                           budget: int) -> tuple[dict | None, dict]:
+    """Add an early return for an empty sequence when a two-statement mean divides by len()."""
+    info = {"strategy": "empty-input-guard", "steps": 0, "reason": ""}
+    node = target["node"]
+    params = _simple_params(node)
+    if params is None or len(params) != 1:
+        info["reason"] = "empty-input guard needs one simple parameter"
+        return None, info
+    body = node.body
+    if len(body) != 2:
+        info["reason"] = "empty-input guard needs one assignment and one return"
+        return None, info
+    first, second = body
+    param = params[0]
+    if not (isinstance(first, ast.Assign) and len(first.targets) == 1
+            and isinstance(first.targets[0], ast.Name)):
+        info["reason"] = "empty-input guard needs one simple name assignment"
+        return None, info
+    accumulator = first.targets[0].id
+    value = first.value
+    if not (isinstance(value, ast.Call) and isinstance(value.func, ast.Name)
+            and value.func.id == "sum" and len(value.args) == 1
+            and isinstance(value.args[0], ast.Name) and value.args[0].id == param):
+        info["reason"] = "empty-input guard needs an assignment of sum(parameter)"
+        return None, info
+    if not (isinstance(second, ast.Return) and isinstance(second.value, ast.BinOp)
+            and isinstance(second.value.op, (ast.Div, ast.FloorDiv))):
+        info["reason"] = "empty-input guard needs a division return"
+        return None, info
+    left, right = second.value.left, second.value.right
+    if not (isinstance(left, ast.Name) and left.id == accumulator
+            and isinstance(right, ast.Call) and isinstance(right.func, ast.Name)
+            and right.func.id == "len" and len(right.args) == 1
+            and isinstance(right.args[0], ast.Name) and right.args[0].id == param):
+        info["reason"] = "empty-input guard needs a return of the assigned sum divided by len(parameter)"
+        return None, info
+    cases = [(args, expected) for args, expected, _source in examples.values()]
+    if not cases:
+        info["reason"] = "empty-input guard needs at least one example"
+        return None, info
+    empty_expected = None
+    for args, expected in cases:
+        if len(args) != 1:
+            info["reason"] = "empty-input guard needs one-argument examples"
+            return None, info
+        argument = args[0]
+        if isinstance(argument, (list, tuple, str, dict)) and len(argument) == 0:
+            if empty_expected is None:
+                empty_expected = expected
+            elif not _example_value_equal(expected, empty_expected):
+                info["reason"] = "conflicting expected values for empty input"
+                return None, info
+            continue
+        if not isinstance(argument, (list, tuple, str)):
+            info["reason"] = "empty-input guard needs sequence examples"
+            return None, info
+        try:
+            if isinstance(argument, str):
+                total = sum(ord(item) for item in argument)
+            else:
+                total = sum(argument)
+            if isinstance(second.value.op, ast.FloorDiv):
+                actual = total // len(argument)
+            else:
+                actual = total / len(argument)
+        except (TypeError, ValueError, ArithmeticError, RecursionError):
+            info["reason"] = "empty-input guard could not evaluate a non-empty example"
+            return None, info
+        if isinstance(actual, (int, float)) and isinstance(expected, (int, float)):
+            matched = actual == expected
+        else:
+            matched = _example_value_equal(actual, expected)
+        if not matched:
+            info["reason"] = "current body does not match non-empty examples; refusing empty-input guard"
+            return None, info
+    if empty_expected is None:
+        info["reason"] = "no empty-sequence example in the failure evidence"
+        return None, info
+    literal = _literal_ast_from_value(empty_expected)
+    if literal is None:
+        info["reason"] = "empty-input expected value is outside bounded literals"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    raw = target["data"]["raw"]
+    start, end = _byte_offsets(target["data"]["text"], node)
+    old_func = raw[start:end].decode("utf-8")
+    lines = old_func.splitlines(keepends=True)
+    insert_at = first.lineno - node.lineno
+    if insert_at < 1 or insert_at >= len(lines):
+        info["reason"] = "could not locate the target statement for the guard edit"
+        return None, info
+    indent = re.match(r"[ \t]*", lines[insert_at]).group(0)
+    guard = f"{indent}if not {param}:\n{indent}    return {ast.unparse(literal)}\n"
+    new_func = "".join(lines[:insert_at]) + guard + "".join(lines[insert_at:])
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build a unique empty-input guard edit"
+        return None, info
+    info["steps"] = 1
+    info["edit"] = edit
+    info["expression"] = f"if not {param}: return {ast.unparse(literal)}"
+    info["guard"] = {"parameter": param, "empty_return": empty_expected, "path": target["path"]}
+    info["reason"] = "empty-input guard matched the two-statement sum/len body and all examples"
+    return edit, info
+
+
 def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                         task: str = "", wrapped_examples: dict | None = None,
                         raise_examples: dict | None = None,
-                        substring_examples: dict | None = None) -> tuple[dict | None, dict]:
+                        substring_examples: dict | None = None,
+                        failure_driven: bool = False) -> tuple[dict | None, dict]:
     info = {"strategy": "example-repair", "steps": 0, "reason": ""}
     params, expr = _simple_return(target)
     if params is None:
@@ -4075,7 +4508,9 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
     for candidate in _expression_candidates(
             expr, params, expected_literals=expected_values,
             allow_expected_literals=allow_expected,
-            allow_wrap_offsets=allow_wrap_offsets, wrap_cases=cases):
+            allow_wrap_offsets=allow_wrap_offsets, wrap_cases=cases,
+            string_literals=_example_string_literals(examples),
+            failure_driven=failure_driven):
         if info["steps"] >= budget:
             info["reason"] = (
                 "planner step budget exhausted; no safe candidate expression matched "
@@ -5212,9 +5647,9 @@ def _try_add_helper(files: dict, functions: dict, task: str, *, test_command=Non
 
 
 def _try_add_guard(name: str, target: dict, task: str, examples: dict,
-                   budget: int) -> tuple[dict | None, dict]:
+                   budget: int, *, from_failure: bool = False) -> tuple[dict | None, dict]:
     info = {"strategy": "add-guard", "steps": 0, "reason": ""}
-    if not _GUARD_INTENT.search(task):
+    if not from_failure and not _GUARD_INTENT.search(task):
         info["reason"] = "task does not ask for a guard"
         return None, info
     if not examples:
@@ -6031,13 +6466,47 @@ def _clean_callers(callers) -> list[str]:
     return clean
 
 
+def task_requires_failure_discovery(work, task: str, *, named_paths=None) -> bool:
+    """Return True for unnamed free-text defect tasks that need failing-test discovery."""
+    if named_paths:
+        return False
+    if not re.search(
+            r"\b(?:test|tests|failing|fails?|failed|failure|bug|defect|error|broken|"
+            r"crash(?:es|ed)?|fix|repair|correct|wrong|passing|passes)\b", task, re.I):
+        return False
+    # Any explicit function call, file path, or ambiguous function reference is
+    # a named prompt path and must keep today's behavior precedence.
+    if re.search(r"\b[A-Za-z_][A-Za-z0-9_]*\s*\(", task):
+        return False
+    if re.search(r"[A-Za-z0-9_./-]+\.(?:py|json|toml|txt|md)\b", task):
+        return False
+    if _parse_rename_task(task) is not None:
+        return False
+    helper_spec, helper_error = _parse_helper_task(task)
+    if helper_spec is not None or helper_error:
+        return False
+    try:
+        files, functions, _scan_info = _scan(work)
+    except (OSError, ValueError, SyntaxError, UnicodeError):
+        return False
+    if _try_ordinary_edits(files, functions, task, named_paths=named_paths, budget=8) is not None:
+        return False
+    name, reason, target = _find_target(functions, task)
+    if name is not None and target is not None:
+        return False
+    if reason and "could not match an explicit function reference" not in reason:
+        return False
+    return True
+
+
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
-         test_command=None, memory_hint=None, named_paths=None, callers=None) -> dict:
+         test_command=None, memory_hint=None, named_paths=None, callers=None,
+         test_failure_context=None) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
     result = _plan_impl(
         work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
         test_command=test_command, memory_hint=memory_hint, named_paths=named_paths,
-        callers=callers,
+        callers=callers, test_failure_context=test_failure_context,
     )
     if isinstance(result, dict) and isinstance(result.get("plan"), dict):
         result["plan"]["callers"] = list(result.get("callers") or [])
@@ -6056,7 +6525,8 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
 
 
 def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
-               test_command=None, memory_hint=None, named_paths=None, callers=None) -> dict:
+               test_command=None, memory_hint=None, named_paths=None, callers=None,
+               test_failure_context=None) -> dict:
     caller_list = _clean_callers(callers)
     requested_step_budget = (
         step_budget if type(step_budget) is int and step_budget > 0 else 1
@@ -6239,6 +6709,9 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         return result
     name, reason, target = _find_target(functions, task)
     if name is None or target is None:
+        if test_failure_context is not None:
+            name, reason, target = _find_target_from_failure(functions, test_failure_context)
+    if name is None or target is None:
         result["summary"] = "Naroth native planner cannot plan this task yet: " + reason + ". Use --task-file PLAN.json for an explicit edit plan."
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": None, "status": "unsupported",
@@ -6363,6 +6836,24 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     issues.append(message)
                 continue
             examples[key] = (args, expected, source)
+    failure_examples = _failure_examples(test_failure_context, name, params, issues)
+    for args, expected, source in failure_examples.values():
+        conflict = False
+        for existing_args, existing_expected, _existing_source in examples.values():
+            if existing_args == args and existing_expected != expected:
+                message = (
+                    f"conflicting examples for arguments {args!r}: "
+                    f"{existing_expected!r} and {expected!r}"
+                )
+                if message not in issues:
+                    issues.append(message)
+                conflict = True
+                break
+        if conflict:
+            continue
+        key = (repr(args), repr(expected))
+        if key not in examples and len(examples) < MAX_EXAMPLES:
+            examples[key] = (args, expected, source)
     for args, expected, _source in repo_raises_examples.values():
         for other_args, other_expected, _other_source in list(examples.values()) + [
                 value for value in repo_wrapped_examples.values()]:
@@ -6376,8 +6867,16 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     result["evidence"] = {
         "task_examples": len(task_examples),
         "repository_examples": len(repo_examples),
+        "failure_examples": len(failure_examples),
         **scan_evidence,
     }
+    if isinstance(test_failure_context, dict):
+        result["evidence"]["failure"] = {
+            "test_id": test_failure_context.get("test_id"),
+            "failing_assertion": test_failure_context.get("failing_assertion"),
+            "error_line": test_failure_context.get("error_line"),
+            "example": test_failure_context.get("example"),
+        }
     if repo_wrapped_examples:
         result["evidence"]["stringified_examples"] = len(repo_wrapped_examples)
     if repo_raises_examples:
@@ -6612,6 +7111,47 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     )
     primary_cap = max(0, step_budget - retry_reserve)
     reasons = [branch_failure_reason] if branch_failure_reason else []
+    if edit is None and test_failure_context is not None and not blocked("argument-default"):
+        default_edit, default_info = _try_failure_default(
+            name, target, test_failure_context, max(0, step_budget - spent),
+            files=files, test_command=test_command, work=work,
+        )
+        spent = min(step_budget, spent + default_info.get("steps", 0))
+        reasons.append(default_info["reason"])
+        result["steps"] = spent
+        if default_edit is not None:
+            edit = default_edit
+            strategy = default_info["strategy"]
+            result["evidence"]["expression"] = default_info.get("expression")
+            result["evidence"]["parameter"] = default_info.get("parameter")
+            result["evidence"]["default_value"] = default_info.get("default_value")
+    if (edit is None and test_failure_context is not None and examples
+            and not blocked("add-guard")):
+        guard_edit, guard_info = _try_add_guard(
+            name, target, task, examples, max(0, step_budget - spent), from_failure=True,
+        )
+        spent = min(step_budget, spent + guard_info["steps"])
+        reasons.append(guard_info["reason"])
+        result["steps"] = spent
+        if guard_edit is not None:
+            edit = guard_edit
+            strategy = guard_info["strategy"]
+            result["evidence"]["guard_parameter"] = guard_info["guard_parameter"]
+            result["evidence"]["guard_value"] = guard_info["guard_value"]
+            result["evidence"]["expression"] = guard_info["expression"]
+    if (edit is None and test_failure_context is not None and examples
+            and _simple_return(target)[0] is None):
+        empty_edit, empty_info = _try_empty_input_guard(
+            name, target, examples, max(0, step_budget - spent),
+        )
+        spent = min(step_budget, spent + empty_info["steps"])
+        reasons.append(empty_info["reason"])
+        result["steps"] = spent
+        if empty_edit is not None:
+            edit = empty_edit
+            strategy = empty_info["strategy"]
+            result["evidence"]["expression"] = empty_info.get("expression")
+            result["evidence"]["empty_input_guard"] = empty_info.get("guard")
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and _BOUNDARY_INTENT.search(task) and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
@@ -6630,6 +7170,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         edit, info = _try_example_repair(
             name, target, examples, max(0, primary_cap - spent), task=task,
             wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
+            failure_driven=test_failure_context is not None,
         )
         spent = min(step_budget, spent + info["steps"])
         reasons.append(info["reason"])

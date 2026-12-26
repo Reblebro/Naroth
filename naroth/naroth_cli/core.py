@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 
-from . import FORMAT, full_access as full_access_mod, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme, undo_journal, voice as voice_mod
+from . import FORMAT, full_access as full_access_mod, gap_discovery, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme, undo_journal, voice as voice_mod
 from .config import CONFIG_NAME, MAX_CONFIG_BYTES, CliError, load_config, load_task_plan
 
 MAX_PATCH = 4 * 1024 * 1024
@@ -1243,6 +1243,99 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 status, error = "test_runner_error", "test runner reported " + after["status"]
             return finish(status, error=error)
 
+        pre_baseline = None
+        failure_context = None
+        if (plan is None and selection["name"] != "skipped"
+                and native_mod.task_requires_failure_discovery(
+                    work, goal, named_paths=named_inside or None)):
+            if not full_access_warned:
+                warning = (
+                    runner_mod.docker_warning(selection["docker"]["image_id"], config["test"])
+                    if selection["name"] == "docker"
+                    else runner_mod.direct_warning(config["test"])
+                )
+                tests_report["warning"] = warning
+                print(warning, file=sys.stderr, flush=True)
+                full_access_warned = True
+            if selection.get("run_as_root") and os.geteuid() != 0:
+                try:
+                    selection["sudo_path"] = runner_mod.preauthenticate_sudo()
+                except runner_mod.RunnerUnavailable as exc:
+                    tests_report["baseline"] = {
+                        "phase": "baseline", "runner": "direct-unsandboxed", "sandbox": "none",
+                        "command": list(config["test"]), "status": "runner_error", "exit_code": None,
+                        "seconds": 0.0, "output": str(exc), "log_path": None,
+                        "warning": tests_report.get("warning"),
+                        "full_access": True, "run_as_root": True,
+                    }
+                    planner_report["status"] = "not_started"
+                    patches["changes"] = b""
+                    patches["after"] = patches["before"]
+                    return finish(
+                        "baseline_test_error",
+                        error="root authentication failed; no tests or edits were applied: " + str(exc),
+                    )
+            note("running tests")
+            pre_baseline = _run_phase_tests(
+                work, run_dir, selection, config["test"], effective_timeout, "baseline", run_id
+            )
+            tests_report["baseline"] = pre_baseline
+            if pre_baseline["status"] in ("timeout", "runner_error"):
+                planner_report["status"] = "not_started"
+                patches["changes"] = b""
+                patches["after"] = patches["before"]
+                return finish("baseline_test_error", error="baseline test runner " + pre_baseline["status"] + "; no patch was applied")
+            if pre_baseline["status"] in runner_mod.PASS_STATUSES:
+                planner_report.update({
+                    "status": "not_run",
+                    "summary": "configured tests passed; nothing needs to change",
+                    "strategy": None,
+                    "steps": 0,
+                    "attempts": 0,
+                    "target": None,
+                    "evidence": {},
+                })
+                patches["changes"] = b""
+                patches["after"] = patches["before"]
+                return finish("no_defect", error=None, exit_code=EXIT_PASSED)
+            if pre_baseline["status"] == "failed":
+                failure_context = gap_discovery.parse_failing_test_context(
+                    str(pre_baseline.get("output") or ""), work,
+                )
+                if failure_context is None:
+                    reason = (
+                        "failing test output could not be parsed into a test id, frames, "
+                        "assertion, and error line; refusing to guess an oracle"
+                    )
+                    planner_report.update({
+                        "status": "refused", "summary": reason, "strategy": None,
+                        "steps": 0, "attempts": 0, "target": None, "evidence": {},
+                    })
+                    patches["changes"] = b""
+                    patches["after"] = patches["before"]
+                    return finish("refused", error=reason, exit_code=EXIT_FAILED)
+                if failure_context.get("refusal_reason"):
+                    reason = str(failure_context["refusal_reason"])
+                    planner_report.update({
+                        "status": "refused", "summary": reason, "strategy": None,
+                        "steps": 0, "attempts": 0, "target": None,
+                        "evidence": {"failure": failure_context},
+                    })
+                    patches["changes"] = b""
+                    patches["after"] = patches["before"]
+                    return finish("refused", error=reason, exit_code=EXIT_FAILED)
+            else:
+                reason = (
+                    f"configured tests ended with status {pre_baseline['status']}; "
+                    "no failing test and no honest oracle to repair from"
+                )
+                planner_report.update({
+                    "status": "refused", "summary": reason, "strategy": None,
+                    "steps": 0, "attempts": 0, "target": None, "evidence": {},
+                })
+                patches["changes"] = b""
+                patches["after"] = patches["before"]
+                return finish("refused", error=reason, exit_code=EXIT_FAILED)
         staged = None
         plan_changed: list[str] = []
         outside_staged = {}
@@ -1266,6 +1359,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 retry_budget=effective_retry, emit=emit,
                 test_command=config["test"], memory_hint=hint or None,
                 named_paths=named_inside or None, callers=caller_list or None,
+                test_failure_context=failure_context,
             )
             planner_report.update({
                 "status": native_result.get("status", "unsupported"),
@@ -1341,7 +1435,9 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                     error="native planner edit could not be validated: " + str(exc),
                 )
             planner_report["status"] = "validated"
-        if selection["name"] != "skipped":
+        if selection["name"] != "skipped" and pre_baseline is not None:
+            baseline = pre_baseline
+        if selection["name"] != "skipped" and pre_baseline is None:
             if not full_access_warned:
                 warning = (
                     runner_mod.docker_warning(selection["docker"]["image_id"], config["test"])

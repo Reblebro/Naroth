@@ -1020,6 +1020,8 @@ def _display_status(value) -> str:
     mapping = {
         "passed_untrusted": "not_verified",
         "planner_failed": "not_planned",
+        "no_defect": "nothing_to_change",
+        "refused": "refused",
         "task_rejected": "refused",
     }
     return mapping.get(text, text)
@@ -1032,6 +1034,8 @@ def _plain_status(value) -> str:
         "passed_unverified": "passed, not verified",
         "passed_untrusted": "reported pass, not verified",
         "planner_failed": "could not plan",
+        "no_defect": "no defect; nothing needs to change",
+        "refused": "refused",
         "task_rejected": "refused",
         "no_patch": "no files changed",
         "tests_failed": "tests failed",
