@@ -1,0 +1,791 @@
+{
+  "version": 1,
+  "tier": "r120",
+  "repos": [
+    {
+      "name": "chained_threshold",
+      "kind": "wrong operator",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/chained_threshold",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/chained_threshold",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_chained_threshold",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "uses strict bounds instead of inclusive",
+      "failing_test": "tests.test_range.TestRange.test_in_range",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/chained_threshold.diff",
+      "hand_fix_diff": "--- a/ranges/range.py\n+++ b/ranges/range.py\n@@ -1,3 +1,3 @@\n def in_range(value, low, high):\n     \"\"\"Return True if low <= value <= high.\"\"\"\n-    return low < value < high\n+    return low <= value <= high\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "ranges.range",
+        "name": "in_range"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            7,
+            5,
+            10
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            4,
+            5,
+            10
+          ],
+          "expected": false
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "try_except_branch",
+      "kind": "wrong constant",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/try_except_branch",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/try_except_branch",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_try_except_branch",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "returns 0 instead of -1 on failure",
+      "failing_test": "tests.test_parse.TestParse.test_read_number",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/try_except_branch.diff",
+      "hand_fix_diff": "--- a/safe/parse.py\n+++ b/safe/parse.py\n@@ -3,4 +3,4 @@\n     try:\n         return int(text)\n     except ValueError:\n-        return 0\n+        return -1\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "safe.parse",
+        "name": "read_number"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "7"
+          ],
+          "expected": 7
+        },
+        {
+          "args": [
+            "bad"
+          ],
+          "expected": -1
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S1 constant or default value change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "while_step",
+      "kind": "wrong step",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/while_step",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/while_step",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_while_step",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "decrements by 2 instead of 1",
+      "failing_test": "tests.test_count.TestCount.test_countdown",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/while_step.diff",
+      "hand_fix_diff": "--- a/seq/count.py\n+++ b/seq/count.py\n@@ -4,5 +4,5 @@\n     i = n\n     while i > 0:\n         result.append(i)\n-        i -= 2\n+        i -= 1\n     return result\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "seq.count",
+        "name": "countdown"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            3
+          ],
+          "expected": [
+            3,
+            2,
+            1
+          ]
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": []
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "nested_call",
+      "kind": "wrong method",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/nested_call",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/nested_call",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_nested_call",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "uppercases instead of lowercasing",
+      "failing_test": "tests.test_norm.TestNorm.test_slug",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/nested_call.diff",
+      "hand_fix_diff": "--- a/text/norm.py\n+++ b/text/norm.py\n@@ -1,3 +1,3 @@\n def slug(text):\n     \"\"\"Return a lowercase slug with underscores.\"\"\"\n-    return text.strip().upper().replace(\" \", \"_\")\n+    return text.strip().lower().replace(\" \", \"_\")\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "text.norm",
+        "name": "slug"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "  A B  "
+          ],
+          "expected": "a_b"
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S4 method or conversion fix",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "tuple_unpack",
+      "kind": "wrong unpacking",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/tuple_unpack",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/tuple_unpack",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_tuple_unpack",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "unpacks only two values",
+      "failing_test": "tests.test_split.TestSplit.test_first_last",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/tuple_unpack.diff",
+      "hand_fix_diff": "--- a/pairs/split.py\n+++ b/pairs/split.py\n@@ -1,4 +1,4 @@\n def first_last(items):\n     \"\"\"Return first + last of items.\"\"\"\n-    first, last = items\n+    first, *_, last = items\n     return first + last\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "pairs.split",
+        "name": "first_last"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              5,
+              6,
+              7,
+              8,
+              9
+            ]
+          ],
+          "expected": 14
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S2 name or key correction",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "conditional_expr",
+      "kind": "off by one",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/conditional_expr",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/conditional_expr",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_conditional_expr",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "adds 1 in the in-range branch",
+      "failing_test": "tests.test_clamp.TestClamp.test_clamp",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/conditional_expr.diff",
+      "hand_fix_diff": "--- a/logic/clamp.py\n+++ b/logic/clamp.py\n@@ -1,3 +1,3 @@\n def clamp(value, low, high):\n     \"\"\"Clamp value to [low, high].\"\"\"\n-    return low if value < low else high if value > high else value + 1\n+    return low if value < low else high if value > high else value\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "logic.clamp",
+        "name": "clamp"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            7,
+            0,
+            10
+          ],
+          "expected": 7
+        },
+        {
+          "args": [
+            -1,
+            0,
+            10
+          ],
+          "expected": 0
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "listcomp_filter",
+      "kind": "wrong comparison",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/listcomp_filter",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/listcomp_filter",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_listcomp_filter",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "keeps zero",
+      "failing_test": "tests.test_pos.TestPos.test_positives",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/listcomp_filter.diff",
+      "hand_fix_diff": "--- a/filters/pos.py\n+++ b/filters/pos.py\n@@ -1,3 +1,3 @@\n def positives(values):\n     \"\"\"Return the positive values.\"\"\"\n-    return [v for v in values if v >= 0]\n+    return [v for v in values if v > 0]\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "filters.pos",
+        "name": "positives"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              -2,
+              -1,
+              0,
+              3
+            ]
+          ],
+          "expected": [
+            3
+          ]
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S4 method or conversion fix",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "dictcomp",
+      "kind": "wrong comprehension",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/dictcomp",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/dictcomp",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_dictcomp",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "keeps identity instead of swapping",
+      "failing_test": "tests.test_invert.TestInvert.test_invert",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/dictcomp.diff",
+      "hand_fix_diff": "--- a/maps/invert.py\n+++ b/maps/invert.py\n@@ -1,3 +1,3 @@\n def invert(mapping):\n     \"\"\"Swap keys and values.\"\"\"\n-    return {k: v for k, v in mapping.items()}\n+    return {v: k for k, v in mapping.items()}\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "maps.invert",
+        "name": "invert"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            {
+              "x": 9
+            }
+          ],
+          "expected": {
+            "9": "x"
+          }
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S2 name or key correction",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "genexpr",
+      "kind": "off by one",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/genexpr",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/genexpr",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_genexpr",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "adds 1 per word",
+      "failing_test": "tests.test_total.TestTotal.test_total_length",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/genexpr.diff",
+      "hand_fix_diff": "--- a/lens/total.py\n+++ b/lens/total.py\n@@ -1,3 +1,3 @@\n def total_length(words):\n     \"\"\"Return total character count.\"\"\"\n-    return sum(len(w) + 1 for w in words)\n+    return sum(len(w) for w in words)\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "lens.total",
+        "name": "total_length"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              "hello"
+            ]
+          ],
+          "expected": 5
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "walrus",
+      "kind": "wrong comparison",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/walrus",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/walrus",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_walrus",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "treats zero as positive",
+      "failing_test": "tests.test_first.TestFirst.test_first_positive",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/walrus.diff",
+      "hand_fix_diff": "--- a/find/first.py\n+++ b/find/first.py\n@@ -1,6 +1,6 @@\n def first_positive(values):\n     \"\"\"Return the first positive value, or None.\"\"\"\n     for v in values:\n-        if (n := v) >= 0:\n+        if (n := v) > 0:\n             return n\n     return None\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "find.first",
+        "name": "first_positive"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              -5,
+              -2,
+              4
+            ]
+          ],
+          "expected": 4
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "match_case",
+      "kind": "wrong return",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/match_case",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/match_case",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_match_case",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "default case returns number",
+      "failing_test": "tests.test_kind.TestKind.test_kind",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/match_case.diff",
+      "hand_fix_diff": "--- a/kinds/kind.py\n+++ b/kinds/kind.py\n@@ -6,4 +6,4 @@\n         case str():\n             return \"text\"\n         case _:\n-            return \"number\"\n+            return \"other\"\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "kinds.kind",
+        "name": "kind"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            9.5
+          ],
+          "expected": "other"
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S2 name or key correction",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "between",
+      "kind": "wrong bounds",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/between",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/between",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_between",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "strict bounds instead of inclusive",
+      "failing_test": "tests.test_between.TestBetween.test_between",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/between.diff",
+      "hand_fix_diff": "--- a/ranges2/between.py\n+++ b/ranges2/between.py\n@@ -1,3 +1,3 @@\n def between(x, low, high):\n     \"\"\"Return True if low <= x <= high.\"\"\"\n-    return low < x and x < high\n+    return low <= x <= high\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "ranges2.between",
+        "name": "between"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            5,
+            5,
+            5
+          ],
+          "expected": true
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change",
+      "near_miss": false,
+      "near_miss_reason": null
+    },
+    {
+      "name": "computed_expected",
+      "kind": "near-miss: computed expected",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/computed_expected",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/computed_expected",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_computed_expected",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "off by one; expected value is computed",
+      "failing_test": "tests.test_agg.TestAgg.test_sum_values",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/computed_expected.diff",
+      "hand_fix_diff": "--- a/sums2/agg.py\n+++ b/sums2/agg.py\n@@ -1,3 +1,3 @@\n def sum_values(values):\n     \"\"\"Return the sum of values.\"\"\"\n-    return sum(values) + 1\n+    return sum(values)\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "sums2.agg",
+        "name": "sum_values"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            [
+              4,
+              5
+            ]
+          ],
+          "expected": 9
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S1 constant or default value change (must refuse) (must refuse)",
+      "near_miss": true,
+      "near_miss_reason": "expected value is computed (sum([...])) not a literal, so the strategy must refuse"
+    },
+    {
+      "name": "multi_return",
+      "kind": "near-miss: non-single-return body",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/multi_return",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/multi_return",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_multi_return",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "returns zero for negatives",
+      "failing_test": "tests.test_classify.TestClassify.test_classify",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/multi_return.diff",
+      "hand_fix_diff": "--- a/classify2/mod.py\n+++ b/classify2/mod.py\n@@ -2,6 +2,6 @@\n     if n > 0:\n         return \"positive\"\n     elif n < 0:\n-        return \"zero\"\n+        return \"negative\"\n     else:\n         return \"zero\"\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "classify2.mod",
+        "name": "classify"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            -1
+          ],
+          "expected": "negative"
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change (must refuse) (must refuse)",
+      "near_miss": true,
+      "near_miss_reason": "body has a guard ladder with multiple returns, so S3 (single-return operator change) must refuse"
+    },
+    {
+      "name": "ambiguous_operator",
+      "kind": "near-miss: ambiguous operator",
+      "difficulty": "easy",
+      "base_commit": "r120",
+      "repo_path": "audit_holdouts/discovery_holdout_r120/repos/ambiguous_operator",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r120/repo_sources/ambiguous_operator",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_ambiguous_operator",
+        "-q"
+      ],
+      "prompt": "One of the tests fails. Fix the code.",
+      "defect": "addition coincides with multiplication for 2,2",
+      "failing_test": "tests.test_combine.TestCombine.test_combine",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 1,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r120/hand_diffs/ambiguous_operator.diff",
+      "hand_fix_diff": "--- a/ops/combine.py\n+++ b/ops/combine.py\n@@ -1,3 +1,3 @@\n def combine(a, b):\n     \"\"\"Return a combined value.\"\"\"\n-    return a - b\n+    return a * b\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 1,
+        "ok": true
+      },
+      "function": {
+        "module": "ops.combine",
+        "name": "combine"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            2,
+            3
+          ],
+          "expected": 6
+        }
+      ],
+      "fresh_validation": [],
+      "strategy": "S3 operator or arithmetic change (must refuse) (must refuse)",
+      "near_miss": true,
+      "near_miss_reason": "two candidate operators (+ and *) both make the single example pass, so the strategy must refuse"
+    }
+  ]
+}

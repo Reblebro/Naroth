@@ -1,0 +1,8 @@
+--- a/pairs/split.py
++++ b/pairs/split.py
+@@ -1,4 +1,4 @@
+ def first_last(items):
+     """Return first + last of items."""
+-    first, last = items
++    first, *_, last = items
+     return first + last

@@ -55,6 +55,7 @@ TIERS = (
     ("refusal", HOLDOUT_DIR / "discovery_holdout_r117_refusal.json"),
     ("robustness", HOLDOUT_DIR / "discovery_holdout_r117_rubustness.json"),
     ("r119", HOLDOUT_DIR / "discovery_holdout_r119.json"),
+    ("r120", HOLDOUT_DIR / "discovery_holdout_r120.json"),
 )
 BUCKETS = (
     "fixed", "fixed_fitted", "refused", "wrong", "no_edit", "crashed",

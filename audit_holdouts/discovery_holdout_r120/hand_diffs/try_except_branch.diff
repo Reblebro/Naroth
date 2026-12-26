@@ -1,0 +1,8 @@
+--- a/safe/parse.py
++++ b/safe/parse.py
+@@ -3,4 +3,4 @@
+     try:
+         return int(text)
+     except ValueError:
+-        return 0
++        return -1

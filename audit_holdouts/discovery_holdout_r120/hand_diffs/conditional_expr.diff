@@ -1,0 +1,7 @@
+--- a/logic/clamp.py
++++ b/logic/clamp.py
+@@ -1,3 +1,3 @@
+ def clamp(value, low, high):
+     """Clamp value to [low, high]."""
+-    return low if value < low else high if value > high else value + 1
++    return low if value < low else high if value > high else value

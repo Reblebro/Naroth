@@ -1,0 +1,8 @@
+--- a/kinds/kind.py
++++ b/kinds/kind.py
+@@ -6,4 +6,4 @@
+         case str():
+             return "text"
+         case _:
+-            return "number"
++            return "other"

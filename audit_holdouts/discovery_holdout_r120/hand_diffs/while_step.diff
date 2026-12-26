@@ -1,0 +1,9 @@
+--- a/seq/count.py
++++ b/seq/count.py
+@@ -4,5 +4,5 @@
+     i = n
+     while i > 0:
+         result.append(i)
+-        i -= 2
++        i -= 1
+     return result

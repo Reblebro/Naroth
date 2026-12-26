@@ -1,0 +1,7 @@
+--- a/sums2/agg.py
++++ b/sums2/agg.py
+@@ -1,3 +1,3 @@
+ def sum_values(values):
+     """Return the sum of values."""
+-    return sum(values) + 1
++    return sum(values)

@@ -1,0 +1,1 @@
+{"test": ["python3", "-B", "-m", "unittest", "tests.test_tuple_unpack", "-q"]}

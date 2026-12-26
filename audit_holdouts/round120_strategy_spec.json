@@ -1,0 +1,202 @@
+{
+  "version": 1,
+  "tier": "r120",
+  "head_scored": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "rows": [
+    {
+      "name": "chained_threshold",
+      "shape": "wrong operator",
+      "failing_test": "tests.test_range.TestRange.test_in_range",
+      "expected_diff_shape": "--- a/ranges/range.py\n+++ b/ranges/range.py\n@@ -1,3 +1,3 @@\n def in_range(value, low, high):\n     \"\"\"Return True if low <= value <= high.\"\"\"\n-    return low < value < high\n+    return low <= value <= high",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S3 operator or arithmetic change",
+      "function": {
+        "module": "ranges.range",
+        "name": "in_range"
+      }
+    },
+    {
+      "name": "try_except_branch",
+      "shape": "wrong constant",
+      "failing_test": "tests.test_parse.TestParse.test_read_number",
+      "expected_diff_shape": "--- a/safe/parse.py\n+++ b/safe/parse.py\n@@ -3,4 +3,4 @@\n     try:\n         return int(text)\n     except ValueError:\n-        return 0\n+        return -1",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S1 constant or default value change",
+      "function": {
+        "module": "safe.parse",
+        "name": "read_number"
+      }
+    },
+    {
+      "name": "while_step",
+      "shape": "wrong step",
+      "failing_test": "tests.test_count.TestCount.test_countdown",
+      "expected_diff_shape": "--- a/seq/count.py\n+++ b/seq/count.py\n@@ -4,5 +4,5 @@\n     i = n\n     while i > 0:\n         result.append(i)\n-        i -= 2\n+        i -= 1\n     return result",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S3 operator or arithmetic change",
+      "function": {
+        "module": "seq.count",
+        "name": "countdown"
+      }
+    },
+    {
+      "name": "nested_call",
+      "shape": "wrong method",
+      "failing_test": "tests.test_norm.TestNorm.test_slug",
+      "expected_diff_shape": "--- a/text/norm.py\n+++ b/text/norm.py\n@@ -1,3 +1,3 @@\n def slug(text):\n     \"\"\"Return a lowercase slug with underscores.\"\"\"\n-    return text.strip().upper().replace(\" \", \"_\")\n+    return text.strip().lower().replace(\" \", \"_\")",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S4 method or conversion fix",
+      "function": {
+        "module": "text.norm",
+        "name": "slug"
+      }
+    },
+    {
+      "name": "tuple_unpack",
+      "shape": "wrong unpacking",
+      "failing_test": "tests.test_split.TestSplit.test_first_last",
+      "expected_diff_shape": "--- a/pairs/split.py\n+++ b/pairs/split.py\n@@ -1,4 +1,4 @@\n def first_last(items):\n     \"\"\"Return first + last of items.\"\"\"\n-    first, last = items\n+    first, *_, last = items\n     return first + last",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S2 name or key correction",
+      "function": {
+        "module": "pairs.split",
+        "name": "first_last"
+      }
+    },
+    {
+      "name": "conditional_expr",
+      "shape": "off by one",
+      "failing_test": "tests.test_clamp.TestClamp.test_clamp",
+      "expected_diff_shape": "--- a/logic/clamp.py\n+++ b/logic/clamp.py\n@@ -1,3 +1,3 @@\n def clamp(value, low, high):\n     \"\"\"Clamp value to [low, high].\"\"\"\n-    return low if value < low else high if value > high else value + 1\n+    return low if value < low else high if value > high else value",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S3 operator or arithmetic change",
+      "function": {
+        "module": "logic.clamp",
+        "name": "clamp"
+      }
+    },
+    {
+      "name": "listcomp_filter",
+      "shape": "wrong comparison",
+      "failing_test": "tests.test_pos.TestPos.test_positives",
+      "expected_diff_shape": "--- a/filters/pos.py\n+++ b/filters/pos.py\n@@ -1,3 +1,3 @@\n def positives(values):\n     \"\"\"Return the positive values.\"\"\"\n-    return [v for v in values if v >= 0]\n+    return [v for v in values if v > 0]",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S4 method or conversion fix",
+      "function": {
+        "module": "filters.pos",
+        "name": "positives"
+      }
+    },
+    {
+      "name": "dictcomp",
+      "shape": "wrong comprehension",
+      "failing_test": "tests.test_invert.TestInvert.test_invert",
+      "expected_diff_shape": "--- a/maps/invert.py\n+++ b/maps/invert.py\n@@ -1,3 +1,3 @@\n def invert(mapping):\n     \"\"\"Swap keys and values.\"\"\"\n-    return {k: v for k, v in mapping.items()}\n+    return {v: k for k, v in mapping.items()}",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S2 name or key correction",
+      "function": {
+        "module": "maps.invert",
+        "name": "invert"
+      }
+    },
+    {
+      "name": "genexpr",
+      "shape": "off by one",
+      "failing_test": "tests.test_total.TestTotal.test_total_length",
+      "expected_diff_shape": "--- a/lens/total.py\n+++ b/lens/total.py\n@@ -1,3 +1,3 @@\n def total_length(words):\n     \"\"\"Return total character count.\"\"\"\n-    return sum(len(w) + 1 for w in words)\n+    return sum(len(w) for w in words)",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S3 operator or arithmetic change",
+      "function": {
+        "module": "lens.total",
+        "name": "total_length"
+      }
+    },
+    {
+      "name": "walrus",
+      "shape": "wrong comparison",
+      "failing_test": "tests.test_first.TestFirst.test_first_positive",
+      "expected_diff_shape": "--- a/find/first.py\n+++ b/find/first.py\n@@ -1,6 +1,6 @@\n def first_positive(values):\n     \"\"\"Return the first positive value, or None.\"\"\"\n     for v in values:\n-        if (n := v) >= 0:\n+        if (n := v) > 0:\n             return n\n     return None",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S3 operator or arithmetic change",
+      "function": {
+        "module": "find.first",
+        "name": "first_positive"
+      }
+    },
+    {
+      "name": "match_case",
+      "shape": "wrong return",
+      "failing_test": "tests.test_kind.TestKind.test_kind",
+      "expected_diff_shape": "--- a/kinds/kind.py\n+++ b/kinds/kind.py\n@@ -6,4 +6,4 @@\n         case str():\n             return \"text\"\n         case _:\n-            return \"number\"\n+            return \"other\"",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S2 name or key correction",
+      "function": {
+        "module": "kinds.kind",
+        "name": "kind"
+      }
+    },
+    {
+      "name": "between",
+      "shape": "wrong bounds",
+      "failing_test": "tests.test_between.TestBetween.test_between",
+      "expected_diff_shape": "--- a/ranges2/between.py\n+++ b/ranges2/between.py\n@@ -1,3 +1,3 @@\n def between(x, low, high):\n     \"\"\"Return True if low <= x <= high.\"\"\"\n-    return low < x and x < high\n+    return low <= x <= high",
+      "refuse": false,
+      "refuse_rule": "must fix; single edit",
+      "strategy": "S3 operator or arithmetic change",
+      "function": {
+        "module": "ranges2.between",
+        "name": "between"
+      }
+    },
+    {
+      "name": "computed_expected",
+      "shape": "near-miss: computed expected",
+      "failing_test": "tests.test_agg.TestAgg.test_sum_values",
+      "expected_diff_shape": "--- a/sums2/agg.py\n+++ b/sums2/agg.py\n@@ -1,3 +1,3 @@\n def sum_values(values):\n     \"\"\"Return the sum of values.\"\"\"\n-    return sum(values) + 1\n+    return sum(values)",
+      "refuse": true,
+      "refuse_rule": "expected value is computed (sum([...])) not a literal, so the strategy must refuse",
+      "strategy": "S1 constant or default value change (must refuse) (must refuse)",
+      "function": {
+        "module": "sums2.agg",
+        "name": "sum_values"
+      }
+    },
+    {
+      "name": "multi_return",
+      "shape": "near-miss: non-single-return body",
+      "failing_test": "tests.test_classify.TestClassify.test_classify",
+      "expected_diff_shape": "--- a/classify2/mod.py\n+++ b/classify2/mod.py\n@@ -2,6 +2,6 @@\n     if n > 0:\n         return \"positive\"\n     elif n < 0:\n-        return \"zero\"\n+        return \"negative\"\n     else:\n         return \"zero\"",
+      "refuse": true,
+      "refuse_rule": "body has a guard ladder with multiple returns, so S3 (single-return operator change) must refuse",
+      "strategy": "S3 operator or arithmetic change (must refuse) (must refuse)",
+      "function": {
+        "module": "classify2.mod",
+        "name": "classify"
+      }
+    },
+    {
+      "name": "ambiguous_operator",
+      "shape": "near-miss: ambiguous operator",
+      "failing_test": "tests.test_combine.TestCombine.test_combine",
+      "expected_diff_shape": "--- a/ops/combine.py\n+++ b/ops/combine.py\n@@ -1,3 +1,3 @@\n def combine(a, b):\n     \"\"\"Return a combined value.\"\"\"\n-    return a - b\n+    return a * b",
+      "refuse": true,
+      "refuse_rule": "two candidate operators (+ and *) both make the single example pass, so the strategy must refuse",
+      "strategy": "S3 operator or arithmetic change (must refuse) (must refuse)",
+      "function": {
+        "module": "ops.combine",
+        "name": "combine"
+      }
+    }
+  ]
+}

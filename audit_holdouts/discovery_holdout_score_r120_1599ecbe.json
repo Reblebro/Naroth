@@ -1,0 +1,481 @@
+{
+  "schema": "naroth-discovery-holdout-score-v1",
+  "head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "requested_head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "cli_head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "cli_bin_sha256": "cf268ef3d5b0302acb4ee13a96418173db0d4035a1e0753c4f0eee9d68f32a17",
+  "cli_worktree_clean_before": true,
+  "cli_worktree_clean_after": true,
+  "cli_worktree_status_after": "",
+  "started_at_utc": "2026-12-26T13:06:19+00:00",
+  "run_time_seconds": 27.032,
+  "tier_totals": {
+    "tier1": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "tier2": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "tier3": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "refusal": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "robustness": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "r119": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 0,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 0
+    },
+    "r120": {
+      "counts": {
+        "fixed": 0,
+        "fixed_fitted": 0,
+        "refused": 15,
+        "wrong": 0,
+        "no_edit": 0,
+        "crashed": 0,
+        "mutation_skipped": 0,
+        "refused_ok": 0,
+        "wrong_edit": 0,
+        "no_result": 0
+      },
+      "total": 15
+    }
+  },
+  "rows": [
+    {
+      "tier": "r120",
+      "name": "chained_threshold",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_chained_threshold -q. This comma",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_chained_threshold -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_range.TestRange.test_in_range",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "try_except_branch",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_try_except_branch -q. This comma",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_try_except_branch -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_parse.TestParse.test_read_number",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "while_step",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_while_step -q. This command can ",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_while_step -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_count.TestCount.test_countdown",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "nested_call",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_nested_call -q. This command can",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_nested_call -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_norm.TestNorm.test_slug",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "tuple_unpack",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_tuple_unpack -q. This command ca",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_tuple_unpack -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_split.TestSplit.test_first_last",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "conditional_expr",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conditional_expr -q. This comman",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_conditional_expr -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_clamp.TestClamp.test_clamp",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "listcomp_filter",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_listcomp_filter -q. This command",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_listcomp_filter -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_pos.TestPos.test_positives",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "dictcomp",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_dictcomp -q. This command can re",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_dictcomp -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_invert.TestInvert.test_invert",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "genexpr",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_genexpr -q. This command can rea",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_genexpr -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_total.TestTotal.test_total_length",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "walrus",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_walrus -q. This command can read",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_walrus -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_first.TestFirst.test_first_positive",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "match_case",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_match_case -q. This command can ",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_match_case -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_kind.TestKind.test_kind",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "between",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_between -q. This command can rea",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_between -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_between.TestBetween.test_between",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "computed_expected",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_computed_expected -q. This comma",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_computed_expected -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_agg.TestAgg.test_sum_values",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "multi_return",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_multi_return -q. This command ca",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_multi_return -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_classify.TestClassify.test_classify",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    },
+    {
+      "tier": "r120",
+      "name": "ambiguous_operator",
+      "prompt": "One of the tests fails. Fix the code.",
+      "result": "refused",
+      "reason": "CLI refused without edits: status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_ambiguous_operator -q. This comm",
+      "diff": "",
+      "refusal_text": "status: refused\nerror: failing assertion could not be reduced to a bounded call with a literal expected value\nstderr: WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, as your user: python3 -B -m unittest tests.test_ambiguous_operator -q. This command can read or write files outside the target repository, and full-access edits can change files outside the target repository too. Docker isolation is bypassed. Review changes before continuing.",
+      "cli_exit": 1,
+      "cli_status": "refused",
+      "changed_files": [],
+      "failing_test": "tests.test_combine.TestCombine.test_combine",
+      "expect_all_pass": false,
+      "base_tests": {
+        "framework": "unittest",
+        "ran": 1,
+        "ok": false,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "bad": 1
+      },
+      "cli_changes_patch": ""
+    }
+  ]
+}
