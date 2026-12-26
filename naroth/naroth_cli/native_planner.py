@@ -4103,6 +4103,15 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
             candidate = _simplify_arithmetic(wrapped)
             if fresh(candidate):
                 yield candidate
+    # Then try simple two-parameter arithmetic combinations before
+    # method/conversion mutations, so common repairs stay in budget.
+    for left in params:
+        for right in params:
+            for op_type in ops:
+                candidate = ast.BinOp(left=ast.Name(id=left, ctx=ast.Load()), op=op_type(),
+                                      right=ast.Name(id=right, ctx=ast.Load()))
+                if fresh(candidate):
+                    yield candidate
     # Then try method and conversion minimal mutations.
     for path, node in paths:
         if isinstance(node, ast.Attribute):
@@ -4156,15 +4165,6 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
             candidate = ast.Constant(value=value)
             if fresh(candidate):
                 yield candidate
-    # Then try simple two-parameter arithmetic combinations.
-    for left in params:
-        for right in params:
-            for op_type in ops:
-                candidate = ast.BinOp(left=ast.Name(id=left, ctx=ast.Load()), op=op_type(),
-                                      right=ast.Name(id=right, ctx=ast.Load()))
-                if fresh(candidate):
-                    yield candidate
-
 
 def _helper_candidates(params: list[str]):
     seen = set()
