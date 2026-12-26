@@ -1,0 +1,23 @@
+diff --git a/pricing/discount.py b/pricing/discount.py
+index ab837ef..12706e5 100644
+--- a/pricing/discount.py
++++ b/pricing/discount.py
+@@ -5,7 +5,7 @@ from pricing.parse import parse_price
+ 
+ def discounted_total(price_text, percent):
+     """Return total cents after a percent discount."""
+-    return parse_price(price_text) + parse_price(price_text) * percent // 100
++    return parse_price(price_text) - parse_price(price_text) * percent // 100
+ 
+ 
+ def label(price_text):
+diff --git a/pricing/parse.py b/pricing/parse.py
+index 4b1a4e5..9287d86 100644
+--- a/pricing/parse.py
++++ b/pricing/parse.py
+@@ -3,4 +3,4 @@
+ 
+ def parse_price(text):
+     """Return cents from a dollar text such as '$12'."""
+-    return int(text.lstrip("$")) * 10
++    return int(text.lstrip("$")) * 100

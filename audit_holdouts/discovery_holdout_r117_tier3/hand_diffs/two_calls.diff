@@ -1,0 +1,10 @@
+diff --git a/labels/plural.py b/labels/plural.py
+index 1fab889..da4a6fd 100644
+--- a/labels/plural.py
++++ b/labels/plural.py
+@@ -3,4 +3,4 @@
+ 
+ def pluralize(unit, count):
+     """Return the unit word for a count; 1 is singular, all other counts are plural."""
+-    return unit if count != 1 else unit + "s"
++    return unit if count == 1 else unit + "s"

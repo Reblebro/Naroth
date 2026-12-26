@@ -1,0 +1,13 @@
+diff --git a/stats/aggregate.py b/stats/aggregate.py
+index 604e366..4806a80 100644
+--- a/stats/aggregate.py
++++ b/stats/aggregate.py
+@@ -4,7 +4,7 @@
+ def average(values):
+     """Return the average of values, or 0 for an empty list."""
+     if not values:
+-        raise ValueError("values must not be empty")
++        return 0
+     return sum(values) / len(values)
+ 
+ 

@@ -1,0 +1,13 @@
+diff --git a/scheduler/delay.py b/scheduler/delay.py
+index b91e086..1ae9153 100644
+--- a/scheduler/delay.py
++++ b/scheduler/delay.py
+@@ -1,7 +1,7 @@
+ """Retry delay helpers."""
+ 
+ 
+-def wait_seconds(attempt, base_seconds=1):
++def wait_seconds(attempt, base_seconds=5):
+     """Return wait seconds for a zero-based attempt; default base is 5 seconds."""
+     return base_seconds * (2 ** attempt)
+ 

@@ -1,0 +1,13 @@
+diff --git a/inventory/summary.py b/inventory/summary.py
+index b83f977..d1ea6c2 100644
+--- a/inventory/summary.py
++++ b/inventory/summary.py
+@@ -3,7 +3,7 @@
+ 
+ def stock_total(record):
+     """Return total units from a record with warehouse and store keys."""
+-    return record.get("warehouse", 0) + record.get("storage", 0)
++    return record.get("warehouse", 0) + record.get("store", 0)
+ 
+ 
+ def has_stock(record):

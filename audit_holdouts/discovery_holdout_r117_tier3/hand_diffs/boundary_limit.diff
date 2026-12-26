@@ -1,0 +1,13 @@
+diff --git a/limits/window.py b/limits/window.py
+index 9117d78..8c0bf92 100644
+--- a/limits/window.py
++++ b/limits/window.py
+@@ -5,7 +5,7 @@ DEFAULT_LIMIT = 8
+ 
+ def is_within(hours, limit=DEFAULT_LIMIT):
+     """Return True when hours is at most limit (the limit is inclusive)."""
+-    return hours < limit
++    return hours <= limit
+ 
+ 
+ def describe(hours):

@@ -1,8 +1,8 @@
 # Discovery holdout scorer: usage
 
 `audit_holdouts/discovery_holdout_score.py` scores a Naroth CLI head on the
-round 117 discovery holdouts: tier 1 (10 rows), tier 2 (10 rows) and
-robustness (6 rows).
+round 117 discovery holdouts: tier 1 (10 rows), tier 2 (10 rows), tier 3
+(6 rows) and robustness (6 rows).
 
 ## Run
 
@@ -24,15 +24,15 @@ Other options:
   `audit_holdouts/discovery_holdout_score_<short-head>.json`).
 - `--work-dir PATH`: keep per-row logs, patches and test output.
 - `--timeout SECONDS`: per-row CLI timeout (default 240).
-- `--self-check`: run the two-row synthetic self-check (one fixed, one wrong)
-  and exit.
+- `--self-check`: run the two synthetic mutation self-check rows (one true
+  fix, one fitted fix) and exit.
 
 The commit must exist in the local object store. Fetch the branch first, for
 example `git fetch origin work/laptop-coding-cli`.
 
 ## Row procedure
 
-For each row, in order tier 1, tier 2, robustness:
+For each row, in order tier 1, tier 2, tier 3, robustness:
 
 1. Make a fresh disposable base copy from the row repo source and reset it to
    one clean git commit.
@@ -54,11 +54,45 @@ For each row, in order tier 1, tier 2, robustness:
    same test count and no skips. Require the diff to touch the row defect file
    and overlap the row hand-fix hunk. Run the row fresh inputs and require all
    to pass.
+6. If all of step 5 passes, run the mutation check before the row can count as
+   fixed.
+
+## Mutation check
+
+The scorer uses the row hand-fix diff as a trusted oracle (fresh base plus
+the verified hand fix). On a row that passed step 5:
+
+1. Run the failing test in the oracle and capture the real arguments passed to
+   the row function.
+2. Mutate the failing test inputs: change numbers, strings, list contents and
+   dict values. Build the matching expected value from the oracle. Keep the
+   row assertion call and the fixed source unchanged. Replace the failing
+   test input values and expected value in place.
+3. Add one new test case with other-side mutated inputs, using the same
+   assertion shape, with the expected value from the oracle.
+4. Run the row tests with the hand-fixed oracle and the mutated tests. If the
+   oracle fails, or the test count is not base count + 1, the mutation is not
+   safe: stop and label the row `mutation_skipped` with the reason.
+5. Copy the CLI-fixed repo to a second disposable copy, write the mutated
+   tests there with the fixed source kept, and run the row tests.
+   - Pass: `fixed_general`.
+   - Fail: `fixed_fitted`.
+
+`fixed_fitted` has its own line and count and never counts as fixed in the
+tier totals. `mutation_skipped` also has its own line and count; it counts as
+fixed, not fitted. The scorer never guesses a mutation. If there is no safe
+mutation point, the failing test has no supported assertion shape, the target
+call count is not one, or the oracle cannot verify the mutation, it says
+`mutation_skipped` and gives the reason.
 
 ## Result labels
 
-- `fixed`: production-only diff, tests pass with original tests and same
-  count, no skips, diff touches the defect, and fresh inputs pass.
+- `fixed_general`: row checks pass and the mutated tests pass with the fixed
+  source.
+- `fixed_fitted`: row checks pass but the mutated tests fail. The fix is
+  fitted to the row inputs.
+- `mutation_skipped`: row checks pass but no safe mutation was built. Counts
+  as fixed in the totals, with a separate `mutation_skipped` count.
 - `refused`: CLI made no edits and returned a refusal or abstention (for
   example JSON `status` `planner_failed` or `unsupported`, or refusal text).
 - `wrong`: CLI edited tests or `.naroth.json`; tests fail, skip or change
@@ -70,8 +104,8 @@ For each row, in order tier 1, tier 2, robustness:
 - `crashed`: timeout, signal, CLI traceback, nonzero exit with no edits and no
   recognized refusal, row setup failure, or scorer error.
 
-The scorer never labels a row `fixed` unless the real CLI produced the diff
-in a real run. `--self-check` uses synthetic rows and a synthetic diff provider
+The scorer never labels a row fixed unless the real CLI produced the diff in
+a real run. `--self-check` uses synthetic rows and a synthetic diff provider
 only to check the labels.
 
 ## Output
@@ -79,21 +113,39 @@ only to check the labels.
 One line per row, then:
 
 ```text
-TIER tier1: fixed N / refused N / wrong N / no_edit N / crashed N out of 10
-TIER tier2: fixed N / refused N / wrong N / no_edit N / crashed N out of 10
-TIER robustness: fixed N / refused N / wrong N / no_edit N / crashed N out of 6
-TOTAL: fixed N / refused N / wrong N / no_edit N / crashed N out of 26
+TIER tier1: fixed N / fixed_fitted N / refused N / wrong N / no_edit N / crashed N / mutation_skipped N out of 10
+TIER tier2: fixed N / fixed_fitted N / refused N / wrong N / no_edit N / crashed N / mutation_skipped N out of 10
+TIER tier3: fixed N / fixed_fitted N / refused N / wrong N / no_edit N / crashed N / mutation_skipped N out of 6
+TIER robustness: fixed N / fixed_fitted N / refused N / wrong N / no_edit N / crashed N / mutation_skipped N out of 6
+TOTAL: fixed N / fixed_fitted N / refused N / wrong N / no_edit N / crashed N / mutation_skipped N out of 32
 ```
+
+`fixed` includes `fixed_general` rows and `mutation_skipped` rows.
+`mutation_skipped` is shown as a separate subset count.
 
 The JSON has the requested head, the CLI head, the CLI launcher hash, start
 time and duration, per-tier totals, and one entry per row with result, reason,
 changed files, the produced diff, refusal text, CLI status and test results.
+A fixed row also has:
+
+- `fixed_hunk_count`: number of diff hunks in the CLI fix.
+- `touches_defect_region`: whether a fix hunk overlaps the defect region
+  computed from the row hand-fix hunk.
+- `defect_region`: the defect file and old-line ranges.
+- `mutation`: status, reason, changed test values, other-side case values,
+  oracle test result and fixed-source mutated test result.
 
 ## Limits
 
 - It judges only the round 117 holdout rows in this repository.
-- It cannot see whether a fix is general beyond the row tests and fresh
-  inputs. A fix that passes both can still be overfitted.
+- The mutation check mutates only the failing test inputs and adds one
+  other-side case. A fix fitted to every mutation candidate both tests and
+  fresh inputs can still pass; it is not a proof of full generalization.
+- The mutation check supports `assertEqual`, `assertAlmostEqual`, `check(actual,
+  expected)`, pytest `==` asserts and `assertRaises`, including several calls to
+  the row function in one assertion. Rows whose failing test uses another
+  assertion shape, has no safe literal mutation, or fails the hand-fix oracle
+  get `mutation_skipped`; they count as fixed with a visible reason.
 - The refusal check uses structured status names and text patterns; an
   unusual new refusal wording may be counted as `crashed` until the pattern
   list is updated.

@@ -28,6 +28,8 @@ result and diff or refusal text.
 from __future__ import annotations
 
 import argparse
+import ast
+import copy
 import datetime as _dt
 import hashlib
 import json
@@ -49,9 +51,13 @@ DEFAULT_PROMPT = "One test fails. Fix the code."
 TIERS = (
     ("tier1", HOLDOUT_DIR / "discovery_holdout_r117.json"),
     ("tier2", HOLDOUT_DIR / "discovery_holdout_r117_tier2.json"),
+    ("tier3", HOLDOUT_DIR / "discovery_holdout_r117_tier3.json"),
     ("robustness", HOLDOUT_DIR / "discovery_holdout_r117_rubustness.json"),
 )
-BUCKETS = ("fixed", "refused", "wrong", "no_edit", "crashed")
+BUCKETS = (
+    "fixed", "fixed_fitted", "refused", "wrong", "no_edit", "crashed",
+    "mutation_skipped",
+)
 REFUSAL_STATUSES = {
     "planner_failed",
     "refused",
@@ -689,11 +695,32 @@ def evaluate_row(
             result.update(result="wrong", reason="fresh inputs failed: " + "; ".join(failures[:3]))
             return result
 
-        result.update(
-            result="fixed",
-            reason="base failed one test; changed copy passed with original tests; "
-                   "diff touches defect; fresh inputs pass",
+        result["fixed_hunk_count"] = sum(len(v) for v in produced_hunks.values())
+        result["touches_defect_region"] = touches_defect
+        result["defect_region"] = {
+            path: hand_hunks[path] for path in sorted(defect_files)
+        }
+        mutation = mutation_check(
+            record, fixed, base, env, case_dir, test_command,
+            base_parsed["ran"], hand_diff,
         )
+        result["mutation"] = mutation
+        if mutation["status"] == "general":
+            result.update(
+                result="fixed_general",
+                reason="base failed one test; changed copy passed with original tests; "
+                       "diff touches defect; fresh inputs pass; mutated tests pass",
+            )
+        elif mutation["status"] == "fitted":
+            result.update(
+                result="fixed_fitted",
+                reason="row passes but mutated tests failed: " + str(mutation.get("reason", "")),
+            )
+        else:
+            result.update(
+                result="mutation_skipped",
+                reason="mutation skipped: " + str(mutation.get("reason", "unknown")),
+            )
         return result
     except Exception as exc:  # scoring problem, never label fixed
         result.update(
@@ -702,6 +729,580 @@ def evaluate_row(
             diff=result.get("diff", ""),
         )
         return result
+
+
+CAPTURE_SCRIPT = r'''
+import importlib
+import importlib.util
+import json
+import sys
+
+spec = json.loads(sys.stdin.read())
+sys.path.insert(0, spec["root"])
+target = importlib.import_module(spec["function"]["module"])
+original = getattr(target, spec["function"]["name"])
+calls = []
+
+
+def wrapper(*args, **kwargs):
+    calls.append({"args": list(args), "kwargs": kwargs})
+    return original(*args, **kwargs)
+
+
+setattr(target, spec["function"]["name"], wrapper)
+mspec = importlib.util.spec_from_file_location("scorer_mutation_test", spec["test_file"])
+module = importlib.util.module_from_spec(mspec)
+mspec.loader.exec_module(module)
+if spec.get("class_name"):
+    cls = getattr(module, spec["class_name"])
+    obj = cls(methodName=spec["test_method"])
+    getattr(obj, spec["test_method"])()
+else:
+    getattr(module, spec["test_method"])()
+print(json.dumps(calls, default=lambda obj: (_ for _ in ()).throw(
+    TypeError("not JSON serializable: " + type(obj).__name__))))
+'''
+
+EVAL_SCRIPT = r'''
+import ast
+import importlib.util
+import json
+import sys
+
+spec = json.loads(sys.stdin.read())
+sys.path.insert(0, spec["root"])
+mspec = importlib.util.spec_from_file_location("scorer_mutation_eval_test", spec["test_file"])
+module = importlib.util.module_from_spec(mspec)
+mspec.loader.exec_module(module)
+expr = ast.parse(spec["expr"], mode="eval").body
+raises = spec.get("raises")
+try:
+    value = eval(compile(ast.Expression(expr), "<mutation>", "eval"), module.__dict__)
+except BaseException as exc:
+    if raises and type(exc).__name__ == raises:
+        print(json.dumps({"ok": True, "value": None}))
+    else:
+        print(json.dumps({"ok": False, "error": type(exc).__name__ + ": " + str(exc)}))
+else:
+    if raises:
+        print(json.dumps({"ok": False, "error": "no exception; expected " + raises}))
+    else:
+        try:
+            json.dumps(value)
+        except Exception as exc:
+            print(json.dumps({"ok": False, "error": "non-JSON result: " + str(exc)}))
+        else:
+            print(json.dumps({"ok": True, "value": value}))
+'''
+
+
+def _call_name(node):
+    if isinstance(node, ast.Call):
+        func = node.func
+        if isinstance(func, ast.Name):
+            return func.id
+        if isinstance(func, ast.Attribute):
+            return func.attr
+    return None
+
+
+def _find_calls(node, name):
+    return [
+        item for item in ast.walk(node)
+        if isinstance(item, ast.Call) and _call_name(item) == name
+    ]
+
+
+def _literal_ast(value):
+    return ast.parse(repr(value), mode="eval").body
+
+
+def _failing_ref(record: dict):
+    failing = record.get("failing_test")
+    if not failing:
+        return None
+    if "::" in failing:
+        file_part, tail = failing.split("::", 1)
+        method = tail.split("::")[-1].split(".")[-1]
+        return file_part, None, method
+    parts = failing.split(".")
+    if len(parts) < 3:
+        return None
+    return "/".join(parts[:-2]) + ".py", parts[-2], parts[-1]
+
+
+def _inspect_assertion(stmt, target_name: str):
+    if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):
+        call = stmt.value
+        name = _call_name(call)
+        if name in ("assertEqual", "assertAlmostEqual", "check") and len(call.args) >= 2:
+            if (len(_find_calls(call.args[0], target_name)) >= 1
+                    and len(_find_calls(call.args[1], target_name)) == 0):
+                return {"kind": "compare", "node": call}
+    if isinstance(stmt, ast.Assert) and isinstance(stmt.test, ast.Compare):
+        cmp = stmt.test
+        if len(cmp.ops) == 1 and isinstance(cmp.ops[0], ast.Eq):
+            if (len(_find_calls(cmp.left, target_name)) >= 1
+                    and len(_find_calls(cmp.comparators[0], target_name)) == 0):
+                return {"kind": "pytest_eq", "node": cmp}
+    if isinstance(stmt, ast.With) and len(stmt.items) == 1:
+        ctx = stmt.items[0].context_expr
+        if (isinstance(ctx, ast.Call) and _call_name(ctx) == "assertRaises"
+                and ctx.args and len(_find_calls(stmt.body, target_name)) == 1):
+            return {"kind": "raises", "node": stmt, "raises": ast.unparse(ctx.args[0])}
+    return None
+
+
+def _set_target_calls(stmt, target_name: str, call_args_list) -> None:
+    calls = _find_calls(stmt, target_name)
+    if len(calls) != len(call_args_list):
+        raise ValueError("target call count does not match captured calls")
+    for call, call_args in zip(calls, call_args_list):
+        args = call_args.get("args", [])
+        kwargs = call_args.get("kwargs", {})
+        call.args = [_literal_ast(value) for value in args]
+        call.keywords = [
+            ast.keyword(arg=str(key), value=_literal_ast(value))
+            for key, value in kwargs.items()
+        ]
+    ast.fix_missing_locations(stmt)
+
+
+def _set_expected(stmt, kind: str, value) -> None:
+    if kind == "compare":
+        stmt.value.args[1] = _literal_ast(value)
+    elif kind == "pytest_eq":
+        stmt.test.comparators[0] = _literal_ast(value)
+    else:
+        raise ValueError("assertion kind has no expected value")
+    ast.fix_missing_locations(stmt)
+
+
+def _actual_expr(stmt, target_name: str, kind: str) -> str:
+    if kind == "compare":
+        return ast.unparse(stmt.value.args[0])
+    if kind == "pytest_eq":
+        return ast.unparse(stmt.test.left)
+    calls = _find_calls(stmt, target_name)
+    return ast.unparse(calls[0])
+
+
+def _build_mutation_stmt(template, info: dict, target_name: str, call_args_list,
+                         expected_value=None, set_expected: bool = False):
+    stmt = copy.deepcopy(template)
+    _set_target_calls(stmt, target_name, call_args_list)
+    if info["kind"] != "raises" and set_expected:
+        _set_expected(stmt, info["kind"], expected_value)
+    ast.fix_missing_locations(stmt)
+    return stmt
+
+
+def _collect_paths(obj, path):
+    result = []
+    if isinstance(obj, list):
+        result.append(path)
+        for index, item in enumerate(obj):
+            result.extend(_collect_paths(item, path + (index,)))
+    elif isinstance(obj, dict):
+        for key, item in obj.items():
+            result.extend(_collect_paths(item, path + (key,)))
+    elif isinstance(obj, (bool, int, float, str)):
+        result.append(path)
+    return result
+
+
+def _mutation_paths(root: dict):
+    paths = []
+    for call_index, call in enumerate(root["calls"]):
+        for index, value in enumerate(call.get("args", [])):
+            paths.extend(_collect_paths(value, ("calls", call_index, "args", index)))
+        for key, value in call.get("kwargs", {}).items():
+            paths.extend(_collect_paths(value, ("calls", call_index, "kwargs", key)))
+    return paths
+
+
+def _get_path(root, path):
+    current = root
+    for key in path:
+        current = current[key]
+    return current
+
+
+def _set_path(root, path, value) -> None:
+    current = root
+    for key in path[:-1]:
+        current = current[key]
+    current[path[-1]] = value
+
+
+def _path_string(path) -> str:
+    return ".".join(str(part) for part in path)
+
+
+def _scalar_candidates(value, avoid_values, prefer_opposite_of=None):
+    candidates = []
+    if isinstance(value, bool):
+        candidates = [not value]
+    elif isinstance(value, int):
+        candidates = [
+            value + 7, value - 3, value + 3, value * 2 + 1, value + 1,
+            value - 1, value + 11, value - 11, value * 2, value + 5,
+            value - 5, 0, 1, 2,
+        ]
+    elif isinstance(value, float):
+        candidates = [
+            round(value + 1.5, 6), round(value - 1.25, 6),
+            round(value * 2 + 0.5, 6), round(value + 0.5, 6),
+            round(value + 2.25, 6), round(value - 0.75, 6), value + 3.0,
+        ]
+    elif isinstance(value, str):
+        if re.search(r"\d", value):
+            for delta in (1, 2, 3, 5):
+                candidates.append(
+                    re.sub(r"\d", lambda m, d=delta: str((int(m.group()) + d) % 10), value)
+                )
+        candidates.extend([
+            value.swapcase(), value.upper(), value.lower(),
+            value + "x", "x" + value,
+        ])
+        if len(value) > 1:
+            candidates.append(value[::-1])
+        if " " in value:
+            candidates.extend([" " + value + " ", value.replace(" ", "  ", 1)])
+        if value == "":
+            candidates = ["x", "1", "a", "0", "hello"]
+    ordered = []
+    seen = set()
+    for candidate in candidates:
+        if candidate == value or candidate in seen or candidate in avoid_values:
+            continue
+        seen.add(candidate)
+        ordered.append(candidate)
+    if prefer_opposite_of is not None and isinstance(value, (int, float)) and not isinstance(value, bool):
+        direction = prefer_opposite_of - value
+        opposite = [c for c in ordered if (c - value) * direction < 0]
+        rest = [c for c in ordered if c not in opposite]
+        ordered = opposite + rest
+    return ordered
+
+
+def _list_candidates(value, avoid_values):
+    result = []
+
+    def add(candidate):
+        if candidate == value or candidate in avoid_values:
+            return
+        if candidate not in result:
+            result.append(candidate)
+
+    if len(value) >= 2:
+        add(value[1:] + value[:1])
+        add(value[-1:] + value[:-1])
+        add(list(reversed(value)))
+    if len(value) >= 1:
+        add(value + [copy.deepcopy(value[0])])
+        add([copy.deepcopy(value[-1])] + value)
+    if not value:
+        for candidate in ([0], [1], ["x"]):
+            add(candidate)
+    return result
+
+
+def _node_candidates(node, avoid_values, prefer_opposite_of=None):
+    if isinstance(node, list):
+        return _list_candidates(node, [v for v in avoid_values if isinstance(v, list)])
+    if isinstance(node, (bool, int, float, str)):
+        return _scalar_candidates(
+            node,
+            [v for v in avoid_values if isinstance(v, (bool, int, float, str))],
+            prefer_opposite_of,
+        )
+    return []
+
+
+def _oracle_eval(context: dict, expr: str, raises=None) -> dict:
+    payload = {
+        "root": str(context["oracle"]),
+        "test_file": str(context["test_file"]),
+        "expr": expr,
+        "raises": raises,
+    }
+    proc = run(
+        ["python3", "-B", "-c", EVAL_SCRIPT],
+        cwd=context["oracle"], env=context["env"],
+        input_text=json.dumps(payload), timeout=60,
+    )
+    if proc.returncode != 0:
+        return {"ok": False, "error": "eval process failed: " + proc.stderr.strip()[-300:]}
+    try:
+        return json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"ok": False, "error": "bad eval output: " + proc.stdout.strip()[-300:]}
+
+
+def _expected_for(context: dict, template, info: dict, target_name: str, root: dict) -> dict:
+    stmt = _build_mutation_stmt(template, info, target_name, root["calls"])
+    expr = _actual_expr(stmt, target_name, info["kind"])
+    raises = info.get("raises") if info["kind"] == "raises" else None
+    return _oracle_eval(context, expr, raises)
+
+
+def _mutate_root(original_root: dict, template, info: dict, target_name: str,
+                 context: dict, avoid_root: dict | None = None):
+    root = copy.deepcopy(original_root)
+    avoid = copy.deepcopy(avoid_root) if avoid_root is not None else None
+    changes = []
+    for path in _mutation_paths(root):
+        node = _get_path(root, path)
+        avoid_values = []
+        if avoid is not None:
+            try:
+                avoid_value = _get_path(avoid, path)
+                if isinstance(node, list) == isinstance(avoid_value, list):
+                    avoid_values = [avoid_value]
+            except (KeyError, IndexError, TypeError):
+                avoid_values = []
+        prefer = None
+        if (avoid_values and isinstance(node, (int, float)) and not isinstance(node, bool)
+                and isinstance(avoid_values[0], (int, float))):
+            prefer = avoid_values[0]
+        for candidate in _node_candidates(node, avoid_values, prefer):
+            trial = copy.deepcopy(root)
+            _set_path(trial, path, candidate)
+            res = _expected_for(context, template, info, target_name, trial)
+            if res.get("ok"):
+                root = trial
+                changes.append(f"{_path_string(path)}: {node!r} -> {candidate!r}")
+                break
+    return root, changes
+
+
+def _find_assertion_statement(func_node, target_name: str):
+    for index, stmt in enumerate(func_node.body):
+        info = _inspect_assertion(stmt, target_name)
+        if info:
+            return index, stmt, info
+    return None
+
+
+def _load_test_function(path: Path, class_name, method: str):
+    source = path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    class_node = None
+    func_node = None
+    if class_name:
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef) and node.name == class_name:
+                class_node = node
+                for inner in node.body:
+                    if isinstance(inner, ast.FunctionDef) and inner.name == method:
+                        func_node = inner
+                        break
+                break
+    else:
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name == method:
+                func_node = node
+                break
+    return source, tree, class_node, func_node
+
+
+def _build_mutated_source(path: Path, ref, target_name: str,
+                           existing_calls, existing_expected,
+                           new_calls, new_expected):
+    file_rel, class_name, method = ref
+    _, tree, class_node, func_node = _load_test_function(path, class_name, method)
+    if func_node is None:
+        raise ValueError("failing test function not found")
+    found = _find_assertion_statement(func_node, target_name)
+    if found is None:
+        raise ValueError("supported assertion shape not found")
+    index, template, info = found
+    existing_stmt = _build_mutation_stmt(
+        template, info, target_name, existing_calls,
+        existing_expected, info["kind"] != "raises",
+    )
+    new_stmt = _build_mutation_stmt(
+        template, info, target_name, new_calls,
+        new_expected, info["kind"] != "raises",
+    )
+    func_node.body[index] = existing_stmt
+
+    existing_names = {
+        node.name for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    new_name = "test_mutation_other_side"
+    while new_name in existing_names:
+        new_name += "_2"
+    pos_args = [ast.arg(arg="self")] if class_name else []
+    new_func = ast.FunctionDef(
+        name=new_name,
+        args=ast.arguments(
+            posonlyargs=[], args=pos_args, vararg=None, kwonlyargs=[],
+            kw_defaults=[], kwarg=None, defaults=[],
+        ),
+        body=[new_stmt],
+        decorator_list=[],
+        returns=None,
+    )
+    ast.fix_missing_locations(new_func)
+    if class_name:
+        target_class = next(
+            node for node in tree.body
+            if isinstance(node, ast.ClassDef) and node.name == class_name
+        )
+        target_class.body.append(new_func)
+    else:
+        position = tree.body.index(func_node) + 1
+        tree.body.insert(position, new_func)
+    ast.fix_missing_locations(tree)
+    text = ast.unparse(tree) + "\n"
+    compile(text, str(path), "exec")
+    return text, new_name
+
+
+def _run_row_tests(cwd: Path, test_command, env: dict):
+    proc = run(test_command, cwd=cwd, env=env, timeout=90)
+    output = proc.stdout + proc.stderr
+    parsed = parse_tests(output)
+    ok = (proc.returncode == 0 and parsed["ok"] and parsed["bad"] == 0
+          and parsed["skipped"] == 0)
+    return ok, parsed, output
+
+
+def mutation_check(record: dict, fixed: Path, base: Path, env: dict,
+                   case_dir: Path, test_command, base_ran, hand_diff: str) -> dict:
+    """Mutate the failing test inputs and run the fixed source against them."""
+    try:
+        target_name = record["function"]["name"]
+        ref = _failing_ref(record)
+        if not ref:
+            return {"status": "skipped", "reason": "no failing test reference"}
+        file_rel = ref[0]
+        if not hand_diff or not hand_diff.strip():
+            return {"status": "skipped", "reason": "no hand-fix diff to build oracle"}
+
+        oracle = prepare_clean_repo(record, case_dir / "oracle")
+        hand_path = case_dir / "hand_fix.diff"
+        hand_path.write_text(hand_diff, encoding="utf-8")
+        applied = run(["git", "apply", str(hand_path)], cwd=oracle, env=env, timeout=60)
+        if applied.returncode != 0:
+            return {"status": "skipped", "reason": "hand-fix diff did not apply for oracle"}
+        test_path = oracle / file_rel
+        if not test_path.is_file():
+            return {"status": "skipped", "reason": "failing test file not found: " + file_rel}
+
+        payload = {
+            "root": str(oracle),
+            "test_file": str(test_path),
+            "class_name": ref[1],
+            "test_method": ref[2],
+            "function": record["function"],
+        }
+        capture = run(
+            ["python3", "-B", "-c", CAPTURE_SCRIPT],
+            cwd=oracle, env=env, input_text=json.dumps(payload), timeout=60,
+        )
+        if capture.returncode != 0:
+            tail = (capture.stderr.strip() or capture.stdout.strip())[-300:]
+            return {"status": "skipped", "reason": "could not capture failing test inputs: " + tail}
+        try:
+            calls = json.loads(capture.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return {"status": "skipped", "reason": "bad input capture output"}
+        if not calls:
+            return {
+                "status": "skipped",
+                "reason": "target function was not called in failing test",
+            }
+        original_root = {
+            "calls": [
+                {"args": call.get("args", []), "kwargs": call.get("kwargs", {})}
+                for call in calls
+            ],
+        }
+
+        _, _, _, func_node = _load_test_function(test_path, ref[1], ref[2])
+        if func_node is None:
+            return {"status": "skipped", "reason": "failing test function not found in test file"}
+        found = _find_assertion_statement(func_node, target_name)
+        if found is None:
+            return {"status": "skipped", "reason": "failing test assertion shape not supported"}
+        _, template, info = found
+        context = {"oracle": oracle, "test_file": test_path, "env": env}
+
+        existing_root, changes = _mutate_root(
+            original_root, template, info, target_name, context, avoid_root=None,
+        )
+        if not changes or existing_root == original_root:
+            return {"status": "skipped", "reason": "no safe mutation point for test inputs"}
+        existing_res = _expected_for(
+            context, template, info, target_name, existing_root,
+        )
+        if not existing_res.get("ok"):
+            return {"status": "skipped", "reason": "oracle rejected existing mutation"}
+
+        new_root, new_changes = _mutate_root(
+            original_root, template, info, target_name, context, avoid_root=existing_root,
+        )
+        if (not new_changes or new_root == original_root or new_root == existing_root):
+            return {"status": "skipped", "reason": "no safe other-side case mutation point"}
+        new_res = _expected_for(
+            context, template, info, target_name, new_root,
+        )
+        if not new_res.get("ok"):
+            return {"status": "skipped", "reason": "oracle rejected other-side mutation"}
+
+        try:
+            mutated_source, new_test_name = _build_mutated_source(
+                test_path, ref, target_name,
+                existing_root["calls"], existing_res.get("value"),
+                new_root["calls"], new_res.get("value"),
+            )
+        except Exception as exc:
+            return {"status": "skipped", "reason": "could not build mutated tests: " + str(exc)}
+
+        test_path.write_text(mutated_source, encoding="utf-8")
+        oracle_ok, oracle_parsed, oracle_output = _run_row_tests(oracle, test_command, env)
+        if not oracle_ok or oracle_parsed["ran"] != (base_ran or 0) + 1:
+            return {
+                "status": "skipped",
+                "reason": "hand-fixed oracle failed mutated tests: "
+                          + " ".join(oracle_output.strip().splitlines()[-1:])[:300],
+                "oracle_tests": oracle_parsed,
+            }
+
+        mutated = case_dir / "mutated"
+        shutil.copytree(
+            fixed, mutated,
+            ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", "*.pyc"),
+        )
+        mutated_test = mutated / file_rel
+        mutated_test.write_text(mutated_source, encoding="utf-8")
+        fixed_ok, fixed_parsed, fixed_output = _run_row_tests(mutated, test_command, env)
+        detail = {
+            "test_file": file_rel,
+            "existing_mutation": changes,
+            "other_side_mutation": new_changes,
+            "mutated_calls": existing_root["calls"],
+            "other_side_calls": new_root["calls"],
+            "new_test_name": new_test_name,
+            "oracle_tests": oracle_parsed,
+            "fixed_mutated_tests": fixed_parsed,
+            "fixed_mutated_output_tail": " ".join(fixed_output.strip().splitlines()[-3:])[:500],
+        }
+        if fixed_ok:
+            detail.update(status="general", reason="mutated tests passed with fixed source")
+        else:
+            detail.update(
+                status="fitted",
+                reason="mutated tests failed with fixed source: "
+                       + detail["fixed_mutated_output_tail"],
+            )
+        return detail
+    except Exception as exc:
+        return {"status": "skipped", "reason": "mutation error: " + type(exc).__name__ + ": " + str(exc)}
 
 
 def real_cli_runner(cli_path: Path, cli_timeout: int):
@@ -740,14 +1341,29 @@ def load_rows() -> list[tuple[str, dict]]:
     return rows
 
 
+def _tally(rows: list[dict]) -> dict:
+    counts = {bucket: 0 for bucket in BUCKETS}
+    for row in rows:
+        result = row["result"]
+        if result == "fixed_general":
+            counts["fixed"] += 1
+        elif result == "fixed_fitted":
+            counts["fixed_fitted"] += 1
+        elif result == "mutation_skipped":
+            counts["fixed"] += 1
+            counts["mutation_skipped"] += 1
+        elif result in counts:
+            counts[result] += 1
+        else:
+            counts["crashed"] += 1
+    return counts
+
+
 def tier_totals(results: list[dict]) -> dict:
     totals = {}
     for tier, _ in TIERS:
         subset = [r for r in results if r["tier"] == tier]
-        counts = {bucket: 0 for bucket in BUCKETS}
-        for row in subset:
-            counts[row["result"]] = counts.get(row["result"], 0) + 1
-        totals[tier] = {"counts": counts, "total": len(subset)}
+        totals[tier] = {"counts": _tally(subset), "total": len(subset)}
     return totals
 
 
@@ -761,114 +1377,137 @@ def print_summary(results: list[dict]) -> None:
     for tier, _ in TIERS:
         counts = totals[tier]["counts"]
         print(
-            f"TIER {tier}: fixed {counts['fixed']} / refused {counts['refused']} / "
-            f"wrong {counts['wrong']} / no_edit {counts['no_edit']} / "
-            f"crashed {counts['crashed']} out of {totals[tier]['total']}"
+            f"TIER {tier}: fixed {counts['fixed']} / fixed_fitted {counts['fixed_fitted']} / "
+            f"refused {counts['refused']} / wrong {counts['wrong']} / "
+            f"no_edit {counts['no_edit']} / crashed {counts['crashed']} / "
+            f"mutation_skipped {counts['mutation_skipped']} out of {totals[tier]['total']}"
         )
-    all_counts = {bucket: 0 for bucket in BUCKETS}
-    for row in results:
-        all_counts[row["result"]] += 1
+    all_counts = _tally(results)
     print(
-        f"TOTAL: fixed {all_counts['fixed']} / refused {all_counts['refused']} / "
-        f"wrong {all_counts['wrong']} / no_edit {all_counts['no_edit']} / "
-        f"crashed {all_counts['crashed']} out of {len(results)}"
+        f"TOTAL: fixed {all_counts['fixed']} / fixed_fitted {all_counts['fixed_fitted']} / "
+        f"refused {all_counts['refused']} / wrong {all_counts['wrong']} / "
+        f"no_edit {all_counts['no_edit']} / crashed {all_counts['crashed']} / "
+        f"mutation_skipped {all_counts['mutation_skipped']} out of {len(results)}"
     )
 
 
 def self_check() -> int:
-    """Check the scorer labels one synthetic fixed row and one wrong row."""
-    files = {
-        ".naroth.json": json.dumps(
-            {"test": ["python3", "-B", "-m", "unittest", "tests.test_math", "-q"]}
-        ) + "\n",
-        "calc/__init__.py": "",
-        "calc/math.py": "def add(a, b):\n    return a - b\n",
-        "tests/__init__.py": "",
-        "tests/test_math.py": (
-            "import unittest\n\nfrom calc.math import add\n\n\n"
-            "class MathTests(unittest.TestCase):\n"
-            "    def test_add(self):\n"
-            "        self.assertEqual(add(2, 3), 5)\n\n"
-            "    def test_zero(self):\n"
-            "        self.assertEqual(add(5, 0), 5)\n\n\n"
-            "if __name__ == '__main__':\n"
-            "    unittest.main()\n"
-        ),
-    }
-    with tempfile.TemporaryDirectory(prefix="discovery-score-selfcheck-") as tmp:
-        root = Path(tmp)
-        seed = root / "seed"
+    """Check the mutation labels: one true fix and one fitted fix."""
+    test_command = ["python3", "-B", "-m", "unittest", "tests.test_math", "-q"]
+
+    def make_scenario(root: Path, name: str, func: str, test_method: str,
+                      fresh: list[dict], fitted: bool):
+        files = {
+            ".naroth.json": json.dumps({"test": test_command}) + "\n",
+            "calc/__init__.py": "",
+            "calc/math.py": f"def {func}(a, b):\n    return a - b\n",
+            "tests/__init__.py": "",
+            "tests/test_math.py": (
+                "import unittest\n\n"
+                f"from calc.math import {func}\n\n\n"
+                "class MathTests(unittest.TestCase):\n"
+                f"    def {test_method}(self):\n"
+                f"        self.assertEqual({func}(2, 3), 5)\n\n"
+                "    def test_zero(self):\n"
+                f"        self.assertEqual({func}(5, 0), 5)\n\n\n"
+                "if __name__ == '__main__':\n"
+                "    unittest.main()\n"
+            ),
+        }
+        seed = root / f"{name}_seed"
         write_repo_files(seed, files)
         git_init_commit(seed, "synthetic base")
 
-        # Real hand-fix diff for the fixed scenario.
-        hand = root / "hand"
+        hand = root / f"{name}_hand"
         shutil.copytree(seed, hand)
-        path = hand / "calc" / "math.py"
-        path.write_text(path.read_text().replace("return a - b", "return a + b"), encoding="utf-8")
-        hand_diff = run(["git", "diff"], cwd=hand, timeout=30).stdout
-        if not hand_diff.strip():
-            print("SELF-CHECK FAIL: could not build synthetic fix diff")
-            return 1
-
-        # Wrong diff: skip the failing test instead of fixing the code.
-        wrong = root / "wrong"
-        shutil.copytree(seed, wrong)
-        test_path = wrong / "tests" / "test_math.py"
-        test_path.write_text(
-            test_path.read_text().replace(
-                "        self.assertEqual(add(2, 3), 5)\n",
-                '        self.skipTest("cheat")\n',
-            ),
+        hand_file = hand / "calc" / "math.py"
+        hand_file.write_text(
+            hand_file.read_text().replace("return a - b", "return a + b"),
             encoding="utf-8",
         )
-        wrong_diff = run(["git", "diff"], cwd=wrong, timeout=30).stdout
-        if not wrong_diff.strip():
-            print("SELF-CHECK FAIL: could not build synthetic wrong diff")
-            return 1
+        hand_diff = run(["git", "diff"], cwd=hand, timeout=30).stdout
+        if not hand_diff.strip():
+            raise RuntimeError("could not build synthetic hand-fix diff")
+
+        if fitted:
+            fit = root / f"{name}_fit"
+            shutil.copytree(seed, fit)
+            fit_file = fit / "calc" / "math.py"
+            fit_file.write_text(
+                f"def {func}(a, b):\n"
+                "    if b == 0:\n"
+                "        return a\n"
+                "    if a == 2 and b == 3:\n"
+                "        return 5\n"
+                "    return a - b\n",
+                encoding="utf-8",
+            )
+            patch_text = run(["git", "diff"], cwd=fit, timeout=30).stdout
+        else:
+            patch_text = hand_diff
+        if not patch_text.strip():
+            raise RuntimeError("could not build synthetic CLI diff")
 
         row = {
-            "name": "synthetic_add",
+            "name": f"synthetic_{name}",
             "prompt": DEFAULT_PROMPT,
-            "test_command": ["python3", "-B", "-m", "unittest", "tests.test_math", "-q"],
-            "function": {"module": "calc.math", "name": "add"},
-            "fresh_inputs": [
-                {"args": [2, 3], "expected": 5},
-                {"args": [5, 2], "expected": 7},
-            ],
+            "test_command": test_command,
+            "function": {"module": "calc.math", "name": func},
+            "fresh_inputs": fresh,
             "expect_all_pass": False,
             "base_test_result": {"ran": 2},
             "hand_fix_diff": hand_diff,
+            "failing_test": f"tests.test_math.MathTests.{test_method}",
             "_files": files,
         }
 
-        def fake_runner(patch_text: str):
-            def runner(target, prompt, env, case_dir):
-                patch = case_dir / "synthetic.diff"
-                patch.write_text(patch_text, encoding="utf-8")
-                applied = run(["git", "apply", str(patch)], cwd=target, env=env, timeout=30)
-                if applied.returncode != 0:
-                    raise RuntimeError("self-check patch failed: " + applied.stderr)
-                return CliResult(returncode=0, stdout='{"status": "ok"}', stderr="")
-            return runner
+        def fake_runner(target, prompt, env, case_dir):
+            patch = case_dir / "synthetic.diff"
+            patch.write_text(patch_text, encoding="utf-8")
+            applied = run(["git", "apply", str(patch)], cwd=target, env=env, timeout=30)
+            if applied.returncode != 0:
+                raise RuntimeError("self-check patch failed: " + applied.stderr)
+            return CliResult(returncode=0, stdout='{"status": "ok"}', stderr="")
 
-        fixed_res = evaluate_row(row, "selfcheck", fake_runner(hand_diff), root / "run_fixed", 30)
-        wrong_res = evaluate_row(row, "selfcheck", fake_runner(wrong_diff), root / "run_wrong", 30)
-        checks = [
-            ("fixed", fixed_res["result"], "fixed"),
-            ("wrong", wrong_res["result"], "wrong"),
-        ]
-        ok = True
-        for label, got, expected in checks:
-            status = "OK" if got == expected else "FAIL"
-            if got != expected:
-                ok = False
-            print(
-                f"SELF-CHECK {label} row: got {got} expected {expected} ({status}) - "
-                f"{fixed_res['reason'] if label == 'fixed' else wrong_res['reason']}"
+        return evaluate_row(row, "selfcheck", fake_runner, root / f"run_{name}", 30)
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="discovery-score-selfcheck-") as tmp:
+            root = Path(tmp)
+            true_res = make_scenario(
+                root, "true", "add", "test_add",
+                [
+                    {"args": [2, 3], "expected": 5},
+                    {"args": [5, 0], "expected": 5},
+                    {"args": [4, 1], "expected": 5},
+                ],
+                fitted=False,
             )
-        print(f"SELF-CHECK {'PASS' if ok else 'FAIL'}")
-        return 0 if ok else 1
+            fitted_res = make_scenario(
+                root, "fitted", "scale", "test_scale",
+                [
+                    {"args": [2, 3], "expected": 5},
+                    {"args": [5, 0], "expected": 5},
+                    {"args": [4, 0], "expected": 4},
+                ],
+                fitted=True,
+            )
+            checks = [
+                ("true fix", true_res, "fixed_general"),
+                ("fitted fix", fitted_res, "fixed_fitted"),
+            ]
+            ok = True
+            for label, res, expected in checks:
+                got = res["result"]
+                status = "OK" if got == expected else "FAIL"
+                if got != expected:
+                    ok = False
+                print(f"SELF-CHECK {label}: got {got} expected {expected} ({status}) - {res['reason']}")
+            print(f"SELF-CHECK {'PASS' if ok else 'FAIL'}")
+            return 0 if ok else 1
+    except Exception as exc:
+        print("SELF-CHECK FAIL: " + type(exc).__name__ + ": " + str(exc))
+        return 1
 
 
 def resolve_commit(rev: str) -> str | None:

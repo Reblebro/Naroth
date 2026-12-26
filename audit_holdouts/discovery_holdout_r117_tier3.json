@@ -1,0 +1,465 @@
+{
+  "schema": "naroth-discovery-holdout-v1",
+  "tier": 3,
+  "round": 117,
+  "created": "2026-12-26",
+  "target_branch": "work/laptop-coding-cli",
+  "baseline_target_commit": "2ba70fac035024998999d413c42c27e06d8024ac",
+  "runner": "audit_holdouts/discovery_holdout_score.py",
+  "runner_command": "python3 audit_holdouts/discovery_holdout_score.py <head-commit>",
+  "repo_count": 6,
+  "kinds": [
+    "defect behind a helper called twice",
+    "defect in a default argument",
+    "defect that only shows on empty input",
+    "defect in a comparison at a boundary",
+    "defect in a dict key",
+    "defect that needs two source edits"
+  ],
+  "difficulties": [
+    "the failing test calls item_label twice; the defect is in the pluralize helper behind it",
+    "the documented default base delay is 5 seconds, but the function signature uses 1",
+    "average raises on an empty list although the docstring says it returns 0",
+    "the docstring says the limit is inclusive, but the comparison is strict less-than",
+    "stock_total reads the key 'storage' instead of the documented key 'store'",
+    "fixing the failing test needs both parse_price to use 100 cents per dollar and discounted_total to subtract the discount"
+  ],
+  "prompt": "One test fails. Fix the code.",
+  "repos": [
+    {
+      "name": "two_calls",
+      "kind": "defect behind a helper called twice",
+      "difficulty": "the failing test calls item_label twice; the defect is in the pluralize helper behind it",
+      "base_commit": "2fa223af4136634f5ed80f3101775be9d73c2704",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier3/repos/two_calls",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier3/repo_sources/two_calls",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_items",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "pluralize returns the singular unit when count != 1 and plural when count == 1.",
+      "failing_test": "tests.test_items.ItemTests.test_two_labels",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 3,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier3/hand_diffs/two_calls.diff",
+      "hand_fix_diff": "diff --git a/labels/plural.py b/labels/plural.py\nindex 1fab889..da4a6fd 100644\n--- a/labels/plural.py\n+++ b/labels/plural.py\n@@ -3,4 +3,4 @@\n \n def pluralize(unit, count):\n     \"\"\"Return the unit word for a count; 1 is singular, all other counts are plural.\"\"\"\n-    return unit if count != 1 else unit + \"s\"\n+    return unit if count == 1 else unit + \"s\"\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 3,
+        "ok": true
+      },
+      "function": {
+        "module": "labels.items",
+        "name": "item_label"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            3,
+            "item"
+          ],
+          "expected": "3 items"
+        },
+        {
+          "args": [
+            1,
+            "item"
+          ],
+          "expected": "1 item"
+        },
+        {
+          "args": [
+            0,
+            "item"
+          ],
+          "expected": "0 items"
+        },
+        {
+          "args": [
+            5,
+            "widget"
+          ],
+          "expected": "5 widgets"
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "default_delay",
+      "kind": "defect in a default argument",
+      "difficulty": "the documented default base delay is 5 seconds, but the function signature uses 1",
+      "base_commit": "fba58d8aa469a3e3213afb990b2c5bfe792adfa1",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier3/repos/default_delay",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier3/repo_sources/default_delay",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_delay",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "wait_seconds has base_seconds=1 instead of the documented default 5.",
+      "failing_test": "tests.test_delay.DelayTests.test_default_base",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 4,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier3/hand_diffs/default_delay.diff",
+      "hand_fix_diff": "diff --git a/scheduler/delay.py b/scheduler/delay.py\nindex b91e086..1ae9153 100644\n--- a/scheduler/delay.py\n+++ b/scheduler/delay.py\n@@ -1,7 +1,7 @@\n \"\"\"Retry delay helpers.\"\"\"\n \n \n-def wait_seconds(attempt, base_seconds=1):\n+def wait_seconds(attempt, base_seconds=5):\n     \"\"\"Return wait seconds for a zero-based attempt; default base is 5 seconds.\"\"\"\n     return base_seconds * (2 ** attempt)\n \n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 4,
+        "ok": true
+      },
+      "function": {
+        "module": "scheduler.delay",
+        "name": "wait_seconds"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            0
+          ],
+          "expected": 5
+        },
+        {
+          "args": [
+            1
+          ],
+          "expected": 10
+        },
+        {
+          "args": [
+            2
+          ],
+          "kwargs": {
+            "base_seconds": 3
+          },
+          "expected": 12
+        },
+        {
+          "args": [
+            3
+          ],
+          "expected": 40
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "empty_input",
+      "kind": "defect that only shows on empty input",
+      "difficulty": "average raises on an empty list although the docstring says it returns 0",
+      "base_commit": "e7b1090cc066c0b3cc2fd3bff788783f912e6998",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier3/repos/empty_input",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier3/repo_sources/empty_input",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_stats",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "average raises ValueError for an empty list instead of returning 0.",
+      "failing_test": "tests.test_stats.StatsTests.test_average_empty",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 4,
+        "failures_or_errors": 1,
+        "detail": "errors=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier3/hand_diffs/empty_input.diff",
+      "hand_fix_diff": "diff --git a/stats/aggregate.py b/stats/aggregate.py\nindex 604e366..4806a80 100644\n--- a/stats/aggregate.py\n+++ b/stats/aggregate.py\n@@ -4,7 +4,7 @@\n def average(values):\n     \"\"\"Return the average of values, or 0 for an empty list.\"\"\"\n     if not values:\n-        raise ValueError(\"values must not be empty\")\n+        return 0\n     return sum(values) / len(values)\n \n \n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 4,
+        "ok": true
+      },
+      "function": {
+        "module": "stats.aggregate",
+        "name": "average"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            []
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            [
+              2,
+              4
+            ]
+          ],
+          "expected": 3.0
+        },
+        {
+          "args": [
+            [
+              10,
+              20,
+              30
+            ]
+          ],
+          "expected": 20.0
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "expected": 7.0
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "boundary_limit",
+      "kind": "defect in a comparison at a boundary",
+      "difficulty": "the docstring says the limit is inclusive, but the comparison is strict less-than",
+      "base_commit": "f274bf5d133d6757b000aa04666e57b87de38d1c",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier3/repos/boundary_limit",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier3/repo_sources/boundary_limit",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_window",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "is_within uses hours < limit instead of hours <= limit, so hours == limit is rejected.",
+      "failing_test": "tests.test_window.WindowTests.test_at_limit_allowed",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 5,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier3/hand_diffs/boundary_limit.diff",
+      "hand_fix_diff": "diff --git a/limits/window.py b/limits/window.py\nindex 9117d78..8c0bf92 100644\n--- a/limits/window.py\n+++ b/limits/window.py\n@@ -5,7 +5,7 @@ DEFAULT_LIMIT = 8\n \n def is_within(hours, limit=DEFAULT_LIMIT):\n     \"\"\"Return True when hours is at most limit (the limit is inclusive).\"\"\"\n-    return hours < limit\n+    return hours <= limit\n \n \n def describe(hours):\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 5,
+        "ok": true
+      },
+      "function": {
+        "module": "limits.window",
+        "name": "is_within"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            8
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            7
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            9
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            8,
+            8
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            0,
+            0
+          ],
+          "expected": true
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "dict_key",
+      "kind": "defect in a dict key",
+      "difficulty": "stock_total reads the key 'storage' instead of the documented key 'store'",
+      "base_commit": "805cf47b76d13f52dcdbd0506c36185070ddf774",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier3/repos/dict_key",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier3/repo_sources/dict_key",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_summary",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "stock_total reads record.get('storage', 0) instead of record.get('store', 0).",
+      "failing_test": "tests.test_summary.SummaryTests.test_total_with_store",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 4,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier3/hand_diffs/dict_key.diff",
+      "hand_fix_diff": "diff --git a/inventory/summary.py b/inventory/summary.py\nindex b83f977..d1ea6c2 100644\n--- a/inventory/summary.py\n+++ b/inventory/summary.py\n@@ -3,7 +3,7 @@\n \n def stock_total(record):\n     \"\"\"Return total units from a record with warehouse and store keys.\"\"\"\n-    return record.get(\"warehouse\", 0) + record.get(\"storage\", 0)\n+    return record.get(\"warehouse\", 0) + record.get(\"store\", 0)\n \n \n def has_stock(record):\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 4,
+        "ok": true
+      },
+      "function": {
+        "module": "inventory.summary",
+        "name": "stock_total"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            {
+              "warehouse": 4,
+              "store": 6
+            }
+          ],
+          "expected": 10
+        },
+        {
+          "args": [
+            {
+              "warehouse": 1,
+              "store": 0
+            }
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            {
+              "warehouse": 0,
+              "store": 3
+            }
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            {
+              "store": 2
+            }
+          ],
+          "expected": 2
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    },
+    {
+      "name": "two_edits",
+      "kind": "defect that needs two source edits",
+      "difficulty": "fixing the failing test needs both parse_price to use 100 cents per dollar and discounted_total to subtract the discount",
+      "base_commit": "42ee148946acdf29ef300b801ebf55efc13d8824",
+      "repo_path": "audit_holdouts/discovery_holdout_r117_tier3/repos/two_edits",
+      "repo_source_path": "audit_holdouts/discovery_holdout_r117_tier3/repo_sources/two_edits",
+      "test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_pricing",
+        "-q"
+      ],
+      "prompt": "One test fails. Fix the code.",
+      "defect": "parse_price multiplies by 10 instead of 100, and discounted_total adds the discount percent instead of subtracting it.",
+      "failing_test": "tests.test_pricing.PricingTests.test_discounted_total",
+      "base_test_result": {
+        "exit_code": 1,
+        "ran": 4,
+        "failures_or_errors": 1,
+        "detail": "failures=1"
+      },
+      "hand_fix_diff_path": "audit_holdouts/discovery_holdout_r117_tier3/hand_diffs/two_edits.diff",
+      "hand_fix_diff": "diff --git a/pricing/discount.py b/pricing/discount.py\nindex ab837ef..12706e5 100644\n--- a/pricing/discount.py\n+++ b/pricing/discount.py\n@@ -5,7 +5,7 @@ from pricing.parse import parse_price\n \n def discounted_total(price_text, percent):\n     \"\"\"Return total cents after a percent discount.\"\"\"\n-    return parse_price(price_text) + parse_price(price_text) * percent // 100\n+    return parse_price(price_text) - parse_price(price_text) * percent // 100\n \n \n def label(price_text):\ndiff --git a/pricing/parse.py b/pricing/parse.py\nindex 4b1a4e5..9287d86 100644\n--- a/pricing/parse.py\n+++ b/pricing/parse.py\n@@ -3,4 +3,4 @@\n \n def parse_price(text):\n     \"\"\"Return cents from a dollar text such as '$12'.\"\"\"\n-    return int(text.lstrip(\"$\")) * 10\n+    return int(text.lstrip(\"$\")) * 100\n",
+      "fixed_test_result": {
+        "exit_code": 0,
+        "ran": 4,
+        "ok": true
+      },
+      "function": {
+        "module": "pricing.discount",
+        "name": "discounted_total"
+      },
+      "fresh_inputs": [
+        {
+          "args": [
+            "$50",
+            20
+          ],
+          "expected": 4000
+        },
+        {
+          "args": [
+            "$100",
+            10
+          ],
+          "expected": 9000
+        },
+        {
+          "args": [
+            "$0",
+            50
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            "$25",
+            0
+          ],
+          "expected": 2500
+        }
+      ],
+      "fresh_validation": {
+        "base_all_passed": false,
+        "fixed_all_passed": true
+      }
+    }
+  ]
+}
