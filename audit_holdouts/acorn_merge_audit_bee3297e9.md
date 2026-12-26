@@ -80,3 +80,34 @@ These 14 also fail on `f02e880` (an earlier commit on the same branch) with the 
 ## Verdict
 
 The Acorn code changes in this branch (`ca88721cc` indirect-call/rebind rule and `10ea01bd8` private-helper rename + restored import helpers) are supported by real test runs: the new tests fail on their parent commits and pass on `bee3297e9`, the 62 renames are pure renames with identical signatures, and `test_drain_record` no longer fails. The full suite at `bee3297e9` is **not green**: 1474 tests, 0 failures, 14 errors (all pre-existing by reproduction on `f02e880`). Do not treat as merge-ready until those 14 errors are resolved or explicitly accepted. The merge-readiness note is mostly accurate; its push-state line is stale (names `10ea01bd8` instead of `bee3297e9`) and should be corrected.
+
+## 7. Follow-up (next job) findings
+
+### 7.1 Stale push-state line fixed
+
+The note's push-state line was corrected on `freebuff/acorn-wildcard-shadowing` to name the real tip. New tip after the note-only commit: `36b2f3fee7522f24f7cab17cf4af1eb31876a8b8`. Push result: `bee3297..36b2f3f  HEAD -> freebuff/acorn-wildcard-shadowing`. No code, tests, merge, or main push. The acorn branch tip is now `36b2f3fee7522f24f7cab17cf4af1eb31876a8b8`.
+
+### 7.2 Sorting the 14 errors
+
+Worker 6's patch (`collaboration/suite-doctor-round50b.patch`, tested on a throwaway copy of `bee3297e9`, not committed anywhere) was applied cleanly and the affected tests ran.
+
+- Cleared by Worker 6's patch (11): `test_native_repair95` (2 errors: `test_groups`, `test_neural_beam`, `ValueError: group`) and `test_selfdev_import97` (9 errors, `NameError: ART`). The patch fixes a parameter-order bug in `fixture`/`fixtures` and adds a self-contained local fixture so the import tests no longer need CLI args.
+- Cleared by a missing data file (3): `test_neural76.Specialist` (needs `neural76-output/digit-brain.pt`), `test_neural77.RouterTests.test_persisted_candidate` (needs `neural77-output/router.pt`), `test_reason81_weights.ActualWeights` (needs `trained76/digit-brain.pt`). These clear only if those weight files are present in the run environment.
+- Real defect (0): none remain after the patch and the weight files.
+
+After the patch, the suite drops from 14 errors to 3.
+
+### 7.3 Base-commit reproduction
+
+- The two fix commits' new tests were re-run on their immediate parents: the 15 indirect-call tests fail on `f02e880` (12 failures) and the 2 helper tests plus `test_drain_record` fail on `ca88721cc` (as reported in sections 2 and 3).
+- Attempting to reproduce on an earlier base commit from before the Acorn work (`ada3aac57`, "Acorn 005") by cherry-picking `ca88721cc` and `10ea01bd8` did not apply (conflicts in `README.md`, `naroth/acorn.py`, `naroth/test_acorn.py`). So the fixes cannot be replayed cleanly onto that base; the failures were confirmed on the immediate parent commits instead, which are the latest commits before each fix.
+
+### 7.4 "9 committed queue targets" count
+
+The test `test_internal_helpers_stay_private_for_discovery` asserts the set of untested public Acorn functions equals exactly 9 names: `bind_signature`, `declaration`, `has_wildcard_import`, `identifier`, `imported_functions`, `module_aliases`, `name_shadowed`, `title`, `verified_signature`. The count 9 is correct and enforced by the passing test. Whether those 9 names are the same 9 entries in the committed queue was not independently cross-checked (no queue file found in the checkout); only the number is confirmed.
+
+### 7.5 Verdict
+
+Merge ready with listed fixes. Reason: the Acorn code changes are verified (new tests fail on parents and pass after; 62 renames are pure renames; `test_drain_record` passes), and the only remaining suite failures are 11 errors fixed by Worker 6's patch and 3 errors needing weight files in the environment. The branch is not green as-is (14 errors at `bee3297e9`), so it should not be merged until Worker 6's patch is applied and the 3 weight files are provided or those 3 errors are explicitly accepted. The merge-readiness note's push-state line is now corrected to tip `36b2f3fee7522f24f7cab17cf4af1eb31876a8b8`.
+
+Counts: fixed (verified) = 2 fix commits / 17 new tests (14 fail on parent, 3 already pass); refused = 0 Acorn changes refused; unproven = 6 (Worker 6 fixes clearing errors, PR/merge status, base-commit reproduction beyond immediate parents, "no source executed" claim, 9 queue-target mapping, weight-file availability).
