@@ -1,0 +1,633 @@
+{
+  "schema": "naroth-round119-strategy-spec-v1",
+  "head": "1599ecbebcd61f8afb51aad4bbcff216d5f6a893",
+  "scope": "16 rows with a literal example (strategy spec); 8 parser rows in second section.",
+  "ranked_strategies": [
+    {
+      "strategy_id": "S2 name or key correction",
+      "strategy_name": "name or key correction",
+      "rows_covered": 5,
+      "row_ids": [
+        "tier2/access_guard",
+        "tier3/dict_key",
+        "tier2/discount_guard",
+        "tier2/order_parser",
+        "tier1/result_summary"
+      ],
+      "body_rule": "The function body is one return statement (or a guard ladder) referencing an identifier or string key, and the defect is a wrong name/key/variable.",
+      "evidence_needed": "A literal example whose input contains the correct key or name and whose expected value follows from it.",
+      "edit_allowed": "Change one identifier or string key in the body to the one present in the example input.",
+      "refusal_rules": "refuse unless the example is a literal; refuse unless exactly one identifier or string key in the body differs from a key/name present in the example input; refuse when more than one candidate name/key makes the example pass."
+    },
+    {
+      "strategy_id": "S1 constant or default value change",
+      "strategy_name": "constant or default value change",
+      "rows_covered": 4,
+      "row_ids": [
+        "tier1/config_exit",
+        "tier3/default_delay",
+        "tier3/empty_input",
+        "tier1/retry_schedule"
+      ],
+      "body_rule": "The function body is one return statement (or a guard ladder ending in one return of a constant), and the defect is a wrong literal constant or default argument value.",
+      "evidence_needed": "A literal expected value from the failing assertion.",
+      "edit_allowed": "Replace one literal constant or default argument value with the literal from the example.",
+      "refusal_rules": "refuse unless every example expected value is a literal; refuse unless the body is one return (or a guard ladder with a single constant return); refuse when two candidate constants both make the example pass; refuse when the expected value is computed, not literal."
+    },
+    {
+      "strategy_id": "S4 method or conversion fix",
+      "strategy_name": "method or conversion fix",
+      "rows_covered": 4,
+      "row_ids": [
+        "tier2/cart_rounding",
+        "tier2/report_filter",
+        "tier2/slug_tools",
+        "tier1/text_utils"
+      ],
+      "body_rule": "The function body is a single return calling a method or conversion, and the defect is a wrong method call or a missing conversion.",
+      "evidence_needed": "An input containing a non-standard token (comma, percent sign, tab, newline, or empty).",
+      "edit_allowed": "Change one method call, or wrap one argument in a conversion.",
+      "refusal_rules": "refuse unless the example is a literal; refuse unless the body is a single return; refuse when two candidate methods or conversions both pass."
+    },
+    {
+      "strategy_id": "S3 operator or arithmetic change",
+      "strategy_name": "operator or arithmetic change",
+      "rows_covered": 3,
+      "row_ids": [
+        "tier1/kitchen_units",
+        "tier1/paged_list",
+        "tier3/two_edits"
+      ],
+      "body_rule": "The function body is a single return expression, and the defect is a wrong binary operator or an off-by-one in an index.",
+      "evidence_needed": "A literal expected value that differs from the actual only by the operator or by one in an index.",
+      "edit_allowed": "Change one binary operator, or add/remove a single +/-1 in an index expression.",
+      "refusal_rules": "refuse unless the body is a single return expression; refuse unless exactly one operator or off-by-one change makes the example pass; refuse when two candidate operators both pass."
+    }
+  ],
+  "rows": [
+    {
+      "row_id": "tier1/config_exit",
+      "tier": "tier1",
+      "name": "config_exit",
+      "target_function": "confcheck.validator.config_exit_code",
+      "current_body": "def config_exit_code(config):\n    \"\"\"Return 0 for a valid config, 1 for a missing field, 2 for a non-mapping.\"\"\"\n    if not isinstance(config, dict):\n        return 2\n    if not config.get(\"name\") or not config.get(\"port\"):\n        return 1\n    return 1",
+      "hand_fixed_body": "def config_exit_code(config):\n    \"\"\"Return 0 for a valid config, 1 for a missing field, 2 for a non-mapping.\"\"\"\n    if not isinstance(config, dict):\n        return 2\n    if not config.get(\"name\") or not config.get(\"port\"):\n        return 1\n    return 0",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_validator",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S1 constant or default value change",
+      "refusal_condition": "refuse unless every example expected value is a literal; refuse unless the body is one return (or a guard ladder with a single constant return); refuse when two candidate constants both make the example pass; refuse when the expected value is computed, not literal.",
+      "example": {
+        "function": "config_exit_code",
+        "args": [
+          {
+            "name": "shop",
+            "port": 8080
+          }
+        ],
+        "expected": 0,
+        "source": "failure:tests/test_validator.py:8",
+        "assertion": "self.assertEqual(config_exit_code({'name': 'shop', 'port': 8080}), 0)",
+        "module_path": "confcheck/validator.py"
+      }
+    },
+    {
+      "row_id": "tier3/default_delay",
+      "tier": "tier3",
+      "name": "default_delay",
+      "target_function": "scheduler.delay.wait_seconds",
+      "current_body": "def wait_seconds(attempt, base_seconds=1):\n    \"\"\"Return wait seconds for a zero-based attempt; default base is 5 seconds.\"\"\"\n    return base_seconds * (2 ** attempt)",
+      "hand_fixed_body": "def wait_seconds(attempt, base_seconds=5):\n    \"\"\"Return wait seconds for a zero-based attempt; default base is 5 seconds.\"\"\"\n    return base_seconds * (2 ** attempt)",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_delay",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S1 constant or default value change",
+      "refusal_condition": "refuse unless every example expected value is a literal; refuse unless the body is one return (or a guard ladder with a single constant return); refuse when two candidate constants both make the example pass; refuse when the expected value is computed, not literal.",
+      "example": {
+        "function": "wait_seconds",
+        "args": [
+          2
+        ],
+        "expected": 20,
+        "source": "failure:tests/test_delay.py:8",
+        "assertion": "self.assertEqual(wait_seconds(2), 20)",
+        "module_path": "scheduler/delay.py"
+      }
+    },
+    {
+      "row_id": "tier3/empty_input",
+      "tier": "tier3",
+      "name": "empty_input",
+      "target_function": "stats.aggregate.average",
+      "current_body": "def average(values):\n    \"\"\"Return the average of values, or 0 for an empty list.\"\"\"\n    if not values:\n        raise ValueError(\"values must not be empty\")\n    return sum(values) / len(values)",
+      "hand_fixed_body": "def average(values):\n    \"\"\"Return the average of values, or 0 for an empty list.\"\"\"\n    if not values:\n        return 0\n    return sum(values) / len(values)",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_stats",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S1 constant or default value change",
+      "refusal_condition": "refuse unless every example expected value is a literal; refuse unless the body is one return (or a guard ladder with a single constant return); refuse when two candidate constants both make the example pass; refuse when the expected value is computed, not literal.",
+      "example": {
+        "function": "average",
+        "args": [
+          []
+        ],
+        "expected": 0,
+        "source": "failure:tests/test_stats.py:8",
+        "assertion": "self.assertEqual(average([]), 0)",
+        "module_path": "stats/aggregate.py"
+      }
+    },
+    {
+      "row_id": "tier1/retry_schedule",
+      "tier": "tier1",
+      "name": "retry_schedule",
+      "target_function": "retry.delays.retry_delays",
+      "current_body": "def retry_delays(attempts, base_seconds=DEFAULT_BASE_SECONDS):\n    \"\"\"Return the delay in seconds before each retry attempt.\"\"\"\n    if attempts < 0:\n        raise ValueError(\"attempts must not be negative\")\n    return [base_seconds * (2 ** index) for index in range(attempts)]",
+      "hand_fixed_body": "def retry_delays(attempts, base_seconds=DEFAULT_BASE_SECONDS):\n    \"\"\"Return the delay in seconds before each retry attempt.\"\"\"\n    if attempts < 0:\n        raise ValueError(\"attempts must not be negative\")\n    return [base_seconds * (2 ** index) for index in range(attempts)]",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_delays",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S1 constant or default value change",
+      "refusal_condition": "refuse unless every example expected value is a literal; refuse unless the body is one return (or a guard ladder with a single constant return); refuse when two candidate constants both make the example pass; refuse when the expected value is computed, not literal.",
+      "example": {
+        "function": "retry_delays",
+        "args": [
+          3
+        ],
+        "expected": [
+          5,
+          10,
+          20
+        ],
+        "source": "failure:tests/test_delays.py:8",
+        "assertion": "self.assertEqual(retry_delays(3), [5, 10, 20])",
+        "module_path": "retry/delays.py"
+      }
+    },
+    {
+      "row_id": "tier2/access_guard",
+      "tier": "tier2",
+      "name": "access_guard",
+      "target_function": "shipping.access.access_level",
+      "current_body": "def access_level(role, years):\n    \"\"\"Return an access level for a known role and years of service (0 to 10).\"\"\"\n    if years not in ROLES:\n        raise ValueError(\"unknown role: \" + str(years))\n    if not 0 <= role <= 10:\n        raise ValueError(\"years must be between 0 and 10\")\n    return ROLES[role] + min(years, 3)",
+      "hand_fixed_body": "def access_level(role, years):\n    \"\"\"Return an access level for a known role and years of service (0 to 10).\"\"\"\n    if role not in ROLES:\n        raise ValueError(\"unknown role: \" + str(role))\n    if not 0 <= years <= 10:\n        raise ValueError(\"years must be between 0 and 10\")\n    return ROLES[role] + min(years, 3)",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_access",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S2 name or key correction",
+      "refusal_condition": "refuse unless the example is a literal; refuse unless exactly one identifier or string key in the body differs from a key/name present in the example input; refuse when more than one candidate name/key makes the example pass.",
+      "example": {
+        "function": "access_level",
+        "args": [
+          "staff",
+          2
+        ],
+        "expected": 4,
+        "source": "failure:tests/test_access.py:8",
+        "assertion": "self.assertEqual(access_level('staff', 2), 4)",
+        "module_path": "shipping/access.py"
+      }
+    },
+    {
+      "row_id": "tier3/dict_key",
+      "tier": "tier3",
+      "name": "dict_key",
+      "target_function": "inventory.summary.stock_total",
+      "current_body": "def stock_total(record):\n    \"\"\"Return total units from a record with warehouse and store keys.\"\"\"\n    return record.get(\"warehouse\", 0) + record.get(\"storage\", 0)",
+      "hand_fixed_body": "def stock_total(record):\n    \"\"\"Return total units from a record with warehouse and store keys.\"\"\"\n    return record.get(\"warehouse\", 0) + record.get(\"store\", 0)",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_summary",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S2 name or key correction",
+      "refusal_condition": "refuse unless the example is a literal; refuse unless exactly one identifier or string key in the body differs from a key/name present in the example input; refuse when more than one candidate name/key makes the example pass.",
+      "example": {
+        "function": "stock_total",
+        "args": [
+          {
+            "warehouse": 4,
+            "store": 6
+          }
+        ],
+        "expected": 10,
+        "source": "failure:tests/test_summary.py:8",
+        "assertion": "self.assertEqual(stock_total({'warehouse': 4, 'store': 6}), 10)",
+        "module_path": "inventory/summary.py"
+      }
+    },
+    {
+      "row_id": "tier2/discount_guard",
+      "tier": "tier2",
+      "name": "discount_guard",
+      "target_function": "pricing.discounts.discount_price",
+      "current_body": "def discount_price(price, percent):\n    \"\"\"Return price after a percent discount; percent must be 0 to 100.\"\"\"\n    if price < 0 or price > 100:\n        raise ValueError(\"price must be between 0 and 100\")\n    return price - price * percent // 100",
+      "hand_fixed_body": "def discount_price(price, percent):\n    \"\"\"Return price after a percent discount; percent must be 0 to 100.\"\"\"\n    if percent < 0 or percent > 100:\n        raise ValueError(\"percent must be between 0 and 100\")\n    return price - price * percent // 100",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_discounts",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S2 name or key correction",
+      "refusal_condition": "refuse unless the example is a literal; refuse unless exactly one identifier or string key in the body differs from a key/name present in the example input; refuse when more than one candidate name/key makes the example pass.",
+      "example": {
+        "function": "discount_price",
+        "args": [
+          250,
+          20
+        ],
+        "expected": 200,
+        "source": "failure:tests/test_discounts.py:8",
+        "assertion": "self.assertEqual(discount_price(250, 20), 200)",
+        "module_path": "pricing/discounts.py"
+      }
+    },
+    {
+      "row_id": "tier2/order_parser",
+      "tier": "tier2",
+      "name": "order_parser",
+      "target_function": "orders.normalize.line_total",
+      "current_body": "def line_total(record):\n    \"\"\"Return quantity times unit price in cents.\"\"\"\n    price = require_positive(record[\"price_cents\"], \"price_cents\")\n    quantity = require_positive(record.get(\"count\"), \"quantity\")\n    return quantity * price",
+      "hand_fixed_body": "def line_total(record):\n    \"\"\"Return quantity times unit price in cents.\"\"\"\n    price = require_positive(record[\"price_cents\"], \"price_cents\")\n    quantity = require_positive(record[\"quantity\"], \"quantity\")\n    return quantity * price",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_total",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S2 name or key correction",
+      "refusal_condition": "refuse unless the example is a literal; refuse unless exactly one identifier or string key in the body differs from a key/name present in the example input; refuse when more than one candidate name/key makes the example pass.",
+      "example": {
+        "function": "line_total",
+        "args": [
+          {
+            "price_cents": 250,
+            "quantity": 3
+          }
+        ],
+        "expected": 750,
+        "source": "failure:tests/test_total.py:9",
+        "assertion": "self.assertEqual(line_total({'price_cents': 250, 'quantity': 3}), 750)",
+        "module_path": "orders/normalize.py"
+      }
+    },
+    {
+      "row_id": "tier1/result_summary",
+      "tier": "tier1",
+      "name": "result_summary",
+      "target_function": "reports.summary.summary_line",
+      "current_body": "def summary_line(result):\n    \"\"\"Return a short text line for a result mapping with passed, failed, skipped keys.\"\"\"\n    passed = result.get(\"pass\", 0)\n    failed = result.get(\"failed\", 0)\n    skipped = result.get(\"skipped\", 0)\n    total = result.get(\"total\")\n    if total is None:\n        total = passed + failed + skipped\n    return f\"{passed} passed, {failed} failed, {skipped} skipped ({total} total)\"",
+      "hand_fixed_body": "def summary_line(result):\n    \"\"\"Return a short text line for a result mapping with passed, failed, skipped keys.\"\"\"\n    passed = result.get(\"passed\", 0)\n    failed = result.get(\"failed\", 0)\n    skipped = result.get(\"skipped\", 0)\n    total = result.get(\"total\")\n    if total is None:\n        total = passed + failed + skipped\n    return f\"{passed} passed, {failed} failed, {skipped} skipped ({total} total)\"",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_summary",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S2 name or key correction",
+      "refusal_condition": "refuse unless the example is a literal; refuse unless exactly one identifier or string key in the body differs from a key/name present in the example input; refuse when more than one candidate name/key makes the example pass.",
+      "example": {
+        "function": "summary_line",
+        "args": [
+          {
+            "passed": 3,
+            "failed": 1,
+            "skipped": 0
+          }
+        ],
+        "expected": "3 passed, 1 failed, 0 skipped (4 total)",
+        "source": "failure:tests/test_summary.py:8",
+        "assertion": "self.assertEqual(summary_line({'passed': 3, 'failed': 1, 'skipped': 0}), '3 passed, 1 failed, 0 skipped (4 total)')",
+        "module_path": "reports/summary.py"
+      }
+    },
+    {
+      "row_id": "tier1/kitchen_units",
+      "tier": "tier1",
+      "name": "kitchen_units",
+      "target_function": "kitchen.conversions.tablespoons_to_teaspoons",
+      "current_body": "def tablespoons_to_teaspoons(tablespoons):\n    \"\"\"Return teaspoons for a number of tablespoons.\"\"\"\n    return tablespoons + 3",
+      "hand_fixed_body": "def tablespoons_to_teaspoons(tablespoons):\n    \"\"\"Return teaspoons for a number of tablespoons.\"\"\"\n    return tablespoons * 3",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_conversions",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S3 operator or arithmetic change",
+      "refusal_condition": "refuse unless the body is a single return expression; refuse unless exactly one operator or off-by-one change makes the example pass; refuse when two candidate operators both pass.",
+      "example": {
+        "function": "tablespoons_to_teaspoons",
+        "args": [
+          4
+        ],
+        "expected": 12,
+        "source": "failure:tests/test_conversions.py:14",
+        "assertion": "self.assertEqual(tablespoons_to_teaspoons(4), 12)",
+        "module_path": "kitchen/conversions.py"
+      }
+    },
+    {
+      "row_id": "tier1/paged_list",
+      "tier": "tier1",
+      "name": "paged_list",
+      "target_function": "paging.slices.page_slice",
+      "current_body": "def page_slice(items, page, per_page):\n    \"\"\"Return the items on a 1-based page.\"\"\"\n    if page < 1 or per_page < 1:\n        raise ValueError(\"page and per_page must be positive\")\n    start = (page - 1) * per_page\n    end = start + per_page - 1\n    return items[start:end]",
+      "hand_fixed_body": "def page_slice(items, page, per_page):\n    \"\"\"Return the items on a 1-based page.\"\"\"\n    if page < 1 or per_page < 1:\n        raise ValueError(\"page and per_page must be positive\")\n    start = (page - 1) * per_page\n    end = start + per_page\n    return items[start:end]",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_slices",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S3 operator or arithmetic change",
+      "refusal_condition": "refuse unless the body is a single return expression; refuse unless exactly one operator or off-by-one change makes the example pass; refuse when two candidate operators both pass.",
+      "example": {
+        "function": "page_slice",
+        "args": [
+          [
+            "red",
+            "green",
+            "blue"
+          ],
+          1,
+          2
+        ],
+        "expected": [
+          "red",
+          "green"
+        ],
+        "source": "failure:tests/test_slices.py:11",
+        "assertion": "self.assertEqual(page_slice(['red', 'green', 'blue'], 1, 2), ['red', 'green'])",
+        "module_path": "paging/slices.py"
+      }
+    },
+    {
+      "row_id": "tier3/two_edits",
+      "tier": "tier3",
+      "name": "two_edits",
+      "target_function": "pricing.discount.discounted_total",
+      "current_body": "def discounted_total(price_text, percent):\n    \"\"\"Return total cents after a percent discount.\"\"\"\n    return parse_price(price_text) + parse_price(price_text) * percent // 100",
+      "hand_fixed_body": "def discounted_total(price_text, percent):\n    \"\"\"Return total cents after a percent discount.\"\"\"\n    return parse_price(price_text) - parse_price(price_text) * percent // 100",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_pricing",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S3 operator or arithmetic change",
+      "refusal_condition": "refuse unless the body is a single return expression; refuse unless exactly one operator or off-by-one change makes the example pass; refuse when two candidate operators both pass.",
+      "example": {
+        "function": "discounted_total",
+        "args": [
+          "$50",
+          20
+        ],
+        "expected": 4000,
+        "source": "failure:tests/test_pricing.py:9",
+        "assertion": "self.assertEqual(discounted_total('$50', 20), 4000)",
+        "module_path": "pricing/discount.py"
+      }
+    },
+    {
+      "row_id": "tier2/cart_rounding",
+      "tier": "tier2",
+      "name": "cart_rounding",
+      "target_function": "cart.charges.tax_from_text",
+      "current_body": "def tax_from_text(text):\n    \"\"\"Return 10 percent tax in cents, rounded down.\"\"\"\n    return parse_cents(text) * 10 // 100",
+      "hand_fixed_body": "def tax_from_text(text):\n    \"\"\"Return 10 percent tax in cents, rounded down.\"\"\"\n    return parse_cents(text) * 10 // 100",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_tax",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S4 method or conversion fix",
+      "refusal_condition": "refuse unless the example is a literal; refuse unless the body is a single return; refuse when two candidate methods or conversions both pass.",
+      "example": {
+        "function": "tax_from_text",
+        "args": [
+          "1,200"
+        ],
+        "expected": 120,
+        "source": "failure:tests/test_tax.py:8",
+        "assertion": "self.assertEqual(tax_from_text('1,200'), 120)",
+        "module_path": "cart/charges.py"
+      }
+    },
+    {
+      "row_id": "tier2/report_filter",
+      "tier": "tier2",
+      "name": "report_filter",
+      "target_function": "reports.metrics.count_over",
+      "current_body": "def count_over(values, limit):\n    \"\"\"Return how many values are above limit.\"\"\"\n    bound = to_int(limit)\n    return sum(1 for value in values if to_int(value) > bound)",
+      "hand_fixed_body": "def count_over(values, limit):\n    \"\"\"Return how many values are above limit.\"\"\"\n    bound = to_int(limit)\n    return sum(1 for value in values if to_int(value) > bound)",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_metrics",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S4 method or conversion fix",
+      "refusal_condition": "refuse unless the example is a literal; refuse unless the body is a single return; refuse when two candidate methods or conversions both pass.",
+      "example": {
+        "function": "count_over",
+        "args": [
+          [
+            10,
+            45,
+            80
+          ],
+          "40%"
+        ],
+        "expected": 2,
+        "source": "failure:tests/test_metrics.py:8",
+        "assertion": "self.assertEqual(count_over([10, 45, 80], '40%'), 2)",
+        "module_path": "reports/metrics.py"
+      }
+    },
+    {
+      "row_id": "tier2/slug_tools",
+      "tier": "tier2",
+      "name": "slug_tools",
+      "target_function": "textops.core.word_count",
+      "current_body": "def word_count(text):\n    \"\"\"Return the number of words in text.\"\"\"\n    return len([part for part in text.split(\" \") if part])",
+      "hand_fixed_body": "def word_count(text):\n    \"\"\"Return the number of words in text.\"\"\"\n    return len(text.split())",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_wording",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S4 method or conversion fix",
+      "refusal_condition": "refuse unless the example is a literal; refuse unless the body is a single return; refuse when two candidate methods or conversions both pass.",
+      "example": {
+        "function": "word_count",
+        "args": [
+          "one\ttwo\nthree"
+        ],
+        "expected": 3,
+        "source": "failure:tests/test_wording.py:9",
+        "assertion": "self.assertEqual(word_count('one\\ttwo\\nthree'), 3)",
+        "module_path": "textops/core.py"
+      }
+    },
+    {
+      "row_id": "tier1/text_utils",
+      "tier": "tier1",
+      "name": "text_utils",
+      "target_function": "textkit.words.first_word",
+      "current_body": "def first_word(text):\n    \"\"\"Return the first word of text, or an empty string when there is none.\"\"\"\n    return text.split()[0]",
+      "hand_fixed_body": "def first_word(text):\n    \"\"\"Return the first word of text, or an empty string when there is none.\"\"\"\n    words = text.split()\n    return words[0] if words else \"\"",
+      "hand_fix_test_command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_words",
+        "-q"
+      ],
+      "hand_fix_result": "OK",
+      "hand_fix_ok_line": "OK",
+      "strategy": "S4 method or conversion fix",
+      "refusal_condition": "refuse unless the example is a literal; refuse unless the body is a single return; refuse when two candidate methods or conversions both pass.",
+      "example": {
+        "function": "first_word",
+        "args": [
+          ""
+        ],
+        "expected": "",
+        "source": "failure:tests/test_words.py:14",
+        "assertion": "self.assertEqual(first_word(''), '')",
+        "module_path": "textkit/words.py"
+      }
+    }
+  ],
+  "parser_rows": [
+    {
+      "row_id": "tier2/agenda_spans",
+      "name": "agenda_spans",
+      "assertion_form": "assertEqual(call(variable), literal)",
+      "single_change": "capture the variable's value in the test frame (evaluate test-module bindings)"
+    },
+    {
+      "row_id": "tier2/coupon_order",
+      "name": "coupon_order",
+      "assertion_form": "assertEqual(call(variable), literal)",
+      "single_change": "capture the variable's value in the test frame (evaluate test-module bindings)"
+    },
+    {
+      "row_id": "tier2/grade_summary",
+      "name": "grade_summary",
+      "assertion_form": "assertEqual(subscript(call), literal)",
+      "single_change": "detect function calls inside subscripts"
+    },
+    {
+      "row_id": "tier2/ranking_pipeline",
+      "name": "ranking_pipeline",
+      "assertion_form": "assertEqual(call(variable), literal)",
+      "single_change": "capture the variable's value in the test frame (evaluate test-module bindings)"
+    },
+    {
+      "row_id": "tier1/stock_rows",
+      "name": "stock_rows",
+      "assertion_form": "assertEqual(call(variable), literal)",
+      "single_change": "capture the variable's value in the test frame (evaluate test-module bindings)"
+    },
+    {
+      "row_id": "tier1/tag_limit",
+      "name": "tag_limit",
+      "assertion_form": "assertEqual(call(variable), computed_expr)",
+      "single_change": "evaluate the right-hand expression in the test module's namespace"
+    },
+    {
+      "row_id": "tier1/task_queue",
+      "name": "task_queue",
+      "assertion_form": "assertEqual(listcomp_over_call, literal_list)",
+      "single_change": "detect function calls inside list comprehensions"
+    },
+    {
+      "row_id": "tier3/two_calls",
+      "name": "two_calls",
+      "assertion_form": "assertEqual(list_of_calls, literal_list)",
+      "single_change": "handle list literals containing function calls"
+    }
+  ]
+}
