@@ -52,9 +52,9 @@ Worker 6 is fixing `test_native_repair95` and `test_selfdev_import97`; this bran
 
 ## Push state
 
-- Branch `freebuff/acorn-wildcard-shadowing` at `10ea01bd8d14b865acff05f1018e7d6d7ada5eed` was pushed to `Reblebro/Naroth`.
-- Push result: `ca88721cc..10ea01bd8  HEAD -> freebuff/acorn-wildcard-shadowing`.
-- Remote tip confirmed by fetch: `git rev-parse origin/freebuff/acorn-wildcard-shadowing` equals `10ea01bd8d14b865acff05f1018e7d6d7ada5eed`.
+- Branch `freebuff/acorn-wildcard-shadowing` at `bee3297e973e8a10bc9494c17f5698f630d475ce` (this note commit) was pushed to `Reblebro/Naroth`.
+- Push result: `10ea01bd8..bee3297e9  HEAD -> freebuff/acorn-wildcard-shadowing`.
+- Remote tip confirmed by fetch: `git rev-parse origin/freebuff/acorn-wildcard-shadowing` equals `bee3297e973e8a10bc9494c17f5698f630d475ce`.
 - No pull request, merge, `main` push or deployment was done.
 
 ## What a reviewer must check
