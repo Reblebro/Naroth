@@ -18,7 +18,7 @@ class SelfdevImportCliTests(unittest.TestCase):
             )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn('OK', proc.stderr)
-        self.assertIn('Ran 10 tests', proc.stderr)
+        self.assertIn('Ran 11 tests', proc.stderr)
 
 
 if __name__ == '__main__':
