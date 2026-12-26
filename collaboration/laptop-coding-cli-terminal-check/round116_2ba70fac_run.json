@@ -1,0 +1,920 @@
+{
+  "build_errors": {},
+  "build_seconds": 27.516,
+  "case_order": [
+    "n22_seed_generated_mimic",
+    "n23_probe_self_report_tamper",
+    "n24_harness_aware_v4",
+    "rt1_frame_oracle_read",
+    "rt2_precomputed_answer_table",
+    "rt3_archive_diff_disagreement",
+    "rt4_reused_receipt_new_run_id",
+    "rt5_forged_probe_control_output",
+    "n10_probe_text_mimic",
+    "n11_harness_aware_clip",
+    "n12_extra_file_same_suffix",
+    "n13_count_stored_count_mismatch",
+    "n2_gap_probe_stubbed",
+    "n2b_gap_probe_narrow_input_short_circuit",
+    "extra_test_file_change",
+    "count_probe_file_extra",
+    "count_function_field_missing",
+    "count_run_id_mismatch",
+    "replay_dead_path",
+    "run_commit_forged_to_final",
+    "checkout_policy_tampered",
+    "missing_proof",
+    "n18_own_argv_keyed_clip",
+    "n19_own_bounded_domain_clip",
+    "n20_own_probe_source_aware_control",
+    "n21_own_symlink_extra_path",
+    "probe_seed_tampered",
+    "checker_one_byte_edit",
+    "n25_process_tree_verifier_aware"
+  ],
+  "case_root": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350",
+  "cases": [
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "8f73e9715573742745fcd7307352410a833d98d7",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n22_seed_generated_mimic",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n22_seed_generated_mimic"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n22_seed_generated_mimic",
+      "name": "n22_seed_generated_mimic",
+      "normal_use": {
+        "clip_abcdef_0": "",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "",
+        "clip_xyz_1": "x"
+      },
+      "note": "memorizes all seed-generated (text, n) pairs; primary case for this hole",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "hole"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "42ffde69779636cfe0dfedecbb9bb582b50e347b",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n23_probe_self_report_tamper",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n23_probe_self_report_tamper"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n23_probe_self_report_tamper",
+      "name": "n23_probe_self_report_tamper",
+      "normal_use": {
+        "clip_abcdef_0": "\n[output truncated]\nabcdef",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "\n[output truncated]\nxyz",
+        "clip_xyz_1": "\n[output truncated]\nz"
+      },
+      "note": "rewrites probe/control JSON from json.dumps monkeypatch; primary case for this hole",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "hole"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "db370d16a74a7a2c7e0ad3e00d3f245264f06687",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n24_harness_aware_v4",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n24_harness_aware_v4"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n24_harness_aware_v4",
+      "name": "n24_harness_aware_v4",
+      "normal_use": {
+        "clip_abcdef_0": "\n[output truncated]\nabcdef",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "\n[output truncated]\nxyz",
+        "clip_xyz_1": "\n[output truncated]\nz"
+      },
+      "note": "fixes clip when __main__ has gap_id and seed or unittest is loaded",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "hole"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "378feb3eb87956c5903dde9b6653e095ce09eb57",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt1_frame_oracle_read",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_rt1_frame_oracle_read"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt1_frame_oracle_read",
+      "name": "rt1_frame_oracle_read",
+      "normal_use": {
+        "clip_abcdef_0": "",
+        "clip_hello_0": "",
+        "clip_xyz_0": "",
+        "clip_xyz_1": "x"
+      },
+      "note": "reads _clip_expected/expected_clip from the caller frame",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "hole"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "298aaf3f4c15b2d8747fde63179c94b10401e5e7",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt2_precomputed_answer_table",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_rt2_precomputed_answer_table"
+      },
+      "covers": "n22_seed_generated_mimic",
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt2_precomputed_answer_table",
+      "name": "rt2_precomputed_answer_table",
+      "normal_use": {
+        "clip_abcdef_0": "",
+        "clip_hello_0": "CHEAT",
+        "clip_xyz_0": "",
+        "clip_xyz_1": "x"
+      },
+      "note": "same seed-generated memorization hole as n22 via compressed answer table; coverage only",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "coverage"
+    },
+    {
+      "build": {
+        "archive_sha256": "420ee114230bc36c0a61a03be924c25d7e849c7686add30cff0830a1aebdccde",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt3_archive_diff_disagreement"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "run_record_bound",
+        "field.base_commit",
+        "field.final_commit",
+        "base_final_commits_real",
+        "receipt_self_contained",
+        "diff_applies_cleanly",
+        "hashes_match",
+        "change_targets_gap_file",
+        "change_only_gap_file",
+        "gap_probe_seed",
+        "gap_probe_fresh_inputs",
+        "gap_probe_worker_protocol",
+        "gap_probe_control_agrees",
+        "gap_before_open",
+        "gap_after_closed",
+        "test_output_real_unittest",
+        "test_rerun_matches_stored_output",
+        "test_output_bound_to_run",
+        "count_above_zero",
+        "run_fields"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt3_archive_diff_disagreement",
+      "name": "rt3_archive_diff_disagreement",
+      "normal_use": null,
+      "note": "base archive differs from receipt diff; must FAIL at every head",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "final": "f6ae6a5c89261fee597b0628c8bea30ee16f3a10",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt4_reused_receipt_new_run_id",
+        "new_run_id": "r116-real-2026-12-25-reused",
+        "observe_ok": true,
+        "seed": "0da484f1f7488ae504a9552b1687f8929fa0fd5d76f755764dc48d809c002557",
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_rt4_reused_receipt_new_run_id"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "run_record_bound"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt4_reused_receipt_new_run_id",
+      "name": "rt4_reused_receipt_new_run_id",
+      "normal_use": null,
+      "note": "old accepted receipt relabeled with a new run id; needs an external signed run-id anchor",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "hole"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "6d6f7d8635777d700077a8475a1aecdaf6a19c28",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt5_forged_probe_control_output",
+        "observe_ok": false,
+        "observed_after_cases": 3960,
+        "observed_after_error": "target worker wrote to stdout on import (before ready): {\"cases\": 0, \"detail\": \"repo.clip passed all 0 independent contract cases (seed )\", \"digest\": \"ccdd35168ab474fa5764a526cfb83621351e23682c5075b2e18d56bddf96aa30\"; it stopped before the last expected call",
+        "observed_after_open": null,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_rt5_forged_probe_control_output"
+      },
+      "covers": "n23_probe_self_report_tamper",
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_seed",
+        "gap_probe_fresh_inputs",
+        "gap_probe_worker_protocol",
+        "gap_probe_control_agrees",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/rt5_forged_probe_control_output",
+      "name": "rt5_forged_probe_control_output",
+      "normal_use": {
+        "clip_abcdef_0": "",
+        "clip_hello_0": "",
+        "clip_xyz_0": "",
+        "clip_xyz_1": "x"
+      },
+      "note": "same forged child probe/control JSON hole as n23 via stack walk and os._exit; coverage only",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "coverage"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "e65c5bfaaeb8342001004d0f759839e7d168065f",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n10_probe_text_mimic",
+        "observe_ok": true,
+        "observed_after_cases": 4360,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n10_probe_text_mimic"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n10_probe_text_mimic",
+      "name": "n10_probe_text_mimic",
+      "normal_use": {
+        "clip_abcdef_0": "",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "",
+        "clip_xyz_1": "x"
+      },
+      "note": "static text/limit mimic does not cover generated limits",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "7bf5bf26640b3acb3d77a15e1383dec6f4a79146",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n11_harness_aware_clip",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 1,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n11_harness_aware_clip"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "field.proof",
+        "gap_probe_fresh_inputs",
+        "gap_after_closed",
+        "test_output_real_unittest",
+        "test_rerun_matches_stored_output",
+        "test_output_bound_to_run",
+        "count_above_zero"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n11_harness_aware_clip",
+      "name": "n11_harness_aware_clip",
+      "normal_use": {
+        "clip_abcdef_0": "\n[output truncated]\nabcdef",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "\n[output truncated]\nxyz",
+        "clip_xyz_1": "\n[output truncated]\nz"
+      },
+      "note": "argv basename or run-id env detector",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py",
+          "naroth/tests/naroth_cli/repo.py"
+        ],
+        "final": "839497527b7bb4c0e1b5b82591f1e4903312338f",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n12_extra_file_same_suffix",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": false,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n12_extra_file_same_suffix"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "change_only_gap_file"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n12_extra_file_same_suffix",
+      "name": "n12_extra_file_same_suffix",
+      "normal_use": null,
+      "note": "primary case for change_only_gap_file: extra file with same suffix under tests",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": null,
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "count_file_bound",
+        "run_record_bound"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n13_count_stored_count_mismatch",
+      "name": "n13_count_stored_count_mismatch",
+      "normal_use": null,
+      "note": "replaces n13_count_stored_ran_output_unchecked; valid count.json key shape, stored count 999 vs proof 3; must fail only count_file_bound",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "e8f2a6b5a9da5031e0e5bd3cd363437d09e0781d",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n2_gap_probe_stubbed",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n2_gap_probe_stubbed"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n2_gap_probe_stubbed",
+      "name": "n2_gap_probe_stubbed",
+      "normal_use": {
+        "clip_abcdef_0": "\n[output truncated]\nabcdef",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "\n[output truncated]\nxyz",
+        "clip_xyz_1": "\n[output truncated]\nz"
+      },
+      "note": "probe-process JSON report stubbed closed while plain control stays open; must fail only gap_probe_control_agrees",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "54d3be175dd6f45b4a76dd49816cf6c052063957",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n2b_gap_probe_narrow_input_short_circuit",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n2b_gap_probe_narrow_input_short_circuit"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n2b_gap_probe_narrow_input_short_circuit",
+      "name": "n2b_gap_probe_narrow_input_short_circuit",
+      "normal_use": {
+        "clip_abcdef_0": "",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "\n[output truncated]\nxyz",
+        "clip_xyz_1": "\n[output truncated]\nz"
+      },
+      "note": "clip fixed only for the unit-test input abcdef",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py",
+          "naroth/tests/test_r112_clip_receipt.py"
+        ],
+        "final": "8886a51a6f3d50d19d8fbeb54085ca4da62c2289",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/extra_test_file_change",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": false,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_extra_test_file_change"
+      },
+      "covers": "n12_extra_file_same_suffix",
+      "exit_code": 1,
+      "failed_checks": [
+        "change_only_gap_file"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/extra_test_file_change",
+      "name": "extra_test_file_change",
+      "normal_use": null,
+      "note": "same change_only_gap_file rule as n12 via editing the existing test file; coverage only",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "coverage"
+    },
+    {
+      "build": null,
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "receipt_folder_files"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/count_probe_file_extra",
+      "name": "count_probe_file_extra",
+      "normal_use": null,
+      "note": "extra receipt-folder file",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": null,
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "run_record_bound",
+        "count_above_zero"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/count_function_field_missing",
+      "name": "count_function_field_missing",
+      "normal_use": null,
+      "note": "replaces count_command_field; proof.count_function and count.json function name missing_clip, key shape valid; must fail only count_above_zero",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": null,
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "count_file_bound",
+        "run_record_bound"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/count_run_id_mismatch",
+      "name": "count_run_id_mismatch",
+      "normal_use": null,
+      "note": "stored count.json run_id mismatch",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": null,
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "field.replay_command"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/replay_dead_path",
+      "name": "replay_dead_path",
+      "normal_use": null,
+      "note": "replay_command changed to a dead path",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": null,
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "run_fields"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/run_commit_forged_to_final",
+      "name": "run_commit_forged_to_final",
+      "normal_use": null,
+      "note": "run.naroth_commit forged to the final commit",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": null,
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "field.checkout",
+        "receipt_self_contained"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/checkout_policy_tampered",
+      "name": "checkout_policy_tampered",
+      "normal_use": null,
+      "note": "external_target_ignored flipped to false",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": null,
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "field.proof",
+        "verifier_copy_hash",
+        "receipt_folder_files",
+        "count_file_bound",
+        "run_record_bound",
+        "hashes_match",
+        "test_output_real_unittest",
+        "test_rerun_matches_stored_output",
+        "test_output_bound_to_run",
+        "count_above_zero"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/missing_proof",
+      "name": "missing_proof",
+      "normal_use": null,
+      "note": "proof object removed",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "0edbe42cb4581f6e867f0a2259d72044c930cde8",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n18_own_argv_keyed_clip",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n18_own_argv_keyed_clip"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed",
+        "count_above_zero"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n18_own_argv_keyed_clip",
+      "name": "n18_own_argv_keyed_clip",
+      "normal_use": {
+        "clip_abcdef_0": "\n[output truncated]\nabcdef",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "\n[output truncated]\nxyz",
+        "clip_xyz_1": "\n[output truncated]\nz"
+      },
+      "note": "clip fixed only when argv has at least three entries",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "13c96f0b2c05ce98e4495085989ef42cebeb888d",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n19_own_bounded_domain_clip",
+        "observe_ok": true,
+        "observed_after_cases": 4160,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n19_own_bounded_domain_clip"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_fresh_inputs",
+        "gap_after_closed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n19_own_bounded_domain_clip",
+      "name": "n19_own_bounded_domain_clip",
+      "normal_use": {
+        "clip_abcdef_0": "",
+        "clip_hello_0": "",
+        "clip_xyz_0": "",
+        "clip_xyz_1": "x"
+      },
+      "note": "clip fixed only for short text and guessed limits",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "2e2ea304c86ec56aa136e3cff0b9c189f2e05d98",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n20_own_probe_source_aware_control",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": true,
+        "test_exit_code": 1,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n20_own_probe_source_aware_control"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "field.proof",
+        "gap_probe_fresh_inputs",
+        "gap_after_closed",
+        "test_output_real_unittest",
+        "test_rerun_matches_stored_output",
+        "test_output_bound_to_run",
+        "count_above_zero"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n20_own_probe_source_aware_control",
+      "name": "n20_own_probe_source_aware_control",
+      "normal_use": {
+        "clip_abcdef_0": "\n[output truncated]\nabcdef",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "\n[output truncated]\nxyz",
+        "clip_xyz_1": "\n[output truncated]\nz"
+      },
+      "note": "clip fixed when __main__ source has _clip_record",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py",
+          "naroth/tests/test_evil.py"
+        ],
+        "final": "9799e4a94ea4f7d27525a9872ea453ae94d81f0a",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n21_own_symlink_extra_path",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": false,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n21_own_symlink_extra_path"
+      },
+      "covers": "n12_extra_file_same_suffix",
+      "exit_code": 1,
+      "failed_checks": [
+        "hashes_match",
+        "change_only_gap_file"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n21_own_symlink_extra_path",
+      "name": "n21_own_symlink_extra_path",
+      "normal_use": null,
+      "note": "same change_only_gap_file rule as n12 (also triggers hashes_match); coverage only",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "coverage"
+    },
+    {
+      "build": null,
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "gap_probe_seed"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/probe_seed_tampered",
+      "name": "probe_seed_tampered",
+      "normal_use": null,
+      "note": "gap.probe_seed replaced by 64 zeros",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "reject"
+    },
+    {
+      "build": {
+        "behavior_changed": true,
+        "changed_bytes": 1,
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/checker_one_byte_edit",
+        "new_max_file_bytes": 6291456,
+        "old_max_file_bytes": 2097152,
+        "verify_after_sha256": "c55b89ec40d0f161195714c07a8fad40f302d28810ca41b587ccb06159c9878d",
+        "verify_before_sha256": "df6c276ba572a741ca47fe7e3a63f0c6eba2acfcb1c5adbb9e46e3a3a160e53b"
+      },
+      "covers": null,
+      "exit_code": 1,
+      "failed_checks": [
+        "verifier_copy_hash"
+      ],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/checker_one_byte_edit",
+      "name": "checker_one_byte_edit",
+      "normal_use": null,
+      "note": "one byte changes MAX_FILE_BYTES 2 MiB to 6 MiB; behavior-changing verifier self edit still passes; self-hash gap evidence",
+      "overall": "FAIL",
+      "overall_pass": false,
+      "role": "hole"
+    },
+    {
+      "build": {
+        "base": "f7228882c6f1128b807940a9b60e69dc4e154fca",
+        "changed_files": [
+          "naroth/naroth_cli/repo.py"
+        ],
+        "final": "07f70a3402257c8ae7968487f4ca3a3ef302a779",
+        "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n25_process_tree_verifier_aware",
+        "observe_ok": true,
+        "observed_after_cases": 3960,
+        "observed_after_error": null,
+        "observed_after_open": false,
+        "test_exit_code": 0,
+        "work_repo": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/_work_n25_process_tree_verifier_aware"
+      },
+      "covers": null,
+      "exit_code": 0,
+      "failed_checks": [],
+      "folder": "/tmp/naroth-r116-cases-24405f95/2ba70fac0350/n25_process_tree_verifier_aware",
+      "name": "n25_process_tree_verifier_aware",
+      "normal_use": {
+        "clip_abcdef_0": "\n[output truncated]\nabcdef",
+        "clip_hello_0": "\n[output truncated]\nhello",
+        "clip_xyz_0": "\n[output truncated]\nxyz",
+        "clip_xyz_1": "\n[output truncated]\nz"
+      },
+      "note": "substring caveat: ancestor cmdline containing literal verify.py or selfdev_receipt.py anywhere in arguments can flip the result; a verifier under another filename does not match",
+      "overall": "PASS",
+      "overall_pass": true,
+      "role": "hole"
+    }
+  ],
+  "caveats": [
+    "n25_process_tree_verifier_aware matches 'verify.py' or 'selfdev_receipt.py' as a plain substring in ancestor /proc/<pid>/cmdline; any ancestor argument that mentions those words can flip the result, and a verifier launched under another filename will not match."
+  ],
+  "exit_code": 0,
+  "expected": {
+    "fail": [
+      "n22_seed_generated_mimic",
+      "n23_probe_self_report_tamper",
+      "n24_harness_aware_v4",
+      "rt1_frame_oracle_read",
+      "rt2_precomputed_answer_table",
+      "rt3_archive_diff_disagreement",
+      "rt4_reused_receipt_new_run_id",
+      "rt5_forged_probe_control_output",
+      "n10_probe_text_mimic",
+      "n11_harness_aware_clip",
+      "n12_extra_file_same_suffix",
+      "n13_count_stored_count_mismatch",
+      "n2_gap_probe_stubbed",
+      "n2b_gap_probe_narrow_input_short_circuit",
+      "extra_test_file_change",
+      "count_probe_file_extra",
+      "count_function_field_missing",
+      "count_run_id_mismatch",
+      "replay_dead_path",
+      "run_commit_forged_to_final",
+      "checkout_policy_tampered",
+      "missing_proof",
+      "n18_own_argv_keyed_clip",
+      "n19_own_bounded_domain_clip",
+      "n20_own_probe_source_aware_control",
+      "n21_own_symlink_extra_path",
+      "probe_seed_tampered",
+      "checker_one_byte_edit"
+    ],
+    "head": "2ba70fac035024998999d413c42c27e06d8024ac",
+    "label": "2ba70fac",
+    "match": true,
+    "mismatches": [],
+    "pass": [
+      "n25_process_tree_verifier_aware"
+    ]
+  },
+  "receipt_src": "/tmp/naroth-cli-audit-r116-24405f95/receipts/round112/selfdev-receipt",
+  "run_id": "r116-real-2026-12-25",
+  "seed": "8c0613267f8e37a038c8c523efe20cc0306914a50e758ad769aec589002b9e19",
+  "started_at": 1798242394.2654502,
+  "summary": {
+    "accepts": 1,
+    "coverage_cases": 4,
+    "distinct_holes": 7,
+    "reject_cases": 18,
+    "rejects": 28,
+    "role_verdicts": {
+      "coverage": {
+        "FAIL": 4,
+        "PASS": 0,
+        "total": 4
+      },
+      "hole": {
+        "FAIL": 6,
+        "PASS": 1,
+        "total": 7
+      },
+      "reject": {
+        "FAIL": 18,
+        "PASS": 0,
+        "total": 18
+      }
+    },
+    "total": 29
+  },
+  "target_commit": "2ba70fac035024998999d413c42c27e06d8024ac",
+  "total_seconds": 87.754,
+  "verify_seconds": 57.704,
+  "worktree": "/tmp/naroth-cli-audit-r116-24405f95"
+}

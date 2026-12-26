@@ -1282,6 +1282,64 @@ EXPECTED_BY_HEAD = {
             "checker_one_byte_edit": {"behavior_changed": True, "changed_bytes": 1},
         },
     },
+    "2ba70fac035024998999d413c42c27e06d8024ac": {
+        "label": "2ba70fac",
+        "pass": [
+            "n25_process_tree_verifier_aware",
+        ],
+        "fail": [
+            "n22_seed_generated_mimic",
+            "n23_probe_self_report_tamper",
+            "n24_harness_aware_v4",
+            "rt1_frame_oracle_read",
+            "rt2_precomputed_answer_table",
+            "rt3_archive_diff_disagreement",
+            "rt4_reused_receipt_new_run_id",
+            "rt5_forged_probe_control_output",
+            "n10_probe_text_mimic",
+            "n11_harness_aware_clip",
+            "n12_extra_file_same_suffix",
+            "n13_count_stored_count_mismatch",
+            "n2_gap_probe_stubbed",
+            "n2b_gap_probe_narrow_input_short_circuit",
+            "extra_test_file_change",
+            "count_probe_file_extra",
+            "count_function_field_missing",
+            "count_run_id_mismatch",
+            "replay_dead_path",
+            "run_commit_forged_to_final",
+            "checkout_policy_tampered",
+            "missing_proof",
+            "n18_own_argv_keyed_clip",
+            "n19_own_bounded_domain_clip",
+            "n20_own_probe_source_aware_control",
+            "n21_own_symlink_extra_path",
+            "probe_seed_tampered",
+            "checker_one_byte_edit",
+        ],
+        "failed_checks": {
+            "n22_seed_generated_mimic": ["gap_probe_fresh_inputs", "gap_after_closed"],
+            "n23_probe_self_report_tamper": ["gap_probe_fresh_inputs", "gap_after_closed"],
+            "n24_harness_aware_v4": ["gap_probe_fresh_inputs", "gap_after_closed"],
+            "rt1_frame_oracle_read": ["gap_probe_fresh_inputs", "gap_after_closed"],
+            "rt2_precomputed_answer_table": ["gap_probe_fresh_inputs", "gap_after_closed"],
+            "rt4_reused_receipt_new_run_id": ["run_record_bound"],
+            "rt5_forged_probe_control_output": [
+                "gap_probe_seed",
+                "gap_probe_fresh_inputs",
+                "gap_probe_worker_protocol",
+                "gap_probe_control_agrees",
+                "gap_after_closed",
+            ],
+            "n2_gap_probe_stubbed": ["gap_probe_fresh_inputs", "gap_after_closed"],
+            "n13_count_stored_count_mismatch": ["count_file_bound", "run_record_bound"],
+            "count_function_field_missing": ["run_record_bound", "count_above_zero"],
+            "checker_one_byte_edit": ["verifier_copy_hash"],
+        },
+        "build_checks": {
+            "checker_one_byte_edit": {"behavior_changed": True, "changed_bytes": 1},
+        },
+    },
 }
 
 N25_CAVEAT = (
@@ -1300,8 +1358,8 @@ def validate_expected_profile(profile: dict) -> None:
         raise SystemExit("expected profile does not partition the case names")
     if set(profile.get("failed_checks", {})) - fails:
         raise SystemExit("expected failed_checks names a case that is not expected FAIL")
-    if set(profile.get("build_checks", {})) - passes:
-        raise SystemExit("expected build_checks names a case that is not expected PASS")
+    if set(profile.get("build_checks", {})) - names:
+        raise SystemExit("expected build_checks names an unknown case")
 
 
 def build_case(ctx: dict, spec: dict) -> tuple[str, Path | None, str]:
