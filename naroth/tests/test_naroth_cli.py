@@ -4903,7 +4903,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             "from calc import check\n\n"
             "class CheckTests(unittest.TestCase):\n"
             "    def test_check(self):\n"
-            "        self.assertEqual(check(2), 4)\n"
+            "        self.assertEqual(check(3), 6)\n"
         )
         repo = self.make_repo(calc=calc, test=test, name="direct-target-results-repo")
         report = self.run_task_direct(repo, "Show the check results.")
@@ -4922,6 +4922,22 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             "def check(x):\n    return x + x\n",
         )
         self.assertEqual((positive / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_example_repair_refuses_ambiguous_direct_target(self):
+        calc = "def check(x):\n    return x\n"
+        test = (
+            "import unittest\n"
+            "from calc import check\n\n"
+            "class CheckTests(unittest.TestCase):\n"
+            "    def test_check(self):\n"
+            "        self.assertEqual(check(2), 4)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="direct-target-results-ambiguous-repo")
+        fixed = self.run_task_direct(repo, "Fix check.")
+        self.assertNotEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertIn(fixed["planner"]["strategy"], ("example-repair", None))
+        self.assertEqual(fixed["changed_files"], [])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
     def test_native_planner_test_facing_prompts_use_repo_examples(self):
         test = (

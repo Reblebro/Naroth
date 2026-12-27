@@ -39,7 +39,7 @@ CLI = ROOT / "bin" / "naroth"
 AUDIT_COMMIT = "3ff97e0b50cf7df5170fd4916963bca9981d3edf"
 AUDIT_PATH = "naroth/audit_laptop_cli.py"
 ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-FULL_CLI_TEST_TIMEOUT = 2400  # raised from 1800 after measured 1795.323s full CLI suite
+FULL_CLI_TEST_TIMEOUT = 3600  # raised from 2400 after measured 2234.176s full CLI suite
 PROBE_DATA_B64 = (
     "eNrtfQ132zay9l/h6p49lmpJEfUtp0rXdZzGd/N1Enfv7rV8dCgSsrmRSJWkYruO39/+zgwAEqRIfas32VJNLZEEBiAw82CAGQweCzfMKZw8Fk"
     "zDZ37h5OqxYFuFk8IvNb1QLsyMwLyFK8sej7VK5cYONOOZY3hucCu+hubEfhbcsimrzh600ZKHA8d2LHavtaxmuzYeV6tmw6yPOk1Nr9XazebA"
