@@ -1,0 +1,12 @@
+{
+  "head": "0ddd3c0e22a435fde4ecdd6a1e8344c16750e2da",
+  "pushed": "0ddd3c0e22a435fde4ecdd6a1e8344c16750e2da",
+  "pid": 24530,
+  "start_time_utc": "2026-12-27T03:19:10Z",
+  "script": "collaboration/run-checks-120m.sh",
+  "logs": {
+    "launch": "collaboration/launch-120m.log",
+    "suite": "collaboration/full-suite-120m.log",
+    "gate": "collaboration/gate-120m.log"
+  }
+}
