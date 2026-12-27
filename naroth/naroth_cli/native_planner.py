@@ -1336,7 +1336,8 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
     comparisons = []
     for node in nodes:
         if (isinstance(node, ast.Compare) and len(node.ops) == 1 and
-                type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq, ast.In, ast.NotIn)):
+                type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq, ast.In, ast.NotIn) and
+                not isinstance(node.comparators[0], ast.Constant)):
             comparisons.append((node, _comparison_neighbors(type(node.ops[0]))))
     def comparison_ops():
         if interleave_comparisons:
@@ -2450,7 +2451,9 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
             ))
             if fresh(candidate):
                 yield candidate
-        if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_OPS:
+        if (isinstance(node, ast.Compare) and len(node.ops) == 1
+                and type(node.ops[0]) in _CMP_OPS
+                and not isinstance(node.comparators[0], ast.Constant)):
             current_op = type(node.ops[0])
             if current_op in (ast.Gt, ast.GtE):
                 cmp_order = (ast.GtE, ast.Gt, ast.LtE, ast.Lt, ast.Eq, ast.NotEq)
