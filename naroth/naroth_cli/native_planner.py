@@ -1336,8 +1336,7 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
     comparisons = []
     for node in nodes:
         if (isinstance(node, ast.Compare) and len(node.ops) == 1 and
-                type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq, ast.In, ast.NotIn) and
-                not isinstance(node.comparators[0], ast.Constant)):
+                type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq, ast.In, ast.NotIn)):
             comparisons.append((node, _comparison_neighbors(type(node.ops[0]))))
     def comparison_ops():
         if interleave_comparisons:
@@ -2451,9 +2450,7 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
             ))
             if fresh(candidate):
                 yield candidate
-        if (isinstance(node, ast.Compare) and len(node.ops) == 1
-                and type(node.ops[0]) in _CMP_OPS
-                and not isinstance(node.comparators[0], ast.Constant)):
+        if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_OPS:
             current_op = type(node.ops[0])
             if current_op in (ast.Gt, ast.GtE):
                 cmp_order = (ast.GtE, ast.Gt, ast.LtE, ast.Lt, ast.Eq, ast.NotEq)
@@ -3081,6 +3078,14 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                 interleave_comparisons=not boundary_repair)
         else:
             break
+    # Prefer repairs that change a data-dependent comparison over repairs that only
+    # mutate a constant threshold (which usually pass verification vacuously).
+    non_constant = [c for c in verified_candidates
+                    if not (isinstance(c[4], ast.Compare)
+                            and c[4].comparators
+                            and isinstance(c[4].comparators[0], ast.Constant))]
+    if non_constant and len(non_constant) < len(verified_candidates):
+        verified_candidates = non_constant
     if len(verified_candidates) >= 2:
         distinct_texts = set(ast.unparse(i[1]) for i in verified_candidates)
         if len(distinct_texts) >= 2:
