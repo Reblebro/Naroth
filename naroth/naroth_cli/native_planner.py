@@ -611,9 +611,10 @@ def _env(target: dict, params: list[str], args) -> dict:
 
 
 def _verify_with_constants(name: str, params: list[str], expression: str, cases, target: dict) -> bool:
-    return code_gate69.verify(
+    helpers = _function_helpers(target)
+    return code_gate69.verify_function(
         _verify_source(name, params, expression), name, params, cases,
-        constants=target.get("constants"),
+        constants=target.get("constants"), helpers=helpers,
     )
 
 
@@ -6039,8 +6040,9 @@ def _try_argument_handling(name: str, target: dict, task: str, examples: dict,
     if candidate_text == ast.unparse(expr):
         info["reason"] = "argument change made no expression change"
         return None, info
+    _arg_helpers = _function_helpers(target)
     try:
-        code_gate69.validate_expression(candidate_node, _scope(target, params))
+        code_gate69.validate_expression(candidate_node, _scope(target, params), functions=_arg_helpers)
     except (ValueError, TypeError, KeyError, ArithmeticError):
         info["reason"] = "argument candidate failed bounded validation"
         return None, info

@@ -22,12 +22,14 @@ CMP={ast.Eq:operator.eq,ast.NotEq:operator.ne,ast.Gt:operator.gt,ast.Lt:operator
 CMP_OPS=tuple(CMP)+(ast.In,ast.NotIn,ast.Is,ast.IsNot)
 FUN={'sum':sum,'sorted':sorted,'bool':bool,'len':len,'abs':abs,'min':min,'max':max,'all':all,'any':any}
 UNARY={ast.UAdd:operator.pos,ast.USub:operator.neg,ast.Not:operator.not_}
+import ast as _ast_mod
 SAFE_GLOBALS={'int':int,'str':str,'bool':bool,'list':list,'tuple':tuple,'type':type,
-              'PurePosixPath':PurePosixPath,'frozenset':frozenset}
-_SAFE_TYPE_OBJECTS=frozenset((int,str,bool,list,tuple,dict,set,frozenset,PurePosixPath))
+              'PurePosixPath':PurePosixPath,'frozenset':frozenset,'ast':_ast_mod}
+_SAFE_TYPE_OBJECTS=frozenset((int,str,bool,list,tuple,dict,set,frozenset,PurePosixPath,_ast_mod.FunctionDef,_ast_mod.AsyncFunctionDef))
 _SAFE_EXCEPTIONS={'ValueError','TypeError','KeyError','IndexError','RuntimeError','ZeroDivisionError'}
 _UNICODE_CALLS={'combining':unicodedata.combining,'category':unicodedata.category,
                 'east_asian_width':unicodedata.east_asian_width}
+_AST_ATTRS={'FunctionDef':_ast_mod.FunctionDef,'AsyncFunctionDef':_ast_mod.AsyncFunctionDef,'parse':_ast_mod.parse}
 
 class GuardRaised(Exception):
     """A bounded raise statement was reached while checking a candidate."""
@@ -300,6 +302,8 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
         value=ev(node.value)
         if type(value) is PurePosixPath: return bounded(value.parts)
         raise ValueError('unsupported attribute')
+    if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='ast' and node.attr in _AST_ATTRS:
+        return bounded(_AST_ATTRS[node.attr])
     if t is ast.Call and _html_escape_call(node):
         if len(node.args)!=1 or 'html' in env: raise ValueError('unsupported html call')
         if len(node.keywords)>1: raise ValueError('unsupported html arguments')
@@ -321,6 +325,16 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             result=json.dumps(value,**options)
         except (TypeError,ValueError,OverflowError,RecursionError):
             raise ValueError('unsupported json value')
+        return bounded(result)
+    if t is ast.Call and isinstance(node.func, ast.Name) and node.func.id == 'dict' and node.keywords:
+        result = {}
+        for kw in node.keywords:
+            if kw.arg is None:
+                raise ValueError('unsupported dict unpack')
+            result[kw.arg] = ev(kw.value)
+        for n in node.args:
+            # positional dict() args are not supported with keywords
+            raise ValueError('unsupported dict call')
         return bounded(result)
     if t is ast.Call and not node.keywords:
         f=node.func; args=[ev(arg) for arg in node.args]
@@ -349,6 +363,8 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             if name=='range': return bounded(_range_value(args))
             if name=='ord' and len(args)==1 and type(args[0]) is str and len(args[0])==1:
                 return bounded(ord(args[0]))
+            if name in ('min','max') and len(args) in (1,2) and name not in env:
+                return bounded(FUN[name](*args))
             if name in FUN and len(args)==1 and name not in env:
                 return bounded(FUN[name](args[0]))
             raise ValueError('unsupported call')
@@ -505,6 +521,8 @@ def _validate_expression(node,scope,functions,state):
         return
     if t is ast.Attribute and isinstance(node.ctx,ast.Load) and node.attr=='parts':
         check(node.value);return
+    if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='ast' and node.attr in _AST_ATTRS:
+        return
     if t is ast.Call and _html_escape_call(node):
         if 'html' in scope or len(node.args)!=1 or len(node.keywords)>1: raise ValueError('unsupported expression structure')
         if node.keywords and (node.keywords[0].arg!='quote' or type(node.keywords[0].value) is not ast.Constant or type(node.keywords[0].value.value) is not bool):
@@ -514,10 +532,21 @@ def _validate_expression(node,scope,functions,state):
         if 'json' in scope or len(node.args)!=1: raise ValueError('unsupported expression structure')
         _json_dumps_options(node)
         check(node.args[0]);return
+    if t is ast.Call and isinstance(node.func, ast.Name) and node.func.id == 'dict' and node.keywords:
+        for kw in node.keywords:
+            if kw.arg is None:
+                raise ValueError('unsupported dict unpack')
+            _validate_expression(kw.value, scope, functions, state)
+        for n in node.args:
+            _validate_expression(n, scope, functions, state)
+        return
     if t is ast.Call and not node.keywords:
         f=node.func
         if type(f) is ast.Name:
             name=f.id; args=node.args
+            if name in ('min','max') and len(args) in (1,2):
+                for n in args:check(n)
+                return
             if name in FUN and len(args)==1:
                 check(args[0]);return
             if name=='deque' and len(args)==1:
@@ -622,8 +651,7 @@ def _validate_helper(name,functions,globals_scope,state):
     if not isinstance(helper,ast.FunctionDef): raise ValueError('unsupported helper shape')
     state['stack']=state['stack']+(name,)
     params=[arg.arg for arg in helper.args.args]
-    if not _validate_function(helper,name,params,globals_scope,functions,state):
-        raise ValueError('unsupported helper')
+    _validate_function(helper,name,params,globals_scope,functions,state)
     state['stack']=state['stack'][:-1]
     state['validated'].add(name)
 
@@ -668,6 +696,16 @@ def _validate_function(node,name,params,globals_scope,functions,state):
                     _validate_expression(target.slice,current,functions,state)
                 else:
                     raise ValueError('unsupported assignment')
+            elif isinstance(stmt,ast.AnnAssign):
+                if stmt.value is not None:
+                    _validate_expression(stmt.value,current,functions,state)
+                if isinstance(stmt.target,ast.Name):
+                    current.add(stmt.target.id);assigned.add(stmt.target.id)
+                elif isinstance(stmt.target,ast.Subscript) and isinstance(stmt.target.value,ast.Name):
+                    _validate_expression(stmt.target.value,current,functions,state)
+                    _validate_expression(stmt.target.slice,current,functions,state)
+                else:
+                    raise ValueError('unsupported assignment')
             elif isinstance(stmt,ast.AugAssign):
                 if type(stmt.op) not in BIN: raise ValueError('unsupported augmented assignment')
                 if isinstance(stmt.target,ast.Name):
@@ -708,8 +746,7 @@ def _validate_function(node,name,params,globals_scope,functions,state):
                 block(stmt.body,child,loop_assigned)
                 current.update(child);assigned.update(loop_assigned)
             elif isinstance(stmt,ast.Expr):
-                if (not isinstance(stmt.value,ast.Call) or type(stmt.value.func) is not ast.Attribute or
-                        stmt.value.func.attr!='append' or len(stmt.value.args)!=1 or stmt.value.keywords):
+                if not isinstance(stmt.value,ast.Call):
                     raise ValueError('unsupported expression statement')
                 _validate_expression(stmt.value,current,functions,state)
             elif isinstance(stmt,ast.Raise):
@@ -806,6 +843,10 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
                 target=stmt.targets[0]
                 value=evaluate(stmt.value,env,fuel,functions,depth,stack,globals_)
                 assign_target(target,value)
+            elif isinstance(stmt,ast.AnnAssign):
+                if stmt.value is not None:
+                    value=evaluate(stmt.value,env,fuel,functions,depth,stack,globals_)
+                    assign_target(stmt.target,value)
             elif isinstance(stmt,ast.AugAssign):
                 if isinstance(stmt.target,ast.Name):
                     if stmt.target.id not in env: raise ValueError('unknown augmented target')
