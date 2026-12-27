@@ -1,6 +1,6 @@
 # generalization-probe-30 abstain rows on f297533c
 
-Probe result: fixed=13, abstain=17, fail=0.
+Probe result: fixed=14, abstain=16, fail=0 (after Round 121 PART B).
 
 ## Abstain rows and reasons
 
@@ -13,7 +13,6 @@ Probe result: fixed=13, abstain=17, fail=0.
 | G17 | naroth/acorn.py | Fix acorn.digest so SHA-256 hex digest | planner step budget exhausted (attribute name change, no mutation covers it) |
 | G18 | naroth/naroth_cli/repo.py | Fix repo.has_protected_path; .env.local protected | target function body outside bounded function grammar (generator expression in any()) |
 | G19 | naroth/naroth_cli/voice.py | Fix voice.classify_small_talk; missing farewell category | target function body outside bounded function grammar (fullmatch method not supported) |
-| G20 | naroth/naroth_cli/theme.py | Fix theme._pad_visible; text and width reversed | argument candidate failed bounded validation (helper _visible_len does not validate) |
 | G21 | naroth/naroth_cli/theme.py | Fix theme._visible_len so ANSI ignored | planner step budget exhausted (helper _display_width does not validate) |
 | G22 | naroth/naroth_cli/voice.py | Fix voice._normalize; remove trailing emoticons | target function body outside bounded function grammar (multi-statement string ops) |
 | G23 | naroth/naroth_cli/voice.py | Fix voice.candidate_target_name; strip leading context | target function body outside bounded function grammar (helper _split_task_prefixes does not validate) |
@@ -27,7 +26,7 @@ Probe result: fixed=13, abstain=17, fail=0.
 ## Categories
 
 - Missing construct support (code_gate69): G13 (dict kwargs), G19 (fullmatch), G18 (generator in any())
-- Helper validation blocking repair: G20, G21, G23, G24
+- Helper validation blocking repair: G21, G23, G24 (G20 now fixed)
 - Unsupported function shape: G14, G15, G22, G26
 - No gathered examples: G25, G27
 - Budget exhausted / no mutation covers it: G16, G17, G29, G30

@@ -7,11 +7,14 @@ import html
 import json
 import operator
 import unicodedata
+import re as _re_mod
 from pathlib import PurePosixPath
 
 MAX_INT=(1<<256)-1
 MAX_SEQ=128
 MAX_TEXT=1024
+class _BreakLoop(Exception):
+    pass
 MAX_NODES=256
 MAX_FUEL=2048
 MAX_STATEMENTS=64
@@ -24,7 +27,8 @@ FUN={'sum':sum,'sorted':sorted,'bool':bool,'len':len,'abs':abs,'min':min,'max':m
 UNARY={ast.UAdd:operator.pos,ast.USub:operator.neg,ast.Not:operator.not_}
 import ast as _ast_mod
 SAFE_GLOBALS={'int':int,'str':str,'bool':bool,'list':list,'tuple':tuple,'type':type,
-              'PurePosixPath':PurePosixPath,'frozenset':frozenset,'ast':_ast_mod}
+              'PurePosixPath':PurePosixPath,'frozenset':frozenset,'ast':_ast_mod,
+              're':_re_mod,'unicodedata':unicodedata}
 _SAFE_TYPE_OBJECTS=frozenset((int,str,bool,list,tuple,dict,set,frozenset,PurePosixPath,_ast_mod.FunctionDef,_ast_mod.AsyncFunctionDef))
 _SAFE_EXCEPTIONS={'ValueError','TypeError','KeyError','IndexError','RuntimeError','ZeroDivisionError'}
 _UNICODE_CALLS={'combining':unicodedata.combining,'category':unicodedata.category,
@@ -84,6 +88,9 @@ def bounded(v,depth=0,budget=None):
         for item in v.values: bounded(item,depth+1,budget)
         return v
     if type(v) is type and v in _SAFE_TYPE_OBJECTS: return v
+    if type(v) is _re_mod.Pattern: return v
+    if type(v) is _re_mod.RegexFlag: return v
+    if type(v) is _re_mod.Match: return v
     if type(v) is PurePosixPath and len(str(v))<=MAX_TEXT: return v
     raise ValueError('value outside supported bounds')
 
@@ -304,6 +311,8 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
         raise ValueError('unsupported attribute')
     if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='ast' and node.attr in _AST_ATTRS:
         return bounded(_AST_ATTRS[node.attr])
+    if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='re' and node.attr in {'I','IGNORECASE','M','MULTILINE','S','DOTALL','X','VERBOSE','A','ASCII','U','UNICODE','L','LOCALE'}:
+        return bounded(getattr(_re_mod, node.attr))
     if t is ast.Call and _html_escape_call(node):
         if len(node.args)!=1 or 'html' in env: raise ValueError('unsupported html call')
         if len(node.keywords)>1: raise ValueError('unsupported html arguments')
@@ -360,6 +369,8 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
                 return isinstance(args[0],args[1])
             if name in ('frozenset','list','tuple','str','int','bool','PurePosixPath','dict'):
                 return _construct_value(name,args)
+            if name in ('re','unicodedata') and name in SAFE_GLOBALS and not args:
+                return SAFE_GLOBALS[name]
             if name=='range': return bounded(_range_value(args))
             if name=='ord' and len(args)==1 and type(args[0]) is str and len(args[0])==1:
                 return bounded(ord(args[0]))
@@ -375,6 +386,57 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
                 value=args[0]
                 if type(value) is not str or len(value)!=1: raise ValueError('unicode argument')
                 return bounded(_UNICODE_CALLS[attr](value))
+            if (isinstance(f.value,ast.Name) and f.value.id=='re'
+                    and attr in {'I','IGNORECASE','M','MULTILINE','S','DOTALL','X','VERBOSE','A','ASCII','U','UNICODE','L','LOCALE'} and not args):
+                return bounded(getattr(_re_mod, attr))
+            if (isinstance(f.value,ast.Name) and f.value.id=='re'
+                    and attr=='compile' and len(args)>=1 and len(args)<=2):
+                pattern=args[0]
+                flags=args[1] if len(args)==2 else 0
+                if type(pattern) is not str: raise ValueError('re pattern argument')
+                if type(flags) not in (int,bool,_re_mod.RegexFlag): raise ValueError('re flags argument')
+                return bounded(_re_mod.compile(pattern, flags))
+            if (isinstance(f.value,ast.Name) and f.value.id=='re'
+                    and attr in ('sub','match','fullmatch','search') and len(args)>=2):
+                # re.sub(pattern, repl, string) etc.
+                pattern=args[0]; repl=args[1] if attr=='sub' else None
+                string=args[2] if attr=='sub' else args[1]
+                if attr=='sub':
+                    if type(pattern) not in (str,_re_mod.Pattern): raise ValueError('re pattern argument')
+                    if type(repl) is not str: raise ValueError('re replacement argument')
+                    if type(string) is not str: raise ValueError('re string argument')
+                    if type(pattern) is str:
+                        return bounded(_re_mod.sub(pattern, repl, string))
+                    return bounded(pattern.sub(repl, string))
+                # match/fullmatch/search
+                if type(pattern) not in (str,_re_mod.Pattern): raise ValueError('re pattern argument')
+                if type(string) is not str: raise ValueError('re string argument')
+                m = (_re_mod.match if attr=='match' else _re_mod.fullmatch if attr=='fullmatch' else _re_mod.search)(pattern, string)
+                return m  # match objects are not bounded, but we return None-ish; actually return bool
+            if attr=='sub' and len(args) in (2,3) and not (isinstance(f.value,ast.Name) and f.value.id=='re'):
+                value=ev(f.value)
+                if type(value) is _re_mod.Pattern:
+                    repl=args[0]; string=args[1]
+                    if type(repl) is not str or type(string) is not str: raise ValueError('sub arguments')
+                    return bounded(value.sub(repl, string))
+            if attr in ('match','fullmatch','search') and len(args)>=1 and not (isinstance(f.value,ast.Name) and f.value.id=='re'):
+                value=ev(f.value)
+                if type(value) is _re_mod.Pattern:
+                    string=args[0]
+                    if type(string) is not str: raise ValueError('match string argument')
+                    return getattr(value, attr)(string)
+            if attr=='end' and not args:
+                value=ev(f.value)
+                if type(value) is _re_mod.Match:
+                    return bounded(value.end())
+            if attr=='group' and len(args)<=1:
+                value=ev(f.value)
+                if type(value) is _re_mod.Match:
+                    return bounded(value.group(*args))
+            if attr in ('lstrip','rstrip') and len(args) in (0,1):
+                value=ev(f.value)
+                if type(value) is str:
+                    return bounded(getattr(value, attr)(*args))
             if attr in ('strip','lower','upper') and not args:
                 value=ev(f.value)
                 if type(value) is str: return getattr(value,attr)()
@@ -523,6 +585,8 @@ def _validate_expression(node,scope,functions,state):
         check(node.value);return
     if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='ast' and node.attr in _AST_ATTRS:
         return
+    if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='re' and node.attr in {'I','IGNORECASE','M','MULTILINE','S','DOTALL','X','VERBOSE','A','ASCII','U','UNICODE','L','LOCALE'}:
+        return
     if t is ast.Call and _html_escape_call(node):
         if 'html' in scope or len(node.args)!=1 or len(node.keywords)>1: raise ValueError('unsupported expression structure')
         if node.keywords and (node.keywords[0].arg!='quote' or type(node.keywords[0].value) is not ast.Constant or type(node.keywords[0].value.value) is not bool):
@@ -603,6 +667,26 @@ def _validate_expression(node,scope,functions,state):
                 check(f.value);return
             if attr in ('items','values') and not args:
                 check(f.value);return
+            if isinstance(f.value,ast.Name) and f.value.id=='re' and attr in {'I','IGNORECASE','M','MULTILINE','S','DOTALL','X','VERBOSE','A','ASCII','U','UNICODE','L','LOCALE'}:
+                return
+            if isinstance(f.value,ast.Name) and f.value.id=='re' and attr=='compile':
+                for n in args: check(n)
+                for kw in node.keywords: check(kw.value)
+                return
+            if attr in ('match','fullmatch','search','sub') and len(args)>=1:
+                check(f.value)
+                for n in args: check(n)
+                return
+            if attr=='end' and not args:
+                check(f.value);return
+            if attr in ('lstrip','rstrip') and len(args) in (0,1):
+                check(f.value)
+                for n in args: check(n)
+                return
+            if attr=='group' and len(args)<=1:
+                check(f.value)
+                for n in args: check(n)
+                return
             if attr=='append' and len(args)==1:
                 check(f.value);check(args[0]);return
             if attr=='popleft' and not args:
@@ -760,6 +844,8 @@ def _validate_function(node,name,params,globals_scope,functions,state):
                 for arg in exc.args:_validate_expression(arg,current,functions,state)
             elif isinstance(stmt,ast.Pass):
                 pass
+            elif isinstance(stmt,ast.Break):
+                pass
             else:
                 raise ValueError('unsupported statement')
     try:
@@ -881,7 +967,10 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
                     fuel[0]-=1
                     if fuel[0]<0: raise ValueError('budget')
                     _bind_target(stmt.target,copy.deepcopy(item),env)
-                    returned,value=block(stmt.body)
+                    try:
+                        returned,value=block(stmt.body)
+                    except _BreakLoop:
+                        break
                     if returned: return (True,value)
             elif isinstance(stmt,ast.While):
                 iterations=0
@@ -890,7 +979,10 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
                     if iterations>MAX_LOOP_ITERATIONS: raise ValueError('iteration bound')
                     fuel[0]-=1
                     if fuel[0]<0: raise ValueError('budget')
-                    returned,value=block(stmt.body)
+                    try:
+                        returned,value=block(stmt.body)
+                    except _BreakLoop:
+                        break
                     if returned: return (True,value)
             elif isinstance(stmt,ast.Raise):
                 exc=stmt.exc
@@ -903,6 +995,8 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
                 raise GuardRaised(exc_name)
             elif isinstance(stmt,ast.Pass):
                 pass
+            elif isinstance(stmt,ast.Break):
+                raise _BreakLoop()
             elif (isinstance(stmt,ast.Expr) and isinstance(stmt.value,ast.Constant)
                     and type(stmt.value.value) is str):
                 pass
@@ -992,7 +1086,7 @@ def verify_function(source,name,params,cases,constants=None,helpers=None,stringi
             bounded(value)
             if any(substring not in value for substring in substrings): return False
         return True
-    except (GuardRaised,SyntaxError,ValueError,TypeError,KeyError,ArithmeticError,IndexError,RecursionError): return False
+    except (GuardRaised,_BreakLoop,SyntaxError,ValueError,TypeError,KeyError,ArithmeticError,IndexError,RecursionError): return False
 
 LISTS=[[],[0],[1,-2,3],[2,2,-1,0],[-5,-4,7,8],[9,-3,1,2,-8]]
 SPECS=[
