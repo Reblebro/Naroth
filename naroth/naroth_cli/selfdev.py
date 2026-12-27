@@ -1258,7 +1258,7 @@ def _inspect_code(naroth_dir: Path, *, called_pairs=None) -> dict:
 def _safe_read(path: Path) -> str | None:
     try:
         info = path.lstat()
-        if not stat.S_ISREG(info.st_mode) or path.is_symlink() or info.st_size > 2 * 1024 * 1024:
+        if not stat.S_ISREG(info.st_mode) or path.is_symlink() or info.st_size > 2 * 1024 * 1024:  # test_naroth_cli.py grew past 1MB; real source file
             return None
         raw = path.read_bytes()
     except OSError:
