@@ -1489,8 +1489,14 @@ def _straight_line_body(target: dict):
     if not isinstance(last, ast.Return) or last.value is None:
         return None
     for stmt in bindings:
-        if not (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and
-                isinstance(stmt.targets[0], ast.Name) and isinstance(stmt.value, ast.expr)):
+        if isinstance(stmt, ast.Assign):
+            if not (len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name) and
+                    isinstance(stmt.value, ast.expr)):
+                return None
+        elif isinstance(stmt, ast.AugAssign):
+            if not (isinstance(stmt.target, ast.Name) and isinstance(stmt.value, ast.expr)):
+                return None
+        else:
             return None
     return params, bindings, last
 
@@ -2525,16 +2531,24 @@ def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
         if not any(_example_value_equal(expected, existing) for existing in distinct_expected):
             distinct_expected.append(expected)
     allow_wrap_offsets = len(normal_cases) >= 2 and len(distinct_expected) >= 2
+    def _binding_target(stmt):
+        if isinstance(stmt, ast.Assign):
+            return stmt.targets[0] if stmt.targets else None
+        if isinstance(stmt, ast.AugAssign):
+            return stmt.target
+        return None
     bound_names = [
-        stmt.targets[0].id for stmt in bindings
-        if isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id not in params
+        t.id for stmt in bindings
+        for t in [_binding_target(stmt)]
+        if isinstance(t, ast.Name) and t.id not in params
     ]
     ordered = [(return_stmt, return_stmt.value, list(dict.fromkeys(list(params) + bound_names)))]
     prior_names = list(params)
     for stmt in bindings:
         ordered.append((stmt, stmt.value, list(prior_names)))
-        if isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id not in prior_names:
-            prior_names.append(stmt.targets[0].id)
+        t = stmt.targets[0] if isinstance(stmt, ast.Assign) else (stmt.target if isinstance(stmt, ast.AugAssign) else None)
+        if isinstance(t, ast.Name) and t.id not in prior_names:
+            prior_names.append(t.id)
     seen = set()
     for constants_flag in (False, True):
         for stmt, expr, names in ordered:
