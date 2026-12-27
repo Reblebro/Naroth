@@ -4939,6 +4939,39 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(fixed["changed_files"], [])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
+
+    def test_native_planner_s2_arithmetic_step_refuses_ambiguous(self):
+        calc = "def f(i):\n    i -= 2\n    return i\n"
+        test = (
+            "import unittest\n"
+            "from calc import f\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_f(self):\n"
+            "        self.assertEqual(f(5), 2)\n"
+            "        self.assertEqual(f(10), 7)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="s2-step-refuse-repo")
+        report = self.run_task_direct(repo, "Fix f.")
+        self.assertNotEqual(report["status"], "passed_unverified", report.get("error"))
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_s4_constant_branch_refuses_ambiguous(self):
+        calc = "def f(x):\n    if x > 0:\n        return 0\n    elif x < 0:\n        return 0\n    return 1\n"
+        test = (
+            "import unittest\n"
+            "from calc import f\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_f(self):\n"
+            "        self.assertEqual(f(1), -1)\n"
+            "        self.assertEqual(f(-1), -1)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="s4-const-refuse-repo")
+        report = self.run_task_direct(repo, "Fix f.")
+        self.assertNotEqual(report["status"], "passed_unverified", report.get("error"))
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
     def test_native_planner_test_facing_prompts_use_repo_examples(self):
         test = (
             "import unittest\n"
