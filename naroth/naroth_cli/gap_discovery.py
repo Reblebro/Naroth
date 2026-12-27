@@ -24,7 +24,7 @@ from . import session_resume
 from .discovery_context import parse_failing_test_context
 
 MAX_UNITTEST_OUTPUT = 512 * 1024
-MAX_TEST_FILE_BYTES = 1024 * 1024
+MAX_TEST_FILE_BYTES = 2 * 1024 * 1024
 MAX_ABSTENTION_BYTES = 512 * 1024
 MAX_ABSTENTION_LINES = 200
 MAX_ABSTAIN_FILES = 8
