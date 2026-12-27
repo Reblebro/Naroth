@@ -14,6 +14,7 @@ from __future__ import annotations
 import ast
 import builtins
 import copy
+import itertools
 import keyword
 from pathlib import Path
 import re
@@ -1541,19 +1542,30 @@ def _elif_chain_body(target: dict):
         if (len(current.body) != 1 or not isinstance(current.body[0], ast.Return) or
                 current.body[0].value is None):
             return None
+        # Each branch must be a simple return of an expression over the
+        # parameters; reject anything heavier.
+        if not isinstance(current.body[0].value, ast.expr):
+            return None
         branches.append((current.test, current.body[0].value))
         conditions += 1
-        if conditions > 4 or not current.orelse:
+        if len(branches) > 3:
+            return None
+        if not current.orelse:
+            return None
+        if conditions > 2:
             return None
         if len(current.orelse) == 1 and isinstance(current.orelse[0], ast.If):
             current = current.orelse[0]
             continue
         if (len(current.orelse) == 1 and isinstance(current.orelse[0], ast.Return) and
-                current.orelse[0].value is not None):
+                current.orelse[0].value is not None and
+                isinstance(current.orelse[0].value, ast.expr)):
             branches.append((None, current.orelse[0].value))
             break
         return None
-    if conditions < 2:
+    if len(branches) < 3:
+        return None
+    if len(branches) > 3:
         return None
     return params, branches
 
@@ -4045,6 +4057,40 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
             return False
         seen.add(key)
         return True
+
+    # Chained comparison operator mutations (high priority): allow each bound
+    # of a multi-bound comparison to move independently or together, so that a
+    # range helper written with strict bounds can become inclusive when the
+    # gathered examples require it.  Combos that change more bounds are tried
+    # first so the all-inclusive repair is reachable within the step budget.
+    for path, node in paths:
+        if isinstance(node, ast.Compare) and len(node.ops) > 1:
+            op_options = []
+            for op in node.ops:
+                current_type = type(op)
+                neighbors = [nt for nt in _comparison_neighbors(current_type)]
+                def _prio(nt):
+                    return 0 if nt in (ast.LtE, ast.GtE) else 1
+                neighbors_sorted = sorted(
+                    (nt for nt in neighbors if nt is not current_type), key=_prio,
+                )
+                op_options.append([current_type] + neighbors_sorted)
+            original_combo = tuple(type(op) for op in node.ops)
+            combos = []
+            for combo in itertools.product(*op_options):
+                if combo == original_combo:
+                    continue
+                changes = sum(1 for a, b in zip(combo, original_combo) if a is not b)
+                combos.append((changes, combo))
+            combos.sort(key=lambda item: (-item[0],))
+            for _changes, combo in combos:
+                new_ops = [op_type() for op_type in combo]
+                candidate = _replace_at(current, path, ast.Compare(
+                    left=copy.deepcopy(node.left), ops=new_ops,
+                    comparators=copy.deepcopy(node.comparators),
+                ))
+                if fresh(candidate):
+                    yield candidate
 
     # Try starred list unpacking before broader mutations, while staying inside
     # the step budget.
