@@ -2911,10 +2911,12 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     substring_cases = [(args, substrings) for args, substrings, _source in (substring_examples or {}).values()]
     if not normal_cases and not wrapped_cases and not raise_cases and not substring_cases:
         info["reason"] = "no gathered examples are available to verify the function body"
+
         return None, info
     params = _simple_params(target["node"])
     if params is None:
         info["reason"] = "target function parameters are outside the supported grammar"
+
         return None, info
     helpers = _function_helpers(target)
     constants = target.get("constants") or {}
@@ -2931,15 +2933,18 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         )
     except (SyntaxError, ValueError, TypeError, RecursionError):
         info["reason"] = "target function body is outside the bounded function grammar"
+
         return None, info
     if code_gate69.verify_function(
             current_source, name, params, normal_cases, constants=constants,
             helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
             substring_cases=substring_cases, extra_exceptions=extra_exceptions):
         info["reason"] = "current function already satisfies the available examples"
+
         return None, info
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
+
         return None, info
     shape = _straight_line_body(target)
     conditional = _conditional_body(target) if shape is None else None
@@ -2967,6 +2972,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         case_count = len(normal_cases) + len(wrapped_cases) + len(raise_cases) + len(substring_cases)
         if case_count < 2:
             info["reason"] = "need at least two gathered examples to distinguish a bounded binding-body candidate"
+
             return None, info
         candidate_iter = _straight_line_candidates(
             target, shape, examples, wrapped_examples, task=task)
@@ -2974,6 +2980,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     elif conditional is not None:
         if len(normal_cases) < 2:
             info["reason"] = "need at least two gathered examples to distinguish a bounded conditional-body candidate"
+
             return None, info
         candidate_iter = _conditional_candidates(
             params, conditional, examples, constants=constants)
@@ -2981,6 +2988,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     elif elif_chain is not None:
         if len(normal_cases) < 2:
             info["reason"] = "need at least two gathered examples to distinguish a bounded elif-chain candidate"
+
             return None, info
         candidate_iter = _elif_chain_candidates(
             params, elif_chain[1], examples, constants=constants)
@@ -2988,11 +2996,13 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     elif for_loop is not None:
         if len(normal_cases) < 2:
             info["reason"] = "need at least two gathered examples to distinguish a bounded for-loop body candidate"
+
             return None, info
         snapshots, proof_reason = _for_loop_examples_proven(
             for_loop, normal_cases, constants, helpers)
         if proof_reason is not None:
             info["reason"] = proof_reason
+
             return None, info
         candidate_iter = _for_loop_candidates(
             for_loop, examples, constants=constants, helpers=helpers, snapshots=snapshots)
@@ -3000,11 +3010,13 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     elif while_loop is not None:
         if len(normal_cases) < 2:
             info["reason"] = "need at least two gathered examples to distinguish a bounded while-loop body candidate"
+
             return None, info
         snapshots, proof_reason = _while_loop_examples_proven(
             while_loop, normal_cases, constants, helpers)
         if proof_reason is not None:
             info["reason"] = proof_reason
+
             return None, info
         candidate_iter = _while_loop_candidates(
             while_loop, examples, constants=constants, helpers=helpers, snapshots=snapshots)
@@ -3013,6 +3025,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         proof_reason = _guard_chain_examples_proven(guard_chain, normal_cases, raise_cases)
         if proof_reason is not None:
             info["reason"] = proof_reason
+
             return None, info
         candidate_iter = _guard_chain_candidates(
             guard_chain, examples, raise_examples=raise_examples,
@@ -3068,6 +3081,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         distinct_texts = set(ast.unparse(i[1]) for i in verified_candidates)
         if len(distinct_texts) >= 2:
             info["reason"] = "multiple function-body candidates pass verification; refusing ambiguous repair"
+
             return None, info
     if verified_candidates:
         edit, new_node, kind, step, _rn = verified_candidates[0]
@@ -3081,6 +3095,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         info["reason"] = guard_proof_reason or (
             "no safe function-body candidate matched the gathered examples within the step budget"
         )
+
     return None, info
 
 
@@ -4546,7 +4561,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                         failure_driven: bool = False) -> tuple[dict | None, dict]:
     info = {"strategy": "example-repair", "steps": 0, "reason": ""}
     params, expr = _simple_return(target)
-    if params is None:
+    if params is None or any(isinstance(_n, ast.Compare) for _n in ast.walk(expr)):
         return _try_multi_statement_repair(
             name, target, examples, wrapped_examples, budget, info, task=task,
             raise_examples=raise_examples, substring_examples=substring_examples,
