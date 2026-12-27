@@ -40,7 +40,7 @@ from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 687
+EXPECTED_CLI_TEST_COUNT = 688
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -19097,6 +19097,44 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         saved = session_files[-1].read_text(encoding="utf-8")
         self.assertNotIn("note 119", saved)
         self.assertNotIn("return a + b", saved)
+
+    def test_unittest_proof_runs_repo_tests_without_tests_init_py(self):
+        """A repository tests/ directory without __init__.py must still run.
+
+        Namespace-package test modules must not be shadowed by Naroth's own
+        tests package when Naroth is on PYTHONPATH.
+        """
+        repo = self.root / "namespace-tests-repo"
+        repo.mkdir()
+        (repo / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+        (repo / "tests").mkdir()
+        (repo / "tests" / "test_calc.py").write_text(
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class CalcTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n",
+            encoding="utf-8",
+        )
+        (repo / ".naroth.json").write_text(
+            json.dumps({"test": ["python3", "-B", "-m", "unittest", "-q", "tests.test_calc"],
+                        "docker_image": MISSING_IMAGE}) + "\n",
+            encoding="utf-8",
+        )
+        repo_mod.git(repo, "init")
+        repo_mod.git(repo, "add", ".")
+        repo_mod.git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                     "commit", "-m", "namespace tests fixture")
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertIn("test run passed, not verified (direct-unsandboxed)", proc.stdout)
+        report = self.latest_report(repo)
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
+        self.assertEqual(report["tests"]["after"]["unittest"]["ran"], 1)
 
     def test_self_check_run_tests_uses_verified_unittest_proof(self):
         fake_base = self.root / "fake-own-tests"

@@ -1709,6 +1709,44 @@ def _verify_unittest_source_count(argv: list[str], work: Path, proof: dict) -> t
     return True, None
 
 
+def _scrub_shadowing_pythonpath(env: dict, work: Path) -> None:
+    """Remove PYTHONPATH entries that shadow the repository's ``tests`` package.
+
+    Naroth's own installation directory contains a regular ``tests`` package
+    (with ``__init__.py``). When a repository uses a ``tests`` directory
+    without ``__init__.py`` (a namespace package), that regular package
+    shadows the repository's tests and breaks ``tests.test_*`` imports.
+    Drop entries that would cause this shadowing so the repository's own
+    ``tests`` package resolves.
+    """
+    try:
+        naroth_root = Path(__file__).resolve().parents[1]
+    except (OSError, ValueError, RuntimeError):
+        naroth_root = None
+    work_path = Path(work)
+    work_tests = work_path / "tests"
+    work_has_namespace_tests = (
+        work_tests.is_dir() and not (work_tests / "__init__.py").is_file()
+    )
+    entries = [item for item in str(env.get("PYTHONPATH") or "").split(os.pathsep) if item]
+    kept = []
+    for entry in entries:
+        try:
+            resolved = Path(entry).resolve()
+        except (OSError, ValueError, RuntimeError):
+            kept.append(entry)
+            continue
+        if naroth_root is not None and resolved == naroth_root:
+            continue
+        if work_has_namespace_tests and (resolved / "tests" / "__init__.py").is_file():
+            continue
+        kept.append(entry)
+    if kept:
+        env["PYTHONPATH"] = os.pathsep.join(kept)
+    else:
+        env.pop("PYTHONPATH", None)
+
+
 def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: dict,
                      timeout: int, phase: str, run_id: str,
                      require_test_evidence: bool = False) -> dict:
@@ -1761,6 +1799,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             result.update(status="runner_error", evidence="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
         env = os.environ.copy()
+        _scrub_shadowing_pythonpath(env, work)
         stdin_data = None
         if proof_token and child_argv is not None:
             config = {"t": proof_token, "p": "/naroth-proof/" + proof_name, "argv": child_argv}
@@ -1824,6 +1863,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     command = list(argv)
     hook_dir = Path(run_dir) / f".{phase}-pyhook"
     env = os.environ.copy()
+    _scrub_shadowing_pythonpath(env, work)
     proof_fd_r = None
     proof_fd_w = None
     proof_file = None

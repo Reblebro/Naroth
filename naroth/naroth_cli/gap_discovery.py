@@ -225,6 +225,31 @@ def _test_run_target(base, test_id: str) -> tuple[Path, dict]:
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     existing = env.get("PYTHONPATH", "")
+    # Drop Naroth's own installation path (and other packages carrying a
+    # regular ``tests`` package) so a repository's namespace ``tests``
+    # directory is not shadowed.
+    if existing:
+        kept = []
+        try:
+            naroth_root = Path(__file__).resolve().parents[1]
+        except (OSError, ValueError, RuntimeError):
+            naroth_root = None
+        work_tests = Path(base_path) / "tests"
+        namespace_tests = work_tests.is_dir() and not (work_tests / "__init__.py").is_file()
+        for entry in existing.split(os.pathsep):
+            if not entry:
+                continue
+            try:
+                resolved = Path(entry).resolve()
+            except (OSError, ValueError, RuntimeError):
+                kept.append(entry)
+                continue
+            if naroth_root is not None and resolved == naroth_root:
+                continue
+            if namespace_tests and (resolved / "tests" / "__init__.py").is_file():
+                continue
+            kept.append(entry)
+        existing = os.pathsep.join(kept)
     roots = [str(cwd), str(base_path)]
     env["PYTHONPATH"] = os.pathsep.join(roots + ([existing] if existing else []))
     return cwd, env

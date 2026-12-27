@@ -357,7 +357,24 @@ def _method_env_up_to(method_node, line):
     return env
 
 
-def _call_example(node, path: str, line: int, env=None):
+def _method_call_map_up_to(method_node, line):
+    """Map assignment target names to the call expression on their right side.
+
+    This lets a later ``assert name == expected`` be reduced to the bounded
+    call that produced ``name``, instead of being refused as an indirect
+    oracle.
+    """
+    calls = {}
+    for stmt in getattr(method_node, "body", []) or []:
+        if getattr(stmt, "lineno", 0) and getattr(stmt, "lineno", 0) >= line:
+            break
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            if isinstance(stmt.value, ast.Call):
+                calls[stmt.targets[0].id] = stmt.value
+    return calls
+
+
+def _call_example(node, path: str, line: int, env=None, call_map=None):
     if not isinstance(node, ast.Call):
         return None
     if isinstance(node.func, ast.Name):
@@ -366,15 +383,17 @@ def _call_example(node, path: str, line: int, env=None):
         name = node.func.attr
     else:
         return None
-    if name == "assertEqual" and len(node.args) == 2 and not node.keywords:
+    if name == "assertEqual" and len(node.args) >= 2:
         pairs = ((node.args[0], node.args[1]), (node.args[1], node.args[0]))
-    elif name in ("assertTrue", "assertFalse") and len(node.args) == 1 and not node.keywords:
+    elif name in ("assertTrue", "assertFalse") and len(node.args) >= 1:
         pairs = ((node.args[0], None),)
-    elif name == "assertIs" and len(node.args) == 2 and not node.keywords:
+    elif name == "assertIs" and len(node.args) >= 2:
         pairs = ((node.args[0], node.args[1]), (node.args[1], node.args[0]))
     else:
         return None
     for call_node, expected_node in pairs:
+        if isinstance(call_node, ast.Name) and call_map and call_node.id in call_map:
+            call_node = call_map[call_node.id]
         if not isinstance(call_node, ast.Call) or not isinstance(call_node.func, ast.Name):
             continue
         if call_node.keywords or any(isinstance(arg, ast.Starred) for arg in call_node.args):
@@ -542,24 +561,27 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
                 },
             }
         env = _method_env_up_to(method_node, getattr(node, "lineno", frame_line))
+        call_map = _method_call_map_up_to(method_node, getattr(node, "lineno", frame_line))
         example = None
         if isinstance(node, ast.Assert):
             inner = node.test
             if (isinstance(inner, ast.Compare) and len(inner.ops) == 1
                     and isinstance(inner.ops[0], ast.Eq) and len(inner.comparators) == 1):
+                left = call_map.get(inner.left.id, inner.left) if isinstance(inner.left, ast.Name) else inner.left
+                right = call_map.get(inner.comparators[0].id, inner.comparators[0]) if isinstance(inner.comparators[0], ast.Name) else inner.comparators[0]
                 fake = ast.Call(
                     func=ast.Name(id="assertEqual", ctx=ast.Load()),
-                    args=[inner.left, inner.comparators[0]], keywords=[],
+                    args=[left, right], keywords=[],
                 )
-                example = _call_example(fake, method, getattr(node, "lineno", frame_line), env)
+                example = _call_example(fake, method, getattr(node, "lineno", frame_line), env, call_map)
             elif isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name):
                 fake = ast.Call(
                     func=ast.Name(id="assertTrue", ctx=ast.Load()),
                     args=[inner], keywords=[],
                 )
-                example = _call_example(fake, method, getattr(node, "lineno", frame_line), env)
+                example = _call_example(fake, method, getattr(node, "lineno", frame_line), env, call_map)
         else:
-            example = _call_example(node, method, getattr(node, "lineno", frame_line), env)
+            example = _call_example(node, method, getattr(node, "lineno", frame_line), env, call_map)
         if example:
             example["assertion"] = ast.unparse(node)
             example["module_path"] = imports.get(example["function"])
