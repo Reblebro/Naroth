@@ -2451,13 +2451,7 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                 yield candidate
         if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_OPS:
             current_op = type(node.ops[0])
-            if current_op in (ast.Gt, ast.GtE):
-                cmp_order = (ast.GtE, ast.Gt, ast.LtE, ast.Lt, ast.Eq, ast.NotEq)
-            elif current_op in (ast.Lt, ast.LtE):
-                cmp_order = (ast.LtE, ast.Lt, ast.GtE, ast.Gt, ast.Eq, ast.NotEq)
-            else:
-                cmp_order = (ast.NotEq, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
-            for op_type in cmp_order:
+            for op_type in _comparison_neighbors(current_op):
                 if current_op is op_type:
                     continue
                 candidate = _replace_at(current, path, ast.Compare(
@@ -4091,7 +4085,10 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                 cmp_order = (ast.LtE, ast.Lt, ast.GtE, ast.Gt, ast.Eq, ast.NotEq)
             else:
                 cmp_order = (ast.NotEq, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
+            neighbors = set(_comparison_neighbors(current_op))
             for op_type in cmp_order:
+                if op_type not in neighbors:
+                    continue
                 if current_op is op_type:
                     continue
                 candidate = _replace_at(current, path, ast.Compare(
@@ -4561,7 +4558,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                         failure_driven: bool = False) -> tuple[dict | None, dict]:
     info = {"strategy": "example-repair", "steps": 0, "reason": ""}
     params, expr = _simple_return(target)
-    if params is None or any(isinstance(_n, ast.Compare) for _n in ast.walk(expr)):
+    if params is None:
         return _try_multi_statement_repair(
             name, target, examples, wrapped_examples, budget, info, task=task,
             raise_examples=raise_examples, substring_examples=substring_examples,
