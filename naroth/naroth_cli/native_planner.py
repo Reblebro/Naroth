@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import ast
 import builtins
+import json
+import subprocess
+import tempfile
 import copy
 import itertools
 import keyword
@@ -2424,7 +2427,8 @@ _CONVERSION_CANDIDATES = (
 
 
 def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False,
-                                        include_chained_ops: bool = False):
+                                        include_chained_ops: bool = False,
+                                        string_literals: tuple | list = ()):
     """Yield one-node expression mutations for a bounded function-body expression."""
     original_key = ast.dump(current, include_attributes=False)
     seen = set()
@@ -2516,6 +2520,18 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                     yield candidate
     if not constants:
         return
+    for path, node in _paths(current):
+        if isinstance(node, ast.Constant) and type(node.value) is str:
+            for value in string_literals:
+                if value == node.value:
+                    continue
+                try:
+                    code_gate69.bounded(value)
+                except ValueError:
+                    continue
+                candidate = _replace_at(current, path, ast.Constant(value=value))
+                if fresh(candidate):
+                    yield candidate
     for path, node in _paths(current):
         if isinstance(node, ast.Constant) and type(node.value) is int:
             for delta in (1, -1):
@@ -2777,7 +2793,8 @@ def _conditional_candidates(params: list[str], shape: tuple, examples: dict, *, 
 
 
 
-def _elif_chain_candidates(params: list[str], branches: list, examples: dict, *, constants=None):
+def _elif_chain_candidates(params: list[str], branches: list, examples: dict, *, constants=None,
+                           string_literals=()):
     """Yield one-node mutations for an elif chain with all-branch example proof."""
     normal_cases = [(args, expected) for args, expected, _source in examples.values()]
     if len(normal_cases) < 1:
@@ -2852,7 +2869,8 @@ def _elif_chain_candidates(params: list[str], branches: list, examples: dict, *,
             for constants_flag in (False, True):
                 for candidate in _minimal_body_expression_candidates(
                         expr, params, constants=constants_flag,
-                        include_chained_ops=target[0] is not None and target[1] is None):
+                        include_chained_ops=target[0] is not None and target[1] is None,
+                        string_literals=string_literals):
                     key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
                            target, ast.dump(candidate, include_attributes=False))
                     if key in seen:
@@ -2875,7 +2893,7 @@ def _elif_chain_candidates(params: list[str], branches: list, examples: dict, *,
                     ranked.append((mutation_priority(expr, candidate), order,
                                    expr, candidate, kind))
                     order += 1
-    ranked.sort(key=lambda item: (item[0], item[1]))
+    ranked.sort(key=lambda item: (0 if item[4] == "elif-chain-return" else 1, item[0], item[1]))
     for _priority, _order, expr, candidate, kind in ranked:
         yield expr, candidate, kind
 
@@ -3007,7 +3025,8 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
 
             return None, info
         candidate_iter = _elif_chain_candidates(
-            params, elif_chain[1], examples, constants=constants)
+            params, elif_chain[1], examples, constants=constants,
+            string_literals=_example_string_literals(examples))
         fallback_statement_candidates = False
     elif for_loop is not None:
         if len(normal_cases) < 2:
@@ -3106,21 +3125,80 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         for generation_order, item in enumerate(verified_candidates):
             edit, new_node, kind, step, replace_node = item
             chars, tokens = _edit_size(edit.get("old"), edit.get("new"))
+            candidate_source = _function_node_edit(target, replace_node, new_node)[1]
             ordered.append({
                 "item": item,
                 "edit": edit,
                 "new_node": new_node,
                 "kind": kind,
                 "step": step,
+                "replace_node": replace_node,
                 "chars": chars,
                 "tokens": tokens,
                 "order": generation_order,
+                "source": candidate_source,
             })
-        ordered.sort(key=lambda entry: (entry["chars"], entry["tokens"], entry["order"]))
+        probe_inputs = _probe_inputs_from_examples(examples)
+        for entry in ordered:
+            if entry["source"] is not None:
+                entry["probe_answers"] = [
+                    _probe_candidate_answer(entry["source"], name, probe)
+                    for probe in probe_inputs
+                ]
+            else:
+                entry["probe_answers"] = [None for _ in probe_inputs]
+        viable = [
+            entry for entry in ordered
+            if entry["probe_answers"] and all(answer is not None for answer in entry["probe_answers"])
+        ]
+        if not viable and probe_inputs:
+            viable = []
+        if not viable:
+            viable = list(ordered)
+        if len(viable) > 1 and probe_inputs:
+            for probe_index, probe in enumerate(probe_inputs):
+                answers = [entry["probe_answers"][probe_index] for entry in viable]
+                if len(set(answers)) > 1:
+                    info["reason"] = "ambiguous_candidates_differ_on_probe"
+                    info["probe_inputs"] = probe_inputs
+                    info["probes"] = probe_inputs
+                    info["ambiguous_probe"] = list(probe)
+                    info["probe_disagreement"] = {
+                        "probe": list(probe),
+                        "candidates": [
+                            {
+                                "candidate": ast.unparse(entry["new_node"]),
+                                "source": entry["source"],
+                                "answer": entry["probe_answers"][probe_index],
+                            }
+                            for entry in viable
+                        ],
+                    }
+                    info["candidate_probe_answers"] = [
+                        {
+                            "candidate": ast.unparse(entry["new_node"]),
+                            "source": entry["source"],
+                            "answers": entry["probe_answers"],
+                        }
+                        for entry in ordered
+                    ]
+                    info["probe_answers"] = {
+                        ast.unparse(entry["new_node"]): entry["probe_answers"] for entry in ordered
+                    }
+                    info["chosen_candidate"] = None
+                    info["rejected_candidates"] = [ast.unparse(e["new_node"]) for e in ordered]
+                    info["candidate_edit_sizes"] = [
+                        {"candidate": ast.unparse(e["new_node"]), "chars": e["chars"], "tokens": e["tokens"]}
+                        for e in ordered
+                    ]
+                    return None, info
+        ordered = sorted(
+            viable if viable else ordered,
+            key=lambda entry: (entry["chars"], entry["tokens"], entry["order"]),
+        )
         chosen = None
         for entry in ordered:
-            edit, new_node, kind, step, replace_node = entry["item"]
-            candidate_source = _function_node_edit(target, replace_node, new_node)[1]
+            candidate_source = entry["source"]
             if candidate_source is not None and code_gate69.verify_function(
                     candidate_source, name, params, normal_cases, constants=constants,
                     helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
@@ -3138,6 +3216,19 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             for e in ordered
         ]
         info["tie_break"] = "edit-size"
+        info["probe_inputs"] = probe_inputs
+        info["probes"] = probe_inputs
+        info["candidate_probe_answers"] = [
+            {
+                "candidate": ast.unparse(e["new_node"]),
+                "source": e["source"],
+                "answers": e["probe_answers"],
+            }
+            for e in ordered
+        ]
+        info["probe_answers"] = {
+            ast.unparse(e["new_node"]): e["probe_answers"] for e in ordered
+        }
         info["edit"] = edit
         info["expression"] = ast.unparse(new_node)
         info["change"] = kind
@@ -4683,6 +4774,98 @@ def _edit_size(old: str, new: str) -> tuple[int, int]:
     )
 
 
+def _value_neighbours(value):
+    """Return simple probe neighbours for one value."""
+    if isinstance(value, bool):
+        return [False, True]
+    if isinstance(value, int):
+        return [value - 1, value, value + 1]
+    if isinstance(value, str):
+        neighbours = [""]
+        if value != "":
+            neighbours.append(value)
+        neighbours.append(value + "x" if value else "x")
+        if len(value) > 1:
+            neighbours.append(value[:-1])
+        result = []
+        for item in neighbours:
+            if item not in result:
+                result.append(item)
+        return result
+    if isinstance(value, list):
+        neighbours = [[]]
+        neighbours.append(list(value))
+        if value:
+            neighbours.append(list(value) + [value[-1]])
+        else:
+            neighbours.append([0])
+        result = []
+        for item in neighbours:
+            if item not in result:
+                result.append(item)
+        return result
+    if isinstance(value, tuple):
+        return [tuple(item) for item in _value_neighbours(list(value))]
+    return [value]
+
+
+def _probe_inputs_from_examples(examples):
+    """Build probe argument tuples from example arguments."""
+    probes = []
+    seen = set()
+    for _key, (args, _expected, _source) in (examples or {}).items():
+        args = list(args)
+        for index in range(len(args)):
+            for neighbour in _value_neighbours(args[index]):
+                probe = list(args)
+                probe[index] = neighbour
+                key = json.dumps(probe, sort_keys=True, default=str)
+                if key in seen:
+                    continue
+                seen.add(key)
+                probes.append(probe)
+        key = json.dumps(args, sort_keys=True, default=str)
+        if key not in seen:
+            seen.add(key)
+            probes.append(list(args))
+    return probes
+
+
+def _probe_candidate_answer(source, name, args, timeout_seconds=2):
+    """Run one candidate source on one probe in a guarded subprocess."""
+    payload = {"source": source, "name": name, "args": args}
+    script = (
+        "import json, sys\n"
+        "payload = json.load(sys.stdin)\n"
+        "namespace = {}\n"
+        "exec(compile(payload['source'], '<candidate>', 'exec'), namespace)\n"
+        "try:\n"
+        "    value = namespace[payload['name']](*payload['args'])\n"
+        "    print(json.dumps({'ok': True, 'answer': repr(value)}))\n"
+        "except Exception as exc:\n"
+        "    print(json.dumps({'ok': False, 'error': repr(exc)}))\n"
+    )
+    try:
+        completed = subprocess.run(
+            [sys.executable, "-B", "-c", script],
+            input=json.dumps(payload, default=str),
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    if completed.returncode != 0:
+        return None
+    try:
+        result = json.loads(completed.stdout.strip().splitlines()[-1])
+    except (json.JSONDecodeError, IndexError):
+        return None
+    if not isinstance(result, dict) or not result.get("ok"):
+        return None
+    return str(result.get("answer"))
+
+
 def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                         task: str = "", wrapped_examples: dict | None = None,
                         raise_examples: dict | None = None,
@@ -4767,15 +4950,78 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                 "order": current_generation,
             })
     if verified_candidates:
+        # Store the candidate source used for probing.
+        for item in verified_candidates:
+            item["source"] = _verify_source(name, params, item["text"])
+        probe_inputs = _probe_inputs_from_examples(examples)
+        # Probe every candidate before applying the smallest edit.
+        for item in verified_candidates:
+            item["probe_answers"] = [
+                _probe_candidate_answer(item["source"], name, probe)
+                for probe in probe_inputs
+            ]
+        viable = [
+            item for item in verified_candidates
+            if item["probe_answers"] and all(answer is not None for answer in item["probe_answers"])
+        ]
+        if not viable and probe_inputs:
+            # If every candidate raised on some probe, keep none and refuse.
+            viable = []
+        if not viable:
+            viable = list(verified_candidates)
+            for item in viable:
+                if not item.get("probe_answers"):
+                    item["probe_answers"] = [
+                        _probe_candidate_answer(item["source"], name, probe)
+                        for probe in probe_inputs
+                    ]
+        # Refuse when surviving candidates disagree on any probe.
+        if len(viable) > 1 and probe_inputs:
+            for probe_index, probe in enumerate(probe_inputs):
+                answers = [item["probe_answers"][probe_index] for item in viable]
+                if len(set(answers)) > 1:
+                    info["reason"] = "ambiguous_candidates_differ_on_probe"
+                    info["probe_inputs"] = probe_inputs
+                    info["probes"] = probe_inputs
+                    info["ambiguous_probe"] = list(probe)
+                    info["probe_disagreement"] = {
+                        "probe": list(probe),
+                        "candidates": [
+                            {
+                                "candidate": item["text"],
+                                "source": item["source"],
+                                "answer": item["probe_answers"][probe_index],
+                            }
+                            for item in viable
+                        ],
+                    }
+                    info["candidate_probe_answers"] = [
+                        {
+                            "candidate": item["text"],
+                            "source": item["source"],
+                            "answers": item["probe_answers"],
+                        }
+                        for item in verified_candidates
+                    ]
+                    info["probe_answers"] = {
+                        item["text"]: item["probe_answers"] for item in verified_candidates
+                    }
+                    info["chosen_candidate"] = None
+                    info["rejected_candidates"] = [item["text"] for item in verified_candidates]
+                    info["candidate_edit_sizes"] = [
+                        {"candidate": item["text"], "chars": item["chars"], "tokens": item["tokens"]}
+                        for item in verified_candidates
+                    ]
+                    return None, info
         ordered = sorted(
-            verified_candidates,
+            viable if viable else verified_candidates,
             key=lambda item: (item["chars"], item["tokens"], item["order"]),
         )
         # Tie-break by edit size; then verify the chosen candidate once more
         # against every gathered example before returning it.
         chosen = None
         for item in ordered:
-            candidate_source = _verify_source(name, params, item["text"])
+            candidate_source = item["source"]
             if code_gate69.verify(
                     candidate_source, name, params, cases,
                     constants=target.get("constants")):
@@ -4791,6 +5037,19 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
             for item in ordered
         ]
         info["tie_break"] = "edit-size"
+        info["probe_inputs"] = probe_inputs
+        info["probes"] = probe_inputs
+        info["candidate_probe_answers"] = [
+            {
+                "candidate": item["text"],
+                "source": item["source"],
+                "answers": item["probe_answers"],
+            }
+            for item in verified_candidates
+        ]
+        info["probe_answers"] = {
+            item["text"]: item["probe_answers"] for item in verified_candidates
+        }
         info["edit"] = chosen["edit"]
         info["expression"] = chosen["text"]
         info["steps"] = chosen["step"]
@@ -7449,7 +7708,9 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if edit is not None:
             strategy = info["strategy"]
             result["evidence"]["expression"] = info.get("expression")
-            for tie_key in ("chosen_candidate", "rejected_candidates", "candidate_edit_sizes", "tie_break", "change"):
+            for tie_key in ("chosen_candidate", "rejected_candidates", "candidate_edit_sizes", "tie_break",
+                            "change", "probe_inputs", "probes", "candidate_probe_answers", "probe_answers",
+                            "ambiguous_probe", "probe_disagreement"):
                 if tie_key in info:
                     result["evidence"][tie_key] = info[tie_key]
             result["evidence"]["examples"] = [

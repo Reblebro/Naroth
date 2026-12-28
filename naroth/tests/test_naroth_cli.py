@@ -40,7 +40,7 @@ from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 688
+EXPECTED_CLI_TEST_COUNT = 690
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -4934,10 +4934,8 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         )
         repo = self.make_repo(calc=calc, test=test, name="direct-target-results-ambiguous-repo")
         fixed = self.run_task_direct(repo, "Fix check.")
-        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
-        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
-        self.assertEqual(fixed["planner"]["evidence"]["expression"], "x + x")
-        self.assertEqual(fixed["changed_files"], ["calc.py"])
+        self.assertNotEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["changed_files"], [])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
 
@@ -4971,6 +4969,39 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_probe_rule_refuses_when_candidates_differ(self):
+        calc = "def combine(a, b):\n    return a - b\n"
+        test = (
+            "import unittest\n"
+            "from calc import combine\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_combine(self):\n"
+            "        self.assertEqual(combine(2, 2), 4)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="probe-differ-repo")
+        report = self.run_task_direct(repo, "Fix combine.")
+        self.assertNotEqual(report["status"], "passed_unverified", report.get("error"))
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+        self.assertIn("ambiguous_candidates_differ_on_probe", str(report.get("error") or ""))
+
+    def test_native_planner_probe_rule_repairs_when_candidates_agree(self):
+        calc = "def add(a, b):\n    return a - b\n"
+        test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="probe-agree-repo")
+        fixed = self.run_task_direct(repo, "Fix add.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertEqual(fixed["planner"]["evidence"]["expression"], "a + b")
+        self.assertEqual(fixed["changed_files"], ["calc.py"])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
     def test_native_planner_s4_constant_branch_refuses_ambiguous(self):
