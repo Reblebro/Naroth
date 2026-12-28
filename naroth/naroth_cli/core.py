@@ -781,6 +781,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         tests_report.update({
             "runner": selection["name"],
             "sandbox": selection["sandbox"],
+            "isolation": selection.get("isolation"),
             "docker": selection["docker"],
             "reason": selection["reason"],
             "full_access": bool(full_access),
@@ -911,6 +912,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 warning = (
                     runner_mod.docker_warning(selection["docker"]["image_id"], config["test"])
                     if selection["name"] == "docker"
+                    else runner_mod.isolated_warning(config["test"])
+                    if selection["name"] == "isolated-local"
                     else runner_mod.direct_warning(config["test"])
                 )
                 tests_report["warning"] = warning
