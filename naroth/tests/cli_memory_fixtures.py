@@ -33,7 +33,8 @@ class CliMemoryFixturesMixin:
         self.root = Path(temp.name)
         self.home = self.root / "home"
         self.home.mkdir()
-        env_patch = mock.patch.dict(os.environ, {"HOME": str(self.home)})
+        env_patch = mock.patch.dict(os.environ, {"HOME": str(self.home),
+                                                runner.ISOLATION_DISABLE_ENV: "1"})
         env_patch.start()
         self.addCleanup(env_patch.stop)
 
@@ -63,12 +64,19 @@ class CliMemoryFixturesMixin:
 
     def run_task_direct(self, repo, task, *, level="Smart"):
         with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                mock.patch.dict(os.environ, {runner.ISOLATION_DISABLE_ENV: "1"}), \
                 contextlib.redirect_stderr(io.StringIO()):
             return core.run_task(repo, task=task, level=level, allow_tests=True)
 
-    def run_cli(self, *args, cwd=NAROTH_DIR, input_text=None, timeout=120):
+    def run_cli(self, *args, cwd=NAROTH_DIR, input_text=None, timeout=120, isolation=False):
         env = os.environ.copy()
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        # Most tests cover the fallback path: direct runs stay passed_unverified.
+        # The isolation tests pass isolation=True to exercise the verified path.
+        if isolation:
+            env.pop(runner.ISOLATION_DISABLE_ENV, None)
+        else:
+            env[runner.ISOLATION_DISABLE_ENV] = "1"
         env["PYTHONPATH"] = str(NAROTH_DIR) + (
             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
         )

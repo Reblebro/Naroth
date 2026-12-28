@@ -36,11 +36,13 @@ from tests.cli_gap_discovery_round87_tests import R87Mixin
 from tests.cli_gap_discovery_round88_tests import R88Mixin
 from tests.cli_gap_discovery_round89_tests import R89Mixin
 from tests.cli_gap_discovery_round90_tests import R90Mixin
+from tests.cli_isolation_round129_tests import CliIsolationRound129TestsMixin
+from tests.cli_chat_lookup_round129_tests import ChatLookupR129Tests
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 690
+EXPECTED_CLI_TEST_COUNT = 727
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -89,7 +91,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, R88Mixin, R89Mixin, R90Mixin, CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, R88Mixin, R89Mixin, R90Mixin, CliIsolationRound129TestsMixin, ChatLookupR129Tests, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -199,6 +201,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             env = os.environ.copy()
             env["HOME"] = home
             env["PYTHONDONTWRITEBYTECODE"] = "1"
+            env[runner.ISOLATION_DISABLE_ENV] = "1"
             install = subprocess.run(
                 ["bash", "-euo", "pipefail", "-c", install_script],
                 cwd=repo_root, env=env, capture_output=True, text=True, timeout=60, check=False,
@@ -478,7 +481,8 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             self.assertEqual(selected["name"], "docker")
             self.assertEqual(selected["sandbox"], "docker")
             self.assertEqual(selected["docker"]["image_id"], digest)
-        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable):
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                mock.patch.dict(os.environ, {runner.ISOLATION_DISABLE_ENV: "1"}):
             skipped = runner.choose_runner(False, "python:3.12-slim")
             self.assertEqual(skipped["name"], "skipped")
             self.assertIn("--allow-tests", skipped["reason"])
@@ -854,6 +858,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         )
         env = os.environ.copy()
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env.setdefault(runner.ISOLATION_DISABLE_ENV, "1")
         env["PYTHONPATH"] = str(NAROTH_DIR) + (
             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
         )
@@ -5004,6 +5009,152 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(fixed["changed_files"], ["calc.py"])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
+    def test_native_planner_call_keyword_argument_repair(self):
+        calc = (
+            "import json\n"
+            "def canonical(obj):\n"
+            "    return json.dumps(obj, sort_keys=True, ensure_ascii=True)\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import canonical\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_canonical(self):\n"
+            "        self.assertEqual(canonical({'a': 1}), '{\"a\":1}')\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="call-keyword-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix canonical.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertIn("separators", fixed["planner"]["evidence"]["expression"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_call_attribute_name_repair(self):
+        calc = (
+            "import hashlib\n"
+            "def digest(text):\n"
+            "    return hashlib.md5(text.encode('utf-8')).hexdigest()\n"
+        )
+        test = (
+            "import unittest\n"
+            "import hashlib\n"
+            "from calc import digest\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_digest(self):\n"
+            "        self.assertEqual(digest('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="call-attribute-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix digest.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertIn("sha256", fixed["planner"]["evidence"]["expression"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_call_helper_wrap_repair(self):
+        calc = (
+            "import re\n"
+            "def strip_ansi(text):\n"
+            "    return re.sub(r'\\x1b\\[[0-9;]*m', '', text)\n"
+            "def width(text):\n"
+            "    return _display_width(str(text))\n"
+            "def _display_width(text):\n"
+            "    return len(text)\n"
+        )
+        # keep helper available in module; define _display_width before use is not required at parse time
+        test = (
+            "import unittest\n"
+            "from calc import width\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_width(self):\n"
+            "        self.assertEqual(width('\x1b[31mhi\x1b[0m'), 2)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="call-wrap-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix width.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertIn("strip_ansi", fixed["planner"]["evidence"]["expression"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_call_helper_sum_repair(self):
+        calc = (
+            "def _char_width(char):\n"
+            "    return 2 if char == 'W' else 1\n"
+            "def width(text):\n"
+            "    return len(text)\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import width\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_width(self):\n"
+            "        self.assertEqual(width('Wa'), 3)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="call-sum-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix width.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertIn("_char_width", fixed["planner"]["evidence"]["expression"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_call_string_literal_repair(self):
+        calc = (
+            "import datetime\n"
+            "def day(now):\n"
+            "    return datetime.datetime.fromtimestamp(now, tz=datetime.timezone.utc).strftime('%Y/%m/%d')\n"
+        )
+        test = (
+            "import unittest\n"
+            "import datetime\n"
+            "from calc import day\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_day(self):\n"
+            "        self.assertEqual(day(0), '1970-01-01')\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="call-string-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix day.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertIn("%Y-%m-%d", fixed["planner"]["evidence"]["expression"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_call_regex_literal_repair(self):
+        calc = (
+            "import re\n"
+            "def oid(value):\n"
+            "    return re.fullmatch(r'[A-Fa-f0-9]{40}', value) is not None\n"
+        )
+        test = (
+            "import unittest\n"
+            "import re\n"
+            "from calc import oid\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_oid(self):\n"
+            "        self.assertTrue(oid('a' * 40))\n"
+            "        self.assertFalse(oid('A' * 40))\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="call-regex-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix oid.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertIn("a-f0-9", fixed["planner"]["evidence"]["expression"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_new_family_does_not_fire_unneeded(self):
+        calc = "def add(a, b):\n    return a - b\n"
+        test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="new-family-unused-repo")
+        fixed = self.run_task_direct(repo, "Fix add.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertEqual(fixed["planner"]["evidence"]["expression"], "a + b")
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
     def test_native_planner_s4_constant_branch_refuses_ambiguous(self):
         calc = "def f(x):\n    if x > 0:\n        return 0\n    elif x < 0:\n        return 0\n    return 1\n"
         test = (
@@ -9004,6 +9155,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
     def test_hardening_ctrl_c_restores_repo_and_killed_test_child_reports_leftovers(self):
         env = os.environ.copy()
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env.setdefault(runner.ISOLATION_DISABLE_ENV, "1")
         env["PYTHONPATH"] = str(NAROTH_DIR) + (
             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
         )

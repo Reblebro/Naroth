@@ -135,7 +135,7 @@ def _asked_symbol_name(raw_text: str) -> str | None:
         if match is None:
             continue
         rest = match.group("rest")
-        if re.match(r"^\s*there(?:\s|$)", rest, re.I):
+        if re.match(r"^\s*there\s+\S", rest, re.I):
             continue
         name = _pick_asked_name(rest)
         if name is not None:
@@ -487,6 +487,25 @@ def _return_answer(level: str, raw_text: str, inventory: dict[str, dict], mentio
         )
     item = matches[0]
     return _format_voice(level, _return_body(item))
+def _asked_symbol_kind(raw_text: str) -> str | None:
+    match = re.search(
+        r"\b(?:is|are)\s+there\s+(?:a|an|the)\s+(?P<kind>function|method|class)\b",
+        str(raw_text or ""), re.I,
+    )
+    if match is not None:
+        return match.group("kind").casefold()
+    match = re.search(
+        r"\b(?P<kind>function|method|class)\s+(?:named|called)\b",
+        str(raw_text or ""), re.I,
+    )
+    if match is not None and re.search(r"\bis\s+there\b", str(raw_text or ""), re.I):
+        return match.group("kind").casefold()
+    return None
+def _symbol_kind_fits(kind: str | None, requested: str) -> bool:
+    actual = str(kind or "").casefold()
+    if requested == "class":
+        return actual == "class"
+    return actual in ("function", "method")
 def _symbol_answer(level: str, raw_text: str, value: str,
                    inventory: dict[str, dict], mentions,
                    ambiguity: dict | None = None):
@@ -506,6 +525,21 @@ def _symbol_answer(level: str, raw_text: str, value: str,
                 f"no function, method, or class named '{name}' was found in {label}.",
             )
         return None
+    requested_kind = _asked_symbol_kind(raw_text)
+    if requested_kind is not None:
+        wanted = [item for item in matches
+                  if _symbol_kind_fits(item.get("kind"), requested_kind)]
+        if not wanted:
+            item = matches[0]
+            label = item.get("qualname") or item["name"]
+            real = item.get("kind") or "symbol"
+            return _format_voice(
+                level,
+                f"no {requested_kind} named '{label}' was found in the repository "
+                f"Python files. '{label}' is a {real} in {item['rel']} at line "
+                f"{item['line']}: {item['signature']}.",
+            )
+        matches = wanted
     if len(matches) > 1:
         name = matches[0]["name"]
         if ambiguity is not None:

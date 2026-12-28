@@ -15,6 +15,7 @@ unverified.
 from __future__ import annotations
 
 import ast
+import ctypes
 import fnmatch
 import json
 import os
@@ -41,6 +42,8 @@ PASS_VERIFIED = "passed_verified"
 PASS_UNVERIFIED = "passed_unverified"
 CI_UNVERIFIED = "ci_unverified"
 PASS_STATUSES = (PASS_VERIFIED, PASS_UNVERIFIED)
+ISOLATION_KIND = "landlock+netns"
+ISOLATION_DISABLE_ENV = "NAROTH_DISABLE_ISOLATION"
 IN_BAND_NO_SKILL_LINE = (
     "Tests reported success, but this run is not verified."
 )
@@ -51,15 +54,118 @@ CI_UNTRUSTED_NOTE = (
 )
 
 
-def _pass_status_for_selection(selection: dict) -> str:
+def _landlock_abi() -> int:
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        return int(libc.syscall(444, 0, 0, 1))
+    except (OSError, AttributeError):
+        return -1
+
+
+def _apply_landlock(root: Path) -> None:
+    """Restrict this process to read/execute everywhere and writes under root."""
+    if not sys.platform.startswith("linux"):
+        raise OSError("Landlock requires Linux")
+    libc = ctypes.CDLL(None, use_errno=True)
+    abi = int(libc.syscall(444, 0, 0, 1))
+    if abi < 1:
+        raise OSError(ctypes.get_errno(), "Landlock unavailable")
+
+    class RulesetAttr(ctypes.Structure):
+        _fields_ = [("handled_access_fs", ctypes.c_uint64),
+                    ("handled_access_net", ctypes.c_uint64)]
+
+    class PathBeneath(ctypes.Structure):
+        _pack_ = 1
+        _fields_ = [("allowed_access", ctypes.c_uint64),
+                    ("parent_fd", ctypes.c_int32)]
+
+    fs_exec, fs_write, fs_read, fs_readdir = 1 << 0, 1 << 1, 1 << 2, 1 << 3
+    handled = sum(1 << bit for bit in range(13))
+    if abi >= 2:
+        handled |= 1 << 13
+    if abi >= 3:
+        handled |= 1 << 14
+    net = 3 if abi >= 4 else 0
+    attr = RulesetAttr(handled, net)
+    fd = libc.syscall(444, ctypes.byref(attr), ctypes.sizeof(attr), 0)
+    if fd < 0:
+        raise OSError(ctypes.get_errno(), "landlock_create_ruleset failed")
+    try:
+        def add(path: str, access: int) -> None:
+            parent = os.open(path, os.O_PATH | os.O_CLOEXEC)
+            try:
+                rule = PathBeneath(access, parent)
+                if libc.syscall(445, fd, 1, ctypes.byref(rule), 0) < 0:
+                    raise OSError(ctypes.get_errno(), "landlock_add_rule failed: " + path)
+            finally:
+                os.close(parent)
+        add("/", fs_exec | fs_read | fs_readdir)
+        add("/dev/null", fs_read | fs_write)
+        add(str(Path(root).resolve()), handled)
+        for extra in ("/proc/self/uid_map", "/proc/self/gid_map", "/proc/self/setgroups"):
+            try:
+                add(extra, fs_write)
+            except OSError:
+                pass
+        if libc.prctl(38, 1, 0, 0, 0) != 0:
+            raise OSError(ctypes.get_errno(), "no_new_privs failed")
+        if libc.syscall(446, fd, 0) < 0:
+            raise OSError(ctypes.get_errno(), "landlock_restrict_self failed")
+    finally:
+        os.close(fd)
+
+
+def local_isolation_status() -> dict:
+    """Check Landlock and an unprivileged user/network namespace for test runs."""
+    if os.environ.get(ISOLATION_DISABLE_ENV, "").strip().lower() not in ("", "0", "false", "no"):
+        return {"kind": ISOLATION_KIND, "available": False,
+                "reason": "isolation disabled by " + ISOLATION_DISABLE_ENV}
+    if not sys.platform.startswith("linux"):
+        return {"kind": ISOLATION_KIND, "available": False,
+                "reason": "Landlock requires Linux"}
+    abi = _landlock_abi()
+    if abi < 1:
+        return {"kind": ISOLATION_KIND, "available": False,
+                "reason": "Landlock is unavailable on this kernel"}
+    unshare = shutil.which("unshare")
+    if not unshare:
+        return {"kind": ISOLATION_KIND, "available": False,
+                "reason": "unshare command not found"}
+    try:
+        probe = subprocess.run(
+            [unshare, "--user", "--map-current-user", "--net", "--",
+             shutil.which("true") or "/bin/true"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE, text=True, timeout=10, check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"kind": ISOLATION_KIND, "available": False,
+                "reason": "unshare probe failed: " + str(exc)}
+    if probe.returncode != 0:
+        lines = [line.strip() for line in (probe.stderr or "").splitlines() if line.strip()]
+        detail = lines[-1] if lines else "exit code " + str(probe.returncode)
+        return {"kind": ISOLATION_KIND, "available": False,
+                "reason": "unshare user/network namespace unavailable: " + detail[:240]}
+    return {"kind": ISOLATION_KIND, "available": True, "landlock_abi": abi,
+            "unshare": unshare, "reason": None}
+
+
+def _pass_status_for_selection(selection: dict, result: dict | None = None) -> str:
     """Return the pass label for one runner selection.
 
-    Only the isolated Docker runner gives evidence outside the test process.
+    Docker and a local isolation run are verified only when they really ran.
     Direct host runs, including full-access root or sudo runs, stay in-band.
-    CI evidence is handled only by the explicit verify_ci path.
     """
     if (isinstance(selection, dict) and selection.get("name") == "docker"
             and selection.get("sandbox") == "docker"):
+        return PASS_VERIFIED
+    if (isinstance(selection, dict) and selection.get("name") == "isolated-local"
+            and selection.get("sandbox") == ISOLATION_KIND
+            and isinstance(result, dict)
+            and isinstance(result.get("isolation"), dict)
+            and result["isolation"].get("kind") == ISOLATION_KIND
+            and result["isolation"].get("applied") is True):
         return PASS_VERIFIED
     return PASS_UNVERIFIED
 
@@ -403,6 +509,15 @@ def direct_warning(argv: list[str]) -> str:
     )
 
 
+def isolated_warning(argv: list[str]) -> str:
+    return (
+        "WARNING: running project tests under local isolation (Landlock filesystem restrictions "
+        "and a network namespace, without Docker): " + shlex.join(argv)
+        + ". Writes are limited to the temporary test copy, and external network is blocked. "
+        "This is not a Docker container."
+    )
+
+
 def full_access_warning(argv: list[str], *, run_as_root: bool = False, root_requested: bool = False,
                         euid: int | None = None) -> str:
     mode = "AS ROOT (uid 0)" if run_as_root else "as your user"
@@ -474,6 +589,8 @@ def choose_runner(allow_tests: bool, docker_image: str, *, full_access: bool = F
             "docker": {"available": False, "image": docker_image, "image_id": None,
                        "reason": "full-access bypasses Docker and container isolation"},
             "reason": "full-access: direct host execution; commands and edits can reach outside the target repository.",
+            "isolation": {"kind": ISOLATION_KIND, "available": False,
+                          "reason": "full-access bypasses local isolation"},
             "full_access": True,
             "root_requested": bool(root_requested),
             "run_as_root": bool(root_requested or actual_euid == 0),
@@ -489,11 +606,25 @@ def choose_runner(allow_tests: bool, docker_image: str, *, full_access: bool = F
         return {"name": "docker", "sandbox": "docker", "docker": docker, "reason": None,
                 "full_access": False, "root_requested": False, "run_as_root": False, "euid": actual_euid}
     if allow_tests:
+        isolation = local_isolation_status()
+        if isolation["available"]:
+            return {
+                "name": "isolated-local",
+                "sandbox": ISOLATION_KIND,
+                "isolation": isolation,
+                "docker": docker,
+                "reason": "Docker unavailable (" + docker["reason"] + "); --allow-tests given; local isolation selected (" + ISOLATION_KIND + ").",
+                "full_access": False,
+                "root_requested": False,
+                "run_as_root": False,
+                "euid": actual_euid,
+            }
         return {
             "name": "direct-unsandboxed",
             "sandbox": "none",
+            "isolation": isolation,
             "docker": docker,
-            "reason": "Docker unavailable (" + docker["reason"] + "); --allow-tests given.",
+            "reason": "Docker unavailable (" + docker["reason"] + "); --allow-tests given; local isolation unavailable: " + str(isolation.get("reason") or "unknown reason") + ".",
             "full_access": False,
             "root_requested": False,
             "run_as_root": bool(actual_euid == 0),
@@ -575,9 +706,11 @@ def _docker_proof_mount(command: list[str], image_id: str, proof_dir: Path) -> l
     return [*command[:index], *mount, *command[index:]]
 
 
-def _limits():
+def _limits(isolate_root: Path | None = None):
     resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_TEST_LOG_BYTES, MAX_TEST_LOG_BYTES))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    if isolate_root is not None:
+        _apply_landlock(isolate_root)
 
 
 def _read_log(path: Path) -> str:
@@ -658,8 +791,9 @@ def _terminate_process_group(proc: subprocess.Popen, *, grace: float = 2.0) -> N
 
 def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: int,
                  env: dict | None = None, pass_fds: tuple[int, ...] = (),
-                 stdin_data: bytes | None = None) -> tuple[int | None, bool, str | None]:
+                 stdin_data: bytes | None = None, isolate_root: Path | None = None) -> tuple[int | None, bool, str | None]:
     """Run one bounded command with output on disk and process-group timeout."""
+    preexec = _limits if isolate_root is None else (lambda: _limits(isolate_root))
     try:
         with log_path.open("wb") as log:
             try:
@@ -672,9 +806,9 @@ def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: i
                     env=env,
                     pass_fds=tuple(pass_fds),
                     start_new_session=True,
-                    preexec_fn=_limits,
+                    preexec_fn=preexec,
                 )
-            except OSError as exc:
+            except (OSError, subprocess.SubprocessError) as exc:
                 log.write(("runner error: " + str(exc) + "\n").encode("utf-8", "replace"))
                 return None, False, str(exc)
             if stdin_data is not None and proc.stdin is not None:
@@ -1848,16 +1982,35 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             result["output"] = error
         return result
 
-    # Direct, unsandboxed host execution. The caller has already checked
-    # --allow-tests or explicit --full-access and printed the warning.
+    # Direct execution, with local isolation when selected. The caller has
+    # already checked --allow-tests or explicit --full-access and printed the warning.
+    isolated = (
+        selection.get("name") == "isolated-local"
+        and selection.get("sandbox") == ISOLATION_KIND
+        and not selection.get("full_access")
+    )
     if selection.get("full_access"):
         warning = full_access_warning(
             argv, run_as_root=bool(selection.get("run_as_root")),
             root_requested=bool(selection.get("root_requested")), euid=selection.get("euid"),
         )
+    elif isolated:
+        warning = isolated_warning(argv)
     else:
         warning = direct_warning(argv)
-    result = _base_result(phase, "direct-unsandboxed", "none", argv, log_path, warning)
+    result = _base_result(phase, "isolated-local" if isolated else "direct-unsandboxed",
+                          ISOLATION_KIND if isolated else "none", argv, log_path, warning)
+    selected_isolation = selection.get("isolation") if isinstance(selection.get("isolation"), dict) else {}
+    if isolated:
+        result["isolation"] = {"kind": ISOLATION_KIND, "applied": False,
+                               "landlock_abi": selected_isolation.get("landlock_abi")}
+    else:
+        isolation_reason = selected_isolation.get("reason") or (
+            "full-access bypasses local isolation" if selection.get("full_access")
+            else "local isolation not selected"
+        )
+        result["isolation"] = {"kind": ISOLATION_KIND, "applied": False,
+                               "reason": isolation_reason}
     result["full_access"] = bool(selection.get("full_access"))
     result["run_as_root"] = bool(selection.get("run_as_root") if selection.get("full_access") else False)
     command = list(argv)
@@ -1920,10 +2073,17 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             config = {"t": proof_token, "fd": proof_fd_w, "argv": child_argv}
             stdin_data = (json.dumps(config, sort_keys=True) + "\n").encode("utf-8")
             pass_fds = (proof_fd_w,)
+    isolate_root = None
+    if isolated:
+        isolate_root = Path(work).resolve().parent
+        env["TMPDIR"] = str(isolate_root)
+        unshare = selected_isolation.get("unshare") or shutil.which("unshare") or "unshare"
+        command = [unshare, "--user", "--map-current-user", "--net", "--", *command]
     try:
         rc, timed_out, error = _run_process(
             command, cwd=Path(work), log_path=log_path, timeout=timeout,
             env=env, pass_fds=pass_fds, stdin_data=stdin_data,
+            isolate_root=isolate_root,
         )
     except KeyboardInterrupt:
         if proof_fd_w is not None:
@@ -1964,8 +2124,15 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         if not count_ok:
             status = "passed_untrusted"
             reason = count_reason
+    if isolated and status == "passed":
+        result["isolation"]["applied"] = True
+    if isolated and error is not None:
+        result["isolation"]["reason"] = "isolation launcher failed: " + str(error)[:200]
     if status == "passed":
-        status = _pass_status_for_selection(selection)
+        status = _pass_status_for_selection(selection, result)
+    if (not isolated and status in PASS_STATUSES and reason is None
+            and result.get("isolation", {}).get("reason")):
+        reason = "not verified: " + str(result["isolation"]["reason"])
     _remove_proof_path(hook_dir)
     if proof_file is not None:
         _remove_proof_path(proof_file)

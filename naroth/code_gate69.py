@@ -8,6 +8,8 @@ import json
 import operator
 import unicodedata
 import re as _re_mod
+import datetime as _datetime_mod
+import hashlib as _hashlib_mod
 from pathlib import PurePosixPath
 
 MAX_INT=(1<<256)-1
@@ -208,6 +210,39 @@ def _json_dumps_options(node):
             raise ValueError('unsupported json argument')
     return options
 
+def _str_encode_call(node):
+    return (type(node) is ast.Call and type(node.func) is ast.Attribute and
+            node.func.attr == 'encode' and len(node.args) == 1 and not node.keywords and
+            type(node.args[0]) is ast.Constant and type(node.args[0].value) is str and
+            node.args[0].value == 'utf-8')
+
+
+def _hash_digest_call(node):
+    return (type(node) is ast.Call and type(node.func) is ast.Attribute and
+            node.func.attr == 'hexdigest' and len(node.args) == 0 and not node.keywords and
+            type(node.func.value) is ast.Call and
+            type(node.func.value.func) is ast.Attribute and
+            type(node.func.value.func.value) is ast.Name and
+            node.func.value.func.value.id == 'hashlib' and
+            node.func.value.func.attr in ('md5', 'sha1', 'sha256', 'sha512') and
+            len(node.func.value.args) == 1)
+
+
+
+def _datetime_fromtimestamp_call(node):
+    return (type(node) is ast.Call and type(node.func) is ast.Attribute and
+            node.func.attr == 'fromtimestamp' and
+            type(node.func.value) is ast.Attribute and
+            node.func.value.attr == 'datetime' and
+            type(node.func.value.value) is ast.Name and
+            node.func.value.value.id == 'datetime')
+
+
+def _datetime_strftime_call(node):
+    return (type(node) is ast.Call and type(node.func) is ast.Attribute and
+            node.func.attr == 'strftime' and len(node.args) == 1 and not node.keywords)
+
+
 def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
     fuel[0]-=1
     if fuel[0]<0: raise ValueError('budget')
@@ -334,6 +369,52 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             result=json.dumps(value,**options)
         except (TypeError,ValueError,OverflowError,RecursionError):
             raise ValueError('unsupported json value')
+        return bounded(result)
+    if t is ast.Call and _hash_digest_call(node):
+        if 'hashlib' in env: raise ValueError('unsupported hash call')
+        algo = node.func.value.func.attr
+        inner = node.func.value.args[0]
+        if _str_encode_call(inner):
+            text = ev(inner.func.value)
+            if type(text) is not str: raise ValueError('hash text argument')
+            data = text.encode('utf-8')
+        else:
+            value = ev(inner)
+            if type(value) is str:
+                data = value.encode('utf-8')
+            elif type(value) is bytes:
+                data = value
+            else:
+                raise ValueError('hash data argument')
+        try:
+            result = getattr(_hashlib_mod, algo)(data).hexdigest()
+        except (TypeError,ValueError,OverflowError):
+            raise ValueError('unsupported hash value')
+        return bounded(result)
+    if (t is ast.Call and _datetime_strftime_call(node) and
+            _datetime_fromtimestamp_call(node.func.value)):
+        if 'datetime' in env: raise ValueError('unsupported datetime call')
+        ft = node.func.value
+        if not ft.args: raise ValueError('unsupported datetime call')
+        ts = ev(ft.args[0])
+        if type(ts) not in (int,float,bool): raise ValueError('datetime timestamp argument')
+        tz = None
+        for kw in ft.keywords:
+            if kw.arg == 'tz':
+                tz_expr = kw.value
+                if (type(tz_expr) is ast.Attribute and type(tz_expr.value) is ast.Attribute and
+                        type(tz_expr.value.value) is ast.Name and tz_expr.value.value.id == 'datetime' and
+                        tz_expr.value.attr == 'timezone' and tz_expr.attr == 'utc'):
+                    tz = _datetime_mod.timezone.utc
+                else:
+                    tz = ev(tz_expr)
+        try:
+            dt = _datetime_mod.datetime.fromtimestamp(ts, tz=tz)
+            fmt = ev(node.args[0])
+            if type(fmt) is not str: raise ValueError('datetime format argument')
+            result = dt.strftime(fmt)
+        except (TypeError,ValueError,OverflowError,OSError):
+            raise ValueError('unsupported datetime value')
         return bounded(result)
     if t is ast.Call and isinstance(node.func, ast.Name) and node.func.id == 'dict' and node.keywords:
         result = {}
@@ -592,6 +673,26 @@ def _validate_expression(node,scope,functions,state):
         if node.keywords and (node.keywords[0].arg!='quote' or type(node.keywords[0].value) is not ast.Constant or type(node.keywords[0].value.value) is not bool):
             raise ValueError('unsupported expression structure')
         check(node.args[0]);return
+    if t is ast.Call and _hash_digest_call(node):
+        if 'hashlib' in scope: raise ValueError('unsupported expression structure')
+        inner = node.func.value.args[0]
+        if _str_encode_call(inner):
+            check(inner.func.value)
+        else:
+            check(inner)
+        return
+    if (t is ast.Call and _datetime_strftime_call(node) and
+            _datetime_fromtimestamp_call(node.func.value)):
+        if 'datetime' in scope: raise ValueError('unsupported expression structure')
+        ft = node.func.value
+        check(ft.args[0])
+        for kw in ft.keywords:
+            if kw.arg == 'tz' and not (type(kw.value) is ast.Attribute and type(kw.value.value) is ast.Attribute and
+                    type(kw.value.value.value) is ast.Name and kw.value.value.value.id == 'datetime' and
+                    kw.value.value.attr == 'timezone' and kw.value.attr == 'utc'):
+                check(kw.value)
+        check(node.args[0])
+        return
     if t is ast.Call and _json_dumps_call(node):
         if 'json' in scope or len(node.args)!=1: raise ValueError('unsupported expression structure')
         _json_dumps_options(node)

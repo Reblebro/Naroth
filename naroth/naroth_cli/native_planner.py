@@ -2416,6 +2416,7 @@ def _guard_chain_candidates(shape: tuple, examples: dict, *, raise_examples: dic
 
 
 _METHOD_CANDIDATES = (
+    "sha256", "sha1", "md5", "sha512", "hexdigest",
     "lower", "upper", "strip", "lstrip", "rstrip", "title", "capitalize",
     "swapcase", "casefold", "split", "rsplit", "join", "replace", "get",
     "items", "keys", "values", "append", "extend", "count", "index",
@@ -4172,7 +4173,8 @@ def _simplify_arithmetic(node):
 def _expression_candidates(current: ast.AST, params: list[str], *,
                            expected_literals=(), allow_expected_literals: bool = False,
                            allow_wrap_offsets: bool = True, wrap_cases=(),
-                           string_literals=(), failure_driven: bool = False):
+                           string_literals=(), failure_driven: bool = False,
+                           helper_names=(), target_name=None):
     original_key = ast.dump(current, include_attributes=False)
     seen = set()
     paths = list(_paths(current))
@@ -4185,6 +4187,145 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
         seen.add(key)
         return True
 
+    # High-priority callee attribute/method name repair.
+    for path, node in reversed(paths):
+        if isinstance(node, ast.Attribute) and any(
+                isinstance(call, ast.Call) and call.func is node for call in ast.walk(current)) and (
+            "hashlib" in ast.unparse(node.value) or node.attr in ("md5", "sha1", "sha256", "sha512")):
+            for method in _METHOD_CANDIDATES:
+                if method == node.attr:
+                    continue
+                candidate = _replace_at(
+                    current, path,
+                    ast.Attribute(value=copy.deepcopy(node.value), attr=method, ctx=ast.Load()),
+                )
+                if fresh(candidate):
+                    yield candidate
+    helpers = [str(item) for item in (helper_names or ()) if str(item)]
+    # Round 129 call-expression repair families.
+    # 5/6. Change a string or regex literal inside a call argument.
+    for path, node in paths:
+        if isinstance(node, ast.Constant) and type(node.value) is str:
+            value = node.value
+            variants = {value}
+            if "/" in value:
+                variants.add(value.replace("/", "-"))
+            if "A-F" in value:
+                variants.add(value.replace("A-F", ""))
+            if "A-Z" in value:
+                variants.add(value.replace("A-Z", ""))
+            for variant in variants:
+                if variant == value:
+                    continue
+                candidate = _replace_at(current, path, ast.Constant(value=variant))
+                if fresh(candidate):
+                    yield candidate
+
+    # 4. Build a helper sum over characters or items.
+    for path, node in paths:
+        if (isinstance(node, ast.Call) and len(node.args) == 1
+                and not node.keywords and isinstance(node.args[0], ast.Name)
+                and node.args[0].id in params):
+            iterable = node.args[0].id
+            for helper in [h for h in helpers if not (target_name is not None and h == target_name) and any(tok in h.lower() for tok in ("width", "char", "cost"))]:
+                gen = ast.GeneratorExp(
+                    elt=ast.Call(
+                        func=ast.Name(id=helper, ctx=ast.Load()),
+                        args=[ast.Name(id="char", ctx=ast.Load())],
+                        keywords=[],
+                    ),
+                    generators=[ast.comprehension(
+                        target=ast.Name(id="char", ctx=ast.Store()),
+                        iter=ast.Name(id=iterable, ctx=ast.Load()),
+                        ifs=[],
+                        is_async=0,
+                    )],
+                )
+                new_expr = ast.Call(
+                    func=ast.Name(id="sum", ctx=ast.Load()),
+                    args=[gen],
+                    keywords=[],
+                )
+                candidate = _replace_at(current, path, new_expr)
+                if fresh(candidate):
+                    yield candidate
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "len" and len(node.args) == 1
+                and not node.keywords and isinstance(node.args[0], ast.Name)):
+            iterable = node.args[0].id
+            for helper in [h for h in helpers if not (target_name is not None and h == target_name) and any(tok in h.lower() for tok in ("width", "char", "cost"))]:
+                gen = ast.GeneratorExp(
+                    elt=ast.Call(
+                        func=ast.Name(id=helper, ctx=ast.Load()),
+                        args=[ast.Name(id="char", ctx=ast.Load())],
+                        keywords=[],
+                    ),
+                    generators=[ast.comprehension(
+                        target=ast.Name(id="char", ctx=ast.Store()),
+                        iter=ast.Name(id=iterable, ctx=ast.Load()),
+                        ifs=[],
+                        is_async=0,
+                    )],
+                )
+                new_expr = ast.Call(
+                    func=ast.Name(id="sum", ctx=ast.Load()),
+                    args=[gen],
+                    keywords=[],
+                )
+                candidate = _replace_at(current, path, new_expr)
+                if fresh(candidate):
+                    yield candidate
+    # 3. Wrap an argument of a call with a helper that is available in the module.
+    for path, node in paths:
+        if isinstance(node, ast.Call):
+            for helper in helpers:
+                if target_name is not None and helper == target_name:
+                    continue
+                if helper in ast.unparse(current):
+                    continue
+                for arg_index in range(len(node.args)):
+                    new_args = [copy.deepcopy(arg) for arg in node.args]
+                    new_args[arg_index] = ast.Call(
+                        func=ast.Name(id=helper, ctx=ast.Load()),
+                        args=[copy.deepcopy(node.args[arg_index])],
+                        keywords=[],
+                    )
+                    new_call = ast.Call(
+                        func=copy.deepcopy(node.func),
+                        args=new_args,
+                        keywords=[copy.deepcopy(kw) for kw in node.keywords],
+                    )
+                    candidate = _replace_at(current, path, new_call)
+                    if fresh(candidate):
+                        yield candidate
+    # 1. Add or change a keyword argument in a call (e.g. separators=(",", ":")).
+    for path, node in paths:
+        if isinstance(node, ast.Call) and node.keywords:
+            for kw_name, kw_value in (("separators", (",", ":")),):
+                literal = _literal_ast_from_value(kw_value)
+                if literal is None:
+                    continue
+                replaced_existing = False
+                for index, keyword in enumerate(node.keywords):
+                    if keyword.arg == kw_name:
+                        candidate = _replace_at(
+                            current, path + (("keywords", index), ("value", None)), literal
+                        )
+                        if fresh(candidate):
+                            yield candidate
+                        replaced_existing = True
+                if not replaced_existing:
+                    new_keywords = [copy.deepcopy(kw) for kw in node.keywords] + [
+                        ast.keyword(arg=kw_name, value=copy.deepcopy(literal))
+                    ]
+                    new_call = ast.Call(
+                        func=copy.deepcopy(node.func),
+                        args=[copy.deepcopy(arg) for arg in node.args],
+                        keywords=new_keywords,
+                    )
+                    candidate = _replace_at(current, path, new_call)
+                    if fresh(candidate):
+                        yield candidate
     # Chained comparison operator mutations (high priority): allow each bound
     # of a multi-bound comparison to move independently or together, so that a
     # range helper written with strict bounds can become inclusive when the
@@ -4888,7 +5029,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
         info["reason"] = "no numeric task or repository examples found"
         return None, info
     current_source = _verify_source(name, params, ast.unparse(expr))
-    if code_gate69.verify(current_source, name, params, cases, constants=target.get("constants")):
+    if _verify_with_constants(name, params, ast.unparse(expr), cases, target):
         info["reason"] = "current function already satisfies the available examples"
         return None, info
     if budget <= 0:
@@ -4918,12 +5059,30 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
     verified_candidates = []
     generation_index = 0
     original_expr_text = ast.unparse(expr)
+    helper_names = []
+    module_tree = (target.get("data") or {}).get("tree")
+    function_helpers = []
+    imported_helpers = []
+    if module_tree is not None:
+        for node in getattr(module_tree, "body", []):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                function_helpers.append(node.name)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    imported_helpers.append(alias.asname or alias.name.split(".")[-1])
+            elif isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    imported_helpers.append(alias.asname or alias.name)
+    helper_names = function_helpers + imported_helpers
+    helper_names = list(dict.fromkeys(helper_names))
     for candidate in _expression_candidates(
             expr, params, expected_literals=expected_values,
             allow_expected_literals=allow_expected,
             allow_wrap_offsets=allow_wrap_offsets, wrap_cases=cases,
             string_literals=_example_string_literals(examples),
-            failure_driven=failure_driven):
+            failure_driven=failure_driven,
+            helper_names=helper_names,
+            target_name=name):
         if info["steps"] >= budget:
             info["reason"] = (
                 "planner step budget exhausted; no safe candidate expression matched "
@@ -4935,7 +5094,9 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
         generation_index += 1
         candidate_text = ast.unparse(candidate)
         candidate_source = _verify_source(name, params, candidate_text)
-        if code_gate69.verify(candidate_source, name, params, cases, constants=target.get("constants")):
+        import sys
+        vr = _verify_with_constants(name, params, candidate_text, cases, target)
+        if vr:
             edit = _replace_expr_edit(target, expr, candidate_text)
             if edit is None:
                 info["reason"] = "could not build a unique minimal edit"
@@ -4960,6 +5121,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                 _probe_candidate_answer(item["source"], name, probe)
                 for probe in probe_inputs
             ]
+        import sys
         viable = [
             item for item in verified_candidates
             if item["probe_answers"] and all(answer is not None for answer in item["probe_answers"])
@@ -5022,9 +5184,8 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
         chosen = None
         for item in ordered:
             candidate_source = item["source"]
-            if code_gate69.verify(
-                    candidate_source, name, params, cases,
-                    constants=target.get("constants")):
+            if _verify_with_constants(
+                    name, params, item["text"], cases, target):
                 chosen = item
                 break
         if chosen is None:

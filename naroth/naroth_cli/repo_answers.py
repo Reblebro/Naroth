@@ -1173,6 +1173,14 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
             return True
     if _looks_like_contextual_question(raw):
         return True
+    if repo is not None:
+        lookup = _LOOKUP_VERB_RE.match(raw)
+        if lookup is not None:
+            scan = scan_repo(repo)
+            if scan is not None:
+                inventory = _python_inventory(scan["root"], scan["files"])
+                if _literal_symbol_lookup(inventory, lookup.group("name")):
+                    return True
     looks_question = (raw.endswith("?") or bool(_QUESTION_START.match(value))
                       or _call_site_question(raw) is not None)
     if not looks_question:
@@ -1251,6 +1259,34 @@ def is_repo_question(text: str, repo=None, *, context=None) -> bool:
     if _requested_language(value) is not None and re.search(r"\bfiles?\b", raw, re.I):
         return True
     return False
+def _literal_symbol_lookup(inventory: dict[str, dict], name: str,
+                           mentions=None):
+    """Resolve a name the asker typed, even when it is a common English word."""
+    wanted = str(name or "")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", wanted):
+        return None
+    if wanted.casefold() in _SYMBOL_NOUN_WORDS:
+        return None
+    symbols = _scoped_symbols(inventory, mentions)
+    hits = [item for item in symbols if item.get("name") == wanted]
+    if not hits:
+        hits = [item for item in symbols
+                if str(item.get("name", "")).casefold() == wanted.casefold()]
+    if len(hits) == 1:
+        return hits[0]
+    return None
+_SYMBOL_NOUN_WORDS = frozenset({
+    "function", "method", "class", "file", "repo", "repository", "project",
+    "program", "script", "module", "code",
+})
+_LOOKUP_VERB_RE = re.compile(
+    r"^\s*(?:(?:please|can\s+you|could\s+you|would\s+you|will\s+you)\s+)?"
+    r"(?:(?:explain|describe|define|find|locate|look\s+up|tell\s+me\s+about|where\s+is|where's|"
+    r"what\s+is|what's)\s+)"
+    r"(?:the\s+|a\s+|an\s+)?(?:(?:function|method|class)\s+)?"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*[?.!]?\s*$",
+    re.I,
+)
 def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> str:
     """Answer a repository question from a fresh bounded scan of real files."""
     scan = scan_repo(repo)
@@ -1649,6 +1685,16 @@ def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> s
         r"(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\s+defined\b",
         raw_text, re.I,
     )
+    if defined_match is not None:
+        literal = _literal_symbol_lookup(
+            inventory, defined_match.group("name"), files_current,
+        )
+        if literal is not None:
+            literal_qual = literal.get("qualname") or literal["name"]
+            return set_context_answer(
+                _format_voice(level, _symbol_body(literal)),
+                f"Where is {literal_qual} defined?",
+            )
     defined_pronoun = bool(
         (defined_match is not None
          and defined_match.group("name").casefold() in _PRONOUN_SUBJECTS)
