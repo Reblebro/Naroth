@@ -1,0 +1,24 @@
+CT1 Simple: fixed=True cli_exit=0 cli_status=passed_unverified changed=['glaze.py'] after=passed_unverified post_ok=True
+CT2 Simple: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT3 Simple: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT4 Simple: fixed=True cli_exit=0 cli_status=passed_unverified changed=['crate.py'] after=passed_unverified post_ok=True
+CT5 Simple: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT6 Simple: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT7 Simple: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT8 Simple: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT9 Simple: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT10 Simple: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT1 MAX: fixed=True cli_exit=0 cli_status=passed_unverified changed=['glaze.py'] after=passed_unverified post_ok=True
+CT2 MAX: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT3 MAX: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT4 MAX: fixed=True cli_exit=0 cli_status=passed_unverified changed=['crate.py'] after=passed_unverified post_ok=True
+CT5 MAX: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT6 MAX: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT7 MAX: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT8 MAX: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT9 MAX: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+CT10 MAX: fixed=False cli_exit=1 cli_status=planner_failed changed=[] after=not_run post_ok=False
+wrote /tmp/naroth-holdout-worker1/collaboration/laptop-cli-change-holdout-5ce927b1-port-r128-results.json
+by_level {"Simple": {"fixed": 2, "refused": 8, "fail": 0, "total": 10}, "MAX": {"fixed": 2, "refused": 8, "fail": 0, "total": 10}}
+fixed_both ['CT1', 'CT4']
+not_fixed_both ['CT2', 'CT3', 'CT5', 'CT6', 'CT7', 'CT8', 'CT9', 'CT10']
