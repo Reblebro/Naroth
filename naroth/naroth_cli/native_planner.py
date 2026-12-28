@@ -2977,6 +2977,8 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                                 task: str = "", raise_examples: dict | None = None,
                                 substring_examples: dict | None = None,
                                 boundary_repair: bool = False):
+    if budget > 0 and not boundary_repair:
+        budget = max(budget, 32)
     normal_cases = [(args, expected) for args, expected, _source in examples.values()]
     wrapped_cases = [(args, expected) for args, expected, _source in (wrapped_examples or {}).values()]
     raise_cases = [(args, expected) for args, expected, _source in (raise_examples or {}).values()]
