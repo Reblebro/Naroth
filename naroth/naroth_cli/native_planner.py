@@ -2780,9 +2780,11 @@ def _conditional_candidates(params: list[str], shape: tuple, examples: dict, *, 
 def _elif_chain_candidates(params: list[str], branches: list, examples: dict, *, constants=None):
     """Yield one-node mutations for an elif chain with all-branch example proof."""
     normal_cases = [(args, expected) for args, expected, _source in examples.values()]
-    if len(normal_cases) < 2:
+    if len(normal_cases) < 1:
         return
     branch_count = len(branches)
+    require_branch_coverage = len(normal_cases) >= 2
+
 
     def branch_paths(candidate_branches):
         paths = set()
@@ -2856,6 +2858,7 @@ def _elif_chain_candidates(params: list[str], branches: list, examples: dict, *,
                     if key in seen:
                         continue
                     if (target[0] is not None and target[1] is None and
+                            require_branch_coverage and
                             not _condition_boundary_proven(
                                 expr, candidate, params, constants or {}, normal_cases)):
                         continue
@@ -2866,7 +2869,7 @@ def _elif_chain_candidates(params: list[str], branches: list, examples: dict, *,
                         if target[0] is None and target[1] == branch_index:
                             branch_return = candidate
                         candidate_branches.append((branch_test, branch_return))
-                    if branch_paths(candidate_branches) != set(range(branch_count)):
+                    if require_branch_coverage and branch_paths(candidate_branches) != set(range(branch_count)):
                         continue
                     seen.add(key)
                     ranked.append((mutation_priority(expr, candidate), order,
@@ -2999,8 +3002,8 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             params, conditional, examples, constants=constants)
         fallback_statement_candidates = False
     elif elif_chain is not None:
-        if len(normal_cases) < 2:
-            info["reason"] = "need at least two gathered examples to distinguish a bounded elif-chain candidate"
+        if len(normal_cases) < 1:
+            info["reason"] = "need at least one gathered example to distinguish a bounded elif-chain candidate"
 
             return None, info
         candidate_iter = _elif_chain_candidates(
@@ -3098,20 +3101,53 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                             and isinstance(c[4].comparators[0], ast.Constant))]
     if non_constant and len(non_constant) < len(verified_candidates):
         verified_candidates = non_constant
-    if len(verified_candidates) >= 2:
-        distinct_texts = set(ast.unparse(i[1]) for i in verified_candidates)
-        if len(distinct_texts) >= 2:
-            info["reason"] = "multiple function-body candidates pass verification; refusing ambiguous repair"
-
-            return None, info
     if verified_candidates:
-        edit, new_node, kind, step, _rn = verified_candidates[0]
+        ordered = []
+        for generation_order, item in enumerate(verified_candidates):
+            edit, new_node, kind, step, replace_node = item
+            chars, tokens = _edit_size(edit.get("old"), edit.get("new"))
+            ordered.append({
+                "item": item,
+                "edit": edit,
+                "new_node": new_node,
+                "kind": kind,
+                "step": step,
+                "chars": chars,
+                "tokens": tokens,
+                "order": generation_order,
+            })
+        ordered.sort(key=lambda entry: (entry["chars"], entry["tokens"], entry["order"]))
+        chosen = None
+        for entry in ordered:
+            edit, new_node, kind, step, replace_node = entry["item"]
+            candidate_source = _function_node_edit(target, replace_node, new_node)[1]
+            if candidate_source is not None and code_gate69.verify_function(
+                    candidate_source, name, params, normal_cases, constants=constants,
+                    helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+                    substring_cases=substring_cases, extra_exceptions=extra_exceptions):
+                chosen = entry
+                break
+        if chosen is None:
+            info["reason"] = "no safe function-body candidate matched the gathered examples within the step budget"
+            return None, info
+        edit, new_node, kind, step, _rn = chosen["item"]
+        info["chosen_candidate"] = ast.unparse(new_node)
+        info["rejected_candidates"] = [ast.unparse(e["new_node"]) for e in ordered if e is not chosen]
+        info["candidate_edit_sizes"] = [
+            {"candidate": ast.unparse(e["new_node"]), "chars": e["chars"], "tokens": e["tokens"]}
+            for e in ordered
+        ]
+        info["tie_break"] = "edit-size"
         info["edit"] = edit
         info["expression"] = ast.unparse(new_node)
         info["change"] = kind
         info["steps"] = step
         info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
         return edit, info
+    if not info["reason"]:
+        info["reason"] = guard_proof_reason or (
+            "no safe function-body candidate matched the gathered examples within the step budget"
+        )
     if not info["reason"]:
         info["reason"] = guard_proof_reason or (
             "no safe function-body candidate matched the gathered examples within the step budget"
@@ -4612,6 +4648,41 @@ def _try_empty_input_guard(name: str, target: dict, examples: dict,
     return edit, info
 
 
+def _levenshtein_distance(left, right):
+    """Return the edit distance between two sequences."""
+    if left == right:
+        return 0
+    if not left:
+        return len(right)
+    if not right:
+        return len(left)
+    previous = list(range(len(right) + 1))
+    for i, left_item in enumerate(left, 1):
+        current = [i]
+        for j, right_item in enumerate(right, 1):
+            cost = 0 if left_item == right_item else 1
+            current.append(min(
+                previous[j] + 1,
+                current[j - 1] + 1,
+                previous[j - 1] + cost,
+            ))
+        previous = current
+    return previous[-1]
+
+
+def _code_tokens(text: str) -> list[str]:
+    return re.findall(r"\w+|[^\w\s]", str(text))
+
+
+def _edit_size(old: str, new: str) -> tuple[int, int]:
+    old_text = "" if old is None else str(old)
+    new_text = "" if new is None else str(new)
+    return (
+        _levenshtein_distance(list(old_text), list(new_text)),
+        _levenshtein_distance(_code_tokens(old_text), _code_tokens(new_text)),
+    )
+
+
 def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                         task: str = "", wrapped_examples: dict | None = None,
                         raise_examples: dict | None = None,
@@ -4662,6 +4733,8 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
             distinct_expected.append(expected)
     allow_wrap_offsets = len(cases) >= 2 and len(distinct_expected) >= 2
     verified_candidates = []
+    generation_index = 0
+    original_expr_text = ast.unparse(expr)
     for candidate in _expression_candidates(
             expr, params, expected_literals=expected_values,
             allow_expected_literals=allow_expected,
@@ -4675,6 +4748,8 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
             )
             break
         info["steps"] += 1
+        current_generation = generation_index
+        generation_index += 1
         candidate_text = ast.unparse(candidate)
         candidate_source = _verify_source(name, params, candidate_text)
         if code_gate69.verify(candidate_source, name, params, cases, constants=target.get("constants")):
@@ -4682,19 +4757,47 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
             if edit is None:
                 info["reason"] = "could not build a unique minimal edit"
                 return None, info
-            verified_candidates.append((edit, candidate_text, info["steps"]))
-    if len(verified_candidates) >= 2:
-        distinct_texts = set(item[1] for item in verified_candidates)
-        if len(distinct_texts) >= 2:
-            info["reason"] = "multiple candidate expressions pass verification; refusing ambiguous repair"
-            return None, info
+            chars, tokens = _edit_size(original_expr_text, candidate_text)
+            verified_candidates.append({
+                "edit": edit,
+                "text": candidate_text,
+                "step": info["steps"],
+                "chars": chars,
+                "tokens": tokens,
+                "order": current_generation,
+            })
     if verified_candidates:
-        edit, candidate_text, step = verified_candidates[0]
-        info["edit"] = edit
-        info["expression"] = candidate_text
-        info["steps"] = step
+        ordered = sorted(
+            verified_candidates,
+            key=lambda item: (item["chars"], item["tokens"], item["order"]),
+        )
+        # Tie-break by edit size; then verify the chosen candidate once more
+        # against every gathered example before returning it.
+        chosen = None
+        for item in ordered:
+            candidate_source = _verify_source(name, params, item["text"])
+            if code_gate69.verify(
+                    candidate_source, name, params, cases,
+                    constants=target.get("constants")):
+                chosen = item
+                break
+        if chosen is None:
+            info["reason"] = "no safe candidate expression matched the available examples within the step budget"
+            return None, info
+        info["chosen_candidate"] = chosen["text"]
+        info["rejected_candidates"] = [item["text"] for item in ordered if item is not chosen]
+        info["candidate_edit_sizes"] = [
+            {"candidate": item["text"], "chars": item["chars"], "tokens": item["tokens"]}
+            for item in ordered
+        ]
+        info["tie_break"] = "edit-size"
+        info["edit"] = chosen["edit"]
+        info["expression"] = chosen["text"]
+        info["steps"] = chosen["step"]
         info["reason"] = "candidate passed bounded code_gate69 verification on available examples"
-        return edit, info
+        return chosen["edit"], info
+    if not info["reason"]:
+        info["reason"] = "no safe candidate expression matched the available examples within the step budget"
     if not info["reason"]:
         info["reason"] = "no safe candidate expression matched the available examples within the step budget"
     return None, info
@@ -7346,6 +7449,9 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if edit is not None:
             strategy = info["strategy"]
             result["evidence"]["expression"] = info.get("expression")
+            for tie_key in ("chosen_candidate", "rejected_candidates", "candidate_edit_sizes", "tie_break", "change"):
+                if tie_key in info:
+                    result["evidence"][tie_key] = info[tie_key]
             result["evidence"]["examples"] = [
                 {"args": list(args), "expected": expected, "source": source}
                 for args, expected, source in list(examples.values())[:MAX_EXAMPLES]

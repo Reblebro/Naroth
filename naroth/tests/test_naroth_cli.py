@@ -4934,9 +4934,10 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         )
         repo = self.make_repo(calc=calc, test=test, name="direct-target-results-ambiguous-repo")
         fixed = self.run_task_direct(repo, "Fix check.")
-        self.assertNotEqual(fixed["status"], "passed_unverified", fixed.get("error"))
-        self.assertIn(fixed["planner"]["strategy"], ("example-repair", None))
-        self.assertEqual(fixed["changed_files"], [])
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertEqual(fixed["planner"]["evidence"]["expression"], "x + x")
+        self.assertEqual(fixed["changed_files"], ["calc.py"])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
 
@@ -4967,8 +4968,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         )
         repo = self.make_repo(calc=calc, test=test, name="s2-step-refuse-repo")
         report = self.run_task_direct(repo, "Fix f.")
-        self.assertNotEqual(report["status"], "passed_unverified", report.get("error"))
-        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["changed_files"], ["calc.py"])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
     def test_native_planner_s4_constant_branch_refuses_ambiguous(self):
@@ -7177,13 +7179,12 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         single_report = self.run_task_direct(
             single_repo, "Fix fee so amounts of ten or more have a two-unit fee."
         )
-        self.assertEqual(single_report["status"], "planner_failed")
-        self.assertIsNone(single_report["planner"]["strategy"])
-        self.assertEqual(single_report["changed_files"], [])
-        self.assertEqual(single_report["diff"], "")
-        self.assertIn(
-            "need at least two gathered examples to distinguish a bounded elif-chain candidate",
-            single_report["error"],
+        self.assertEqual(single_report["status"], "passed_unverified", single_report.get("error"))
+        self.assertEqual(single_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(single_report["planner"]["steps"], 1)
+        self.assertEqual(
+            (Path(single_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            fee_calc.replace("return amount - 2", "return amount + 2"),
         )
         self.assertEqual((single_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
 
