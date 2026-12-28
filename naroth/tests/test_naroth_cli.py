@@ -42,7 +42,7 @@ from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 727
+EXPECTED_CLI_TEST_COUNT = 730
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -5153,6 +5153,62 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
         self.assertEqual(fixed["planner"]["strategy"], "example-repair")
         self.assertEqual(fixed["planner"]["evidence"]["expression"], "a + b")
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_multi_statement_body_repair(self):
+        calc = (
+            "def f(x):\n"
+            "    y = x\n"
+            "    return y + 1\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import f\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_f(self):\n"
+            "        self.assertEqual(f(1), 3)\n"
+            "        self.assertEqual(f(2), 4)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="multi-statement-body-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix f.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_keyword_only_signature_repair(self):
+        calc = (
+            "def check(value, *, limit=10):\n"
+            "    return value < limit\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import check\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_check(self):\n"
+            "        self.assertEqual(check(10, limit=10), True)\n"
+            "        self.assertEqual(check(5, limit=10), True)\n"
+            "        self.assertEqual(check(11, limit=10), False)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="keyword-only-signature-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix check.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_example_gathering_from_loop(self):
+        calc = "def inc(x):\n    return x + 1\n"
+        test = (
+            "import unittest\n"
+            "from calc import inc\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_inc(self):\n"
+            "        for x in [1, 2, 3]:\n"
+            "            self.assertEqual(inc(x), x + 2)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="example-gathering-loop-repo")
+        fixed = self.run_task_direct(repo, "Fix inc.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
     def test_native_planner_s4_constant_branch_refuses_ambiguous(self):

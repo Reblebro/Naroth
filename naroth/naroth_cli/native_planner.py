@@ -577,9 +577,9 @@ def _simple_params(node: ast.FunctionDef) -> list[str] | None:
     if node.decorator_list or not isinstance(node, ast.FunctionDef) or isinstance(node, ast.AsyncFunctionDef):
         return None
     args = node.args
-    if args.posonlyargs or args.kwonlyargs or args.vararg or args.kwarg:
+    if args.posonlyargs or args.vararg or args.kwarg:
         return None
-    return [arg.arg for arg in args.args]
+    return [arg.arg for arg in args.args] + [arg.arg for arg in args.kwonlyargs]
 
 
 def _has_defaults(node: ast.FunctionDef) -> bool:
@@ -906,9 +906,11 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
     test_files, test_dirs = _configured_test_targets(test_command, work)
 
     def call_args(call_node, env, aliases, shadowed):
-        if not isinstance(call_node, ast.Call) or call_node.keywords or len(call_node.args) > len(params):
+        if not isinstance(call_node, ast.Call):
             return None
         if any(isinstance(arg, ast.Starred) for arg in call_node.args):
+            return None
+        if len(call_node.args) + len(call_node.keywords) > len(params):
             return None
         func = call_node.func
         if isinstance(func, ast.Name):
@@ -922,13 +924,27 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
                 return None
         else:
             return None
-        args = [_constant_expr(arg, env) for arg in call_node.args]
+        args = [_UNSET] * len(params)
+        for i, arg in enumerate(call_node.args):
+            args[i] = _constant_expr(arg, env)
+        for kw in call_node.keywords:
+            if kw.arg is None:
+                return None
+            if kw.arg not in params:
+                return None
+            idx = params.index(kw.arg)
+            if args[idx] is not _UNSET:
+                return None
+            args[idx] = _constant_expr(kw.value, env)
+        if any(value is _UNSET for value in args):
+            # fill defaults for trailing positional params only
+            for i in range(len(args)):
+                if args[i] is _UNSET:
+                    if not defaults or params[i] not in defaults:
+                        return None
+                    args[i] = defaults[params[i]]
         if any(value is _UNSET for value in args):
             return None
-        for missing in params[len(args):]:
-            if not defaults or missing not in defaults:
-                return None
-            args.append(defaults[missing])
         return args
 
     def record(call_node, expected_node, path, env, aliases, shadowed):
@@ -1063,6 +1079,17 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
                 continue
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 continue
+            if isinstance(stmt, ast.For) and isinstance(stmt.target, ast.Name):
+                iterable = _constant_expr(stmt.iter, local)
+                if isinstance(iterable, (list, tuple)):
+                    for value in iterable:
+                        loop_env = dict(local)
+                        loop_env[stmt.target.id] = value
+                        loop_shadowed = set(local_shadowed) | {stmt.target.id}
+                        scan_block(stmt.body, loop_env, path, aliases, loop_shadowed)
+                    if stmt.orelse:
+                        scan_block(stmt.orelse, local, path, aliases, local_shadowed)
+                    continue
             if isinstance(stmt, (ast.If, ast.For, ast.While, ast.With, ast.Try)):
                 for node in ast.walk(stmt):
                     if isinstance(node, ast.With):
@@ -2441,6 +2468,16 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
         seen.add(key)
         return True
 
+    if constants:
+        for path, node in _paths(current):
+            if isinstance(node, ast.Constant) and type(node.value) is int:
+                for delta in (1, -1):
+                    value = node.value + delta
+                    if abs(value) > code_gate69.MAX_INT:
+                        continue
+                    candidate = _replace_at(current, path, ast.Constant(value=value))
+                    if fresh(candidate):
+                        yield candidate
     for path, node in _paths(current):
         if isinstance(node, ast.BinOp) and type(node.op) in _ARITH_OPS:
             for op_type in _ARITH_OPS:
@@ -2580,7 +2617,7 @@ def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
         if isinstance(t, ast.Name) and t.id not in prior_names:
             prior_names.append(t.id)
     seen = set()
-    for constants_flag in (False, True):
+    for constants_flag in (True, False):
         for stmt, expr, names in ordered:
             for candidate in _minimal_body_expression_candidates(
                     expr, names, constants=constants_flag):

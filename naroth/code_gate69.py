@@ -852,9 +852,9 @@ def _validate_function(node,name,params,globals_scope,functions,state):
     if (node.decorator_list or node.type_comment or getattr(node,'type_params',[])):
         return False
     args=node.args
-    if args.posonlyargs or args.kwonlyargs or args.vararg or args.kwarg:
+    if args.posonlyargs or args.vararg or args.kwarg:
         return False
-    if [arg.arg for arg in args.args]!=list(params):
+    if [arg.arg for arg in args.args] + [arg.arg for arg in args.kwonlyargs] != list(params):
         return False
     if sum(1 for _ in ast.walk(node))>MAX_NODES:
         return False
@@ -981,7 +981,7 @@ def validate_function(node,name=None,params=None,globals_scope=None,globals_=Non
 def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
     if depth>MAX_CALL_DEPTH: raise ValueError('call depth')
     env=copy.deepcopy(dict(globals_ or {}))
-    env.update(zip([arg.arg for arg in fdef.args.args],copy.deepcopy(list(args))))
+    env.update(zip([arg.arg for arg in fdef.args.args] + [arg.arg for arg in fdef.args.kwonlyargs], copy.deepcopy(list(args))))
     functions=functions or {}
 
     def assign_target(target,value):
