@@ -1,0 +1,282 @@
+{
+  "schema": "naroth-laptop-cli-change-holdout-v1",
+  "note": "Fresh 10-row notebook change-task holdout built by holdout worker 1. New tiny repos and defects only; no Worker 7 rows or public or CLI fixtures were read. Prompt is the same for all rows.",
+  "levels": [
+    "Simple",
+    "MAX"
+  ],
+  "row_count": 10,
+  "prompt": "One of the tests fails. Fix the code.",
+  "rows": [
+    {
+      "id": "CT1",
+      "name": "kiln_studio",
+      "shape": "wrong operator",
+      "module": "glaze.py",
+      "test_file": "test_glaze.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "glaze.py": "def mix_glaze(part_a, part_b):\n    return part_a - part_b\n",
+        "test_glaze.py": "import unittest\n\nfrom glaze import mix_glaze\n\n\nclass GlazeTests(unittest.TestCase):\n    def test_mix_glaze_adds_parts(self):\n        self.assertEqual(mix_glaze(4, 3), 7)\n        self.assertEqual(mix_glaze(10, 15), 25)\n        self.assertEqual(mix_glaze(0, 9), 9)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "glaze.py": "def mix_glaze(part_a, part_b):\n    return part_a + part_b\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def mix_glaze(part_a, part_b):\n    return part_a + part_b\n",
+      "note": "Only + fits all three cases; one line changed."
+    },
+    {
+      "id": "CT2",
+      "name": "harbor_beacon",
+      "shape": "wrong constant",
+      "module": "beacon.py",
+      "test_file": "test_beacon.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "beacon.py": "def flash_gap(seconds):\n    return seconds * 6\n",
+        "test_beacon.py": "import unittest\n\nfrom beacon import flash_gap\n\n\nclass BeaconTests(unittest.TestCase):\n    def test_flash_gap_uses_nine_seconds(self):\n        self.assertEqual(flash_gap(2), 18)\n        self.assertEqual(flash_gap(5), 45)\n        self.assertEqual(flash_gap(0), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "beacon.py": "def flash_gap(seconds):\n    return seconds * 9\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def flash_gap(seconds):\n    return seconds * 9\n",
+      "note": "Only factor 9 fits all cases; one line changed."
+    },
+    {
+      "id": "CT3",
+      "name": "archive_shelf",
+      "shape": "off-by-one",
+      "module": "shelf.py",
+      "test_file": "test_shelf.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "shelf.py": "def last_slot(start, width):\n    return start + width\n",
+        "test_shelf.py": "import unittest\n\nfrom shelf import last_slot\n\n\nclass ShelfTests(unittest.TestCase):\n    def test_last_slot_is_inclusive(self):\n        self.assertEqual(last_slot(10, 4), 13)\n        self.assertEqual(last_slot(0, 1), 0)\n        self.assertEqual(last_slot(5, 2), 6)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "shelf.py": "def last_slot(start, width):\n    return start + width - 1\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def last_slot(start, width):\n    return start + width - 1\n",
+      "note": "Inclusive end only; one line changed."
+    },
+    {
+      "id": "CT4",
+      "name": "orchard_crates",
+      "shape": "wrong default",
+      "module": "crate.py",
+      "test_file": "test_crate.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "crate.py": "def crate_capacity(apples, bonus=2):\n    return apples + bonus\n",
+        "test_crate.py": "import unittest\n\nfrom crate import crate_capacity\n\n\nclass CrateTests(unittest.TestCase):\n    def test_crate_capacity_default_bonus(self):\n        self.assertEqual(crate_capacity(10), 16)\n        self.assertEqual(crate_capacity(10, 3), 13)\n        self.assertEqual(crate_capacity(4), 10)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "crate.py": "def crate_capacity(apples, bonus=6):\n    return apples + bonus\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def crate_capacity(apples, bonus=6):\n    return apples + bonus\n",
+      "note": "Default must be 6; explicit bonus stays 3; one line changed."
+    },
+    {
+      "id": "CT5",
+      "name": "canal_lock",
+      "shape": "missing branch",
+      "module": "lock.py",
+      "test_file": "test_lock.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "lock.py": "def lock_minutes(boats, emergency=False):\n    total = boats * 4\n    return total\n",
+        "test_lock.py": "import unittest\n\nfrom lock import lock_minutes\n\n\nclass LockTests(unittest.TestCase):\n    def test_lock_minutes_emergency_surcharge(self):\n        self.assertEqual(lock_minutes(3), 12)\n        self.assertEqual(lock_minutes(3, True), 27)\n        self.assertEqual(lock_minutes(0, True), 15)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "lock.py": "def lock_minutes(boats, emergency=False):\n    total = boats * 4\n    if emergency:\n        total = total + 15\n    return total\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": true,
+      "expectation": "def lock_minutes(boats, emergency=False):\n    total = boats * 4\n    if emergency:\n        total = total + 15\n    return total\n",
+      "note": "Missing emergency branch; adds 15 when emergency is true; adds branch lines."
+    },
+    {
+      "id": "CT6",
+      "name": "bakery_ledger",
+      "shape": "multi-line: wrong operator and wrong constant",
+      "module": "change.py",
+      "test_file": "test_change.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "change.py": "def change_due(cost, paid):\n    change = cost - paid\n    return change - 2\n",
+        "test_change.py": "import unittest\n\nfrom change import change_due\n\n\nclass ChangeTests(unittest.TestCase):\n    def test_change_due_is_paid_minus_cost(self):\n        self.assertEqual(change_due(7, 10), 3)\n        self.assertEqual(change_due(12, 20), 8)\n        self.assertEqual(change_due(5, 5), 0)\n        self.assertEqual(change_due(20, 15), -5)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "change.py": "def change_due(cost, paid):\n    change = paid - cost\n    return change\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": true,
+      "expectation": "def change_due(cost, paid):\n    change = paid - cost\n    return change\n",
+      "note": "Two lines must change: subtraction order and remove -2."
+    },
+    {
+      "id": "CT7",
+      "name": "ferry_schedule",
+      "shape": "multi-line: wrong operator and wrong constant",
+      "module": "schedule.py",
+      "test_file": "test_schedule.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "schedule.py": "def departure_slots(total_minutes):\n    hours = total_minutes + 60\n    minutes = total_minutes // 60\n    return f\"{hours}h {minutes}m\"\n",
+        "test_schedule.py": "import unittest\n\nfrom schedule import departure_slots\n\n\nclass ScheduleTests(unittest.TestCase):\n    def test_departure_slots_split_hours_and_minutes(self):\n        self.assertEqual(departure_slots(150), \"2h 30m\")\n        self.assertEqual(departure_slots(60), \"1h 0m\")\n        self.assertEqual(departure_slots(5), \"0h 5m\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "schedule.py": "def departure_slots(total_minutes):\n    hours = total_minutes // 60\n    minutes = total_minutes % 60\n    return f\"{hours}h {minutes}m\"\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": true,
+      "expectation": "def departure_slots(total_minutes):\n    hours = total_minutes // 60\n    minutes = total_minutes % 60\n    return f\"{hours}h {minutes}m\"\n",
+      "note": "Two lines must change: hours with // 60 and minutes with % 60."
+    },
+    {
+      "id": "CT8",
+      "name": "apiary_labels",
+      "shape": "multi-line: wrong default and wrong constant",
+      "module": "labels.py",
+      "test_file": "test_labels.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "labels.py": "def price_tag(cents, currency=\"USD\"):\n    amount = cents / 10\n    return f\"{currency} {amount:.2f}\"\n",
+        "test_labels.py": "import unittest\n\nfrom labels import price_tag\n\n\nclass LabelTests(unittest.TestCase):\n    def test_price_tag_default_currency_and_cents(self):\n        self.assertEqual(price_tag(1250), \"EUR 12.50\")\n        self.assertEqual(price_tag(1250, \"USD\"), \"USD 12.50\")\n        self.assertEqual(price_tag(99), \"EUR 0.99\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "labels.py": "def price_tag(cents, currency=\"EUR\"):\n    amount = cents / 100\n    return f\"{currency} {amount:.2f}\"\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": true,
+      "expectation": "def price_tag(cents, currency=\"EUR\"):\n    amount = cents / 100\n    return f\"{currency} {amount:.2f}\"\n",
+      "note": "Two lines must change: default EUR and divide by 100."
+    },
+    {
+      "id": "CT9",
+      "name": "museum_tours",
+      "shape": "missing branch",
+      "module": "tours.py",
+      "test_file": "test_tours.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "tours.py": "def tour_price(visitors, guide=False):\n    total = visitors * 12\n    if visitors >= 10:\n        total = total - 20\n    return total\n",
+        "test_tours.py": "import unittest\n\nfrom tours import tour_price\n\n\nclass TourTests(unittest.TestCase):\n    def test_tour_price_guide_surcharge(self):\n        self.assertEqual(tour_price(4), 48)\n        self.assertEqual(tour_price(10), 100)\n        self.assertEqual(tour_price(4, True), 78)\n        self.assertEqual(tour_price(10, True), 130)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "tours.py": "def tour_price(visitors, guide=False):\n    total = visitors * 12\n    if visitors >= 10:\n        total = total - 20\n    if guide:\n        total = total + 30\n    return total\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": true,
+      "expectation": "def tour_price(visitors, guide=False):\n    total = visitors * 12\n    if visitors >= 10:\n        total = total - 20\n    if guide:\n        total = total + 30\n    return total\n",
+      "note": "Missing guide branch; adds 30 when guide is true; adds branch lines."
+    },
+    {
+      "id": "CT10",
+      "name": "solar_pump",
+      "shape": "wrong comparison boundary",
+      "module": "pump.py",
+      "test_file": "test_pump.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "pump.py": "def pump_cycles(litres, tank=50):\n    cycles = litres // tank\n    if litres > tank:\n        cycles = cycles + 1\n    return cycles\n",
+        "test_pump.py": "import unittest\n\nfrom pump import pump_cycles\n\n\nclass PumpTests(unittest.TestCase):\n    def test_pump_cycles_rounds_up_partial_tank(self):\n        self.assertEqual(pump_cycles(50), 1)\n        self.assertEqual(pump_cycles(100), 2)\n        self.assertEqual(pump_cycles(120), 3)\n        self.assertEqual(pump_cycles(0), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "pump.py": "def pump_cycles(litres, tank=50):\n    cycles = litres // tank\n    if litres % tank:\n        cycles = cycles + 1\n    return cycles\n"
+      },
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def pump_cycles(litres, tank=50):\n    cycles = litres // tank\n    if litres % tank:\n        cycles = cycles + 1\n    return cycles\n",
+      "note": "Wrong comparison > should test remainder; one line changed."
+    }
+  ]
+}
