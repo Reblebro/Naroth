@@ -3243,6 +3243,29 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             viable = []
         if not viable:
             viable = list(ordered)
+
+        # Prefer repairs that keep the names used in the mutated expression.
+        def _candidate_renames_name(entry):
+            old_node = entry.get("replace_node")
+            new_node = entry.get("new_node")
+            if not isinstance(old_node, ast.AST) or not isinstance(new_node, ast.AST):
+                return False
+            old_names = {
+                node.id for node in ast.walk(old_node)
+                if isinstance(node, ast.Name)
+            }
+            new_names = {
+                node.id for node in ast.walk(new_node)
+                if isinstance(node, ast.Name)
+            }
+            return old_names != new_names
+
+        keep_name_viable = [
+            entry for entry in viable
+            if not _candidate_renames_name(entry)
+        ]
+        if keep_name_viable:
+            viable = keep_name_viable
         if len(viable) > 1 and probe_inputs:
             resolved = False
             for probe_index, probe in enumerate(probe_inputs):
