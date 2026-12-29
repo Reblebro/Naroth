@@ -5,10 +5,10 @@
   "error": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle",
   "goal": "One of the tests fails. Fix the code.",
   "repo": "/tmp/scratchpad/tz_defect4",
-  "run_id": "20261229T185014Z-85d06fb7",
-  "run_dir": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7",
-  "work_copy": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/repo",
-  "work_branch": "naroth/20261229T185014Z-85d06fb7",
+  "run_id": "20261229T213252Z-0f437f2b",
+  "run_dir": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b",
+  "work_copy": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b/repo",
+  "work_branch": "naroth/20261229T213252Z-0f437f2b",
   "base_commit": "7f4e9f52026a1b6db87fb8aa6acc81ec3a64b1a6",
   "original_dirty": false,
   "dirty_overlay": {
@@ -51,7 +51,7 @@
     "root_requested": false,
     "run_as_root": false,
     "outside_edits": [],
-    "outside_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/outside.patch"
+    "outside_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b/outside.patch"
   },
   "apply": {
     "requested": false,
@@ -123,6 +123,18 @@
             "line": 527
           }
         ],
+        "target_frame": {
+          "function": "interpose",
+          "path": "toolz/itertoolz.py",
+          "line": 527
+        },
+        "deepest_target_frame": {
+          "function": "interpose",
+          "path": "toolz/itertoolz.py",
+          "line": 527
+        },
+        "actual_exception": null,
+        "exception": null,
         "exception_expectation": null,
         "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
       }
@@ -137,12 +149,12 @@
   "after_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "all_after_tests_passed": false,
   "artifacts": {
-    "task": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/task.txt",
-    "before_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/before.patch",
-    "changes_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/changes.patch",
-    "after_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/after.patch",
-    "outside_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/outside.patch",
-    "report": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/report.json"
+    "task": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b/task.txt",
+    "before_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b/before.patch",
+    "changes_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b/changes.patch",
+    "after_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b/after.patch",
+    "outside_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b/outside.patch",
+    "report": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b/report.json"
   },
   "tests": {
     "configured_command": [
@@ -183,9 +195,9 @@
       "status": "failed",
       "evidence": "failed",
       "exit_code": 1,
-      "seconds": 0.326,
-      "output": "======================================================================\nERROR: test_interpose_empty (toolz.tests.test_interpose_empty.InterposeEmptyTests.test_interpose_empty)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-p5ish47m/repo/toolz/tests/test_interpose_empty.py\", line 6, in test_interpose_empty\n    self.assertEqual(list(interpose(\"a\", [])), [])\n                          ^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-p5ish47m/repo/toolz/itertoolz.py\", line 527, in interpose\n    next(inposed)\nStopIteration\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n",
-      "log_path": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/baseline-tests.txt",
+      "seconds": 0.32,
+      "output": "======================================================================\nERROR: test_interpose_empty (toolz.tests.test_interpose_empty.InterposeEmptyTests.test_interpose_empty)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-15x_d39g/repo/toolz/tests/test_interpose_empty.py\", line 6, in test_interpose_empty\n    self.assertEqual(list(interpose(\"a\", [])), [])\n                          ^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-15x_d39g/repo/toolz/itertoolz.py\", line 527, in interpose\n    next(inposed)\nStopIteration\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n",
+      "log_path": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T213252Z-0f437f2b/baseline-tests.txt",
       "warning": "WARNING: running project tests under local isolation (Landlock filesystem restrictions and a network namespace, without Docker): python3 -B -m unittest toolz.tests.test_interpose_empty -q. Writes are limited to the temporary test copy, and external network is blocked. This is not a Docker container.",
       "isolation": {
         "kind": "landlock+netns",

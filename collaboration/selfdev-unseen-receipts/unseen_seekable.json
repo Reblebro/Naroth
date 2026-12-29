@@ -2,13 +2,13 @@
   "format": "naroth-coding-cli-v1",
   "status": "refused",
   "exit_code": 1,
-  "error": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle",
+  "error": "could not find a target frame in the failing test traceback; refusing to guess an oracle",
   "goal": "One of the tests fails. Fix the code.",
   "repo": "/tmp/scratchpad/mi_defect3",
-  "run_id": "20261229T184927Z-45d0e01e",
-  "run_dir": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e",
-  "work_copy": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/repo",
-  "work_branch": "naroth/20261229T184927Z-45d0e01e",
+  "run_id": "20261229T213244Z-9dc6e0f4",
+  "run_dir": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4",
+  "work_copy": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4/repo",
+  "work_branch": "naroth/20261229T213244Z-9dc6e0f4",
   "base_commit": "4c00a859c36e582f6659f2ffc9469107c97e3050",
   "original_dirty": false,
   "dirty_overlay": {
@@ -51,7 +51,7 @@
     "root_requested": false,
     "run_as_root": false,
     "outside_edits": [],
-    "outside_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/outside.patch"
+    "outside_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4/outside.patch"
   },
   "apply": {
     "requested": false,
@@ -67,7 +67,7 @@
     "model": null,
     "native_naroth_model": false,
     "status": "refused",
-    "summary": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle",
+    "summary": "could not find a target frame in the failing test traceback; refusing to guess an oracle",
     "edit_count": null,
     "round_budget": 8,
     "step_budget": 8,
@@ -119,8 +119,18 @@
           }
         ],
         "target_candidates": [],
+        "target_frame": null,
+        "deepest_target_frame": null,
+        "actual_exception": {
+          "type": "AssertionError",
+          "message": "Lists differ: ['19'] != []"
+        },
+        "exception": {
+          "type": "AssertionError",
+          "message": "Lists differ: ['19'] != []"
+        },
         "exception_expectation": null,
-        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+        "refusal_reason": "could not find a target frame in the failing test traceback; refusing to guess an oracle"
       }
     },
     "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
@@ -133,12 +143,12 @@
   "after_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "all_after_tests_passed": false,
   "artifacts": {
-    "task": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/task.txt",
-    "before_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/before.patch",
-    "changes_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/changes.patch",
-    "after_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/after.patch",
-    "outside_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/outside.patch",
-    "report": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/report.json"
+    "task": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4/task.txt",
+    "before_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4/before.patch",
+    "changes_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4/changes.patch",
+    "after_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4/after.patch",
+    "outside_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4/outside.patch",
+    "report": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4/report.json"
   },
   "tests": {
     "configured_command": [
@@ -179,9 +189,9 @@
       "status": "failed",
       "evidence": "failed",
       "exit_code": 1,
-      "seconds": 0.721,
-      "output": "======================================================================\nFAIL: test_relative_seek_past_end (tests.test_more.SeekableTest.test_relative_seek_past_end)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-ivjelu2i/repo/tests/test_more.py\", line 3838, in test_relative_seek_past_end\n    self.assertEqual(list(s), [])\nAssertionError: Lists differ: ['19'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'19'\n\n- ['19']\n+ []\n\n----------------------------------------------------------------------\nRan 18 tests in 0.010s\n\nFAILED (failures=1)\n",
-      "log_path": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/baseline-tests.txt",
+      "seconds": 0.621,
+      "output": "======================================================================\nFAIL: test_relative_seek_past_end (tests.test_more.SeekableTest.test_relative_seek_past_end)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-hr9k1zun/repo/tests/test_more.py\", line 3838, in test_relative_seek_past_end\n    self.assertEqual(list(s), [])\nAssertionError: Lists differ: ['19'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'19'\n\n- ['19']\n+ []\n\n----------------------------------------------------------------------\nRan 18 tests in 0.009s\n\nFAILED (failures=1)\n",
+      "log_path": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T213244Z-9dc6e0f4/baseline-tests.txt",
       "warning": "WARNING: running project tests under local isolation (Landlock filesystem restrictions and a network namespace, without Docker): python3 -B -m unittest tests.test_more.SeekableTest -q. Writes are limited to the temporary test copy, and external network is blocked. This is not a Docker container.",
       "isolation": {
         "kind": "landlock+netns",

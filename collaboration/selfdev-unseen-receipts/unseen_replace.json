@@ -2,13 +2,13 @@
   "format": "naroth-coding-cli-v1",
   "status": "refused",
   "exit_code": 1,
-  "error": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle",
+  "error": "failing assertion does not expose a direct literal expected value; computed expectation 'actual' could not be resolved safely; refusing to guess an oracle",
   "goal": "One of the tests fails. Fix the code.",
   "repo": "/tmp/scratchpad/mi_defect1",
-  "run_id": "20261229T184809Z-9ece111a",
-  "run_dir": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a",
-  "work_copy": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a/repo",
-  "work_branch": "naroth/20261229T184809Z-9ece111a",
+  "run_id": "20261229T213205Z-960e808a",
+  "run_dir": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a",
+  "work_copy": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a/repo",
+  "work_branch": "naroth/20261229T213205Z-960e808a",
   "base_commit": "82c276e0901c51cdc392587885209fcfdff61c92",
   "original_dirty": false,
   "dirty_overlay": {
@@ -51,7 +51,7 @@
     "root_requested": false,
     "run_as_root": false,
     "outside_edits": [],
-    "outside_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a/outside.patch"
+    "outside_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a/outside.patch"
   },
   "apply": {
     "requested": false,
@@ -67,7 +67,7 @@
     "model": null,
     "native_naroth_model": false,
     "status": "refused",
-    "summary": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle",
+    "summary": "failing assertion does not expose a direct literal expected value; computed expectation 'actual' could not be resolved safely; refusing to guess an oracle",
     "edit_count": null,
     "round_budget": 8,
     "step_budget": 8,
@@ -102,8 +102,18 @@
         "example": null,
         "assertion_calls": [],
         "target_candidates": [],
+        "target_frame": null,
+        "deepest_target_frame": null,
+        "actual_exception": {
+          "type": "AssertionError",
+          "message": "Lists differ: [9] != []"
+        },
+        "exception": {
+          "type": "AssertionError",
+          "message": "Lists differ: [9] != []"
+        },
         "exception_expectation": null,
-        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; computed expectation 'actual' could not be resolved safely; refusing to guess an oracle"
       }
     },
     "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
@@ -116,12 +126,12 @@
   "after_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "all_after_tests_passed": false,
   "artifacts": {
-    "task": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a/task.txt",
-    "before_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a/before.patch",
-    "changes_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a/changes.patch",
-    "after_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a/after.patch",
-    "outside_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a/outside.patch",
-    "report": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a/report.json"
+    "task": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a/task.txt",
+    "before_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a/before.patch",
+    "changes_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a/changes.patch",
+    "after_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a/after.patch",
+    "outside_patch": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a/outside.patch",
+    "report": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a/report.json"
   },
   "tests": {
     "configured_command": [
@@ -162,9 +172,9 @@
       "status": "failed",
       "evidence": "failed",
       "exit_code": 1,
-      "seconds": 0.518,
-      "output": "======================================================================\nFAIL: test_empty_iterable_window_size (tests.test_more.ReplaceTests.test_empty_iterable_window_size) (window_size=2)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-xrf_j5om/repo/tests/test_more.py\", line 4268, in test_empty_iterable_window_size\n    self.assertEqual(actual, [])\nAssertionError: Lists differ: [None] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\nNone\n\n- [None]\n+ []\n\n======================================================================\nFAIL: test_empty_iterable_window_size (tests.test_more.ReplaceTests.test_empty_iterable_window_size) (window_size=3)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-xrf_j5om/repo/tests/test_more.py\", line 4268, in test_empty_iterable_window_size\n    self.assertEqual(actual, [])\nAssertionError: Lists differ: [None] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\nNone\n\n- [None]\n+ []\n\n======================================================================\nFAIL: test_empty_iterable_window_size_match (tests.test_more.ReplaceTests.test_empty_iterable_window_size_match)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-xrf_j5om/repo/tests/test_more.py\", line 4275, in test_empty_iterable_window_size_match\n    self.assertEqual(actual, [])\nAssertionError: Lists differ: [9] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n9\n\n- [9]\n?  -\n\n+ []\n\n----------------------------------------------------------------------\nRan 10 tests in 0.001s\n\nFAILED (failures=3)\n",
-      "log_path": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T184809Z-9ece111a/baseline-tests.txt",
+      "seconds": 0.776,
+      "output": "======================================================================\nFAIL: test_empty_iterable_window_size (tests.test_more.ReplaceTests.test_empty_iterable_window_size) (window_size=2)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-cabf7jx2/repo/tests/test_more.py\", line 4268, in test_empty_iterable_window_size\n    self.assertEqual(actual, [])\nAssertionError: Lists differ: [None] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\nNone\n\n- [None]\n+ []\n\n======================================================================\nFAIL: test_empty_iterable_window_size (tests.test_more.ReplaceTests.test_empty_iterable_window_size) (window_size=3)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-cabf7jx2/repo/tests/test_more.py\", line 4268, in test_empty_iterable_window_size\n    self.assertEqual(actual, [])\nAssertionError: Lists differ: [None] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\nNone\n\n- [None]\n+ []\n\n======================================================================\nFAIL: test_empty_iterable_window_size_match (tests.test_more.ReplaceTests.test_empty_iterable_window_size_match)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-cabf7jx2/repo/tests/test_more.py\", line 4275, in test_empty_iterable_window_size_match\n    self.assertEqual(actual, [])\nAssertionError: Lists differ: [9] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n9\n\n- [9]\n?  -\n\n+ []\n\n----------------------------------------------------------------------\nRan 10 tests in 0.001s\n\nFAILED (failures=3)\n",
+      "log_path": "/tmp/scratchpad/mi_defect1/.git/naroth-runs/20261229T213205Z-960e808a/baseline-tests.txt",
       "warning": "WARNING: running project tests under local isolation (Landlock filesystem restrictions and a network namespace, without Docker): python3 -B -m unittest tests.test_more.ReplaceTests -q. Writes are limited to the temporary test copy, and external network is blocked. This is not a Docker container.",
       "isolation": {
         "kind": "landlock+netns",
