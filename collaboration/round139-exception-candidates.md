@@ -16,7 +16,7 @@
 
 ## Probe numbers
 - Generalization probe before: 18 fixed, 12 abstain, 0 fail.
-- Generalization probe after: not yet run.
+- Generalization probe after: 18 fixed, 12 abstain, 0 fail.
 
 ## Still refuses
 - Computed expectations that cannot be resolved safely.

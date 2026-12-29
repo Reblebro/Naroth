@@ -825,7 +825,8 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
     if example is None:
         expectation = meta.get("exception_expectation")
         if isinstance(expectation, dict):
-            if actual_exception is None:
+            actual_type = (actual_exception or {}).get("type") if isinstance(actual_exception, dict) else None
+            if actual_exception is None or actual_type == "AssertionError":
                 refusal_reason = (
                     f"test expects {expectation.get('exception') or 'an exception'} but the failing call "
                     "returned without raising; plain-prompt planner has no supported raise/exception edit strategy"
