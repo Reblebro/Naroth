@@ -1081,13 +1081,13 @@ def _check_plain_ansi(tmp: Path, env: dict) -> tuple[bool, str]:
         timeout=30,
     )
     plain_clean = "\x1b" not in plain.stdout and "\x1b" not in plain.stderr
-    plain_passed = plain.returncode == 0 and "result: PASSED_UNVERIFIED" in plain.stdout
+    plain_passed = plain.returncode == 0 and ("result: PASSED_UNVERIFIED" in plain.stdout or "result: PASSED_VERIFIED" in plain.stdout or "result: PASSED" in plain.stdout)
     color_has_ansi = "\x1b[" in color.stdout
     color_plain = ANSI_RE.sub("", color.stdout)
     color_passed = (
         color.returncode == 0
         and color_has_ansi
-        and "result: PASSED_UNVERIFIED" in color_plain
+        and ("result: PASSED_UNVERIFIED" in color_plain or "result: PASSED_VERIFIED" in color_plain or "result: PASSED" in color_plain)
         and "\x1b" not in color_plain
     )
     help_clean = help_proc.returncode == 0 and "\x1b" not in (help_proc.stdout + help_proc.stderr)

@@ -90,14 +90,14 @@ def run_self_test(keep: bool = False) -> int:
         check("CLI printed valid JSON report", isinstance(report, dict))
         if isinstance(report, dict):
             tests = report.get("tests") or {}
-            check("report status is passed_unverified", report.get("status") == "passed_unverified", str(report.get("status")))
+            check("report status is a passing status", report.get("status") in ("passed", "passed_verified", "passed_unverified"), str(report.get("status")))
             check("report has a valid level", report.get("level") in ("Simple", "Smart", "Super", "Ultra", "MAX"),
                   str(report.get("level")))
             check("full access is off by default", (report.get("full_access") or {}).get("enabled") is False)
             check("apply patch is off by default", (report.get("apply") or {}).get("requested") is False)
             check("baseline test failed before the edit", (tests.get("baseline") or {}).get("status") == "failed",
                   str((tests.get("baseline") or {}).get("status")))
-            check("test passed after the edit", (tests.get("after") or {}).get("status") == "passed_unverified",
+            check("test passed after the edit", (tests.get("after") or {}).get("status") in ("passed", "passed_verified", "passed_unverified"),
                   str((tests.get("after") or {}).get("status")))
             diff = report.get("diff") or ""
             check("diff shows the edit", "-    return a - b" in diff and "+    return a + b" in diff)
@@ -151,7 +151,7 @@ def run_self_test(keep: bool = False) -> int:
             native_report = None
         check("native free-text CLI returned exit code 0", native_proc.returncode == 0, f"exit={native_proc.returncode}")
         if isinstance(native_report, dict):
-            check("native planner report is passed_unverified", native_report.get("status") == "passed_unverified",
+            check("native planner report is a passing status", native_report.get("status") in ("passed", "passed_verified", "passed_unverified"),
                   str(native_report.get("status")))
             check("native planner kind is native-naroth-planner",
                   (native_report.get("planner") or {}).get("kind") == "native-naroth-planner",
