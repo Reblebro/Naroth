@@ -42,7 +42,7 @@ from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 733
+EXPECTED_CLI_TEST_COUNT = 737
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -21733,3 +21733,135 @@ class TestProbeCaseAccepted(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Round138FailureSignalTests(unittest.TestCase):
+    def _make_repo(self, tmp, files):
+        root = Path(tmp)
+        for name, content in files.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        return root
+
+    def test_round138_computed_expectation_variable_resolves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_repo(tmp, {
+                "calc.py": "def add(a, b):\n    return a + b\n",
+                "tests/test_calc.py": (
+                    "import unittest\nfrom calc import add\n\n"
+                    "class T(unittest.TestCase):\n"
+                    "    def test_add(self):\n"
+                    "        expected = 12\n"
+                    "        self.assertEqual(add(3, 4), expected)\n"
+                ),
+            })
+            test_path = root / "tests" / "test_calc.py"
+            text = test_path.read_text(encoding="utf-8")
+            line = next(i for i, l in enumerate(text.splitlines(), 1) if "add(3, 4)" in l)
+            output = (
+                "======================================================================\n"
+                "FAIL: test_add (tests.test_calc.T)\n"
+                "----------------------------------------------------------------------\n"
+                "Traceback (most recent call last):\n"
+                f"  File \"{test_path}\", line {line}, in test_add\n"
+                "    self.assertEqual(add(3, 4), expected)\n"
+                "AssertionError: 7 != 12\n"
+            )
+            from naroth.naroth_cli import gap_discovery
+            parsed = gap_discovery.parse_failing_test_context(output, root)
+            self.assertIsNotNone(parsed)
+            self.assertIsNone(parsed["refusal_reason"])
+            self.assertEqual(parsed["example"]["expected"], 12)
+
+    def test_round138_computed_expectation_subscript_resolves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_repo(tmp, {
+                "calc.py": "def add(a, b):\n    return a + b\n",
+                "tests/test_calc.py": (
+                    "import unittest\nfrom calc import add\n\n"
+                    "class T(unittest.TestCase):\n"
+                    "    def test_add(self):\n"
+                    "        table = [10, 20, 12]\n"
+                    "        self.assertEqual(add(3, 4), table[2])\n"
+                ),
+            })
+            test_path = root / "tests" / "test_calc.py"
+            text = test_path.read_text(encoding="utf-8")
+            line = next(i for i, l in enumerate(text.splitlines(), 1) if "add(3, 4)" in l)
+            output = (
+                "======================================================================\n"
+                "FAIL: test_add (tests.test_calc.T)\n"
+                "----------------------------------------------------------------------\n"
+                "Traceback (most recent call last):\n"
+                f"  File \"{test_path}\", line {line}, in test_add\n"
+                "    self.assertEqual(add(3, 4), table[2])\n"
+                "AssertionError: 7 != 12\n"
+            )
+            from naroth.naroth_cli import gap_discovery
+            parsed = gap_discovery.parse_failing_test_context(output, root)
+            self.assertIsNotNone(parsed)
+            self.assertIsNone(parsed["refusal_reason"])
+            self.assertEqual(parsed["example"]["expected"], 12)
+
+    def test_round138_exception_path_captures_target_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_repo(tmp, {
+                "calc.py": "def add(a, b):\n    raise ValueError('bad')\n",
+                "tests/test_calc.py": (
+                    "import unittest\nfrom calc import add\n\n"
+                    "class T(unittest.TestCase):\n"
+                    "    def test_add(self):\n"
+                    "        self.assertEqual(add(3, 4), 12)\n"
+                ),
+            })
+            test_path = root / "tests" / "test_calc.py"
+            text = test_path.read_text(encoding="utf-8")
+            line = next(i for i, l in enumerate(text.splitlines(), 1) if "add(3, 4)" in l)
+            output = (
+                "======================================================================\n"
+                "ERROR: test_add (tests.test_calc.T)\n"
+                "----------------------------------------------------------------------\n"
+                "Traceback (most recent call last):\n"
+                f"  File \"{test_path}\", line {line}, in test_add\n"
+                "    self.assertEqual(add(3, 4), 12)\n"
+                f"  File \"{root / 'calc.py'}\", line 2, in add\n"
+                "    raise ValueError('bad')\n"
+                "ValueError: bad\n"
+            )
+            from naroth.naroth_cli import gap_discovery
+            parsed = gap_discovery.parse_failing_test_context(output, root)
+            self.assertIsNotNone(parsed)
+            self.assertEqual(parsed["actual_exception"]["type"], "ValueError")
+            self.assertEqual(parsed["target_frame"]["path"], "calc.py")
+            self.assertEqual(parsed["target_frame"]["function"], "add")
+
+    def test_round138_unresolved_computed_expectation_refuses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_repo(tmp, {
+                "calc.py": "def add(a, b):\n    return a + b\n",
+                "tests/test_calc.py": (
+                    "import unittest\nfrom calc import add\n\n"
+                    "class T(unittest.TestCase):\n"
+                    "    def test_add(self):\n"
+                    "        expected = mystery\n"
+                    "        self.assertEqual(add(3, 4), expected)\n"
+                ),
+            })
+            test_path = root / "tests" / "test_calc.py"
+            text = test_path.read_text(encoding="utf-8")
+            line = next(i for i, l in enumerate(text.splitlines(), 1) if "add(3, 4)" in l)
+            output = (
+                "======================================================================\n"
+                "FAIL: test_add (tests.test_calc.T)\n"
+                "----------------------------------------------------------------------\n"
+                "Traceback (most recent call last):\n"
+                f"  File \"{test_path}\", line {line}, in test_add\n"
+                "    self.assertEqual(add(3, 4), expected)\n"
+                "AssertionError: 7 != 12\n"
+            )
+            from naroth.naroth_cli import gap_discovery
+            parsed = gap_discovery.parse_failing_test_context(output, root)
+            self.assertIsNotNone(parsed)
+            self.assertIsNotNone(parsed["refusal_reason"])
+            self.assertIn("computed expectation", parsed["refusal_reason"])

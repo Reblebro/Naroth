@@ -345,8 +345,37 @@ def _eval_node(node, env=None):
     return None, False
 
 
-def _method_env_up_to(method_node, line):
+def _test_module_namespace(tree):
+    """Resolve deterministic top-level names defined in the test module."""
     env = {}
+    for stmt in getattr(tree, "body", []) or []:
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            value, good = _eval_node(stmt.value, env)
+            if good:
+                env[stmt.targets[0].id] = value
+        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+            value, good = _eval_node(stmt.value, env)
+            if good:
+                env[stmt.target.id] = value
+        elif isinstance(stmt, ast.AugAssign) and isinstance(stmt.target, ast.Name):
+            if stmt.target.id in env:
+                value, good = _eval_node(stmt.value, env)
+                if good:
+                    try:
+                        left = env[stmt.target.id]
+                        if isinstance(stmt.op, ast.Add):
+                            env[stmt.target.id] = left + value
+                        elif isinstance(stmt.op, ast.Sub):
+                            env[stmt.target.id] = left - value
+                        elif isinstance(stmt.op, ast.Mult):
+                            env[stmt.target.id] = left * value
+                    except (ArithmeticError, TypeError, ValueError):
+                        pass
+    return env
+
+
+def _method_env_up_to(method_node, line, namespace=None):
+    env = dict(namespace or {})
     for stmt in getattr(method_node, "body", []) or []:
         if getattr(stmt, "lineno", 0) and getattr(stmt, "lineno", 0) >= line:
             break
@@ -354,6 +383,10 @@ def _method_env_up_to(method_node, line):
             value, good = _eval_node(stmt.value, env)
             if good:
                 env[stmt.targets[0].id] = value
+        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+            value, good = _eval_node(stmt.value, env)
+            if good:
+                env[stmt.target.id] = value
     return env
 
 
@@ -418,10 +451,6 @@ def _call_example(node, path: str, line: int, env=None, call_map=None):
         if expected_node is None:
             expected = name == "assertTrue"
         else:
-            if isinstance(expected_node, ast.Name):
-                # A bare variable expected value is an indirect oracle: refuse
-                # rather than silently resolving it.
-                continue
             expected, good = _eval_node(expected_node, env)
             if not good:
                 continue
@@ -521,6 +550,7 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
     except (OSError, UnicodeError, SyntaxError, ValueError):
         return None, [], None, {}
     imports = _test_import_map(test_path, work)
+    namespace = _test_module_namespace(tree)
     methods = _method_nodes(tree, method, frame_line)
     if not methods:
         return None, [], None, {}
@@ -560,7 +590,7 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
                     "source": f"failure:{test_path.name}:{getattr(node, 'lineno', frame_line)}",
                 },
             }
-        env = _method_env_up_to(method_node, getattr(node, "lineno", frame_line))
+        env = _method_env_up_to(method_node, getattr(node, "lineno", frame_line), namespace)
         call_map = _method_call_map_up_to(method_node, getattr(node, "lineno", frame_line))
         example = None
         if isinstance(node, ast.Assert):
@@ -586,7 +616,29 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
             example["assertion"] = ast.unparse(node)
             example["module_path"] = imports.get(example["function"])
             return example, calls, example["assertion"], {}
-    return None, all_calls, ast.unparse(assertions[0]), {"non_literal_assertion": True}
+    unresolved = None
+    try:
+        node = assertions[0]
+        if isinstance(node, ast.Assert) and isinstance(node.test, ast.Compare):
+            inner = node.test
+            if (len(inner.ops) == 1 and isinstance(inner.ops[0], ast.Eq)
+                    and len(inner.comparators) == 1
+                    and isinstance(inner.comparators[0], ast.Name)):
+                unresolved = inner.comparators[0].id
+        elif isinstance(node, ast.Call) and node.func.attr if isinstance(node.func, ast.Attribute) else False:
+            pass
+        if isinstance(node, ast.Call):
+            func_name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+            if func_name == "assertEqual" and len(node.args) >= 2 and isinstance(node.args[1], ast.Name):
+                unresolved = node.args[1].id
+            elif func_name == "assertEqual" and len(node.args) >= 2 and isinstance(node.args[0], ast.Name):
+                unresolved = node.args[0].id
+    except Exception:
+        unresolved = None
+    meta = {"non_literal_assertion": True}
+    if unresolved:
+        meta["unresolved_expectation"] = unresolved
+    return None, all_calls, ast.unparse(assertions[0]), meta
 
 
 def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Path):
@@ -595,11 +647,12 @@ def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Pa
     except (OSError, UnicodeError, SyntaxError, ValueError):
         return None, [], None, {}
     imports = _test_import_map(test_path, work)
+    namespace = _test_module_namespace(tree)
     methods = _method_nodes(tree, method, frame_line)
     if not methods:
         return None, [], None, {}
     method_node = min(methods, key=lambda node: node.lineno)
-    env = _method_env_up_to(method_node, frame_line)
+    env = _method_env_up_to(method_node, frame_line, namespace)
     candidates = []
     for node in ast.walk(method_node):
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
@@ -654,11 +707,12 @@ def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Pa
         if not good:
             return None, [], None, {"non_literal_assertion": True}
         args.append(value)
-    if isinstance(expected_node, ast.Name):
-        return None, [], None, {"non_literal_assertion": True}
     expected, good = _eval_node(expected_node, env)
     if not good:
-        return None, [], None, {"non_literal_assertion": True}
+        return None, [], None, {
+            "non_literal_assertion": True,
+            "unresolved_expectation": ast.unparse(expected_node),
+        }
     calls = [item for item in _assertion_calls(expr_node, imports) if item["function"] != helper_name]
     example = {
         "function": actual_node.func.id,
@@ -759,6 +813,15 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
         if not frame.get("path") or frame.get("test"):
             continue
         target_candidates.append({"function": frame["function"], "path": frame["path"], "line": frame["line"]})
+    target_frame = target_candidates[0] if target_candidates else None
+    actual_exception = None
+    if isinstance(error_line, str):
+        match = _ERROR_RE.match(error_line.strip())
+        if match:
+            actual_exception = {
+                "type": match.group("kind"),
+                "message": match.group("text"),
+            }
     example = _propagate_example(example, target_candidates, work)
     refusal_reason = None
     if example is None:
@@ -769,10 +832,23 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                 "returned without raising; plain-prompt planner has no supported raise/exception edit strategy"
             )
         elif meta.get("non_literal_assertion") or assertion_calls:
-            refusal_reason = (
-                "failing assertion does not expose a direct literal expected value; "
-                "expected value is computed, aggregated, or indirect; refusing to guess an oracle"
-            )
+            unresolved = meta.get("unresolved_expectation")
+            if unresolved:
+                refusal_reason = (
+                    "failing assertion does not expose a direct literal expected value; "
+                    "computed expectation " + repr(unresolved) + " could not be resolved safely; "
+                    "refusing to guess an oracle"
+                )
+            elif actual_exception is not None and target_frame is None:
+                refusal_reason = (
+                    "could not find a target frame in the failing test traceback; "
+                    "refusing to guess an oracle"
+                )
+            else:
+                refusal_reason = (
+                    "failing assertion does not expose a direct literal expected value; "
+                    "expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+                )
         else:
             refusal_reason = "failing assertion could not be reduced to a bounded call with a literal expected value"
     return {
@@ -788,6 +864,10 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
         "example": example,
         "assertion_calls": assertion_calls,
         "target_candidates": target_candidates,
+        "target_frame": target_frame,
+        "deepest_target_frame": target_frame,
+        "actual_exception": actual_exception,
+        "exception": actual_exception,
         "exception_expectation": meta.get("exception_expectation"),
         "refusal_reason": refusal_reason,
     }
