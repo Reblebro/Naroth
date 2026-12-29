@@ -1251,7 +1251,8 @@ def _value_components(values):
 
 def _statement_candidates(target: dict, params: list[str], examples: dict,
                           wrapped_examples: dict | None, raise_examples: dict | None = None,
-                          allow_constants: bool = True, interleave_comparisons: bool = True):
+                          allow_constants: bool = True, interleave_comparisons: bool = True,
+                          allow_boolean_operators: bool = True):
     function = target["node"]
     nodes = _body_expression_nodes(function)
     seen = set()
@@ -1389,13 +1390,14 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
             yield node, candidate, "comparison"
 
     # Fix boolean operators (and <-> or) inside expressions.
-    for node in nodes:
-        if isinstance(node, ast.BoolOp) and type(node.op) in (ast.And, ast.Or):
-            other = ast.Or if type(node.op) is ast.And else ast.And
-            candidate = copy.deepcopy(node)
-            candidate.op = other()
-            if fresh(node, candidate) is not None:
-                yield node, candidate, "boolean-operator"
+    if allow_boolean_operators:
+        for node in nodes:
+            if isinstance(node, ast.BoolOp) and type(node.op) in (ast.And, ast.Or):
+                other = ast.Or if type(node.op) is ast.And else ast.And
+                candidate = copy.deepcopy(node)
+                candidate.op = other()
+                if fresh(node, candidate) is not None:
+                    yield node, candidate, "boolean-operator"
 
     # 3. Expand a type guard with input types from real gathered examples.
     gathered_args = [args for args, _expected, _source in examples.values()]
@@ -3123,7 +3125,8 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             candidate_iter = _statement_candidates(
                 target, params, examples, wrapped_examples, raise_examples=raise_examples,
                 allow_constants=not bool(_BRANCH_INTENT.search(task)),
-                interleave_comparisons=not boundary_repair)
+                interleave_comparisons=not boundary_repair,
+                allow_boolean_operators=False)
             fallback_statement_candidates = False
         else:
             candidate_iter = _single_if_guard_candidates(
