@@ -110,6 +110,8 @@ def _is_bare_git_dir(path: Path) -> bool:
 
 def _inside_git_repo(path: Path) -> bool:
     """Return True when path is inside a normal or bare Git repository."""
+    if path is None or str(path).strip() in ("", "."):
+        return False
     current = path
     while True:
         try:
