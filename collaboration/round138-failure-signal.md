@@ -3,6 +3,7 @@
 ## Changed files
 - `naroth/naroth_cli/discovery_context.py`
 - `naroth/tests/test_naroth_cli.py`
+- `naroth/tests/cli_phase2_round117_tests.py`
 - `collaboration/round138-failure-signal.md`
 
 ## What changed
@@ -12,7 +13,13 @@
 
 ## Probe numbers
 - Generalization probe before: 18 fixed, 12 abstain, 0 fail.
-- Generalization probe after: not rerun separately; full gate covers it.
+- Generalization probe after: 18 fixed, 12 abstain, 0 fail.
+
+## Gate
+- Command: `cd naroth && PYTHONPATH=. python3 -B -m regression_gate` (via `naroth-cli/regression_gate.py`)
+- OVERALL: PASS
+- Test count: 737
+- Run seconds: 1480.457 (full CLI tests)
 
 ## New abstain reasons
 - `could not find a target frame in the failing test traceback; refusing to guess an oracle`
@@ -20,4 +27,3 @@
 
 ## Still unproven
 - Native planner candidate generation for exception-type and message mismatches is not exercised by the new tests.
-- Full gate result is recorded below.
