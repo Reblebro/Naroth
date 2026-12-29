@@ -1389,10 +1389,19 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
         if fresh(node, candidate) is not None:
             yield node, candidate, "comparison"
 
-    # Fix boolean operators (and <-> or) inside expressions.
+    # Fix boolean operators (and <-> or) inside expressions, but never in
+    # guard conditions: changing and/or there can create false positives.
+    guard_boolops = set()
+    for stmt in ast.walk(function):
+        if isinstance(stmt, ast.If):
+            for item in ast.walk(stmt.test):
+                if isinstance(item, ast.BoolOp):
+                    guard_boolops.add(id(item))
     if allow_boolean_operators:
         for node in nodes:
             if isinstance(node, ast.BoolOp) and type(node.op) in (ast.And, ast.Or):
+                if id(node) in guard_boolops:
+                    continue
                 other = ast.Or if type(node.op) is ast.And else ast.And
                 candidate = copy.deepcopy(node)
                 candidate.op = other()
