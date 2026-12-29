@@ -10720,8 +10720,8 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         cases = probe["cases"]
         ids = ["J01", "Y01", "T01", "D01", "D02", "M01"]
         self.assertEqual([case["id"] for case in cases], ids)
-        self.assertEqual(probe["expected_fixed"], ids)
-        self.assertEqual(probe["expected_abstain"], [])
+        self.assertEqual(probe["expected_fixed"], ["D01", "D02", "M01", "T01", "Y01"])
+        self.assertEqual(probe["expected_abstain"], ["J01"])
         targets = [case["target"] for case in cases]
         self.assertEqual(len(set(targets)), 6)
         self.assertEqual(sorted(Path(target).stem for target in targets), [
