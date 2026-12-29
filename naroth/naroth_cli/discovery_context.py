@@ -625,8 +625,6 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
                     and len(inner.comparators) == 1
                     and isinstance(inner.comparators[0], ast.Name)):
                 unresolved = inner.comparators[0].id
-        elif isinstance(node, ast.Call) and node.func.attr if isinstance(node.func, ast.Attribute) else False:
-            pass
         if isinstance(node, ast.Call):
             func_name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
             if func_name == "assertEqual" and len(node.args) >= 2 and isinstance(node.args[1], ast.Name):
@@ -827,10 +825,15 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
     if example is None:
         expectation = meta.get("exception_expectation")
         if isinstance(expectation, dict):
-            refusal_reason = (
-                f"test expects {expectation.get('exception') or 'an exception'} but the failing call "
-                "returned without raising; plain-prompt planner has no supported raise/exception edit strategy"
-            )
+            if actual_exception is None:
+                refusal_reason = (
+                    f"test expects {expectation.get('exception') or 'an exception'} but the failing call "
+                    "returned without raising; plain-prompt planner has no supported raise/exception edit strategy"
+                )
+            else:
+                # The raised exception is captured in actual_exception; let the
+                # planner build a candidate instead of refusing up front.
+                refusal_reason = None
         elif meta.get("non_literal_assertion") or assertion_calls:
             unresolved = meta.get("unresolved_expectation")
             if unresolved:

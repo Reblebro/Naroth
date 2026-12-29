@@ -3,7 +3,6 @@
 ## Changed files
 - `naroth/naroth_cli/discovery_context.py`
 - `naroth/tests/test_naroth_cli.py`
-- `naroth/tests/cli_phase2_round117_tests.py`
 - `collaboration/round138-failure-signal.md`
 
 ## What changed

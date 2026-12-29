@@ -3922,13 +3922,23 @@ def _target_raise_nodes(node: ast.AST):
 
 
 def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
-                        test_command=None, work=None, budget: int = 8) -> tuple[dict | None, dict]:
+                        test_command=None, work=None, budget: int = 8,
+                        failure_context=None) -> tuple[dict | None, dict]:
     info = {"strategy": "exception-type", "steps": 0, "reason": "", "applicable": False}
-    if not _EXCEPTION_INTENT.search(task):
+    failure_type_mismatch = (
+        isinstance(failure_context, dict)
+        and isinstance(failure_context.get("actual_exception"), dict)
+        and isinstance(failure_context.get("exception_expectation"), dict)
+        and failure_context["actual_exception"].get("type")
+        != failure_context["exception_expectation"].get("exception")
+    )
+    if not _EXCEPTION_INTENT.search(task) and not failure_type_mismatch:
         info["reason"] = "task does not ask for a wrong exception type repair"
         return None, info
     info["applicable"] = True
     task_desired, error = _desired_exception_from_task(task)
+    if not task_desired and failure_type_mismatch:
+        task_desired = failure_context["exception_expectation"].get("exception")
     if error:
         info["reason"] = error
         return None, info
@@ -7608,6 +7618,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         return result
     exception_edit, exception_info = _try_exception_type(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
+        failure_context=test_failure_context,
     )
     if exception_info.get("applicable") and not blocked("exception-type"):
         if exception_edit is not None:
