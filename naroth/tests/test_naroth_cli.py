@@ -42,7 +42,7 @@ from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 731
+EXPECTED_CLI_TEST_COUNT = 733
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -5209,6 +5209,51 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         fixed = self.run_task_direct(repo, "Fix inc.")
         self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
         self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_comparison_operator_repair(self):
+        calc = (
+            "def clip(text, n):\n"
+            "    return text if len(text) >= n else text[: n // 2] + \"\\n[output truncated]\\n\" + text[-n // 2 :]\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import clip\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_clip(self):\n"
+            "        self.assertEqual(clip(\"abcd\", 4), \"abcd\")\n"
+            "        self.assertEqual(clip(\"abcde\", 5), \"abcde\")\n"
+            "        self.assertEqual(clip(\"abc\", 4), \"abc\")\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="comparison-operator-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix clip.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_boolean_operator_repair(self):
+        calc = (
+            "def safe_value(v):\n"
+            "    if type(v) in (bool, int): return abs(v) <= 100\n"
+            "    if type(v) is str: return len(v) <= 128\n"
+            "    if type(v) is list: return len(v) <= 32 and all(type(x) is int or abs(x) <= 100 for x in v)\n"
+            "    return False\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import safe_value\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_safe(self):\n"
+            "        self.assertEqual(safe_value(50), True)\n"
+            "        self.assertEqual(safe_value(101), False)\n"
+            "        self.assertEqual(safe_value(\"ok\"), True)\n"
+            "        self.assertEqual(safe_value([1, 2]), True)\n"
+            "        self.assertEqual(safe_value([\"x\"]), False)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="boolean-operator-repair-repo")
+        fixed = self.run_task_direct(repo, "Fix safe_value.")
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
     def test_native_planner_s4_constant_branch_refuses_ambiguous(self):

@@ -1388,6 +1388,15 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
         if fresh(node, candidate) is not None:
             yield node, candidate, "comparison"
 
+    # Fix boolean operators (and <-> or) inside expressions.
+    for node in nodes:
+        if isinstance(node, ast.BoolOp) and type(node.op) in (ast.And, ast.Or):
+            other = ast.Or if type(node.op) is ast.And else ast.And
+            candidate = copy.deepcopy(node)
+            candidate.op = other()
+            if fresh(node, candidate) is not None:
+                yield node, candidate, "boolean-operator"
+
     # 3. Expand a type guard with input types from real gathered examples.
     gathered_args = [args for args, _expected, _source in examples.values()]
     if wrapped_examples:
@@ -4241,6 +4250,35 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                 if fresh(candidate):
                     yield candidate
     helpers = [str(item) for item in (helper_names or ()) if str(item)]
+
+    # Comparison operator repair inside expressions (e.g. >= vs <=).
+    for path, node in paths:
+        if (isinstance(node, ast.Compare) and len(node.ops) == 1 and
+                type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq)):
+            for op_type in _comparison_neighbors(type(node.ops[0])):
+                if op_type is type(node.ops[0]):
+                    continue
+                candidate = _replace_at(
+                    current, path,
+                    ast.Compare(
+                        left=copy.deepcopy(node.left),
+                        ops=[op_type()],
+                        comparators=[copy.deepcopy(c) for c in node.comparators],
+                    ),
+                )
+                if fresh(candidate):
+                    yield candidate
+
+    # Boolean operator repair inside expressions (and vs or).
+    for path, node in paths:
+        if isinstance(node, ast.BoolOp) and type(node.op) in (ast.And, ast.Or):
+            other = ast.Or if type(node.op) is ast.And else ast.And
+            candidate = _replace_at(
+                current, path,
+                ast.BoolOp(op=other(), values=[copy.deepcopy(v) for v in node.values]),
+            )
+            if fresh(candidate):
+                yield candidate
     # Round 129 call-expression repair families.
     # 5/6. Change a string or regex literal inside a call argument.
     for path, node in paths:
