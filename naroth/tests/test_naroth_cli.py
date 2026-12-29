@@ -21768,7 +21768,7 @@ class Round138FailureSignalTests(unittest.TestCase):
                 "    self.assertEqual(add(3, 4), expected)\n"
                 "AssertionError: 7 != 12\n"
             )
-            from naroth.naroth_cli import gap_discovery
+            from naroth_cli import gap_discovery
             parsed = gap_discovery.parse_failing_test_context(output, root)
             self.assertIsNotNone(parsed)
             self.assertIsNone(parsed["refusal_reason"])
@@ -21798,7 +21798,7 @@ class Round138FailureSignalTests(unittest.TestCase):
                 "    self.assertEqual(add(3, 4), table[2])\n"
                 "AssertionError: 7 != 12\n"
             )
-            from naroth.naroth_cli import gap_discovery
+            from naroth_cli import gap_discovery
             parsed = gap_discovery.parse_failing_test_context(output, root)
             self.assertIsNotNone(parsed)
             self.assertIsNone(parsed["refusal_reason"])
@@ -21829,7 +21829,7 @@ class Round138FailureSignalTests(unittest.TestCase):
                 "    raise ValueError('bad')\n"
                 "ValueError: bad\n"
             )
-            from naroth.naroth_cli import gap_discovery
+            from naroth_cli import gap_discovery
             parsed = gap_discovery.parse_failing_test_context(output, root)
             self.assertIsNotNone(parsed)
             self.assertEqual(parsed["actual_exception"]["type"], "ValueError")
@@ -21860,7 +21860,7 @@ class Round138FailureSignalTests(unittest.TestCase):
                 "    self.assertEqual(add(3, 4), expected)\n"
                 "AssertionError: 7 != 12\n"
             )
-            from naroth.naroth_cli import gap_discovery
+            from naroth_cli import gap_discovery
             parsed = gap_discovery.parse_failing_test_context(output, root)
             self.assertIsNotNone(parsed)
             self.assertIsNotNone(parsed["refusal_reason"])
