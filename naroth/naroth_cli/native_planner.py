@@ -1389,18 +1389,45 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
         if fresh(node, candidate) is not None:
             yield node, candidate, "comparison"
 
-    # Fix boolean operators (and <-> or) inside expressions, but never in
-    # guard conditions: changing and/or there can create false positives.
+    # Fix boolean operators (and <-> or) inside expressions. Guard-condition
+    # BoolOps are only candidates when gathered examples separate the flipped
+    # guard from the original; otherwise keep the old conservative skip.
     guard_boolops = set()
     for stmt in ast.walk(function):
         if isinstance(stmt, ast.If):
             for item in ast.walk(stmt.test):
                 if isinstance(item, ast.BoolOp):
                     guard_boolops.add(id(item))
+
+    def _guard_boolop_examples_separate(node):
+        other = ast.Or if type(node.op) is ast.And else ast.And
+        flipped = copy.deepcopy(node)
+        flipped.op = other()
+        try:
+            original_code = compile(ast.Expression(node), "<guard-boolop>", "eval")
+            flipped_code = compile(ast.Expression(flipped), "<guard-boolop>", "eval")
+        except (SyntaxError, ValueError):
+            return False
+        for _key, value in (examples or {}).items():
+            args = value[0] if isinstance(value, (tuple, list)) and value else None
+            if not isinstance(args, (list, tuple)):
+                continue
+            if len(args) != len(params):
+                continue
+            env = dict(zip(params, args))
+            try:
+                original_result = eval(original_code, {"__builtins__": {}}, env)
+                flipped_result = eval(flipped_code, {"__builtins__": {}}, env)
+            except Exception:
+                continue
+            if bool(original_result) != bool(flipped_result):
+                return True
+        return False
+
     if allow_boolean_operators:
         for node in nodes:
             if isinstance(node, ast.BoolOp) and type(node.op) in (ast.And, ast.Or):
-                if id(node) in guard_boolops:
+                if id(node) in guard_boolops and not _guard_boolop_examples_separate(node):
                     continue
                 other = ast.Or if type(node.op) is ast.And else ast.And
                 candidate = copy.deepcopy(node)
@@ -3217,42 +3244,64 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         if not viable:
             viable = list(ordered)
         if len(viable) > 1 and probe_inputs:
+            resolved = False
             for probe_index, probe in enumerate(probe_inputs):
                 answers = [entry["probe_answers"][probe_index] for entry in viable]
-                if len(set(answers)) > 1:
-                    info["reason"] = "ambiguous_candidates_differ_on_probe"
-                    info["probe_inputs"] = probe_inputs
-                    info["probes"] = probe_inputs
-                    info["ambiguous_probe"] = list(probe)
-                    info["probe_disagreement"] = {
-                        "probe": list(probe),
-                        "candidates": [
+                if len(set(answers)) <= 1:
+                    continue
+                expected_value = None
+                for _key, value in (examples or {}).items():
+                    args = value[0] if isinstance(value, (tuple, list)) and value else None
+                    if isinstance(args, (list, tuple)) and tuple(args) == tuple(probe):
+                        expected_value = value[1] if isinstance(value, (tuple, list)) and len(value) > 1 else None
+                        break
+                if expected_value is not None:
+                    target_answer = repr(expected_value)
+                    matching = [
+                        entry for entry in viable
+                        if entry["probe_answers"][probe_index] == target_answer
+                    ]
+                    if len(matching) == 1:
+                        viable = matching
+                        resolved = True
+                        break
+            if not resolved:
+                for probe_index, probe in enumerate(probe_inputs):
+                    answers = [entry["probe_answers"][probe_index] for entry in viable]
+                    if len(set(answers)) > 1:
+                        info["reason"] = "ambiguous_candidates_differ_on_probe"
+                        info["probe_inputs"] = probe_inputs
+                        info["probes"] = probe_inputs
+                        info["ambiguous_probe"] = list(probe)
+                        info["probe_disagreement"] = {
+                            "probe": list(probe),
+                            "candidates": [
+                                {
+                                    "candidate": ast.unparse(entry["new_node"]),
+                                    "source": entry["source"],
+                                    "answer": entry["probe_answers"][probe_index],
+                                }
+                                for entry in viable
+                            ],
+                        }
+                        info["candidate_probe_answers"] = [
                             {
                                 "candidate": ast.unparse(entry["new_node"]),
                                 "source": entry["source"],
-                                "answer": entry["probe_answers"][probe_index],
+                                "answers": entry["probe_answers"],
                             }
                             for entry in viable
-                        ],
-                    }
-                    info["candidate_probe_answers"] = [
-                        {
-                            "candidate": ast.unparse(entry["new_node"]),
-                            "source": entry["source"],
-                            "answers": entry["probe_answers"],
+                        ]
+                        info["probe_answers"] = {
+                            ast.unparse(entry["new_node"]): entry["probe_answers"] for entry in ordered
                         }
-                        for entry in ordered
-                    ]
-                    info["probe_answers"] = {
-                        ast.unparse(entry["new_node"]): entry["probe_answers"] for entry in ordered
-                    }
-                    info["chosen_candidate"] = None
-                    info["rejected_candidates"] = [ast.unparse(e["new_node"]) for e in ordered]
-                    info["candidate_edit_sizes"] = [
-                        {"candidate": ast.unparse(e["new_node"]), "chars": e["chars"], "tokens": e["tokens"]}
-                        for e in ordered
-                    ]
-                    return None, info
+                        info["chosen_candidate"] = None
+                        info["rejected_candidates"] = [ast.unparse(e["new_node"]) for e in ordered]
+                        info["candidate_edit_sizes"] = [
+                            {"candidate": ast.unparse(e["new_node"]), "chars": e["chars"], "tokens": e["tokens"]}
+                            for e in ordered
+                        ]
+                        return None, info
         ordered = sorted(
             viable if viable else ordered,
             key=lambda entry: (entry["chars"], entry["tokens"], entry["order"]),
