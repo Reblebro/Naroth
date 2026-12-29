@@ -917,6 +917,18 @@ def _check_audit(tmp: Path, env: dict) -> tuple[bool, str]:
     return ok, detail
 
 
+def _probe_case_accepted(
+    returncode: int, status, changed, target, baseline, after
+) -> bool:
+    return (
+        returncode == 0
+        and status in ("passed", "passed_verified", "passed_unverified")
+        and changed == [target]
+        and baseline == "failed"
+        and after in ("passed", "passed_verified", "passed_unverified")
+    )
+
+
 def _check_probe(name: str, spec: dict, tmp: Path, env: dict) -> tuple[bool, str]:
     repo = tmp / (name + "-probe-copy")
     _copy_tracked_worktree(repo, env)
@@ -969,12 +981,8 @@ def _check_probe(name: str, spec: dict, tmp: Path, env: dict) -> tuple[bool, str
                 status = None
                 changed = None
                 baseline = after = None
-            if (
-                proc.returncode == 0
-                and status == "passed_unverified"
-                and changed == [case["target"]]
-                and baseline == "failed"
-                and after == "passed_unverified"
+            if _probe_case_accepted(
+                proc.returncode, status, changed, case["target"], baseline, after
             ):
                 diff_text = (report.get("diff") or "") if isinstance(report, dict) else ""
                 expected_edit = case.get("expected_edit")

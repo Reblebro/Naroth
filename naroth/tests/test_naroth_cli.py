@@ -42,7 +42,7 @@ from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 730
+EXPECTED_CLI_TEST_COUNT = 731
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -21661,6 +21661,30 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         )
         self.assertIsNotNone(problem)
         self.assertIn("README", problem)
+
+
+class TestProbeCaseAccepted(unittest.TestCase):
+    def _load_gate(self):
+        gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
+        spec = importlib.util.spec_from_file_location("regression_gate_probe_accepted_test", gate_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_probe_case_accepted_passed_verified_and_unverified(self):
+        gate = self._load_gate()
+        target = "naroth/foo.py"
+        for status in ("passed", "passed_verified", "passed_unverified"):
+            self.assertTrue(
+                gate._probe_case_accepted(0, status, [target], target, "failed", status),
+                status,
+            )
+        # Old criteria still rejected: a verified status must not be required to
+        # be unverified, but other guards still matter.
+        self.assertFalse(gate._probe_case_accepted(1, "passed_verified", [target], target, "failed", "passed_verified"))
+        self.assertFalse(gate._probe_case_accepted(0, "passed_verified", ["other.py"], target, "failed", "passed_verified"))
+        self.assertFalse(gate._probe_case_accepted(0, "passed_verified", [target], target, "passed", "passed_verified"))
+        self.assertFalse(gate._probe_case_accepted(0, "passed_verified", [target], target, "failed", "failed"))
 
 if __name__ == "__main__":
     unittest.main()
