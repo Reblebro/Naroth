@@ -1,0 +1,127 @@
+{
+  "head": "332827ed480fbf03a56a2437fd112c80247bec31",
+  "ok": false,
+  "summary": "fixed=18 abstain=12 fail=0; G14=fixed; G17=fixed; G20=fixed; G24=fixed; G30=fixed",
+  "results": {
+    "G01": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G02": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G03": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G04": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G05": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G06": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G07": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G08": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G09": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G10": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G11": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G12": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G13": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G14": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G15": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G16": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G17": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G18": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G19": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G20": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G21": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G22": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G23": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G24": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G25": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G26": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G27": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G28": {
+      "outcome": "fixed",
+      "detail": ""
+    },
+    "G29": {
+      "outcome": "abstain",
+      "detail": ""
+    },
+    "G30": {
+      "outcome": "fixed",
+      "detail": ""
+    }
+  }
+}

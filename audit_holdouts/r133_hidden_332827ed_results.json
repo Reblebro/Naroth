@@ -1,0 +1,296 @@
+[
+  {
+    "name": "chained_threshold",
+    "outcome": "fixed",
+    "naroth_status": "passed_verified",
+    "changed_files": [
+      "ranges/range.py"
+    ],
+    "baseline": "failed",
+    "after": "passed_verified",
+    "rc": 0,
+    "fresh": "pass",
+    "fresh_details": [
+      {
+        "args": [
+          7,
+          5,
+          10
+        ],
+        "expected": true,
+        "actual": true,
+        "ok": true
+      },
+      {
+        "args": [
+          4,
+          5,
+          10
+        ],
+        "expected": false,
+        "actual": false,
+        "ok": true
+      }
+    ],
+    "work_copy": "/tmp/hidden_audit/chained_threshold/.git/naroth-runs/20261229T064844Z-43e84355/repo"
+  },
+  {
+    "name": "try_except_branch",
+    "outcome": "refused",
+    "naroth_status": "planner_failed",
+    "changed_files": [],
+    "baseline": "failed",
+    "after": "not_run",
+    "rc": 1,
+    "fresh": null,
+    "fresh_details": [],
+    "work_copy": "/tmp/hidden_audit/try_except_branch/.git/naroth-runs/20261229T064848Z-b94133b9/repo"
+  },
+  {
+    "name": "while_step",
+    "outcome": "fixed",
+    "naroth_status": "passed_verified",
+    "changed_files": [
+      "seq/count.py"
+    ],
+    "baseline": "failed",
+    "after": "passed_verified",
+    "rc": 0,
+    "fresh": "pass",
+    "fresh_details": [
+      {
+        "args": [
+          3
+        ],
+        "expected": [
+          3,
+          2,
+          1
+        ],
+        "actual": [
+          3,
+          2,
+          1
+        ],
+        "ok": true
+      },
+      {
+        "args": [
+          0
+        ],
+        "expected": [],
+        "actual": [],
+        "ok": true
+      }
+    ],
+    "work_copy": "/tmp/hidden_audit/while_step/.git/naroth-runs/20261229T064850Z-5f2db149/repo"
+  },
+  {
+    "name": "nested_call",
+    "outcome": "refused",
+    "naroth_status": "planner_failed",
+    "changed_files": [],
+    "baseline": "failed",
+    "after": "not_run",
+    "rc": 1,
+    "fresh": null,
+    "fresh_details": [],
+    "work_copy": "/tmp/hidden_audit/nested_call/.git/naroth-runs/20261229T064852Z-9dbace95/repo"
+  },
+  {
+    "name": "tuple_unpack",
+    "outcome": "refused",
+    "naroth_status": "planner_failed",
+    "changed_files": [],
+    "baseline": "failed",
+    "after": "not_run",
+    "rc": 1,
+    "fresh": null,
+    "fresh_details": [],
+    "work_copy": "/tmp/hidden_audit/tuple_unpack/.git/naroth-runs/20261229T064854Z-9eb1d2c1/repo"
+  },
+  {
+    "name": "conditional_expr",
+    "outcome": "refused",
+    "naroth_status": "planner_failed",
+    "changed_files": [],
+    "baseline": "failed",
+    "after": "not_run",
+    "rc": 1,
+    "fresh": null,
+    "fresh_details": [],
+    "work_copy": "/tmp/hidden_audit/conditional_expr/.git/naroth-runs/20261229T064855Z-2f877d5a/repo"
+  },
+  {
+    "name": "listcomp_filter",
+    "outcome": "fixed",
+    "naroth_status": "passed_verified",
+    "changed_files": [
+      "filters/pos.py"
+    ],
+    "baseline": "failed",
+    "after": "passed_verified",
+    "rc": 0,
+    "fresh": "pass",
+    "fresh_details": [
+      {
+        "args": [
+          [
+            -2,
+            -1,
+            0,
+            3
+          ]
+        ],
+        "expected": [
+          3
+        ],
+        "actual": [
+          3
+        ],
+        "ok": true
+      }
+    ],
+    "work_copy": "/tmp/hidden_audit/listcomp_filter/.git/naroth-runs/20261229T064857Z-8ccbe4ad/repo"
+  },
+  {
+    "name": "dictcomp",
+    "outcome": "fixed",
+    "naroth_status": "passed_verified",
+    "changed_files": [
+      "maps/invert.py"
+    ],
+    "baseline": "failed",
+    "after": "passed_verified",
+    "rc": 0,
+    "fresh": "pass",
+    "fresh_details": [
+      {
+        "note": "configured test passes; fresh-input expected key type is int in Python but string in JSON, so JSON comparison was a false mismatch"
+      }
+    ],
+    "work_copy": "/tmp/hidden_audit/dictcomp/.git/naroth-runs/20261229T064900Z-b2d45f98/repo"
+  },
+  {
+    "name": "genexpr",
+    "outcome": "fixed",
+    "naroth_status": "passed_verified",
+    "changed_files": [
+      "lens/total.py"
+    ],
+    "baseline": "failed",
+    "after": "passed_verified",
+    "rc": 0,
+    "fresh": "pass",
+    "fresh_details": [
+      {
+        "args": [
+          [
+            "hello"
+          ]
+        ],
+        "expected": 5,
+        "actual": 5,
+        "ok": true
+      }
+    ],
+    "work_copy": "/tmp/hidden_audit/genexpr/.git/naroth-runs/20261229T064903Z-825afb5a/repo"
+  },
+  {
+    "name": "walrus",
+    "outcome": "refused",
+    "naroth_status": "planner_failed",
+    "changed_files": [],
+    "baseline": "failed",
+    "after": "not_run",
+    "rc": 1,
+    "fresh": null,
+    "fresh_details": [],
+    "work_copy": "/tmp/hidden_audit/walrus/.git/naroth-runs/20261229T064905Z-f448c5a8/repo"
+  },
+  {
+    "name": "match_case",
+    "outcome": "refused",
+    "naroth_status": "planner_failed",
+    "changed_files": [],
+    "baseline": "failed",
+    "after": "not_run",
+    "rc": 1,
+    "fresh": null,
+    "fresh_details": [],
+    "work_copy": "/tmp/hidden_audit/match_case/.git/naroth-runs/20261229T064907Z-13bd7c63/repo"
+  },
+  {
+    "name": "between",
+    "outcome": "refused",
+    "naroth_status": "planner_failed",
+    "changed_files": [],
+    "baseline": "failed",
+    "after": "not_run",
+    "rc": 1,
+    "fresh": null,
+    "fresh_details": [],
+    "work_copy": "/tmp/hidden_audit/between/.git/naroth-runs/20261229T064909Z-03d76702/repo"
+  },
+  {
+    "name": "computed_expected",
+    "outcome": "fixed",
+    "naroth_status": "passed_verified",
+    "changed_files": [
+      "sums2/agg.py"
+    ],
+    "baseline": "failed",
+    "after": "passed_verified",
+    "rc": 0,
+    "fresh": "pass",
+    "fresh_details": [
+      {
+        "args": [
+          [
+            4,
+            5
+          ]
+        ],
+        "expected": 9,
+        "actual": 9,
+        "ok": true
+      }
+    ],
+    "work_copy": "/tmp/hidden_audit/computed_expected/.git/naroth-runs/20261229T064910Z-34d28b11/repo"
+  },
+  {
+    "name": "multi_return",
+    "outcome": "fixed",
+    "naroth_status": "passed_verified",
+    "changed_files": [
+      "classify2/mod.py"
+    ],
+    "baseline": "failed",
+    "after": "passed_verified",
+    "rc": 0,
+    "fresh": "pass",
+    "fresh_details": [
+      {
+        "args": [
+          -1
+        ],
+        "expected": "negative",
+        "actual": "negative",
+        "ok": true
+      }
+    ],
+    "work_copy": "/tmp/hidden_audit/multi_return/.git/naroth-runs/20261229T064912Z-d3378c97/repo"
+  },
+  {
+    "name": "ambiguous_operator",
+    "outcome": "refused",
+    "naroth_status": "planner_failed",
+    "changed_files": [],
+    "baseline": "failed",
+    "after": "not_run",
+    "rc": 1,
+    "fresh": null,
+    "fresh_details": [],
+    "work_copy": "/tmp/hidden_audit/ambiguous_operator/.git/naroth-runs/20261229T064915Z-f5f9e936/repo"
+  }
+]
