@@ -10196,7 +10196,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         report = self.run_task_direct(repo, "Fix calc.check; a count of 2 should be accepted.")
         self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
-        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["steps"], 2)
         self.assertEqual(
             report["planner"]["evidence"]["expression"],
             "report.get('ok') is True and report.get('count') >= 2",
