@@ -1,0 +1,220 @@
+{
+  "format": "naroth-coding-cli-v1",
+  "status": "refused",
+  "exit_code": 1,
+  "error": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle",
+  "goal": "One of the tests fails. Fix the code.",
+  "repo": "/tmp/scratchpad/tz_defect4",
+  "run_id": "20261229T185014Z-85d06fb7",
+  "run_dir": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7",
+  "work_copy": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/repo",
+  "work_branch": "naroth/20261229T185014Z-85d06fb7",
+  "base_commit": "7f4e9f52026a1b6db87fb8aa6acc81ec3a64b1a6",
+  "original_dirty": false,
+  "dirty_overlay": {
+    "tracked_changed": 0,
+    "untracked_copied": 0,
+    "skipped": []
+  },
+  "level": "Smart",
+  "level_budgets": {
+    "level": "Smart",
+    "edit_budget": 8,
+    "step_budget": 8,
+    "step_cap": 8,
+    "round_budget": 8,
+    "round_cap": 8,
+    "retry_budget": 1,
+    "test_timeout": 120,
+    "default_test_timeout": 120,
+    "timeout_cap": 180,
+    "effects": "quiet",
+    "animation": false,
+    "applies": {
+      "every_run": [
+        "edit_budget",
+        "test_timeout",
+        "effects"
+      ],
+      "free_text_native_planner": [
+        "step_budget",
+        "retry_budget"
+      ],
+      "not_retried": [
+        "project test command"
+      ]
+    },
+    "note": "Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only."
+  },
+  "full_access": {
+    "enabled": false,
+    "root_requested": false,
+    "run_as_root": false,
+    "outside_edits": [],
+    "outside_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/outside.patch"
+  },
+  "apply": {
+    "requested": false,
+    "status": "not_requested",
+    "evidence": "refused",
+    "verified": false,
+    "counts_as_self_development": false,
+    "reason": null
+  },
+  "planner": {
+    "kind": "native-naroth-planner",
+    "native_naroth": true,
+    "model": null,
+    "native_naroth_model": false,
+    "status": "refused",
+    "summary": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle",
+    "edit_count": null,
+    "round_budget": 8,
+    "step_budget": 8,
+    "step_cap": 4,
+    "chain_cap": 4,
+    "retry_budget": 1,
+    "attempts": 0,
+    "strategy": null,
+    "callers": [],
+    "memory": null,
+    "steps": 0,
+    "modules": [
+      "project_structure",
+      "code_gate69",
+      "synthesis65"
+    ],
+    "evidence": {
+      "failure": {
+        "kind": "ERROR",
+        "test_method": "test_interpose_empty",
+        "test_id": "toolz.tests.test_interpose_empty.InterposeEmptyTests.test_interpose_empty",
+        "frames": [
+          {
+            "path": "toolz/tests/test_interpose_empty.py",
+            "line": 6,
+            "function": "test_interpose_empty",
+            "test": true
+          },
+          {
+            "path": "toolz/itertoolz.py",
+            "line": 527,
+            "function": "interpose",
+            "test": false
+          }
+        ],
+        "failing_assertion": "self.assertEqual(list(interpose('a', [])), [])",
+        "error_line": null,
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "list",
+            "module_path": null
+          },
+          {
+            "function": "interpose",
+            "module_path": "toolz/itertoolz.py"
+          }
+        ],
+        "target_candidates": [
+          {
+            "function": "interpose",
+            "path": "toolz/itertoolz.py",
+            "line": 527
+          }
+        ],
+        "exception_expectation": null,
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      }
+    },
+    "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
+    "target": null
+  },
+  "changed_files": [],
+  "diff": "",
+  "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "before_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "after_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "all_after_tests_passed": false,
+  "artifacts": {
+    "task": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/task.txt",
+    "before_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/before.patch",
+    "changes_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/changes.patch",
+    "after_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/after.patch",
+    "outside_patch": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/outside.patch",
+    "report": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/report.json"
+  },
+  "tests": {
+    "configured_command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "toolz.tests.test_interpose_empty",
+      "-q"
+    ],
+    "allow_tests_flag": true,
+    "full_access": false,
+    "root_requested": false,
+    "run_as_root": false,
+    "test_timeout": 120,
+    "runner": "isolated-local",
+    "sandbox": "landlock+netns",
+    "docker": {
+      "available": false,
+      "image": "python:3.12-slim",
+      "image_id": null,
+      "reason": "docker command not found"
+    },
+    "reason": "Docker unavailable (docker command not found); --allow-tests given; local isolation selected (landlock+netns).",
+    "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -B -m unittest toolz.tests.test_interpose_empty -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+    "baseline": {
+      "phase": "baseline",
+      "runner": "isolated-local",
+      "sandbox": "landlock+netns",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "toolz.tests.test_interpose_empty",
+        "-q"
+      ],
+      "status": "failed",
+      "evidence": "failed",
+      "exit_code": 1,
+      "seconds": 0.326,
+      "output": "======================================================================\nERROR: test_interpose_empty (toolz.tests.test_interpose_empty.InterposeEmptyTests.test_interpose_empty)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-p5ish47m/repo/toolz/tests/test_interpose_empty.py\", line 6, in test_interpose_empty\n    self.assertEqual(list(interpose(\"a\", [])), [])\n                          ^^^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-p5ish47m/repo/toolz/itertoolz.py\", line 527, in interpose\n    next(inposed)\nStopIteration\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n",
+      "log_path": "/tmp/scratchpad/tz_defect4/.git/naroth-runs/20261229T185014Z-85d06fb7/baseline-tests.txt",
+      "warning": "WARNING: running project tests under local isolation (Landlock filesystem restrictions and a network namespace, without Docker): python3 -B -m unittest toolz.tests.test_interpose_empty -q. Writes are limited to the temporary test copy, and external network is blocked. This is not a Docker container.",
+      "isolation": {
+        "kind": "landlock+netns",
+        "applied": false,
+        "landlock_abi": 8
+      },
+      "full_access": false,
+      "run_as_root": false,
+      "reason": "unittest reported failures=0 errors=1",
+      "unittest": {
+        "ran": 1,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0
+      }
+    },
+    "after": {
+      "status": "not_run"
+    },
+    "isolation": {
+      "kind": "landlock+netns",
+      "available": true,
+      "landlock_abi": 8,
+      "unshare": "/usr/bin/unshare",
+      "reason": null
+    }
+  },
+  "native_naroth_coding_model": true,
+  "scope": "No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.",
+  "outside_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "evidence": "refused"
+}

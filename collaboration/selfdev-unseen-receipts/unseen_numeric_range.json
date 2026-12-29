@@ -1,0 +1,178 @@
+{
+  "format": "naroth-coding-cli-v1",
+  "status": "refused",
+  "exit_code": 1,
+  "error": "failing test output could not be parsed into a test id, frames, assertion, and error line; refusing to guess an oracle",
+  "goal": "One of the tests fails. Fix the code.",
+  "repo": "/tmp/scratchpad/mi_defect5",
+  "run_id": "20261229T185034Z-cf141c68",
+  "run_dir": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68",
+  "work_copy": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68/repo",
+  "work_branch": "naroth/20261229T185034Z-cf141c68",
+  "base_commit": "487250a1f2d8b5290985401d5453f622d67a8360",
+  "original_dirty": false,
+  "dirty_overlay": {
+    "tracked_changed": 0,
+    "untracked_copied": 0,
+    "skipped": []
+  },
+  "level": "Smart",
+  "level_budgets": {
+    "level": "Smart",
+    "edit_budget": 8,
+    "step_budget": 8,
+    "step_cap": 8,
+    "round_budget": 8,
+    "round_cap": 8,
+    "retry_budget": 1,
+    "test_timeout": 120,
+    "default_test_timeout": 120,
+    "timeout_cap": 180,
+    "effects": "quiet",
+    "animation": false,
+    "applies": {
+      "every_run": [
+        "edit_budget",
+        "test_timeout",
+        "effects"
+      ],
+      "free_text_native_planner": [
+        "step_budget",
+        "retry_budget"
+      ],
+      "not_retried": [
+        "project test command"
+      ]
+    },
+    "note": "Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only."
+  },
+  "full_access": {
+    "enabled": false,
+    "root_requested": false,
+    "run_as_root": false,
+    "outside_edits": [],
+    "outside_patch": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68/outside.patch"
+  },
+  "apply": {
+    "requested": false,
+    "status": "not_requested",
+    "evidence": "refused",
+    "verified": false,
+    "counts_as_self_development": false,
+    "reason": null
+  },
+  "planner": {
+    "kind": "native-naroth-planner",
+    "native_naroth": true,
+    "model": null,
+    "native_naroth_model": false,
+    "status": "refused",
+    "summary": "failing test output could not be parsed into a test id, frames, assertion, and error line; refusing to guess an oracle",
+    "edit_count": null,
+    "round_budget": 8,
+    "step_budget": 8,
+    "step_cap": 4,
+    "chain_cap": 4,
+    "retry_budget": 1,
+    "attempts": 0,
+    "strategy": null,
+    "callers": [],
+    "memory": null,
+    "steps": 0,
+    "modules": [
+      "project_structure",
+      "code_gate69",
+      "synthesis65"
+    ],
+    "evidence": {},
+    "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
+    "target": null
+  },
+  "changed_files": [],
+  "diff": "",
+  "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "before_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "after_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "all_after_tests_passed": false,
+  "artifacts": {
+    "task": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68/task.txt",
+    "before_patch": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68/before.patch",
+    "changes_patch": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68/changes.patch",
+    "after_patch": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68/after.patch",
+    "outside_patch": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68/outside.patch",
+    "report": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68/report.json"
+  },
+  "tests": {
+    "configured_command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "tests.test_more.NumericRangeTests",
+      "-q"
+    ],
+    "allow_tests_flag": true,
+    "full_access": false,
+    "root_requested": false,
+    "run_as_root": false,
+    "test_timeout": 120,
+    "runner": "isolated-local",
+    "sandbox": "landlock+netns",
+    "docker": {
+      "available": false,
+      "image": "python:3.12-slim",
+      "image_id": null,
+      "reason": "docker command not found"
+    },
+    "reason": "Docker unavailable (docker command not found); --allow-tests given; local isolation selected (landlock+netns).",
+    "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -B -m unittest tests.test_more.NumericRangeTests -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+    "baseline": {
+      "phase": "baseline",
+      "runner": "isolated-local",
+      "sandbox": "landlock+netns",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_more.NumericRangeTests",
+        "-q"
+      ],
+      "status": "failed",
+      "evidence": "failed",
+      "exit_code": 1,
+      "seconds": 0.67,
+      "output": "======================================================================\nERROR: test_eq_above_maxsize (tests.test_more.NumericRangeTests.test_eq_above_maxsize) (args1=(0, 1000000000000000000000000000000, 1), args2=(0, 1000000000000000000000000000000, 1))\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-11t76myd/repo/tests/test_more.py\", line 3032, in test_eq_above_maxsize\n    self.assertEqual(range1 == range2, expected)\n                     ^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-11t76myd/repo/more_itertools/more.py\", line 2379, in __eq__\n    len_self = len(self)\n               ^^^^^^^^^\nOverflowError: cannot fit 'int' into an index-sized integer\n\n======================================================================\nERROR: test_eq_above_maxsize (tests.test_more.NumericRangeTests.test_eq_above_maxsize) (args1=(0, 1000000000000000000000000000000, 2), args2=(0, 999999999999999999999999999999, 2))\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-11t76myd/repo/tests/test_more.py\", line 3032, in test_eq_above_maxsize\n    self.assertEqual(range1 == range2, expected)\n                     ^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-11t76myd/repo/more_itertools/more.py\", line 2379, in __eq__\n    len_self = len(self)\n               ^^^^^^^^^\nOverflowError: cannot fit 'int' into an index-sized integer\n\n======================================================================\nERROR: test_eq_above_maxsize (tests.test_more.NumericRangeTests.test_eq_above_maxsize) (args1=(1000000000000000000000000000000, 0, -2), args2=(1000000000000000000000000000000, 1, -2))\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-11t76myd/repo/tests/test_more.py\", line 3032, in test_eq_above_maxsize\n    self.assertEqual(range1 == range2, expected)\n                     ^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-11t76myd/repo/more_itertools/more.py\", line 2379, in __eq__\n    len_self = len(self)\n               ^^^^^^^^^\nOverflowError: cannot fit 'int' into an index-sized integer\n\n======================================================================\nERROR: test_eq_above_maxsize (tests.test_more.NumericRangeTests.test_eq_above_maxsize) (args1=(0, 1000000000000000000000000000000, 1), args2=(0, 1000000000000000000000000000001, 1))\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-11t76myd/repo/tests/test_more.py\", line 3032, in test_eq_above_maxsize\n    self.assertEqual(range1 == range2, expected)\n                     ^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-11t76myd/repo/more_itertools/more.py\", line 2379, in __eq__\n    len_self = len(self)\n               ^^^^^^^^^\nOverflowError: cannot fit 'int' into an index-sized integer\n\n======================================================================\nERROR: test_eq_above_maxsize (tests.test_more.NumericRangeTests.test_eq_above_maxsize) (args1=(0, 1000000000000000000000000000000, 1), args2=(1, 1000000000000000000000000000001, 1))\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-11t76myd/repo/tests/test_more.py\", line 3032, in test_eq_above_maxsize\n    self.assertEqual(range1 == range2, expected)\n                     ^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-11t76myd/repo/more_itertools/more.py\", line 2379, in __eq__\n    len_self = len(self)\n               ^^^^^^^^^\nOverflowError: cannot fit 'int' into an index-sized integer\n\n======================================================================\nERROR: test_eq_above_maxsize (tests.test_more.NumericRangeTests.test_eq_above_maxsize) (args1=(0, 1000000000000000000000000000000, 1), args2=(0, 2000000000000000000000000000000, 2))\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-11t76myd/repo/tests/test_more.py\", line 3032, in test_eq_above_maxsize\n    self.assertEqual(range1 == range2, expected)\n                     ^^^^^^^^^^^^^^^^\n  File \"/tmp/naroth-test-11t76myd/repo/more_itertools/more.py\", line 2379, in __eq__\n    len_self = len(self)\n               ^^^^^^^^^\nOverflowError: cannot fit 'int' into an index-sized integer\n\n======================================================================\nERROR: test_hash_above_maxsize (tests.test_more.NumericRangeTests.test_hash_above_maxsize) (args=(0, 1000000000000000000000000000000, 1))\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-11t76myd/repo/tests/test_more.py\", line 3039, in test_hash_above_maxsize\n    self.assertEqual(hash(r), hash(range(*args)))\n                     ^^^^^^^\n  File \"/tmp/naroth-test-11t76myd/repo/more_itertools/more.py\", line 2414, in __hash__\n    len_self = len(self)\n               ^^^^^^^^^\nOverflowError: cannot fit 'int' into an index-sized integer\n\n======================================================================\nERROR: test_hash_above_maxsize (tests.test_more.NumericRangeTests.test_hash_above_maxsize) (args=(0, 1000000000000000000000000000000, 2))\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-11t76myd/repo/tests/test_more.py\", line 3039, in test_hash_above_maxsize\n    self.assertEqual(hash(r), hash(range(*args)))\n                     ^^^^^^^\n  File \"/tmp/naroth-test-11t76myd/repo/more_itertools/more.py\", line 2414, in __hash__\n    len_self = len(self)\n               ^^^^^^^^^\nOverflowError: cannot fit 'int' into an index-sized integer\n\n======================================================================\nERROR: test_hash_above_maxsize (tests.test_more.NumericRangeTests.test_hash_above_maxsize) (args=(1000000000000000000000000000000, 0, -2))\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-11t76myd/repo/tests/test_more.py\", line 3039, in test_hash_above_maxsize\n    self.assertEqual(hash(r), hash(range(*args)))\n                     ^^^^^^^\n  File \"/tmp/naroth-test-11t76myd/repo/more_itertools/more.py\", line 2414, in __hash__\n    len_self = len(self)\n               ^^^^^^^^^\nOverflowError: cannot fit 'int' into an index-sized integer\n\n----------------------------------------------------------------------\nRan 25 tests in 0.010s\n\nFAILED (errors=9)\n",
+      "log_path": "/tmp/scratchpad/mi_defect5/.git/naroth-runs/20261229T185034Z-cf141c68/baseline-tests.txt",
+      "warning": "WARNING: running project tests under local isolation (Landlock filesystem restrictions and a network namespace, without Docker): python3 -B -m unittest tests.test_more.NumericRangeTests -q. Writes are limited to the temporary test copy, and external network is blocked. This is not a Docker container.",
+      "isolation": {
+        "kind": "landlock+netns",
+        "applied": false,
+        "landlock_abi": 8
+      },
+      "full_access": false,
+      "run_as_root": false,
+      "reason": "unittest reported failures=0 errors=9",
+      "unittest": {
+        "ran": 25,
+        "failures": 0,
+        "errors": 9,
+        "skipped": 0
+      }
+    },
+    "after": {
+      "status": "not_run"
+    },
+    "isolation": {
+      "kind": "landlock+netns",
+      "available": true,
+      "landlock_abi": 8,
+      "unshare": "/usr/bin/unshare",
+      "reason": null
+    }
+  },
+  "native_naroth_coding_model": true,
+  "scope": "No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.",
+  "outside_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "evidence": "refused"
+}

@@ -1,0 +1,216 @@
+{
+  "format": "naroth-coding-cli-v1",
+  "status": "refused",
+  "exit_code": 1,
+  "error": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle",
+  "goal": "One of the tests fails. Fix the code.",
+  "repo": "/tmp/scratchpad/mi_defect3",
+  "run_id": "20261229T184927Z-45d0e01e",
+  "run_dir": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e",
+  "work_copy": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/repo",
+  "work_branch": "naroth/20261229T184927Z-45d0e01e",
+  "base_commit": "4c00a859c36e582f6659f2ffc9469107c97e3050",
+  "original_dirty": false,
+  "dirty_overlay": {
+    "tracked_changed": 0,
+    "untracked_copied": 0,
+    "skipped": []
+  },
+  "level": "Smart",
+  "level_budgets": {
+    "level": "Smart",
+    "edit_budget": 8,
+    "step_budget": 8,
+    "step_cap": 8,
+    "round_budget": 8,
+    "round_cap": 8,
+    "retry_budget": 1,
+    "test_timeout": 120,
+    "default_test_timeout": 120,
+    "timeout_cap": 180,
+    "effects": "quiet",
+    "animation": false,
+    "applies": {
+      "every_run": [
+        "edit_budget",
+        "test_timeout",
+        "effects"
+      ],
+      "free_text_native_planner": [
+        "step_budget",
+        "retry_budget"
+      ],
+      "not_retried": [
+        "project test command"
+      ]
+    },
+    "note": "Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only."
+  },
+  "full_access": {
+    "enabled": false,
+    "root_requested": false,
+    "run_as_root": false,
+    "outside_edits": [],
+    "outside_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/outside.patch"
+  },
+  "apply": {
+    "requested": false,
+    "status": "not_requested",
+    "evidence": "refused",
+    "verified": false,
+    "counts_as_self_development": false,
+    "reason": null
+  },
+  "planner": {
+    "kind": "native-naroth-planner",
+    "native_naroth": true,
+    "model": null,
+    "native_naroth_model": false,
+    "status": "refused",
+    "summary": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle",
+    "edit_count": null,
+    "round_budget": 8,
+    "step_budget": 8,
+    "step_cap": 4,
+    "chain_cap": 4,
+    "retry_budget": 1,
+    "attempts": 0,
+    "strategy": null,
+    "callers": [],
+    "memory": null,
+    "steps": 0,
+    "modules": [
+      "project_structure",
+      "code_gate69",
+      "synthesis65"
+    ],
+    "evidence": {
+      "failure": {
+        "kind": "FAIL",
+        "test_method": "test_relative_seek_past_end",
+        "test_id": "tests.test_more.SeekableTest.test_relative_seek_past_end",
+        "frames": [
+          {
+            "path": "tests/test_more.py",
+            "line": 3838,
+            "function": "test_relative_seek_past_end",
+            "test": true
+          }
+        ],
+        "failing_assertion": "self.assertEqual(list(s), [])",
+        "error_line": "AssertionError: Lists differ: ['19'] != []",
+        "example": null,
+        "assertion_calls": [
+          {
+            "function": "list",
+            "module_path": null
+          },
+          {
+            "function": "str",
+            "module_path": null
+          },
+          {
+            "function": "range",
+            "module_path": null
+          },
+          {
+            "function": "next",
+            "module_path": null
+          }
+        ],
+        "target_candidates": [],
+        "exception_expectation": null,
+        "refusal_reason": "failing assertion does not expose a direct literal expected value; expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+      }
+    },
+    "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
+    "target": null
+  },
+  "changed_files": [],
+  "diff": "",
+  "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "before_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "after_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "all_after_tests_passed": false,
+  "artifacts": {
+    "task": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/task.txt",
+    "before_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/before.patch",
+    "changes_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/changes.patch",
+    "after_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/after.patch",
+    "outside_patch": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/outside.patch",
+    "report": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/report.json"
+  },
+  "tests": {
+    "configured_command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "tests.test_more.SeekableTest",
+      "-q"
+    ],
+    "allow_tests_flag": true,
+    "full_access": false,
+    "root_requested": false,
+    "run_as_root": false,
+    "test_timeout": 120,
+    "runner": "isolated-local",
+    "sandbox": "landlock+netns",
+    "docker": {
+      "available": false,
+      "image": "python:3.12-slim",
+      "image_id": null,
+      "reason": "docker command not found"
+    },
+    "reason": "Docker unavailable (docker command not found); --allow-tests given; local isolation selected (landlock+netns).",
+    "warning": "WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -B -m unittest tests.test_more.SeekableTest -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.",
+    "baseline": {
+      "phase": "baseline",
+      "runner": "isolated-local",
+      "sandbox": "landlock+netns",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "tests.test_more.SeekableTest",
+        "-q"
+      ],
+      "status": "failed",
+      "evidence": "failed",
+      "exit_code": 1,
+      "seconds": 0.721,
+      "output": "======================================================================\nFAIL: test_relative_seek_past_end (tests.test_more.SeekableTest.test_relative_seek_past_end)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/naroth-test-ivjelu2i/repo/tests/test_more.py\", line 3838, in test_relative_seek_past_end\n    self.assertEqual(list(s), [])\nAssertionError: Lists differ: ['19'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'19'\n\n- ['19']\n+ []\n\n----------------------------------------------------------------------\nRan 18 tests in 0.010s\n\nFAILED (failures=1)\n",
+      "log_path": "/tmp/scratchpad/mi_defect3/.git/naroth-runs/20261229T184927Z-45d0e01e/baseline-tests.txt",
+      "warning": "WARNING: running project tests under local isolation (Landlock filesystem restrictions and a network namespace, without Docker): python3 -B -m unittest tests.test_more.SeekableTest -q. Writes are limited to the temporary test copy, and external network is blocked. This is not a Docker container.",
+      "isolation": {
+        "kind": "landlock+netns",
+        "applied": false,
+        "landlock_abi": 8
+      },
+      "full_access": false,
+      "run_as_root": false,
+      "reason": "unittest reported failures=1 errors=0",
+      "unittest": {
+        "ran": 18,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "after": {
+      "status": "not_run"
+    },
+    "isolation": {
+      "kind": "landlock+netns",
+      "available": true,
+      "landlock_abi": 8,
+      "unshare": "/usr/bin/unshare",
+      "reason": null
+    }
+  },
+  "native_naroth_coding_model": true,
+  "scope": "No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.",
+  "outside_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "evidence": "refused"
+}
