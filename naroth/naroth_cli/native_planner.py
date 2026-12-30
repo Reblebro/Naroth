@@ -1181,6 +1181,95 @@ def _replace_expr_edit(target: dict, expr_node, new_expr: str) -> dict | None:
     return None
 
 
+def _scope_names_for_condition(source: str) -> set[str]:
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return set()
+    if not tree.body or not isinstance(tree.body[0], (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return set()
+    func = tree.body[0]
+    scope = set()
+    for node in getattr(func.args, "posonlyargs", []) + func.args.args + func.args.kwonlyargs:
+        scope.add(node.arg)
+    if func.args.vararg is not None:
+        scope.add(func.args.vararg.arg)
+    if func.args.kwarg is not None:
+        scope.add(func.args.kwarg.arg)
+    for node in ast.walk(func):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    scope.add(target.id)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            scope.add(node.target.id)
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+            scope.add(node.target.id)
+        elif isinstance(node, (ast.For, ast.comprehension)):
+            t = getattr(node, "target", None)
+            if isinstance(t, ast.Name):
+                scope.add(t.id)
+    return scope
+
+
+def _narrow_if_condition(source: str, conjunct: str) -> tuple[str | None, str]:
+    """Add one conjunct to the first if/elif condition in a function body.
+
+    Returns (new_source, reason). new_source is None when the edit is refused.
+    """
+    if not isinstance(source, str) or not isinstance(conjunct, str):
+        return None, "source and conjunct must be strings"
+    conjunct = conjunct.strip()
+    if not conjunct:
+        return None, "conjunct must not be empty"
+    try:
+        parsed_conjunct = ast.parse(conjunct, mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return None, "conjunct is not a valid expression"
+    scope = _scope_names_for_condition(source)
+    builtins = set(getattr(__builtins__, "__dict__", __builtins__))
+    for node in ast.walk(parsed_conjunct):
+        if isinstance(node, ast.Name):
+            if node.id not in scope and node.id not in builtins:
+                return None, "conjunct name is not in scope"
+        elif isinstance(node, ast.Attribute):
+            base = node.value
+            while isinstance(base, ast.Attribute):
+                base = base.value
+            if isinstance(base, ast.Name) and base.id not in scope and base.id not in builtins:
+                return None, "conjunct name is not in scope"
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return None, "could not parse source"
+    if not tree.body or not isinstance(tree.body[0], (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return None, "source is not a single function"
+    func = tree.body[0]
+    has_if = any(isinstance(node, ast.If) for node in ast.walk(func))
+    if not has_if:
+        return None, "no if on the failing path"
+    lines = source.splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        stripped = line.rstrip("\r\n")
+        match = re.match(r"^(\s*)(elif|if)\b\s+(.+):\s*$", stripped)
+        if not match:
+            # One-line body on the same line as the condition.
+            if re.match(r"^(\s*)(elif|if)\b.+:[^\n]+$", stripped) and ":" in stripped:
+                body_part = stripped.split(":", 1)[1].strip()
+                if body_part:
+                    return None, "one-line body where joining would change meaning"
+            continue
+        indent, keyword, condition = match.groups()
+        if not condition.strip():
+            continue
+        # Preserve the original line ending.
+        ending = line[len(stripped):]
+        new_line = f"{indent}{keyword} {condition} and {conjunct}:{ending}"
+        lines[index] = new_line
+        return "".join(lines), ""
+    return None, "no if on the failing path"
+
+
 def _replace_function_edit(target: dict, new_function: str) -> dict | None:
     text = target["data"]["text"]
     raw = target["data"]["raw"]
