@@ -128,10 +128,14 @@ def local_isolation_status() -> dict:
     if abi < 1:
         return {"kind": ISOLATION_KIND, "available": False,
                 "reason": "Landlock is unavailable on this kernel"}
+    if abi < 8:
+        return {"kind": ISOLATION_KIND, "available": False,
+                "landlock_abi": abi,
+                "reason": "Landlock ABI 8 is required; found ABI " + str(abi)}
     unshare = shutil.which("unshare")
     if not unshare:
         return {"kind": ISOLATION_KIND, "available": False,
-                "reason": "unshare command not found"}
+                "reason": "unshare command not found; unprivileged user or network namespaces unavailable"}
     try:
         probe = subprocess.run(
             [unshare, "--user", "--map-current-user", "--net", "--",
@@ -141,12 +145,12 @@ def local_isolation_status() -> dict:
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return {"kind": ISOLATION_KIND, "available": False,
-                "reason": "unshare probe failed: " + str(exc)}
+                "reason": "unprivileged user or network namespaces unavailable: " + str(exc)}
     if probe.returncode != 0:
         lines = [line.strip() for line in (probe.stderr or "").splitlines() if line.strip()]
         detail = lines[-1] if lines else "exit code " + str(probe.returncode)
         return {"kind": ISOLATION_KIND, "available": False,
-                "reason": "unshare user/network namespace unavailable: " + detail[:240]}
+                "reason": "unprivileged user or network namespaces unavailable: " + detail[:240]}
     return {"kind": ISOLATION_KIND, "available": True, "landlock_abi": abi,
             "unshare": unshare, "reason": None}
 
