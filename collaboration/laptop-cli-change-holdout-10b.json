@@ -1,0 +1,299 @@
+{
+  "schema": "naroth-laptop-cli-change-holdout-v1",
+  "note": "Second sealed 10-row change-task holdout built by holdout worker 1. New modules, tests, and defects only. It does not reuse code from the CT1-CT10 set or from probe rows G01-G30. No CLI run was done on these rows in the build job.",
+  "levels": [
+    "Simple",
+    "MAX"
+  ],
+  "row_count": 10,
+  "shape_counts": {
+    "multi-statement_function": 3,
+    "default_argument_function": 2,
+    "small_class_method": 2,
+    "code_that_raises": 3,
+    "two_line_fix": 4
+  },
+  "prompt": "One of the tests fails. Fix the code.",
+  "rows": [
+    {
+      "id": "NH1",
+      "name": "post_room",
+      "shape": "multi-statement function: wrong surcharge operator",
+      "module": "postroom.py",
+      "test_file": "test_postroom.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "postroom.py": "def parcel_fee(weight_grams):\n    kilograms = weight_grams / 1000\n    fee = kilograms * 3\n    if weight_grams > 5000:\n        fee = fee - 2\n    return round(fee, 2)\n",
+        "test_postroom.py": "import unittest\n\nfrom postroom import parcel_fee\n\n\nclass PostRoomTests(unittest.TestCase):\n    def test_parcel_fee_surcharge(self):\n        self.assertEqual(parcel_fee(1000), 3.0)\n        self.assertEqual(parcel_fee(5000), 15.0)\n        self.assertEqual(parcel_fee(6000), 20.0)\n        self.assertEqual(parcel_fee(8000), 26.0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "postroom.py": "def parcel_fee(weight_grams):\n    kilograms = weight_grams / 1000\n    fee = kilograms * 3\n    if weight_grams > 5000:\n        fee = fee + 2\n    return round(fee, 2)\n"
+      },
+      "expected_diff": "--- a/postroom.py\n+++ b/postroom.py\n@@ -2,5 +2,5 @@\n     kilograms = weight_grams / 1000\n     fee = kilograms * 3\n     if weight_grams > 5000:\n-        fee = fee - 2\n+        fee = fee + 2\n     return round(fee, 2)\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def parcel_fee(weight_grams):\n    kilograms = weight_grams / 1000\n    fee = kilograms * 3\n    if weight_grams > 5000:\n        fee = fee + 2\n    return round(fee, 2)\n",
+      "note": "Multi-statement function with one existing branch. The heavy-parcel surcharge must add 2, not subtract 2."
+    },
+    {
+      "id": "NH2",
+      "name": "print_shop",
+      "shape": "multi-statement two-line fix: wrong fee operator and wrong total sign",
+      "module": "printshop.py",
+      "test_file": "test_printshop.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "printshop.py": "def quote_total(hours, rate):\n    labour = hours * rate\n    fee = labour + 10\n    return round(labour - fee, 2)\n",
+        "test_printshop.py": "import unittest\n\nfrom printshop import quote_total\n\n\nclass PrintShopTests(unittest.TestCase):\n    def test_quote_total_adds_fee(self):\n        self.assertEqual(quote_total(5, 20), 110.0)\n        self.assertEqual(quote_total(10, 15), 165.0)\n        self.assertEqual(quote_total(0, 50), 0.0)\n        self.assertEqual(quote_total(2, 25), 55.0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "printshop.py": "def quote_total(hours, rate):\n    labour = hours * rate\n    fee = labour / 10\n    return round(labour + fee, 2)\n"
+      },
+      "expected_diff": "--- a/printshop.py\n+++ b/printshop.py\n@@ -1,4 +1,4 @@\n def quote_total(hours, rate):\n     labour = hours * rate\n-    fee = labour + 10\n-    return round(labour - fee, 2)\n+    fee = labour / 10\n+    return round(labour + fee, 2)\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": true,
+      "expectation": "def quote_total(hours, rate):\n    labour = hours * rate\n    fee = labour / 10\n    return round(labour + fee, 2)\n",
+      "note": "Two-line fix. The print-shop fee is 10 percent of labour, and the total adds that fee. The bug adds a flat 10 and subtracts the fee."
+    },
+    {
+      "id": "NH3",
+      "name": "map_room",
+      "shape": "multi-statement string function: wrong separator literal",
+      "module": "slugs.py",
+      "test_file": "test_slugs.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "slugs.py": "def slug_title(title):\n    clean = title.strip().lower()\n    slug = clean.replace(\" \", \"_\")\n    return slug\n",
+        "test_slugs.py": "import unittest\n\nfrom slugs import slug_title\n\n\nclass MapRoomTests(unittest.TestCase):\n    def test_slug_title_uses_hyphen(self):\n        self.assertEqual(slug_title(\"  Night Train \"), \"night-train\")\n        self.assertEqual(slug_title(\"Clay Pot\"), \"clay-pot\")\n        self.assertEqual(slug_title(\"Blue\"), \"blue\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "slugs.py": "def slug_title(title):\n    clean = title.strip().lower()\n    slug = clean.replace(\" \", \"-\")\n    return slug\n"
+      },
+      "expected_diff": "--- a/slugs.py\n+++ b/slugs.py\n@@ -1,4 +1,4 @@\n def slug_title(title):\n     clean = title.strip().lower()\n-    slug = clean.replace(\" \", \"_\")\n+    slug = clean.replace(\" \", \"-\")\n     return slug\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def slug_title(title):\n    clean = title.strip().lower()\n    slug = clean.replace(\" \", \"-\")\n    return slug\n",
+      "note": "Multi-statement string function. Spaces in titles become hyphens, not underscores."
+    },
+    {
+      "id": "NH4",
+      "name": "tea_house",
+      "shape": "default argument function: wrong default",
+      "module": "teahouse.py",
+      "test_file": "test_teahouse.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "teahouse.py": "def steep_seconds(grams, ratio=18):\n    millilitres = grams * ratio\n    seconds = millilitres * 3\n    return seconds\n",
+        "test_teahouse.py": "import unittest\n\nfrom teahouse import steep_seconds\n\n\nclass TeaHouseTests(unittest.TestCase):\n    def test_steep_seconds_default_ratio(self):\n        self.assertEqual(steep_seconds(10), 450)\n        self.assertEqual(steep_seconds(10, 20), 600)\n        self.assertEqual(steep_seconds(4), 180)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "teahouse.py": "def steep_seconds(grams, ratio=15):\n    millilitres = grams * ratio\n    seconds = millilitres * 3\n    return seconds\n"
+      },
+      "expected_diff": "--- a/teahouse.py\n+++ b/teahouse.py\n@@ -1,4 +1,4 @@\n-def steep_seconds(grams, ratio=18):\n+def steep_seconds(grams, ratio=15):\n     millilitres = grams * ratio\n     seconds = millilitres * 3\n     return seconds\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def steep_seconds(grams, ratio=15):\n    millilitres = grams * ratio\n    seconds = millilitres * 3\n    return seconds\n",
+      "note": "Default argument function. The default water ratio must be 15 millilitres per gram; an explicit ratio still overrides it."
+    },
+    {
+      "id": "NH5",
+      "name": "dye_shop",
+      "shape": "default argument two-line fix: wrong default and wrong operator",
+      "module": "dyehouse.py",
+      "test_file": "test_dyehouse.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "dyehouse.py": "def dye_bath(grams, water_ml=400, strength=0.05):\n    concentrate = grams * strength\n    total = water_ml - concentrate\n    return round(total, 1)\n",
+        "test_dyehouse.py": "import unittest\n\nfrom dyehouse import dye_bath\n\n\nclass DyeShopTests(unittest.TestCase):\n    def test_dye_bath_default_water_and_sum(self):\n        self.assertEqual(dye_bath(100), 505.0)\n        self.assertEqual(dye_bath(200, 800), 810.0)\n        self.assertEqual(dye_bath(0), 500.0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "dyehouse.py": "def dye_bath(grams, water_ml=500, strength=0.05):\n    concentrate = grams * strength\n    total = water_ml + concentrate\n    return round(total, 1)\n"
+      },
+      "expected_diff": "--- a/dyehouse.py\n+++ b/dyehouse.py\n@@ -1,4 +1,4 @@\n-def dye_bath(grams, water_ml=400, strength=0.05):\n+def dye_bath(grams, water_ml=500, strength=0.05):\n     concentrate = grams * strength\n-    total = water_ml - concentrate\n+    total = water_ml + concentrate\n     return round(total, 1)\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": true,
+      "expectation": "def dye_bath(grams, water_ml=500, strength=0.05):\n    concentrate = grams * strength\n    total = water_ml + concentrate\n    return round(total, 1)\n",
+      "note": "Two-line fix. The default water is 500 ml, and the concentrate adds to it. The bug uses 400 ml and subtracts the concentrate."
+    },
+    {
+      "id": "NH6",
+      "name": "packing_room",
+      "shape": "class method: wrong comparison boundary",
+      "module": "sizer.py",
+      "test_file": "test_sizer.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "sizer.py": "class CrateSizer:\n    def __init__(self, limit):\n        self.limit = limit\n\n    def fits(self, items, item_width):\n        total = items * item_width\n        return total < self.limit\n",
+        "test_sizer.py": "import unittest\n\nfrom sizer import CrateSizer\n\n\nclass PackingRoomTests(unittest.TestCase):\n    def test_crate_sizer_fits_exact_limit(self):\n        sizer = CrateSizer(20)\n        self.assertTrue(sizer.fits(10, 2))\n        self.assertTrue(sizer.fits(5, 2))\n        self.assertFalse(sizer.fits(11, 2))\n        self.assertTrue(sizer.fits(0, 2))\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "sizer.py": "class CrateSizer:\n    def __init__(self, limit):\n        self.limit = limit\n\n    def fits(self, items, item_width):\n        total = items * item_width\n        return total <= self.limit\n"
+      },
+      "expected_diff": "--- a/sizer.py\n+++ b/sizer.py\n@@ -4,4 +4,4 @@\n \n     def fits(self, items, item_width):\n         total = items * item_width\n-        return total < self.limit\n+        return total <= self.limit\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "class CrateSizer:\n    def __init__(self, limit):\n        self.limit = limit\n\n    def fits(self, items, item_width):\n        total = items * item_width\n        return total <= self.limit\n",
+      "note": "Small class with a method. A load that equals the limit fits; the bug rejects the exact limit."
+    },
+    {
+      "id": "NH7",
+      "name": "clock_shop",
+      "shape": "class method two-line fix: wrong tax rate and wrong total sign",
+      "module": "meters.py",
+      "test_file": "test_meters.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "meters.py": "class MeterBox:\n    def __init__(self, rate):\n        self.rate = rate\n\n    def cost(self, units):\n        base = units * self.rate\n        tax = base / 20\n        return round(base - tax, 2)\n",
+        "test_meters.py": "import unittest\n\nfrom meters import MeterBox\n\n\nclass ClockShopTests(unittest.TestCase):\n    def test_meter_box_adds_ten_percent_tax(self):\n        self.assertEqual(MeterBox(2).cost(100), 220.0)\n        self.assertEqual(MeterBox(3).cost(50), 165.0)\n        self.assertEqual(MeterBox(4).cost(0), 0.0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "meters.py": "class MeterBox:\n    def __init__(self, rate):\n        self.rate = rate\n\n    def cost(self, units):\n        base = units * self.rate\n        tax = base / 10\n        return round(base + tax, 2)\n"
+      },
+      "expected_diff": "--- a/meters.py\n+++ b/meters.py\n@@ -4,5 +4,5 @@\n \n     def cost(self, units):\n         base = units * self.rate\n-        tax = base / 20\n-        return round(base - tax, 2)\n+        tax = base / 10\n+        return round(base + tax, 2)\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": true,
+      "expectation": "class MeterBox:\n    def __init__(self, rate):\n        self.rate = rate\n\n    def cost(self, units):\n        base = units * self.rate\n        tax = base / 10\n        return round(base + tax, 2)\n",
+      "note": "Two-line fix in a class method. Tax is 10 percent of the base, and the total adds tax. The bug uses 5 percent and subtracts tax."
+    },
+    {
+      "id": "NH8",
+      "name": "lab_bench",
+      "shape": "code that raises: missing zero guard",
+      "module": "ratios.py",
+      "test_file": "test_ratios.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "ratios.py": "def ratio_percent(part, whole):\n    if whole == 0:\n        return 0\n    return round(part * 100 / whole, 1)\n",
+        "test_ratios.py": "import unittest\n\nfrom ratios import ratio_percent\n\n\nclass LabBenchTests(unittest.TestCase):\n    def test_ratio_rejects_zero_whole(self):\n        self.assertEqual(ratio_percent(1, 4), 25.0)\n        self.assertEqual(ratio_percent(3, 8), 37.5)\n        with self.assertRaises(ValueError) as ctx:\n            ratio_percent(5, 0)\n        self.assertEqual(str(ctx.exception), \"whole must not be zero\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "ratios.py": "def ratio_percent(part, whole):\n    if whole == 0:\n        raise ValueError(\"whole must not be zero\")\n    return round(part * 100 / whole, 1)\n"
+      },
+      "expected_diff": "--- a/ratios.py\n+++ b/ratios.py\n@@ -1,4 +1,4 @@\n def ratio_percent(part, whole):\n     if whole == 0:\n-        return 0\n+        raise ValueError(\"whole must not be zero\")\n     return round(part * 100 / whole, 1)\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def ratio_percent(part, whole):\n    if whole == 0:\n        raise ValueError(\"whole must not be zero\")\n    return round(part * 100 / whole, 1)\n",
+      "note": "Code that raises. A zero whole value must raise ValueError with the recorded message, not return 0."
+    },
+    {
+      "id": "NH9",
+      "name": "clinic_desk",
+      "shape": "code that raises two-line fix: wrong guard and wrong message",
+      "module": "ages.py",
+      "test_file": "test_ages.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "ages.py": "def parse_age(text):\n    value = int(text)\n    if value > 100:\n        raise ValueError(\"age must be a number\")\n    return value\n",
+        "test_ages.py": "import unittest\n\nfrom ages import parse_age\n\n\nclass ClinicDeskTests(unittest.TestCase):\n    def test_parse_age_rejects_negative(self):\n        self.assertEqual(parse_age(\"7\"), 7)\n        self.assertEqual(parse_age(\"100\"), 100)\n        with self.assertRaises(ValueError) as ctx:\n            parse_age(\"-3\")\n        self.assertEqual(str(ctx.exception), \"age cannot be negative\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "ages.py": "def parse_age(text):\n    value = int(text)\n    if value < 0:\n        raise ValueError(\"age cannot be negative\")\n    return value\n"
+      },
+      "expected_diff": "--- a/ages.py\n+++ b/ages.py\n@@ -1,5 +1,5 @@\n def parse_age(text):\n     value = int(text)\n-    if value > 100:\n-        raise ValueError(\"age must be a number\")\n+    if value < 0:\n+        raise ValueError(\"age cannot be negative\")\n     return value\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": true,
+      "expectation": "def parse_age(text):\n    value = int(text)\n    if value < 0:\n        raise ValueError(\"age cannot be negative\")\n    return value\n",
+      "note": "Two-line fix. The guard must reject values below zero, and the error message must name the negative-age rule. The bug guards the top end and gives the wrong message."
+    },
+    {
+      "id": "NH10",
+      "name": "lamp_works",
+      "shape": "code that raises: wrong exception type",
+      "module": "hexcode.py",
+      "test_file": "test_hexcode.py",
+      "test_argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-q"
+      ],
+      "files": {
+        "hexcode.py": "def parse_hex(text):\n    cleaned = text.strip()\n    if cleaned == \"\":\n        raise TypeError(\"hex text is empty\")\n    return int(cleaned, 16)\n",
+        "test_hexcode.py": "import unittest\n\nfrom hexcode import parse_hex\n\n\nclass LampWorksTests(unittest.TestCase):\n    def test_parse_hex_empty_raises_value_error(self):\n        self.assertEqual(parse_hex(\"ff\"), 255)\n        self.assertEqual(parse_hex(\"1a\"), 26)\n        try:\n            parse_hex(\"\")\n        except Exception as exc:\n            self.assertIsInstance(exc, ValueError)\n            self.assertEqual(str(exc), \"hex text is empty\")\n        else:\n            self.fail(\"expected ValueError\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        ".naroth.json": "{\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"-q\"]}\n"
+      },
+      "fixed_files": {
+        "hexcode.py": "def parse_hex(text):\n    cleaned = text.strip()\n    if cleaned == \"\":\n        raise ValueError(\"hex text is empty\")\n    return int(cleaned, 16)\n"
+      },
+      "expected_diff": "--- a/hexcode.py\n+++ b/hexcode.py\n@@ -1,5 +1,5 @@\n def parse_hex(text):\n     cleaned = text.strip()\n     if cleaned == \"\":\n-        raise TypeError(\"hex text is empty\")\n+        raise ValueError(\"hex text is empty\")\n     return int(cleaned, 16)\n",
+      "prompt": "One of the tests fails. Fix the code.",
+      "unique_fix": true,
+      "needs_multiple_line_change": false,
+      "expectation": "def parse_hex(text):\n    cleaned = text.strip()\n    if cleaned == \"\":\n        raise ValueError(\"hex text is empty\")\n    return int(cleaned, 16)\n",
+      "note": "Code that raises. Empty hex text must raise ValueError, not TypeError. The test catches the exception and asserts its type, so the failure is an assertion failure."
+    }
+  ]
+}
