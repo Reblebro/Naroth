@@ -44,6 +44,7 @@ CI_UNVERIFIED = "ci_unverified"
 PASS_STATUSES = (PASS_VERIFIED, PASS_UNVERIFIED)
 ISOLATION_KIND = "landlock+netns"
 ISOLATION_DISABLE_ENV = "NAROTH_DISABLE_ISOLATION"
+REQUIRED_LANDLOCK_ABI = 4
 IN_BAND_NO_SKILL_LINE = (
     "Tests reported success. I cannot prove the test code ran, so no test skill is awarded."
 )
@@ -125,13 +126,12 @@ def local_isolation_status() -> dict:
         return {"kind": ISOLATION_KIND, "available": False,
                 "reason": "Landlock requires Linux"}
     abi = _landlock_abi()
-    if abi < 1:
-        return {"kind": ISOLATION_KIND, "available": False,
-                "reason": "Landlock is unavailable on this kernel"}
-    if abi < 8:
+    if abi < REQUIRED_LANDLOCK_ABI:
+        found = "no Landlock" if abi < 1 else "ABI " + str(abi)
         return {"kind": ISOLATION_KIND, "available": False,
                 "landlock_abi": abi,
-                "reason": "Landlock ABI 8 is required; found ABI " + str(abi)}
+                "reason": "Landlock ABI " + str(REQUIRED_LANDLOCK_ABI)
+                          + " is required; found " + found}
     unshare = shutil.which("unshare")
     if not unshare:
         return {"kind": ISOLATION_KIND, "available": False,

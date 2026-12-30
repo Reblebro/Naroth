@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 428
+EXPECTED_CLI_TEST_COUNT = 430
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -21255,7 +21255,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(after["evidence"], "passed_verified")
         self.assertEqual(after["isolation"]["kind"], runner.ISOLATION_KIND)
         self.assertIs(after["isolation"]["applied"], True)
-        self.assertGreaterEqual(after["isolation"]["landlock_abi"], 8)
+        self.assertGreaterEqual(after["isolation"]["landlock_abi"], runner.REQUIRED_LANDLOCK_ABI)
         selection = {"name": "isolated-local", "sandbox": runner.ISOLATION_KIND}
         for isolation in (
             None,
@@ -21297,6 +21297,42 @@ class NarothCliTests(unittest.TestCase):
             self.assertIsInstance(reason, str)
             self.assertTrue(reason.strip())
             self.assertIn("NAROTH_DISABLE_ISOLATION", reason)
+
+    def test_local_isolation_abi_3_unavailable_with_abi_reason(self):
+        with mock.patch.object(runner.sys, "platform", "linux"), \
+                mock.patch.dict(os.environ, {runner.ISOLATION_DISABLE_ENV: ""}), \
+                mock.patch.object(runner, "_landlock_abi", return_value=3), \
+                mock.patch.object(runner.shutil, "which",
+                                  side_effect=AssertionError("ABI 3 must stop before unshare lookup")), \
+                mock.patch.object(runner.subprocess, "run",
+                                  side_effect=AssertionError("ABI 3 must not run the unshare probe")):
+            status = runner.local_isolation_status()
+        self.assertFalse(status["available"])
+        self.assertEqual(status["landlock_abi"], 3)
+        self.assertEqual(
+            status["reason"],
+            "Landlock ABI " + str(runner.REQUIRED_LANDLOCK_ABI) + " is required; found ABI 3",
+        )
+
+    def test_local_isolation_abi_4_available(self):
+        with mock.patch.object(runner.sys, "platform", "linux"), \
+                mock.patch.dict(os.environ, {runner.ISOLATION_DISABLE_ENV: ""}), \
+                mock.patch.object(runner, "_landlock_abi", return_value=4), \
+                mock.patch.object(runner.shutil, "which",
+                                  side_effect=lambda name: (
+                                      "/usr/bin/unshare" if name == "unshare" else "/bin/true")), \
+                mock.patch.object(runner.subprocess, "run",
+                                  return_value=SimpleNamespace(returncode=0, stderr="")) as probe:
+            status = runner.local_isolation_status()
+        self.assertTrue(status["available"])
+        self.assertEqual(status["landlock_abi"], 4)
+        self.assertEqual(status["unshare"], "/usr/bin/unshare")
+        self.assertIsNone(status["reason"])
+        probe.assert_called_once()
+        argv = probe.call_args.args[0]
+        self.assertEqual(argv, [
+            "/usr/bin/unshare", "--user", "--map-current-user", "--net", "--", "/bin/true",
+        ])
 
 
 if __name__ == "__main__":

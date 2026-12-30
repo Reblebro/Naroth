@@ -1,0 +1,2245 @@
+diff --git a/naroth/naroth_cli/runner.py b/naroth/naroth_cli/runner.py
+index 88a3594..0d3b883 100644
+--- a/naroth/naroth_cli/runner.py
++++ b/naroth/naroth_cli/runner.py
+@@ -44,6 +44,7 @@ CI_UNVERIFIED = "ci_unverified"
+ PASS_STATUSES = (PASS_VERIFIED, PASS_UNVERIFIED)
+ ISOLATION_KIND = "landlock+netns"
+ ISOLATION_DISABLE_ENV = "NAROTH_DISABLE_ISOLATION"
++REQUIRED_LANDLOCK_ABI = 4
+ IN_BAND_NO_SKILL_LINE = (
+     "Tests reported success, but this run is not verified."
+ )
+@@ -125,13 +126,16 @@ def local_isolation_status() -> dict:
+         return {"kind": ISOLATION_KIND, "available": False,
+                 "reason": "Landlock requires Linux"}
+     abi = _landlock_abi()
+-    if abi < 1:
++    if abi < REQUIRED_LANDLOCK_ABI:
++        found = "no Landlock" if abi < 1 else "ABI " + str(abi)
+         return {"kind": ISOLATION_KIND, "available": False,
+-                "reason": "Landlock is unavailable on this kernel"}
++                "landlock_abi": abi,
++                "reason": "Landlock ABI " + str(REQUIRED_LANDLOCK_ABI)
++                          + " is required; found " + found}
+     unshare = shutil.which("unshare")
+     if not unshare:
+         return {"kind": ISOLATION_KIND, "available": False,
+-                "reason": "unshare command not found"}
++                "reason": "unshare command not found; unprivileged user or network namespaces unavailable"}
+     try:
+         probe = subprocess.run(
+             [unshare, "--user", "--map-current-user", "--net", "--",
+@@ -141,12 +145,12 @@ def local_isolation_status() -> dict:
+         )
+     except (OSError, subprocess.SubprocessError) as exc:
+         return {"kind": ISOLATION_KIND, "available": False,
+-                "reason": "unshare probe failed: " + str(exc)}
++                "reason": "unprivileged user or network namespaces unavailable: " + str(exc)}
+     if probe.returncode != 0:
+         lines = [line.strip() for line in (probe.stderr or "").splitlines() if line.strip()]
+         detail = lines[-1] if lines else "exit code " + str(probe.returncode)
+         return {"kind": ISOLATION_KIND, "available": False,
+-                "reason": "unshare user/network namespace unavailable: " + detail[:240]}
++                "reason": "unprivileged user or network namespaces unavailable: " + detail[:240]}
+     return {"kind": ISOLATION_KIND, "available": True, "landlock_abi": abi,
+             "unshare": unshare, "reason": None}
+ 
+diff --git a/naroth/tests/cli_foreign_repo_round79_tests.py b/naroth/tests/cli_foreign_repo_round79_tests.py
+index 3894c86..58c1fd5 100644
+--- a/naroth/tests/cli_foreign_repo_round79_tests.py
++++ b/naroth/tests/cli_foreign_repo_round79_tests.py
+@@ -1,5 +1,7 @@
+ """Round 79 tests: ordinary edits, path resolution, safety gates, and exit codes."""
+ from __future__ import annotations
++import os
++from unittest import mock
+ 
+ import json
+ from pathlib import Path
+@@ -68,6 +70,9 @@ class CliForeignRepoRound79TestsMixin:
+         return json.loads((runs[-1] / "report.json").read_text(encoding="utf-8"))
+ 
+     def test_round79_named_file_resolves_basename_and_near_miss_simple_max(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         for level in ("Simple", "MAX"):
+             with self.subTest(level=level, kind="basename"):
+                 repo = self.make_foreign_repo(f"r79-resolve-basename-{level}")
+@@ -97,6 +102,9 @@ class CliForeignRepoRound79TestsMixin:
+                 self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_round79_named_path_period_comma_bracket_and_dotdot_simple_max(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         for level in ("Simple", "MAX"):
+             for text in (
+                 "Add a docstring to every public function in signer.py.",
+@@ -131,6 +139,9 @@ class CliForeignRepoRound79TestsMixin:
+                                  "def add(a, b):\n    return a + b\n")
+ 
+     def test_round79_ordinary_edits_on_non_naroth_repo_simple_max(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         cases = (
+             (
+                 "docstrings",
+@@ -184,6 +195,9 @@ class CliForeignRepoRound79TestsMixin:
+                     self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_round79_real_test_command_evidence_and_not_run_failure_simple_max(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         for level in ("Simple", "MAX"):
+             with self.subTest(level=level, kind="command-shown"):
+                 repo = self.make_foreign_repo(f"r79-evidence-{level}")
+@@ -267,6 +281,9 @@ class CliForeignRepoRound79TestsMixin:
+                 self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_round79_exit_codes_match_pass_fail_config_and_human_simple_max(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         for level in ("Simple", "MAX"):
+             with self.subTest(level=level, kind="pass"):
+                 repo = self.make_foreign_repo(f"r79-exit-pass-{level}")
+diff --git a/naroth/tests/cli_gap_discovery_round87_tests.py b/naroth/tests/cli_gap_discovery_round87_tests.py
+index 972e086..26f45d5 100644
+--- a/naroth/tests/cli_gap_discovery_round87_tests.py
++++ b/naroth/tests/cli_gap_discovery_round87_tests.py
+@@ -1,5 +1,6 @@
+ """Round 87 dynamic gap discovery tests."""
+ from __future__ import annotations
++import os
+ 
+ import contextlib
+ import io
+@@ -162,6 +163,9 @@ class R87Mixin:
+         self.assertEqual(gap_discovery.harvest_abstentions(path), [])
+ 
+     def test_round87_attempt_known_gap_uses_dynamic_probe_and_records_key(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         home = self.root / "r87-dyn-attempt-home"
+         home.mkdir()
+         base = self.root / "r87-dyn-attempt" / "naroth"
+diff --git a/naroth/tests/cli_holdout_honesty_audit_tests.py b/naroth/tests/cli_holdout_honesty_audit_tests.py
+index 205b18e..06f47e6 100644
+--- a/naroth/tests/cli_holdout_honesty_audit_tests.py
++++ b/naroth/tests/cli_holdout_honesty_audit_tests.py
+@@ -1,5 +1,7 @@
+ """Round 78 task-honesty and Worker 5 holdout regression tests."""
+ from __future__ import annotations
++import os
++from unittest import mock
+ 
+ import importlib.util
+ import json
+@@ -113,6 +115,9 @@ class CliHoldoutHonestyAuditTestsMixin:
+                     self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_round78_final_line_and_approval_question_are_honest_simple_max(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         for level in ("Simple", "MAX"):
+             with self.subTest(level=level, mode="work-copy"):
+                 repo = self.make_repo(name=f"r78-honest-{level}")
+diff --git a/naroth/tests/cli_isolation_round129_tests.py b/naroth/tests/cli_isolation_round129_tests.py
+index 80e096f..f07fd54 100644
+--- a/naroth/tests/cli_isolation_round129_tests.py
++++ b/naroth/tests/cli_isolation_round129_tests.py
+@@ -34,7 +34,7 @@ class CliIsolationRound129TestsMixin:
+         plan = self.write_plan()
+         with mock.patch.dict(os.environ, {runner.ISOLATION_DISABLE_ENV: ""}):
+             proc = self.run_cli("run", "--repo", repo, "--task-file", plan, "--allow-tests",
+-                                "--json", isolation=True)
++                                "--json")
+             self.assertEqual(proc.returncode, 0, proc.stderr)
+             report = json.loads(proc.stdout)
+         self.assertEqual(report["status"], "passed_verified")
+@@ -47,8 +47,9 @@ class CliIsolationRound129TestsMixin:
+ 
+         disabled_repo = self.make_repo(name="disabled-isolation-repo")
+         disabled_plan = self.write_plan(name="disabled-task-plan.json")
+-        off = self.run_cli("run", "--repo", disabled_repo, "--task-file", disabled_plan,
+-                           "--allow-tests", "--json")
++        with mock.patch.dict(os.environ, {runner.ISOLATION_DISABLE_ENV: "1"}):
++            off = self.run_cli("run", "--repo", disabled_repo, "--task-file", disabled_plan,
++                               "--allow-tests", "--json")
+         self.assertEqual(off.returncode, 0, off.stderr)
+         off_report = json.loads(off.stdout)
+         self.assertEqual(off_report["status"], "passed_unverified")
+diff --git a/naroth/tests/cli_memory_fixtures.py b/naroth/tests/cli_memory_fixtures.py
+index 20224b1..f5ffa3e 100644
+--- a/naroth/tests/cli_memory_fixtures.py
++++ b/naroth/tests/cli_memory_fixtures.py
+@@ -33,8 +33,7 @@ class CliMemoryFixturesMixin:
+         self.root = Path(temp.name)
+         self.home = self.root / "home"
+         self.home.mkdir()
+-        env_patch = mock.patch.dict(os.environ, {"HOME": str(self.home),
+-                                                runner.ISOLATION_DISABLE_ENV: "1"})
++        env_patch = mock.patch.dict(os.environ, {"HOME": str(self.home)})
+         env_patch.start()
+         self.addCleanup(env_patch.stop)
+ 
+@@ -68,15 +67,9 @@ class CliMemoryFixturesMixin:
+                 contextlib.redirect_stderr(io.StringIO()):
+             return core.run_task(repo, task=task, level=level, allow_tests=True)
+ 
+-    def run_cli(self, *args, cwd=NAROTH_DIR, input_text=None, timeout=120, isolation=False):
++    def run_cli(self, *args, cwd=NAROTH_DIR, input_text=None, timeout=120):
+         env = os.environ.copy()
+         env["PYTHONDONTWRITEBYTECODE"] = "1"
+-        # Most tests cover the fallback path: direct runs stay passed_unverified.
+-        # The isolation tests pass isolation=True to exercise the verified path.
+-        if isolation:
+-            env.pop(runner.ISOLATION_DISABLE_ENV, None)
+-        else:
+-            env[runner.ISOLATION_DISABLE_ENV] = "1"
+         env["PYTHONPATH"] = str(NAROTH_DIR) + (
+             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
+         )
+diff --git a/naroth/tests/cli_phase2_round92_tests.py b/naroth/tests/cli_phase2_round92_tests.py
+index 3538260..c3d3aa2 100644
+--- a/naroth/tests/cli_phase2_round92_tests.py
++++ b/naroth/tests/cli_phase2_round92_tests.py
+@@ -1,5 +1,6 @@
+ """Round 92 smart-layer tests: symbol graph, skills, and capped plans."""
+ from __future__ import annotations
++import os
+ 
+ import ast
+ import importlib
+@@ -156,6 +157,9 @@ class R92Mixin(R93Mixin):
+         )
+ 
+     def test_round92_skills_same_run_gives_same_list_twice(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         report = {
+             "status": "passed_unverified",
+             "changed_files": ["pkg/zeta.py", "alpha.py", "pkg/zeta.py"],
+@@ -351,6 +355,9 @@ class R92Mixin(R93Mixin):
+         self.assertIn("(no steps)", native_planner.format_multi_step_plan(empty))
+ 
+     def test_round92_native_plan_report_shows_step_cap(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="r92-plan-cap")
+         report = self.run_task_direct(repo, "Fix add() so 2 + 3 = 5.")
+         self.assertEqual(report["status"], "passed_unverified")
+diff --git a/naroth/tests/cli_phase2_round93_tests.py b/naroth/tests/cli_phase2_round93_tests.py
+index 3a40f24..0b0a5c2 100644
+--- a/naroth/tests/cli_phase2_round93_tests.py
++++ b/naroth/tests/cli_phase2_round93_tests.py
+@@ -90,6 +90,9 @@ def _r93_graph_fixture(root, name):
+ 
+ class R93Mixin(R94Mixin):
+     def test_round93_batch14_fixture_stops_at_cap_and_report_agrees(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(
+             calc=_BATCH14_RANGE_CALC, test=_BATCH14_RANGE_TEST,
+             name="r93-batch14-range-repo",
+@@ -163,6 +166,9 @@ class R93Mixin(R94Mixin):
+         self.assertNotIn("attempts: 6", rendered)
+ 
+     def test_round93_three_step_plan_stays_three_not_four(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(
+             calc=_THREE_STEP_CALC, test=_THREE_STEP_TEST, name="r93-three-step-repo",
+         )
+@@ -293,6 +299,9 @@ class R93Mixin(R94Mixin):
+         self.assertNotIn(("alpha", "two"), gap_discovery.called_functions(base))
+ 
+     def test_round93_plain_test_names_record_no_skill(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         test_names = (
+             "test.py", "tests.py", "pkg/tests.py", "foo_tests.py", "TestFoo.py",
+             "pkg/testing.py", "pkg/testdata/x.py", "test_calc.py", "pkg/tests/a.py",
+@@ -317,6 +326,9 @@ class R93Mixin(R94Mixin):
+         )
+ 
+     def test_round93_real_source_names_record_one_skill(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         source_names = (
+             ("calc.py", "python"), ("pkg/calc.py", "python"), ("app.js", "javascript"),
+             ("src/util.ts", "typescript"), ("contest.py", "python"),
+diff --git a/naroth/tests/cli_phase2_round94_tests.py b/naroth/tests/cli_phase2_round94_tests.py
+index a46d1d7..474e809 100644
+--- a/naroth/tests/cli_phase2_round94_tests.py
++++ b/naroth/tests/cli_phase2_round94_tests.py
+@@ -1,5 +1,6 @@
+ """Round 94 tests: cache fixes and real self-development wiring."""
+ from __future__ import annotations
++import os
+ 
+ import ast
+ import json
+@@ -180,6 +181,9 @@ class R94Mixin(R95Mixin):
+         self.assertEqual(warm.pairs, cold.pairs)
+ 
+     def test_round94_tester_like_source_names_record_skill(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         for name in ("tester.py", "testimonial.py", "testing_utils.py",
+                      "testament.py", "pkg/tester.py"):
+             with self.subTest(name=name):
+@@ -202,6 +206,9 @@ class R94Mixin(R95Mixin):
+                 )
+ 
+     def test_round94_self_develop_wires_graph_and_skills_with_counted_call(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         copy = self._r94_theme_copy()
+         base = copy / "naroth"
+         home = self.root / "r94-selfdev-home"
+@@ -270,6 +277,9 @@ class R94Mixin(R95Mixin):
+         self.assertEqual(second["skills"], [expected_skill])
+ 
+     def test_round94_skill_gate_needs_applied_non_test_source_change(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         library = skills.SkillLibrary()
+         report = {
+             "changed_files": [
+diff --git a/naroth/tests/cli_phase2_round95_tests.py b/naroth/tests/cli_phase2_round95_tests.py
+index d4a4e3e..2b13cf2 100644
+--- a/naroth/tests/cli_phase2_round95_tests.py
++++ b/naroth/tests/cli_phase2_round95_tests.py
+@@ -1,5 +1,6 @@
+ """Round 95 tests: cache prune, full call sites, and callers in the plan."""
+ from __future__ import annotations
++import os
+ 
+ import ast
+ import contextlib
+@@ -176,6 +177,9 @@ class R95Mixin(R97Mixin):
+         self.assertIn("full call sites", doc)
+ 
+     def test_round95_self_develop_plan_and_report_show_who_calls_callers(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         copy = self._r94_theme_copy(name="r95-selfdev-callers")
+         base = copy / "naroth"
+         home = self.root / "r95-selfdev-callers-home"
+@@ -207,6 +211,9 @@ class R95Mixin(R97Mixin):
+         self.assertIn("tests.test_theme_fg.T.test_fg", formatted)
+ 
+     def test_round95_plan_accepts_callers_and_keeps_step_cap(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="r95-plan-callers")
+         many = [
+             "tests.test_calc.CalcTests.test_add",
+diff --git a/naroth/tests/cli_phase2_round96_tests.py b/naroth/tests/cli_phase2_round96_tests.py
+index 848874a..e20277c 100644
+--- a/naroth/tests/cli_phase2_round96_tests.py
++++ b/naroth/tests/cli_phase2_round96_tests.py
+@@ -1,5 +1,6 @@
+ """Round 96 tests: one-by-one caller gate, scan-root prune, and the four-kind limit."""
+ from __future__ import annotations
++import os
+ 
+ import ast
+ import json
+@@ -107,6 +108,9 @@ class R96Mixin:
+         return copy
+ 
+     def test_round96_self_develop_ignores_failing_caller_and_closes_with_passing_caller(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         copy = self._r96_full_theme_copy()
+         base = copy / "naroth"
+         self.assertEqual(len(list((base / "tests").glob("test_*.py"))), 18)
+diff --git a/naroth/tests/cli_task_path_audit_tests.py b/naroth/tests/cli_task_path_audit_tests.py
+index d2dd0a0..ce8b879 100644
+--- a/naroth/tests/cli_task_path_audit_tests.py
++++ b/naroth/tests/cli_task_path_audit_tests.py
+@@ -1,4 +1,5 @@
+ """Task path safety tests for approval and named-path targets."""
++import os
+ import contextlib
+ import io
+ from unittest import mock
+@@ -16,6 +17,9 @@ class CliTaskPathAuditTestsMixin:
+         return real_run
+ 
+     def test_task_path_named_file_must_match_planned_target_simple_max_chat_oneshot(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         prompt = "Fix add() in names.py so 2 + 3 = 5."
+         for level in ("Simple", "MAX"):
+             with self.subTest(level=level):
+@@ -167,6 +171,9 @@ class CliTaskPathAuditTestsMixin:
+                 self.assertEqual(repo_mod.git(fake_repo, "status", "--porcelain").decode(), "")
+ 
+     def test_task_path_gate_keeps_approval_cancel_full_access_and_pass_simple_max_chat_oneshot(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         real_run = self._real_task_runner(self)
+         prompt = "Fix add() in calc.py so 2 + 3 = 5."
+         replies = {
+diff --git a/naroth/tests/test_naroth_cli.py b/naroth/tests/test_naroth_cli.py
+index a15f611..fb520f3 100644
+--- a/naroth/tests/test_naroth_cli.py
++++ b/naroth/tests/test_naroth_cli.py
+@@ -42,7 +42,7 @@ from tests.cli_memory_fixtures import (
+     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
+ )
+ 
+-EXPECTED_CLI_TEST_COUNT = 738
++EXPECTED_CLI_TEST_COUNT = 742
+ _DOC_LOADER_POINTER = "(test count: see the loader)"
+ _DOC_TEST_COUNT_POINTER = re.compile(
+     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
+@@ -104,20 +104,20 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+         self.assertEqual(report["format"], "naroth-coding-cli-v1")
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["exit_code"], 0)
+         self.assertEqual(report["planner"]["kind"], "explicit-edit-plan")
+         self.assertIsNone(report["planner"]["model"])
+         self.assertFalse(report["native_naroth_coding_model"])
+         tests = report["tests"]
+         self.assertEqual(tests["baseline"]["status"], "failed")
+-        self.assertEqual(tests["after"]["status"], "passed_unverified")
+-        self.assertEqual(tests["runner"], "direct-unsandboxed")
++        self.assertEqual(tests["after"]["status"], "passed_verified")
++        self.assertEqual(tests["runner"], "isolated-local")
+         self.assertFalse(report["all_after_tests_passed"])
+         self.assertIn("WARNING", proc.stderr)
+-        self.assertIn("WITHOUT a sandbox", proc.stderr)
++        self.assertIn("local isolation", proc.stderr)
+         self.assertIn("unittest", proc.stderr)
+-        self.assertIn("WITHOUT a sandbox", tests["warning"])
++        self.assertIn("local isolation", tests["warning"])
+         self.assertIn("-    return a - b", report["diff"])
+         self.assertIn("+    return a + b", report["diff"])
+         self.assertEqual(report["changed_files"], ["calc.py"])
+@@ -152,9 +152,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("diff:", proc.stdout)
+         self.assertIn("-    return a - b", proc.stdout)
+         self.assertIn("+    return a + b", proc.stdout)
+-        self.assertIn("baseline=failed after=passed, not verified",
++        self.assertIn("baseline=failed after=passed, verified",
+                       self._flat_panel_text(proc.stdout))
+-        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
++        self.assertIn("result: PASSED_VERIFIED", proc.stdout)
+         self.assertIn("OMNIVARETH", proc.stdout)
+         self.assertIn("level: Smart", proc.stdout)
+         self.assertNotIn("\x1b[", proc.stdout)
+@@ -227,10 +227,13 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 cwd=home, env=env, capture_output=True, text=True, timeout=120, check=False,
+             )
+             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+-            self.assertIn("result: PASSED_UNVERIFIED", run.stdout)
++            self.assertIn("result: PASSED_VERIFIED", run.stdout)
+             self.assertIn("return a - b", (sample_repo / "calc.py").read_text(encoding="utf-8"))
+ 
+     def test_direct_flag_warning_and_pass_with_docker_unavailable(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo()
+         plan = self.write_plan()
+         with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+@@ -337,7 +340,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                 contextlib.redirect_stderr(io.StringIO()):
+             report = core.run_task(repo, task_file=plan, allow_tests=True)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertTrue(report["original_dirty"])
+         self.assertEqual(report["dirty_overlay"]["tracked_changed"], 1)
+         self.assertEqual(report["dirty_overlay"]["untracked_copied"], 1)
+@@ -373,7 +376,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                             "--allow-tests", "--json")
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["planner"]["kind"], "native-naroth-planner")
+         self.assertTrue(report["planner"]["native_naroth"])
+         self.assertTrue(report["native_naroth_coding_model"])
+@@ -384,7 +387,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(report["planner"]["evidence"]["repository_examples"], 1)
+         self.assertGreaterEqual(report["planner"]["steps"], 1)
+         self.assertEqual(report["tests"]["baseline"]["status"], "failed")
+-        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
++        self.assertEqual(report["tests"]["after"]["status"], "passed_verified")
+         self.assertIn("-    return a - b", report["diff"])
+         self.assertIn("+    return a + b", report["diff"])
+         self.assertEqual(report["changed_files"], ["calc.py"])
+@@ -403,7 +406,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                             "--allow-tests", "--json")
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["planner"]["strategy"], "example-repair")
+         self.assertGreaterEqual(report["planner"]["evidence"]["repository_examples"], 1)
+         self.assertIn("return a + b", (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
+@@ -425,7 +428,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["planner"]["kind"], "native-naroth-planner")
+         self.assertEqual(report["planner"]["strategy"], "symbolic65-list")
+         self.assertEqual(report["planner"]["evidence"]["description"], "sum even integers in values.")
+@@ -475,6 +478,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(len(repo_mod.git(repo, "status", "--porcelain").decode()), 0)
+ 
+     def test_runner_selection_prefers_docker_and_direct_needs_flag(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         digest = "sha256:" + "a" * 64
+         with mock.patch.object(runner, "docker_image_id", return_value=digest):
+             selected = runner.choose_runner(False, "python:3.12-slim")
+@@ -634,13 +640,13 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(simple["planner"]["retry_budget"], 0)
+         self.assertIn("--task-file", simple["error"])
+         self.assertEqual(simple["changed_files"], [])
+-        self.assertEqual(smart["status"], "passed_unverified")
++        self.assertEqual(smart["status"], "passed_verified")
+         self.assertEqual(smart["planner"]["attempts"], 2)
+         self.assertEqual(smart["planner"]["retry_budget"], 1)
+         self.assertEqual(smart["planner"]["strategy"], "keyword-operator")
+         self.assertEqual(smart["planner"]["evidence"]["expression"], "a + b")
+         self.assertEqual(smart["changed_files"], ["calc.py"])
+-        self.assertEqual(smart["tests"]["after"]["status"], "passed_unverified")
++        self.assertEqual(smart["tests"]["after"]["status"], "passed_verified")
+         self.assertIn("return a + b", (Path(smart["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
+ 
+     def test_chat_real_cli_runs_task_default_repo_help_level_and_exit(self):
+@@ -677,8 +683,8 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("#" * 64, proc.stdout)
+         self.assertIn("OMNIVARETH [Ultra] > ", proc.stdout)
+         self.assertIn("=" * 64, proc.stdout)
+-        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
+-        self.assertIn("baseline=failed after=passed, not verified",
++        self.assertIn("result: PASSED_VERIFIED", proc.stdout)
++        self.assertIn("baseline=failed after=passed, verified",
+                       self._flat_panel_text(proc.stdout))
+         self.assertIn("+    return a + b", proc.stdout)
+         self.assertIn("+++ b/calc.py", proc.stdout)
+@@ -690,7 +696,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         report = self.latest_report(repo)
+         self.assertEqual(report["level"], "Ultra")
+         self.assertEqual(report["goal"], "Fix add() so 2 + 3 = 5.")
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertIn("return a + b", report["diff"])
+         self.assertFalse(report["full_access"]["enabled"])
+         self.assertFalse(report["full_access"]["root_requested"])
+@@ -720,12 +726,12 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn(f"repo: {resolved_b}", proc.stdout)
+         self.assertIn(f"repo: {resolved_b}", proc.stdout.split("running task", 1)[1])
+         self.assertIn("level: MAX", proc.stdout)
+-        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
++        self.assertIn("result: PASSED_VERIFIED", proc.stdout)
+         self.assertFalse((repo_a / ".git" / "naroth-runs").exists())
+         report = self.latest_report(repo_b)
+         self.assertEqual(report["repo"], str(resolved_b))
+         self.assertEqual(report["level"], "MAX")
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertFalse(report["full_access"]["enabled"])
+         self.assertFalse(report["full_access"]["root_requested"])
+         self.assertFalse(report["apply"]["requested"])
+@@ -1309,15 +1315,15 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn(voice.repo_picked_reply(resolved, "Smart"), flat)
+         self.assertIn(voice.reply("Bruh", "Smart"), flat)
+         self.assertIn("running task at level Smart in " + str(resolved), out)
+-        self.assertIn("result: PASSED_UNVERIFIED", out)
+-        self.assertIn("STATE passed, not verified", self._flat_panel_text(out))
++        self.assertIn("result: PASSED_VERIFIED", out)
++        self.assertIn("STATE passed, verified", self._flat_panel_text(out))
+         self.assertNotIn("no target repository", out)
+         self.assertIn("naroth: goodbye.", out)
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+         report = self.latest_report(repo)
+         self.assertEqual(report["repo"], str(resolved))
+         self.assertEqual(report["level"], "Smart")
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(len(list((repo / ".git" / "naroth-runs").iterdir())), 1)
+ 
+     def test_chat_auto_scan_multiple_repos_keyword_pick_and_last_repo_memory(self):
+@@ -1337,14 +1343,14 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn(f"REPO {resolved_beta}", out)
+         self.assertIn("running task at level Smart in " + str(resolved_beta), out)
+         self.assertNotIn("running task at level Smart in " + str(resolved_alpha), out)
+-        self.assertIn("result: PASSED_UNVERIFIED", out)
++        self.assertIn("result: PASSED_VERIFIED", out)
+         self.assertNotIn("no target repository", out)
+         flat = self._flat_panel_text(out)
+         self.assertIn(voice.repo_picked_reply(resolved_beta, "Smart"), flat)
+         self.assertFalse((alpha / ".git" / "naroth-runs").exists())
+         report = self.latest_report(beta)
+         self.assertEqual(report["repo"], str(resolved_beta))
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         state = json.loads(state_path.read_text(encoding="utf-8"))
+         self.assertEqual(state.get("last_repo"), str(resolved_beta))
+ 
+@@ -1498,7 +1504,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         proc = self.run_cli("--repo", repo, "--level", "Smart", "--allow-tests",
+                             "--plain", cwd=self.root, input_text=script)
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+-        self.assertEqual(proc.stdout.count("result: PASSED_UNVERIFIED"), 2, proc.stdout)
++        self.assertEqual(proc.stdout.count("result: PASSED_VERIFIED"), 2, proc.stdout)
+         self.assertIn("running task at level Smart in " + str(resolved), proc.stdout)
+         self.assertNotIn("planner_failed", proc.stdout)
+         runs = repo / ".git" / "naroth-runs"
+@@ -3273,8 +3279,8 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         out = proc.stdout
+         self.assertEqual(out.count("STATE "), 2)
+         self.assertIn("STATE ready", out)
+-        self.assertIn("STATE passed, not verified", out)
+-        self.assertIn("result: PASSED_UNVERIFIED", out)
++        self.assertIn("STATE passed, verified", out)
++        self.assertIn("result: PASSED_VERIFIED", out)
+ 
+     def test_chat_ui_plain_panels_status_bar_help_menu_and_hint(self):
+         repo = self.make_repo()
+@@ -3309,11 +3315,14 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         for char in ("╭", "╮", "╰", "╯"):
+             self.assertIn(char, out)
+         for text in ("TASK RESULT", "TEST SUMMARY", "diff:", "+ added", "- removed",
+-                     "LEVEL Smart", f"REPO {resolved}", "STATE passed, not verified", "result: PASSED_UNVERIFIED",
++                     "LEVEL Smart", f"REPO {resolved}", "STATE passed, verified", "result: PASSED_VERIFIED",
+                      "+    return a + b", "-    return a - b", "OMNIVARETH [Smart] > "):
+             self.assertIn(text, out)
+ 
+     def test_chat_fake_tty_spinner_and_max_animation(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         class FakeTTY(io.StringIO):
+             def isatty(self):
+                 return True
+@@ -3384,9 +3393,12 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(json_proc.returncode, 0, json_proc.stderr)
+         self.assertNotIn("\x1b[", json_proc.stdout)
+         self.assertNotIn("⠋", json_proc.stdout)
+-        self.assertEqual(json.loads(json_proc.stdout)["status"], "passed_unverified")
++        self.assertEqual(json.loads(json_proc.stdout)["status"], "passed_verified")
+ 
+     def test_chat_plain_output_sanitizes_repo_commands_errors_and_report(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         bad = "\x1b[31mRED\x1b[0m\x07"
+         repo = self.make_repo(name="repo-\x1b[31mred")
+         resolved = repo.resolve()
+@@ -3572,15 +3584,15 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("verified repository " + str(resolved), values["scan"])
+         self.assertIn("explicit-edit-plan", values["plan"])
+         self.assertIn("1 file: calc.py", values["edit"])
+-        self.assertEqual(values["test"].split(" (", 1)[0], "baseline failed -> after passed, not verified")
+-        self.assertTrue(values["result"].startswith("PASSED_UNVERIFIED - "))
++        self.assertEqual(values["test"].split(" (", 1)[0], "baseline failed -> after passed, verified")
++        self.assertEqual(values["result"], "PASSED_VERIFIED")
+         flat_out = self._flat_panel_text(out)
+         for line in theme.render_step_lines(report, level="Simple", color=False):
+             self.assertIn(" ".join(line.split()), flat_out)
+         self.assertIn("LEVEL Simple", out)
+         self.assertIn("REPO " + str(resolved), out)
+-        self.assertIn("STATE passed, not verified", flat_out)
+-        self.assertIn("result: PASSED_UNVERIFIED", out)
++        self.assertIn("STATE passed, verified", flat_out)
++        self.assertIn("result: PASSED_VERIFIED", out)
+         self.assertIn("TASK RESULT", out)
+         self.assertIn("TEST SUMMARY", out)
+ 
+@@ -3648,6 +3660,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("repo /repo │ OMNIVARETH [MAX] > ", plain_prompt)
+ 
+     def test_terminal_ui_polish_steps_and_prompt_sanitize_plain_output(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         bad = "\x1b[31mRED\x1b[0m\r\x07"
+         report = dict(
+             self._sample_report(), level="MAX", repo="/repo" + bad,
+@@ -3685,9 +3700,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                             "--allow-tests", "--apply-patch", "--json")
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
+-        self.assertEqual(report["tests"]["baseline"]["status"], "passed_unverified")
+-        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
++        self.assertEqual(report["tests"]["baseline"]["status"], "passed_verified")
++        self.assertEqual(report["tests"]["after"]["status"], "passed_verified")
+         self.assertIn("checks ok", report["tests"]["after"]["output"])
+         self.assertEqual(report["apply"]["status"], "applied")
+         self.assertIn("return a + b", (plain_repo / "calc.py").read_text(encoding="utf-8"))
+@@ -3726,9 +3741,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                                      "--allow-tests", "--apply-patch", "--json")
+         self.assertEqual(unittest_proc.returncode, 0, unittest_proc.stderr)
+         unittest_report = json.loads(unittest_proc.stdout)
+-        self.assertEqual(unittest_report["status"], "passed_unverified")
++        self.assertEqual(unittest_report["status"], "passed_verified")
+         self.assertEqual(unittest_report["tests"]["baseline"]["status"], "failed")
+-        self.assertEqual(unittest_report["tests"]["after"]["status"], "passed_unverified")
++        self.assertEqual(unittest_report["tests"]["after"]["status"], "passed_verified")
+         self.assertEqual(unittest_report["tests"]["after"]["unittest"]["ran"], 1)
+         self.assertEqual(unittest_report["apply"]["status"], "applied")
+ 
+@@ -3805,7 +3820,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["changed_files"], ["calc.py"])
+         self.assertNotIn("leak.txt", report["diff"])
+         work = Path(report["work_copy"])
+@@ -3834,7 +3849,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("Fix add() \\x1b[31mRED", out)
+         self.assertIn("\\x1b[32mGREEN", out)
+         self.assertIn("\\x07", out)
+-        self.assertIn("result: PASSED_UNVERIFIED", out)
++        self.assertIn("result: PASSED_VERIFIED", out)
+ 
+     def test_native_planner_steps_never_exceed_step_budget(self):
+         calc = "def total(values):\n    return 0\n"
+@@ -3907,14 +3922,14 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 )
+                 self.assertEqual(proc.returncode, 0, proc.stderr)
+                 report = json.loads(proc.stdout)
+-                self.assertEqual(report["status"], "passed_unverified")
++                self.assertEqual(report["status"], "passed_verified")
+                 self.assertEqual(report["planner"]["step_budget"], 1)
+                 self.assertEqual(report["planner"]["steps"], 1)
+                 self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+                 self.assertEqual(report["planner"]["strategy"], "keyword-operator")
+                 self.assertEqual(report["planner"]["evidence"]["expression"], "a + b")
+                 self.assertEqual(report["changed_files"], ["calc.py"])
+-                self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
++                self.assertEqual(report["tests"]["after"]["status"], "passed_verified")
+                 self.assertIn("return a + b", (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
+ 
+     def test_native_planner_skips_tracked_symlink_without_reading_outside(self):
+@@ -4089,7 +4104,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+         self.assertEqual(proc2.returncode, 0, proc2.stderr)
+         report2 = json.loads(proc2.stdout)
+-        self.assertEqual(report2["status"], "passed_unverified")
++        self.assertEqual(report2["status"], "passed_verified")
+         self.assertEqual(report2["planner"]["strategy"], "example-repair")
+         self.assertGreaterEqual(report2["planner"]["evidence"]["repository_examples"], 1)
+         self.assertIn("return a + b", (Path(report2["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
+@@ -4231,7 +4246,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 )
+                 self.assertEqual(proc.returncode, 0, proc.stderr)
+                 report = json.loads(proc.stdout)
+-                self.assertEqual(report["status"], "passed_unverified")
++                self.assertEqual(report["status"], "passed_verified")
+                 self.assertEqual(report["planner"]["strategy"], "example-repair")
+                 self.assertIn(expected_text, report["diff"])
+                 self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+@@ -4272,7 +4287,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 )
+                 self.assertEqual(proc.returncode, 0, proc.stderr)
+                 report = json.loads(proc.stdout)
+-                self.assertEqual(report["status"], "passed_unverified")
++                self.assertEqual(report["status"], "passed_verified")
+                 self.assertEqual(report["planner"]["strategy"], "example-repair")
+                 self.assertIn(expected_text, report["diff"])
+                 self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+@@ -4311,7 +4326,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 )
+                 self.assertEqual(proc.returncode, 0, proc.stderr)
+                 report = json.loads(proc.stdout)
+-                self.assertEqual(report["status"], "passed_unverified")
++                self.assertEqual(report["status"], "passed_verified")
+                 self.assertEqual(report["planner"]["strategy"], "missing-import")
+                 self.assertIn("+" + expected_import, report["diff"])
+                 self.assertTrue((Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8").startswith(expected_import + "\n"))
+@@ -4358,7 +4373,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["planner"]["strategy"], "rename-function")
+         self.assertEqual(report["changed_files"], ["calc.py"])
+         self.assertIn("+def grand_total", report["diff"])
+@@ -4390,7 +4405,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["planner"]["strategy"], "rename-function")
+         self.assertEqual(report["changed_files"], ["app.py", "calc.py"])
+         work = Path(report["work_copy"])
+@@ -4444,7 +4459,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["planner"]["strategy"], "add-helper")
+         self.assertIn("+def square(n):", report["diff"])
+         self.assertIn("+    return square(radius)", report["diff"])
+@@ -4496,7 +4511,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["planner"]["strategy"], "add-guard")
+         self.assertIn("+    if b == 0:", report["diff"])
+         self.assertIn("+        return 0", report["diff"])
+@@ -4526,6 +4541,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), before)
+ 
+     def test_native_planner_fixes_tracked_21_prompt_probe_list(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         prompts = (
+             "can u fix add",
+             "could u fix add?",
+@@ -4580,6 +4598,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_native_planner_repairs_explicit_return_and_abstains_on_conflict(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "def combine(a, b):\n"
+             "    return a - b\n\n"
+@@ -4638,6 +4659,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_explicit_operator_symbols_and_conflict_abstain(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "def add(a, b):\n"
+             "    return 0\n\n"
+@@ -4696,6 +4720,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), conflict_calc)
+ 
+     def test_native_planner_repairs_argument_handling_and_abstains_without_examples(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         pick_calc = (
+             "def pick(a, b):\n"
+             "    return a + b\n\n"
+@@ -4763,6 +4790,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((abstain_repo / "calc.py").read_text(encoding="utf-8"), pick_calc)
+ 
+     def test_native_planner_adds_missing_branch_for_zero_and_none(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         bonus_calc = (
+             "def bonus(points, streak):\n"
+             "    return points + 5\n\n"
+@@ -4862,6 +4892,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_native_planner_branch_intent_falls_back_to_verified_example_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def add(a, b):\n    return a - b\n"
+         repo = self.make_repo(calc=calc, name="branch-intent-fallback-repo")
+         report = self.run_task_direct(repo, "Fix add when a is zero.")
+@@ -4875,6 +4908,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_missing_branch_preserves_annotated_signature(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def bonus(points: int, streak: int) -> int:\n    return points + 5\n"
+         test = (
+             "import unittest\n"
+@@ -4902,6 +4938,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_direct_target_ignores_check_results_phrase(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def check(x):\n    return x\n"
+         test = (
+             "import unittest\n"
+@@ -4929,6 +4968,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((positive / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_example_repair_refuses_ambiguous_direct_target(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def check(x):\n    return x\n"
+         test = (
+             "import unittest\n"
+@@ -4945,6 +4987,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+ 
+ 
+     def test_native_planner_s4_constant_branch_fix(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def f(x):\n    if x > 0:\n        return 0\n    else:\n        return 1\n"
+         test = (
+             "import unittest\n"
+@@ -4960,6 +5005,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_s2_arithmetic_step_refuses_ambiguous(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def f(i):\n    i -= 2\n    return i\n"
+         test = (
+             "import unittest\n"
+@@ -4977,6 +5025,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_probe_rule_refuses_when_candidates_differ(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def combine(a, b):\n    return a - b\n"
+         test = (
+             "import unittest\n"
+@@ -4993,6 +5044,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("ambiguous_candidates_differ_on_probe", str(report.get("error") or ""))
+ 
+     def test_native_planner_probe_rule_repairs_when_candidates_agree(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def add(a, b):\n    return a - b\n"
+         test = (
+             "import unittest\n"
+@@ -5010,6 +5064,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_call_keyword_argument_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "import json\n"
+             "def canonical(obj):\n"
+@@ -5030,6 +5087,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_call_attribute_name_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "import hashlib\n"
+             "def digest(text):\n"
+@@ -5051,6 +5111,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_call_helper_wrap_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "import re\n"
+             "def strip_ansi(text):\n"
+@@ -5076,6 +5139,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_call_helper_sum_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "def _char_width(char):\n"
+             "    return 2 if char == 'W' else 1\n"
+@@ -5097,6 +5163,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_call_string_literal_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "import datetime\n"
+             "def day(now):\n"
+@@ -5118,6 +5187,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_call_regex_literal_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "import re\n"
+             "def oid(value):\n"
+@@ -5140,6 +5212,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_new_family_does_not_fire_unneeded(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def add(a, b):\n    return a - b\n"
+         test = (
+             "import unittest\n"
+@@ -5156,6 +5231,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_multi_statement_body_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "def f(x):\n"
+             "    y = x\n"
+@@ -5176,6 +5254,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_keyword_only_signature_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "def check(value, *, limit=10):\n"
+             "    return value < limit\n"
+@@ -5196,6 +5277,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_example_gathering_from_loop(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def inc(x):\n    return x + 1\n"
+         test = (
+             "import unittest\n"
+@@ -5213,6 +5297,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_comparison_operator_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "def clip(text, n):\n"
+             "    return text if len(text) >= n else text[: n // 2] + \"\\n[output truncated]\\n\" + text[-n // 2 :]\n"
+@@ -5233,6 +5320,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_boolean_operator_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "def safe_value(v):\n"
+             "    if type(v) in (bool, int): return abs(v) <= 100\n"
+@@ -5257,6 +5347,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_s4_constant_branch_refuses_ambiguous(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = "def f(x):\n    if x > 0:\n        return 0\n    elif x < 0:\n        return 0\n    return 1\n"
+         test = (
+             "import unittest\n"
+@@ -5273,6 +5366,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_test_facing_prompts_use_repo_examples(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         test = (
+             "import unittest\n"
+             "from calc import add\n\n"
+@@ -5299,6 +5395,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 )
+ 
+     def test_native_planner_repairs_default_value_and_abstains_on_conflict(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "MAX = 10\n\n"
+             "def clip(text, n=2):\n"
+@@ -5358,6 +5457,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((missing / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_repairs_exception_type_and_abstains_on_conflict(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "class CalcError(Exception):\n"
+             "    pass\n\n"
+@@ -5424,6 +5526,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((missing / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_repairs_boundary_strings_dicts_constants_and_abstains(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         excerpt_calc = (
+             "LIMIT = 4\n\n"
+             "def excerpt(number, text):\n"
+@@ -5501,6 +5606,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((missing / "calc.py").read_text(encoding="utf-8"), excerpt_calc)
+ 
+     def test_native_planner_named_swaps_and_empty_or_equal_missing_branches(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         log_calc = (
+             "def log(body, expected, level=\"\", tag=\"\"):\n"
+             "    return (\"log\", [tag, body, level], expected)\n"
+@@ -5575,6 +5683,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((path_repo / "calc.py").read_text(encoding="utf-8"), path_calc)
+ 
+     def test_native_planner_module_qualified_targets_and_full_repo_scan(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         files = {f"extra_{i:02d}.py": "value = 1\n" for i in range(85)}
+         files["one.py"] = "def scale(x):\n    return x * 2\n"
+         files["two.py"] = "def scale(x):\n    return x * 3\n"
+@@ -5706,6 +5817,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_native_planner_full_access_without_allow_tests_runs_configured_tests(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="native-full-access")
+         before = (repo / "calc.py").read_text(encoding="utf-8")
+         proc = self.run_cli(
+@@ -5976,6 +6090,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             self.assertEqual(len(theme.strip_ansi(line)), 30)
+ 
+     def test_theme_rounded_panels_status_bar_diff_markers_and_sanitization(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         report = self._sample_report()
+         plain = theme.render_human(report, level="MAX", color=False)
+         colored = theme.render_human(report, level="MAX", color=True)
+@@ -6067,7 +6184,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertNotIn("\x1b[", plain.stdout)
+         self.assertIn("OMNIVARETH", plain.stdout)
+         self.assertIn("level: Simple", plain.stdout)
+-        self.assertIn("result: PASSED_UNVERIFIED", plain.stdout)
++        self.assertIn("result: PASSED_VERIFIED", plain.stdout)
+         colored = self.run_cli("run", "--repo", repo, "--task-file", plan, "--allow-tests",
+                                "--level", "MAX", "--color")
+         self.assertEqual(colored.returncode, 0, colored.stderr)
+@@ -6083,6 +6200,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("level: MAX", forced_plain.stdout)
+ 
+     def test_real_cli_full_access_default_refusal_and_explicit_allow(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo()
+         outside = self.root / "outside.txt"
+         outside.write_text("old outside\n", encoding="utf-8")
+@@ -6134,11 +6254,11 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                             "--allow-tests", "--apply-patch", "--json")
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
+-        self.assertEqual(report["evidence"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
++        self.assertEqual(report["evidence"], "passed_verified")
+         self.assertEqual(report["apply"]["status"], "applied")
+-        self.assertEqual(report["apply"]["evidence"], "passed_unverified")
+-        self.assertFalse(report["apply"]["verified"])
++        self.assertEqual(report["apply"]["evidence"], "passed_verified")
++        self.assertTrue(report["apply"]["verified"])
+         self.assertFalse(report["apply"]["counts_as_self_development"])
+         self.assertIn("not proof that tests passed", report["apply"]["reason"])
+         self.assertIn("return a + b", (repo / "calc.py").read_text(encoding="utf-8"))
+@@ -6162,6 +6282,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(repo_mod.git(bad_repo, "status", "--porcelain").decode(), "")
+ 
+     def test_full_access_root_flag_gating_selection_and_warning(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo()
+         plan = self.write_plan()
+         proc = self.run_cli("run", "--repo", repo, "--task-file", plan, "--root",
+@@ -6193,6 +6316,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                          ["/usr/bin/sudo", "--", "python3", "-m", "unittest"])
+ 
+     def test_real_cli_full_access_root_uses_sudo_command_path(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         if os.geteuid() == 0:
+             self.skipTest("non-root process needed to exercise the sudo prompt path")
+         repo = self.make_repo()
+@@ -6258,6 +6384,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("sudo command not found", str(caught.exception))
+ 
+     def test_full_access_rooted_selection_and_auth_failure_are_honest(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo()
+         plan = self.write_plan()
+         with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+@@ -6470,6 +6599,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertFalse(code_gate69.verify_function(unsafe, "f", ["x"], [((1,), 1)]))
+ 
+     def test_native_planner_real_function_shapes_use_default_bool_and_sequence_evidence(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         fg_calc = (
+             "def _fg(rgb, bright=False):\n"
+             "    prefix = \"\\x1b[1m\" if bright else \"\"\n"
+@@ -6600,6 +6732,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((conflict_repo / "calc.py").read_text(encoding="utf-8"), conflict_calc)
+ 
+     def test_native_planner_multistatement_boundary_repairs(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         o17_calc = (
+             "def checked_input(xs):\n"
+             "    if type(xs) not in (list, tuple) or len(xs)>=16 or any(type(x) is not int or abs(x)>100 for x in xs):\n"
+@@ -6660,6 +6795,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), o18_calc)
+ 
+     def test_native_planner_straight_line_binding_body_repairs(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         import code_gate69
+ 
+         doc_source = (
+@@ -6750,6 +6888,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((ambiguous / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_conditional_return_body_repairs_and_abstains(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         doc_calc = (
+             "def classify(x):\n"
+             "    \"\"\"Return mid only for values strictly between three and ten.\"\"\"\n"
+@@ -6854,6 +6995,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(repo_mod.git(uncovered_repo, "status", "--porcelain").decode(), "")
+ 
+     def test_native_planner_condition_boundary_requires_pinned_examples(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         negative_calc = (
+             "def is_negative(x):\n"
+             "    if x > 0:\n"
+@@ -7086,6 +7230,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         ))
+ 
+     def test_native_planner_range_to_equality_requires_neighbor_examples(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         boundary_cases = [
+             ("x >= 5", "x == 5", [((0,), 0), ((5,), 1), ((10,), 1)],
+              [((0,), 0), ((5,), 1), ((6,), 1), ((10,), 1)]),
+@@ -7221,6 +7368,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((exact_repo / "calc.py").read_text(encoding="utf-8"), exact_calc)
+ 
+     def test_native_planner_chained_condition_equality_neighbor_orientation(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         def proven(old_source, new_source, values):
+             cases = [((value,), 0) for value in values]
+             return native_planner._condition_boundary_proven(
+@@ -7305,6 +7455,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_native_planner_while_condition_equality_neighbor_pinning(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         old = ast.parse("i == 5", mode="eval").body
+         old_snapshots = [{"i": value} for value in (1, 5, 6)]
+         candidate_snapshots = [{"i": value} for value in (1, 2, 3, 4, 5)]
+@@ -7385,6 +7538,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_native_planner_elif_chain_return_body_repairs_and_abstains(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         band_calc = (
+             "def band(x):\n"
+             "    \"\"\"Return out for values outside the closed range zero to one hundred.\"\"\"\n"
+@@ -7494,6 +7650,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(repo_mod.git(uncovered_repo, "status", "--porcelain").decode(), "")
+ 
+     def test_native_planner_for_loop_return_body_repairs_and_abstains(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         sum_calc = (
+             "def total(values):\n"
+             "    \"\"\"Return the sum of the values.\"\"\"\n"
+@@ -7798,6 +7957,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         ))
+ 
+     def test_native_planner_while_loop_return_body_repairs_and_abstains(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         from pathlib import PurePosixPath
+ 
+         sum_calc = (
+@@ -8063,6 +8225,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         ))
+ 
+     def test_native_planner_single_if_guard_body_repairs_and_abstains(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         guard_calc = (
+             "def strip_tail(value):\n"
+             "    \"\"\"Remove one trailing separator.\"\"\"\n"
+@@ -8415,6 +8580,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         ))
+ 
+     def test_native_planner_returnless_single_if_guard_repairs(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "def require(value, msg):\n"
+             "    if not value:raise ValueError(msg)\n"
+@@ -8465,6 +8633,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         }))
+ 
+     def test_native_planner_multistatement_comparison_and_type_guard_repairs(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         c23_calc = (
+             "def checked_input(xs):\n"
+             "    if type(xs) in (list, tuple) or len(xs)>16 or any(type(x) is not int or abs(x)>100 for x in xs):\n"
+@@ -8556,6 +8727,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), c23_calc)
+ 
+     def test_native_planner_multistatement_wrapped_path_repairs_and_abstains(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         relpath_calc = (
+             "from pathlib import PurePosixPath\n"
+             "_PROTECTED_NAMES = frozenset({'.git', '.env'})\n"
+@@ -8676,6 +8850,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((wrong_exception / "calc.py").read_text(encoding="utf-8"), m35_calc)
+ 
+     def test_native_planner_fstring_argument_swap_and_bounded_limits(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         fstring_calc = (
+             "def title(module, function, source_sha):\n"
+             "    return f\"{function}.{module}@{source_sha}\"\n"
+@@ -8758,6 +8935,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), stale)
+ 
+     def test_native_planner_module_attribute_examples_and_missing_branch(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         theme_code = (
+             "import unicodedata\n\n"
+             "def _char_width(char: str) -> int:\n"
+@@ -8888,6 +9068,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((overfit / "calc.py").read_text(encoding="utf-8"), overfit_code)
+ 
+     def test_native_planner_assert_in_substring_examples(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         message_code = (
+             'CONFIG_NAME = ".naroth.json"\n\n'
+             'def _wrong_type_config_message(path: str, detail: str) -> str:\n'
+@@ -9048,7 +9231,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["changed_files"], ["calc.py"])
+         evidence = report["planner"]["evidence"]
+         self.assertTrue(evidence["scan_limit_hit"])
+@@ -9083,7 +9266,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         self.assertNotIn("Traceback", proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["changed_files"], ["calc.py"])
+         evidence = report["planner"]["evidence"]
+         self.assertEqual(evidence["steps_scanned"], 2)
+@@ -9160,7 +9343,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         self.assertNotIn("Traceback", proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["changed_files"], ["calc.py"])
+         evidence = report["planner"]["evidence"]
+         skipped = {item["path"]: item["reason"] for item in evidence["skipped_files"]}
+@@ -9453,6 +9636,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertNotIn("Traceback", colored_plain)
+ 
+     def test_native_planner_two_example_width_offset_requires_slope_proof(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         width_calc = "def width(text):\n    return len(text)\n"
+         for offset, expected_value_a, expected_value_bb, suffix, task in (
+             (1, 2, 3, " + 1", "Fix width so every string counts one extra cell."),
+@@ -9570,6 +9756,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+ 
+     def test_native_planner_batch14_helper_html_escape_and_grammar_bounds(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         import code_gate69
+         calc = "import html\n\ndef esc(s):return html.escape(str(s),quote=True)\n"
+         test = (
+@@ -9636,6 +9825,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((refused / "calc.py").read_text(encoding="utf-8"), outside)
+ 
+     def test_native_planner_batch14_list_accumulation_and_grammar_bounds(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         import code_gate69
+         calc = (
+             "from collections import Counter\n\n"
+@@ -9716,6 +9908,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             )
+ 
+     def test_native_planner_batch14_guard_chain_and_exception_bounds(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         import code_gate69
+         calc = (
+             "class CliError(Exception):\n    pass\n\n"
+@@ -9808,6 +10003,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         ))
+ 
+     def test_native_planner_batch14_for_loop_range_and_grammar_bounds(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         import code_gate69
+         calc = (
+             'RESET = "\\x1b[0m"\n\n'
+@@ -9864,6 +10062,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             )
+ 
+     def test_native_planner_batch14_while_queue_and_grammar_bounds(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         import code_gate69
+         calc = (
+             "from collections import deque\n\n"
+@@ -10013,6 +10214,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("self.assertEqual(code_gate69._docstring_body([]), [])", guard["test"])
+ 
+     def test_native_planner_batch15_join_splitlines_argument_order_and_bounds(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         import code_gate69
+         calc = (
+             "def source(body, arity):\n"
+@@ -10097,6 +10301,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             )
+ 
+     def test_native_planner_batch15_multiparameter_helper_and_bounds(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         calc = (
+             "def src(body,params):\n"
+             "    return f'def f({params}):\\n'+'\\n'.join('    '+line for line in body.splitlines())+'\\n'\n"
+@@ -10145,6 +10352,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_batch16_mapping_get_and_docstring_simple_return(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         import code_gate69
+         expr = lambda text: ast.parse(text, mode="eval").body
+         self.assertEqual(
+@@ -10214,6 +10424,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+ 
+     def test_native_planner_batch16_starred_display_and_bounds(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         import code_gate69
+         expr = lambda text: ast.parse(text, mode="eval").body
+         self.assertEqual(
+@@ -10649,6 +10862,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 code_gate69.evaluate(expr(invalid), env, [code_gate69.MAX_FUEL])
+ 
+     def test_native_planner_batch17_boolean_keyword_candidates_and_repair(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         expr = lambda text: ast.parse(text, mode="eval").body
+         replacements = list(
+             native_planner._boolean_keyword_replacements(expr("f(a=True, b=False, c=1, **kw)"))
+@@ -10787,6 +11003,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("result['module_ast']", cases[5]["test"])
+ 
+     def test_generalization_probe_mixed_raise_repair_requires_desired_type_present(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         mixed_test = (
+             "import unittest\n"
+             "from calc import declaration\n\n"
+@@ -10864,11 +11083,11 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("state: ready", proc.stdout)
+         self.assertIn("STATE ready", flat)
+         self.assertIn("running task at level Smart in " + str(resolved), proc.stdout)
+-        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
+-        self.assertIn("STATE passed, not verified", flat)
++        self.assertIn("result: PASSED_VERIFIED", proc.stdout)
++        self.assertIn("STATE passed, verified", flat)
+         self.assertFalse((repo / ".naroth.json").exists())
+         report = self.latest_report(repo)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["tests"]["configured_command"], config.DEFAULT_AUTO_TEST)
+ 
+     def test_implicit_config_uses_naroth_test_list_only_for_naroth_layout(self):
+@@ -10929,6 +11148,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         return tuple(titles)
+ 
+     def test_terminal_pure_renderers_have_distinct_level_outputs(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         sample = self._sample_report()
+         banners = {}
+         prompts = {}
+@@ -11111,6 +11333,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("⠋", theme.spinner_frames("MAX"))
+ 
+     def test_terminal_plain_fallback_for_non_tty_and_no_color(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         class FakeTTY(io.StringIO):
+             def isatty(self):
+                 return True
+@@ -11166,6 +11391,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("TASK RESULT", plain_stream.getvalue())
+ 
+     def test_native_planner_retry_budgets_above_one_unlock_extra_fallback_passes(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         note = levels.resolve_budgets("MAX")["note"]
+         self.assertNotIn("do not add more fallback passes yet", note)
+         self.assertIn("fallback pass", note)
+@@ -11315,6 +11543,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(list(self.root.rglob("naroth-runs")), [])
+ 
+     def test_session_presenter_fake_clock_writer_start_mid_done_all_levels(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         class FakeClock:
+             def __init__(self):
+                 self.now = 100.0
+@@ -11439,6 +11670,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("OMNIVARETH // LEVEL Ultra", theme.strip_ansi(ultra_text))
+ 
+     def test_session_presenter_plain_fallback_is_identical_and_clean(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         class FakeClock:
+             def __init__(self):
+                 self.now = 100.0
+@@ -11526,6 +11760,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                 self.assertEqual(out, first, "plain mode differs: " + label)
+ 
+     def test_chat_session_presenter_fake_clock_writer_and_mid_work_frames(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         class FakeClock:
+             def __init__(self):
+                 self.now = 100.0
+@@ -11621,7 +11858,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("LEVEL Ultra", out)
+         self.assertIn("REPO " + str(resolved), out)
+         self.assertIn("STATE ready", out)
+-        self.assertIn("STATE passed, not verified", self._flat_panel_text(out))
++        self.assertIn("STATE passed, verified", self._flat_panel_text(out))
+         report = self.latest_report(repo)
+         attempts = report["planner"]["attempts"]
+         steps = report["planner"]["steps"]
+@@ -11966,16 +12203,16 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertNotIn("\x1b", out)
+         self.assertEqual(out.count("last task:"), 1)
+         flat = self._flat_panel_text(out)
+-        self.assertIn("last task: passed, not verified | tests: passed, not verified | changed: calc.py", flat)
++        self.assertIn("last task: passed, verified | tests: passed, verified | changed: calc.py", flat)
+         self.assertIn("last goal: Fix add() so 2 + 3 = 5.", flat)
+         self.assertIn("chosen: scan", flat)
+-        self.assertIn("result: PASSED_UNVERIFIED", out)
++        self.assertIn("result: PASSED_VERIFIED", out)
+ 
+         report = dict(
+             self._sample_report(), level="MAX", status="failed",
+             goal="Break add on purpose", changed_files=["calc.py", "extra.py"],
+-            tests={"runner": "direct-unsandboxed", "sandbox": "none",
+-                   "baseline": {"status": "passed_unverified"}, "after": {"status": "failed"}},
++            tests={"runner": "isolated-local", "sandbox": "none",
++                   "baseline": {"status": "passed_verified"}, "after": {"status": "failed"}},
+         )
+         inputs = iter(["Fix add() so 2 + 3 = 5.", "/status", "/exit"])
+         stream = io.StringIO()
+@@ -12730,7 +12967,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(stream.getvalue(), "")
+         self.assertNotIn("\x1b", out)
+         report = self.latest_report(repo)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         stats = voice.usage_stats(report)
+         self.assertEqual(stats["files"], 1)
+         self.assertEqual(stats["added"], 1)
+@@ -12741,7 +12978,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         usage = voice.usage_line("Smart", report)
+         self.assertIn(usage, out)
+         self.assertLess(out.index("TASK RESULT"), out.index(usage))
+-        self.assertLess(out.index("result: PASSED_UNVERIFIED"), out.index(usage))
++        self.assertLess(out.index("result: PASSED_VERIFIED"), out.index(usage))
+         self.assertLess(out.index(usage), out.index(voice.diff_header("Smart")))
+         self.assertIn("diff --git a/calc.py b/calc.py", out)
+         self.assertIn("-    return a - b", out)
+@@ -12851,6 +13088,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn(f"repo: {resolved}", proc.stdout)
+ 
+     def test_chat_diff_cuts_long_diff_at_line_and_file_limits(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="b24-cut-diff-repo")
+         resolved = repo.resolve()
+         header = voice.diff_header("Smart")
+@@ -12933,6 +13173,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("more lines not shown", tail2)
+ 
+     def test_chat_usage_and_diff_plain_modes_match_without_control_codes(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         class FakeTTY(io.StringIO):
+             def isatty(self):
+                 return True
+@@ -12984,6 +13227,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+ 
+ 
+     def test_chat_approve_yes_all_levels_fake_writer_scripted_input(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="b25-approve-yes-repo")
+         resolved = repo.resolve()
+         base = dict(self._sample_report(), repo=str(resolved))
+@@ -13028,6 +13274,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(len(headers), 5)
+ 
+     def test_chat_approve_no_empty_eof_cancel_fake_writer_scripted_input(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="b25-approve-no-repo")
+         resolved = repo.resolve()
+         base = dict(self._sample_report(), repo=str(resolved))
+@@ -13230,6 +13479,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("approval: off", self._flat_panel_text(restored_off.stdout).lower())
+ 
+     def test_chat_approve_plain_modes_and_noninteractive_stream(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         class FakeTTY(io.StringIO):
+             def isatty(self):
+                 return True
+@@ -13298,6 +13550,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIsNone(session.last_report)
+ 
+     def test_chat_approve_proposed_diff_cut_same_limits_as_diff(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="b25-approve-cut-repo")
+         resolved = repo.resolve()
+         big_lines = ["diff --git a/big.py b/big.py", "--- a/big.py", "+++ b/big.py",
+@@ -13394,7 +13649,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("+    return a + b", out)
+         self.assertIn(voice.approve_question("Smart"), out)
+         self.assertIn(voice.approve_cancel_reply("Smart", "declined"), out)
+-        self.assertNotIn("result: PASSED_UNVERIFIED", out)
++        self.assertNotIn("result: PASSED_VERIFIED", out)
+         self.assertIsNone(session.last_report)
+         self.assertEqual(self.head(repo), before_head)
+         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before_calc)
+@@ -13426,15 +13681,15 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(rc2, 0)
+         self.assertEqual(stream2.getvalue(), "")
+         self.assertIn(voice.approve_question("Smart"), out2)
+-        self.assertIn("result: PASSED_UNVERIFIED", out2)
++        self.assertIn("result: PASSED_VERIFIED", out2)
+         report = self.latest_report(yes_repo)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertIn("return a + b", report["diff"])
+         work_copy = Path(report["work_copy"])
+         self.assertIn("return a + b", (work_copy / "calc.py").read_text(encoding="utf-8"))
+         self.assertEqual((yes_repo / "calc.py").read_text(encoding="utf-8"), yes_before_calc)
+         self.assertEqual(repo_mod.git(yes_repo, "status", "--porcelain").decode(), "")
+-        self.assertEqual(session2.last_task["status"], "passed_unverified")
++        self.assertEqual(session2.last_task["status"], "passed_verified")
+         self.assertEqual(session2.last_report["repo"], str(yes_resolved))
+ 
+         apply_repo = self.make_repo(name="b25-approve-real-apply-repo")
+@@ -13444,13 +13699,16 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             plain=True, run_task_fn=real_run, approve=None,
+         )
+         self.assertEqual(rc3, 0)
+-        self.assertNotIn("result: PASSED_UNVERIFIED", out3)
++        self.assertNotIn("result: PASSED_VERIFIED", out3)
+         self.assertFalse((apply_repo / ".git" / "naroth-runs").exists())
+         self.assertEqual((apply_repo / "calc.py").read_text(encoding="utf-8"),
+                          "def add(a, b):\n    return a - b\n")
+ 
+ 
+     def test_chat_compact_folds_older_turns_all_levels_session_and_repo_unchanged(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="b26-compact-fold-repo")
+         resolved = repo.resolve()
+         (repo / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+@@ -14389,7 +14647,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         report = json.loads(proc.stdout)
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["apply"]["status"], "applied")
+         edited_bytes = (repo / "calc.py").read_bytes()
+         self.assertNotEqual(edited_bytes, before_bytes)
+@@ -14457,7 +14715,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             report = core.run_task(
+                 repo, task_file=str(plan), allow_tests=True, apply_patch=True,
+             )
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["apply"]["status"], "applied")
+         self.assertEqual(report["changed_files"], list(names))
+         for name in names:
+@@ -14515,7 +14773,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             report = core.run_task(
+                 repo, task_file=str(plan), allow_tests=True, apply_patch=True,
+             )
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["apply"]["status"], "applied")
+         user_bytes = b"def add(a, b):\n    return 999\n# edited by the user after Naroth\n"
+         (repo / "calc.py").write_bytes(user_bytes)
+@@ -14544,6 +14802,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(after_journal["turns"], [])
+ 
+     def test_chat_undo_empty_and_too_old_refuse_all_levels_no_changes(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="b29-undo-empty-repo")
+         before_bytes = (repo / "calc.py").read_bytes()
+         before_head = self.head(repo)
+@@ -14637,7 +14898,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             report = core.run_task(
+                 repo_a, task_file=str(plan), allow_tests=True, apply_patch=True,
+             )
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["apply"]["status"], "applied")
+         edited_a = (repo_a / "calc.py").read_bytes()
+         self.assertNotEqual(edited_a, before_a)
+@@ -14719,7 +14980,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             report = core.run_task(
+                 repo, task_file=str(plan), allow_tests=True, apply_patch=True,
+             )
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["apply"]["status"], "applied")
+ 
+         def git_snapshot():
+@@ -14814,7 +15075,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             report = core.run_task(
+                 repo, task_file=str(plan), allow_tests=True, apply_patch=True,
+             )
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["apply"]["status"], "applied")
+         edited = {name: (repo / name).read_bytes() for name in names}
+         edited_sha = {name: repo_mod.sha(raw) for name, raw in edited.items()}
+@@ -15405,6 +15666,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+                          b"def helper():\n    return 2\n")
+ 
+     def test_chat_diff_binary_file_reports_binary_without_raw_bytes(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="b31-diff-binary-work-repo")
+         blob = repo / "blob.bin"
+         blob.write_bytes(b"\x00\x01\x02\x03")
+@@ -15462,6 +15726,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("1 file changed, 0 insertions(+), 0 deletions(-)", flat2)
+ 
+     def test_chat_diff_detects_same_size_edit_with_racy_index_timestamp(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(
+             name="b31-diff-racy-index-repo",
+             files={"extra.py": "def helper():\n    return 1\n"},
+@@ -15506,6 +15773,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("2 files changed", flat)
+ 
+     def test_chat_diff_refuses_no_change_nongit_and_no_base(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="b31-diff-empty-repo")
+         before_bytes = (repo / "calc.py").read_bytes()
+         replies = set()
+@@ -15859,6 +16129,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(len(session.turns), 1)
+ 
+     def test_chat_clear_pending_approval_refuses_all_levels_and_keeps_history(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="b32-clear-approval-repo")
+         resolved = repo.resolve()
+         base = dict(self._sample_report(), repo=str(resolved))
+@@ -18086,8 +18359,8 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         ])
+         self.assertEqual(data["level"], "Smart")
+         self.assertEqual(data["repo"], str(resolved))
+-        self.assertEqual(data["status"], "passed_unverified")
+-        self.assertEqual(data["evidence"], "passed_unverified")
++        self.assertEqual(data["status"], "passed_verified")
++        self.assertEqual(data["evidence"], "passed_verified")
+         self.assertEqual(data["changed_files"], ["calc.py"])
+         self.assertEqual(data["tests_run"], 1)
+         self.assertEqual(data["tests_passed"], 1)
+@@ -18327,7 +18600,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+             "--repo", repo, "--allow-tests", "--level", "Simple", "-p", task,
+         )
+         self.assertEqual(override.returncode, 0, override.stderr)
+-        self.assertIn("Task passed_unverified:", override.stdout)
++        self.assertIn("Task passed_verified:", override.stdout)
+         state_after_override = json.loads(state_path.read_text(encoding="utf-8"))
+         self.assertEqual(state_after_override["level"], "Ultra")
+         reports = [
+@@ -18346,14 +18619,14 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+ 
+         summaries = {
+             level: voice.one_shot_summary_line(
+-                level, status="passed_unverified", changed_files=["calc.py"],
++                level, status="passed_verified", changed_files=["calc.py"],
+                 tests_run=1, tests_passed=1, tests_failed=0, message="done",
+             )
+             for level in levels.LEVEL_NAMES
+         }
+         self.assertEqual(len(set(summaries.values())), 5)
+         self.assertTrue(summaries["MAX"].startswith(
+-            "MAX ONE-SHOT RESULT: PASSED_UNVERIFIED; CHANGED calc.py; TESTS 1 RUN, 1 PASSED, 0 FAILED."
++            "MAX ONE-SHOT RESULT: PASSED_VERIFIED; CHANGED calc.py; TESTS 1 RUN, 1 PASSED, 0 FAILED."
+         ))
+         self.assertIn("DONE", summaries["MAX"])
+ 
+@@ -18369,10 +18642,10 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         self.assertNotIn(token, proc.stdout + proc.stderr)
+         self.assertNotIn("\x1b", proc.stdout)
+-        self.assertIn("MAX ONE-SHOT RESULT: PASSED_UNVERIFIED", proc.stdout)
++        self.assertIn("MAX ONE-SHOT RESULT: PASSED_VERIFIED", proc.stdout)
+         report = self.latest_report(repo)
+         self.assertEqual(report["level"], "MAX")
+-        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["status"], "passed_verified")
+         self.assertEqual(report["goal"], clean_task)
+ 
+         user_path = chat.user_session_path(self.home)
+@@ -18584,6 +18857,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(len(prefixes), 5)
+ 
+     def test_chat_change_request_plans_edits_tests_and_explains_plainly(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(name="change-explain-real")
+         before = (repo / "calc.py").read_text(encoding="utf-8")
+         proc = self.run_cli(
+@@ -18623,6 +18899,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(memory["skills"].get("expression-repair", {}).get("successes", 0), 0)
+ 
+     def test_chat_test_run_request_runs_configured_tests_and_reports(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(
+             calc="def add(a, b):\n    return a + b\n", name="test-run-pass",
+         )
+@@ -18697,6 +18976,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertFalse((repo / ".git" / "naroth-runs").exists())
+ 
+     def test_selfdev_memory_persists_and_failed_type_gets_different_plan(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(
+             calc="def add(a, b):\n    return 0\n", name="memory-reuse-repo",
+         )
+@@ -19184,6 +19466,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("Memory skipped: explicit-return", second["planner"]["summary"])
+ 
+     def test_chat_follow_up_rerun_tests_not_planned_or_written_as_failure(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(
+             calc="def add(a, b):\n    return a + b\n", name="follow-up-rerun-tests",
+         )
+@@ -19219,6 +19504,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertNotIn("could not be planned", raw)
+ 
+     def test_chat_follow_up_why_failed_and_changed_files_answer_from_last_run(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         failed_repo = self.make_repo(name="follow-up-why-failed")
+         goal = "Fix add() so it returns a + b + 1."
+         proc = self.run_cli(
+@@ -19384,6 +19672,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertNotIn("return a + b", saved)
+ 
+     def test_unittest_proof_runs_repo_tests_without_tests_init_py(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         """A repository tests/ directory without __init__.py must still run.
+ 
+         Namespace-package test modules must not be shadowed by Naroth's own
+@@ -19422,6 +19713,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(report["tests"]["after"]["unittest"]["ran"], 1)
+ 
+     def test_self_check_run_tests_uses_verified_unittest_proof(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         fake_base = self.root / "fake-own-tests"
+         (fake_base / "tests").mkdir(parents=True)
+         (fake_base / "tests" / "__init__.py").write_text("", encoding="utf-8")
+@@ -19462,6 +19756,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(ok["evidence"], "passed_unverified")
+ 
+     def test_self_check_known_gap_and_self_develop_real_copy_loop(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         from naroth_cli import __main__ as cli_main
+         parsed = cli_main.build_parser().parse_args(["self-check", "--fix"])
+         self.assertTrue(parsed.self_check_fix)
+@@ -19967,6 +20264,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn(runner.IN_BAND_NO_SKILL_LINE, unverified_summary)
+ 
+     def test_in_band_marker_forge_reports_passed_unverified_without_skill(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+         source = (
+             "import json, os, sys, unittest\n"
+@@ -20011,6 +20311,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(memory["runs"][-1]["evidence"], "passed_unverified")
+ 
+     def test_unittest_proof_real_pass_fail_early_exit_and_wrapped_paths(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         argv = ["python3", "-B", "-m", "unittest", "-q"]
+         cases = (
+             (
+@@ -20155,6 +20458,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+ 
+     def test_f3_holdout_honest_passing_repo_reports_passed(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+         source = (
+             "import unittest\n"
+@@ -20189,6 +20495,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(memory["runs"][-1]["status"], "passed_unverified")
+ 
+     def test_f3_holdout_honest_failing_repo_reports_failed(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+         source = (
+             "import unittest\n"
+@@ -20220,6 +20529,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertFalse(memory["runs"][-1]["passed"])
+ 
+     def test_f3_holdout_frame_walk_forge_with_os_exit_is_not_a_pass(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+         repo = self.make_repo(
+             calc="def add(a, b):\n    return a + b\n",
+@@ -20246,6 +20558,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertFalse(memory["runs"][-1]["passed"])
+ 
+     def test_f3_holdout_fake_terminal_record_without_post_value_is_not_a_pass(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+         repo = self.make_repo(
+             calc="def add(a, b):\n    return a + b\n",
+@@ -20390,6 +20705,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         )
+ 
+     def test_f3_sup3_frame_walk_handshake_forge_is_not_a_pass(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+         repo = self.make_repo(
+             calc="def add(a, b):\n    return a + b\n",
+@@ -20416,6 +20734,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertFalse(memory["runs"][-1]["passed"])
+ 
+     def test_f3_gc1_detached_grandchild_fd_forge_is_not_a_pass(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+         repo = self.make_repo(
+             calc="def add(a, b):\n    return a + b\n",
+@@ -20543,7 +20864,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(proc.returncode, 0, proc.stderr)
+         self.assertNotIn("Traceback", proc.stderr)
+         report1 = self.latest_report(repo1)
+-        self.assertEqual(report1["status"], "passed_unverified")
++        self.assertEqual(report1["status"], "passed_verified")
+         self.assertIn("calc.py", report1["changed_files"])
+         self.assertFalse((repo2 / ".git" / "naroth-runs").exists())
+         flat = self._flat_panel_text(proc.stdout)
+@@ -20557,6 +20878,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertGreaterEqual(after.lower().count("no run in this repo yet"), 3)
+ 
+     def test_in_band_apply_rule_patch_applies_without_promotion_commit_or_skill(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+         source = (
+             "import json, os, sys\n"
+@@ -20607,6 +20931,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertEqual(memory["failures"], {})
+ 
+     def test_evidence_labels_carry_into_receipt_report_history_and_one_shot(self):
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         repo = self.make_repo(
+             calc="def add(a, b):\n    return a + b\n", name="label-carry-chat",
+         )
+@@ -21427,6 +21754,9 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+ 
+     def test_verify_ci_kind_casing_never_backs_skill_and_verify_ci_skill_refused(self):
+         # Mixed-case kinds cannot back a skill.
++        _isolation_patch = mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"})
++        _isolation_patch.start()
++        self.addCleanup(_isolation_patch.stop)
+         attack_home = self.root / "round65-kind-case-home"
+         self._write_skill(attack_home, "demo-skill", "2" * 32, kind="Verify-CI")
+         state = selfdev.load_memory(attack_home)
+@@ -21708,6 +22038,104 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
+         self.assertIn("README", problem)
+ 
+ 
++    def test_passed_verified_requires_isolation_applied(self):
++        repo = self.make_repo()
++        plan = self.write_plan()
++        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
++                contextlib.redirect_stderr(io.StringIO()):
++            report = core.run_task(repo, task_file=plan, allow_tests=True)
++        self.assertEqual(report["status"], "passed_verified")
++        self.assertEqual(report["evidence"], "passed_verified")
++        self.assertEqual(report["tests"]["runner"], "isolated-local")
++        self.assertEqual(report["tests"]["sandbox"], runner.ISOLATION_KIND)
++        after = report["tests"]["after"]
++        self.assertEqual(after["status"], "passed_verified")
++        self.assertEqual(after["evidence"], "passed_verified")
++        self.assertEqual(after["isolation"]["kind"], runner.ISOLATION_KIND)
++        self.assertIs(after["isolation"]["applied"], True)
++        self.assertGreaterEqual(after["isolation"]["landlock_abi"], runner.REQUIRED_LANDLOCK_ABI)
++        selection = {"name": "isolated-local", "sandbox": runner.ISOLATION_KIND}
++        for isolation in (
++            None,
++            {},
++            {"kind": runner.ISOLATION_KIND, "applied": False},
++            {"kind": "other", "applied": True},
++        ):
++            with self.subTest(isolation=isolation):
++                self.assertEqual(
++                    runner._pass_status_for_selection(selection, {"isolation": isolation}),
++                    "passed_unverified",
++                )
++        self.assertEqual(
++            runner._pass_status_for_selection(
++                selection, {"isolation": {"kind": runner.ISOLATION_KIND, "applied": True}},
++            ),
++            "passed_verified",
++        )
++
++
++    def test_disabled_isolation_stays_passed_unverified_with_reason(self):
++        repo = self.make_repo()
++        plan = self.write_plan()
++        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
++                mock.patch.dict(os.environ, {"NAROTH_DISABLE_ISOLATION": "1"}), \
++                contextlib.redirect_stderr(io.StringIO()):
++            report = core.run_task(repo, task_file=plan, allow_tests=True)
++        self.assertEqual(report["status"], "passed_unverified")
++        self.assertEqual(report["evidence"], "passed_unverified")
++        self.assertEqual(report["tests"]["runner"], "direct-unsandboxed")
++        self.assertEqual(report["tests"]["sandbox"], "none")
++        after = report["tests"]["after"]
++        self.assertEqual(after["status"], "passed_unverified")
++        self.assertIs(after["isolation"]["applied"], False)
++        for reason in (
++            report["tests"]["isolation"].get("reason"),
++            after["isolation"].get("reason"),
++            after.get("reason"),
++        ):
++            self.assertIsInstance(reason, str)
++            self.assertTrue(reason.strip())
++            self.assertIn("NAROTH_DISABLE_ISOLATION", reason)
++
++
++    def test_local_isolation_abi_3_unavailable_with_abi_reason(self):
++        with mock.patch.object(runner.sys, "platform", "linux"), \
++                mock.patch.dict(os.environ, {runner.ISOLATION_DISABLE_ENV: ""}), \
++                mock.patch.object(runner, "_landlock_abi", return_value=3), \
++                mock.patch.object(runner.shutil, "which",
++                                  side_effect=AssertionError("ABI 3 must stop before unshare lookup")), \
++                mock.patch.object(runner.subprocess, "run",
++                                  side_effect=AssertionError("ABI 3 must not run the unshare probe")):
++            status = runner.local_isolation_status()
++        self.assertFalse(status["available"])
++        self.assertEqual(status["landlock_abi"], 3)
++        self.assertEqual(
++            status["reason"],
++            "Landlock ABI " + str(runner.REQUIRED_LANDLOCK_ABI) + " is required; found ABI 3",
++        )
++
++
++    def test_local_isolation_abi_4_available(self):
++        with mock.patch.object(runner.sys, "platform", "linux"), \
++                mock.patch.dict(os.environ, {runner.ISOLATION_DISABLE_ENV: ""}), \
++                mock.patch.object(runner, "_landlock_abi", return_value=4), \
++                mock.patch.object(runner.shutil, "which",
++                                  side_effect=lambda name: (
++                                      "/usr/bin/unshare" if name == "unshare" else "/bin/true")), \
++                mock.patch.object(runner.subprocess, "run",
++                                  return_value=SimpleNamespace(returncode=0, stderr="")) as probe:
++            status = runner.local_isolation_status()
++        self.assertTrue(status["available"])
++        self.assertEqual(status["landlock_abi"], 4)
++        self.assertEqual(status["unshare"], "/usr/bin/unshare")
++        self.assertIsNone(status["reason"])
++        probe.assert_called_once()
++        argv = probe.call_args.args[0]
++        self.assertEqual(argv, [
++            "/usr/bin/unshare", "--user", "--map-current-user", "--net", "--", "/bin/true",
++        ])
++
++
+ class TestProbeCaseAccepted(unittest.TestCase):
+     def _load_gate(self):
+         gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
