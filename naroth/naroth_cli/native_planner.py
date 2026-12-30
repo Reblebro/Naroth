@@ -1631,6 +1631,19 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
             if fresh(node, candidate) is not None:
                 yield node, candidate, "constant"
 
+    # Condition-narrowing candidates: one extra conjunct on an existing if/elif.
+    params_list = params if isinstance(params, list) else []
+    for if_node in ast.walk(function):
+        if not isinstance(if_node, ast.If):
+            continue
+        for param in params_list:
+            candidate_node = ast.BoolOp(
+                op=ast.And(),
+                values=[copy.deepcopy(if_node.test), ast.Name(id=param, ctx=ast.Load())],
+            )
+            if fresh(if_node.test, candidate_node) is not None:
+                yield if_node.test, candidate_node, "condition-narrowing"
+
 
 def _function_node_edit(target: dict, replace_node: ast.AST, new_node: ast.AST):
     text = target["data"]["text"]
@@ -2509,6 +2522,16 @@ def _single_if_guard_candidates(shape: tuple, examples: dict, *, raise_examples:
         candidate = ast.UnaryOp(op=ast.Not(), operand=copy.deepcopy(test_node))
         if condition_pinned(candidate) and fresh(test_node, candidate, "single-if-guard-condition"):
             yield test_node, candidate, "single-if-guard-condition"
+
+    # Condition-narrowing: one extra conjunct on the guard using a function parameter.
+    for param in params:
+        candidate_node = ast.BoolOp(
+            op=ast.And(),
+            values=[copy.deepcopy(test_node), ast.Name(id=param, ctx=ast.Load())],
+        )
+        if condition_pinned(candidate_node) and fresh(
+                test_node, candidate_node, "condition-narrowing"):
+            yield test_node, candidate_node, "condition-narrowing"
 
     outcomes = _single_if_guard_condition_outcomes(
         test_node, params, normal_cases, constants or {}, helpers or {})
