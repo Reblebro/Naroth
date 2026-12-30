@@ -350,13 +350,15 @@ def _test_module_namespace(tree):
     env = {}
     for stmt in getattr(tree, "body", []) or []:
         if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
-            value, good = _eval_node(stmt.value, env)
-            if good:
-                env[stmt.targets[0].id] = value
+            if isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+                value, good = _eval_node(stmt.value, env)
+                if good:
+                    env[stmt.targets[0].id] = value
         elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
-            value, good = _eval_node(stmt.value, env)
-            if good:
-                env[stmt.target.id] = value
+            if isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+                value, good = _eval_node(stmt.value, env)
+                if good:
+                    env[stmt.target.id] = value
         elif isinstance(stmt, ast.AugAssign) and isinstance(stmt.target, ast.Name):
             if stmt.target.id in env:
                 value, good = _eval_node(stmt.value, env)
@@ -380,13 +382,15 @@ def _method_env_up_to(method_node, line, namespace=None):
         if getattr(stmt, "lineno", 0) and getattr(stmt, "lineno", 0) >= line:
             break
         if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
-            value, good = _eval_node(stmt.value, env)
-            if good:
-                env[stmt.targets[0].id] = value
+            if isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+                value, good = _eval_node(stmt.value, env)
+                if good:
+                    env[stmt.targets[0].id] = value
         elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
-            value, good = _eval_node(stmt.value, env)
-            if good:
-                env[stmt.target.id] = value
+            if isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+                value, good = _eval_node(stmt.value, env)
+                if good:
+                    env[stmt.target.id] = value
     return env
 
 
@@ -451,7 +455,10 @@ def _call_example(node, path: str, line: int, env=None, call_map=None):
         if expected_node is None:
             expected = name == "assertTrue"
         else:
-            expected, good = _eval_node(expected_node, env)
+            if isinstance(expected_node, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+                expected, good = _eval_node(expected_node, env)
+            else:
+                expected, good = None, False
             if not good:
                 continue
         return {
@@ -543,6 +550,17 @@ def _method_nodes(tree, method: str, frame_line: int):
     return methods
 
 
+def _assignment_rhs_is_simple(tree: ast.Module, method: str, name: str) -> bool:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == method:
+            for stmt in getattr(node, "body", []) or []:
+                if (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
+                        and isinstance(stmt.targets[0], ast.Name)
+                        and stmt.targets[0].id == name):
+                    return isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set))
+    return False
+
+
 def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: Path):
     try:
         text = test_path.read_text(encoding="utf-8")
@@ -624,13 +642,19 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
             if (len(inner.ops) == 1 and isinstance(inner.ops[0], ast.Eq)
                     and len(inner.comparators) == 1
                     and isinstance(inner.comparators[0], ast.Name)):
-                unresolved = inner.comparators[0].id
+                name = inner.comparators[0].id
+                if _assignment_rhs_is_simple(tree, method, name):
+                    unresolved = name
         if isinstance(node, ast.Call):
             func_name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
             if func_name == "assertEqual" and len(node.args) >= 2 and isinstance(node.args[1], ast.Name):
-                unresolved = node.args[1].id
+                name = node.args[1].id
+                if _assignment_rhs_is_simple(tree, method, name):
+                    unresolved = name
             elif func_name == "assertEqual" and len(node.args) >= 2 and isinstance(node.args[0], ast.Name):
-                unresolved = node.args[0].id
+                name = node.args[0].id
+                if _assignment_rhs_is_simple(tree, method, name):
+                    unresolved = name
     except Exception:
         unresolved = None
     meta = {"non_literal_assertion": True}
@@ -705,12 +729,15 @@ def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Pa
         if not good:
             return None, [], None, {"non_literal_assertion": True}
         args.append(value)
-    expected, good = _eval_node(expected_node, env)
+    if isinstance(expected_node, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+        expected, good = _eval_node(expected_node, env)
+    else:
+        expected, good = None, False
     if not good:
-        return None, [], None, {
-            "non_literal_assertion": True,
-            "unresolved_expectation": ast.unparse(expected_node),
-        }
+        meta = {"non_literal_assertion": True}
+        if isinstance(expected_node, (ast.Name, ast.Subscript)):
+            meta["unresolved_expectation"] = ast.unparse(expected_node)
+        return None, [], None, meta
     calls = [item for item in _assertion_calls(expr_node, imports) if item["function"] != helper_name]
     example = {
         "function": actual_node.func.id,
@@ -843,7 +870,8 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                     "computed expectation " + repr(unresolved) + " could not be resolved safely; "
                     "refusing to guess an oracle"
                 )
-            elif actual_exception is not None and target_frame is None:
+            elif (actual_exception is not None and target_frame is None
+                    and not meta.get("non_literal_assertion")):
                 refusal_reason = (
                     "could not find a target frame in the failing test traceback; "
                     "refusing to guess an oracle"

@@ -1098,6 +1098,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
     }
     patches = {"before": b"", "changes": b"", "after": b""}
     changed_files: list[str] = []
+    planned_edit_applied: bool = False
     outside_changes: list[dict] = []
     outside_journal: dict = {}
     after_ready = False
@@ -1105,6 +1106,12 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
     apply_started = False
 
     def finish(status: str, *, error=None, exit_code=None, write_patches=True) -> dict:
+        # A run that leaves no changed files cannot report a pass or a diff.
+        if planned_edit_applied and not changed_files and not outside_changes:
+            patches["changes"] = b""
+            patches["after"] = patches["before"]
+            if status in runner_mod.PASS_STATUSES:
+                status = "no_patch"
         if write_patches:
             _write_run_file(run_dir / "before.patch", patches["before"])
             _write_run_file(run_dir / "changes.patch", patches["changes"])
@@ -1494,6 +1501,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 patches["after"] = patches["before"]
                 return finish("task_rejected" if plan is not None else "planner_failed", error=str(exc))
             planner_report["status"] = "applied"
+            planned_edit_applied = True
         config_unchanged = _config_matches(work, config)
         after_tree = _tree_snapshot(work, run_dir, "after")
         patches["changes"] = _diff(work, before_tree, after_tree)

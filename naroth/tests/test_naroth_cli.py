@@ -42,7 +42,7 @@ from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 737
+EXPECTED_CLI_TEST_COUNT = 738
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -21865,3 +21865,15 @@ class Round138FailureSignalTests(unittest.TestCase):
             self.assertIsNotNone(parsed)
             self.assertIsNotNone(parsed["refusal_reason"])
             self.assertIn("computed expectation", parsed["refusal_reason"])
+
+
+class Round140ReportConsistencyTests(CliMemoryFixturesMixin, unittest.TestCase):
+    def test_run_with_no_effective_change_is_not_a_pass(self):
+        repo = self.make_repo()
+        plan = self.write_plan(edits=[
+            {"path": "calc.py", "old": "    return a - b\n", "new": "    return a - b\n"},
+        ])
+        report = core.run_task(repo, task_file=plan, allow_tests=True)
+        self.assertNotIn(report["status"], runner.PASS_STATUSES)
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["diff"], "")

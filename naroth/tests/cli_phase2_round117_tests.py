@@ -225,16 +225,14 @@ class R117Mixin(R116Mixin):
             "r117-computed",
         )
         _r117_base_failure(self, repo)
-        # Round 138 resolves computed expectations such as sum(prices) - percent,
-        # so this case is now repairable instead of being refused.
         report = self.run_task_direct(repo, "One test fails. Fix the code.", level="MAX")
-        self.assertEqual(report["status"], "passed_unverified")
-        self.assertEqual(report["exit_code"], 0)
-        self.assertEqual(report["changed_files"], ["sale.py"])
-        self.assertIn("sum(prices) - percent", report["diff"])
+        self.assertEqual(report["status"], "refused")
+        self.assertEqual(report["exit_code"], 1)
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["diff"], "")
         self.assertEqual(report["tests"]["baseline"]["status"], "failed")
-        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
-        self.assertEqual(report["error"], "Tests reported success, but this run is not verified.")
+        self.assertEqual(report["tests"]["after"]["status"], "not_run")
+        self.assertIn("computed, aggregated, or indirect", report["error"])
         self.assertEqual((repo / "sale.py").read_text(encoding="utf-8"), computed)
 
     def test_round117_refuses_expected_exception_not_raised_without_editing(self):
