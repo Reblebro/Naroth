@@ -207,9 +207,44 @@ Result: `Ran 6 tests in 4.291s`, `OK`, exit 0.
 - `test_naroth_cli.py :: test_evidence_labels_carry_into_receipt_report_history_and_one_shot` — asserts old direct/unisolated status (`passed_unverified`, `direct-unsandboxed`, or `WITHOUT a sandbox`); old direct path itself; old non-isolated path: yes.
 - `test_naroth_cli.py :: test_disabled_isolation_stays_passed_unverified_with_reason` — sets `NAROTH_DISABLE_ISOLATION` on purpose; tests disabled-isolation path itself; old non-isolated path: yes.
 
+## Full product suite result (Round 143)
+
+Fresh copy `/tmp/r143-product` from `dce4792`, real apply of patch commit `03d0f611aae1c76d30d4373de9b5bdb182e2c618` sha256 `a58f5b7e1592f629edbe8b215a344b594fae701e701fb9259d8fd2283f3c9664` (exit 0).
+
+Exact gate command:
+
+```bash
+cd /tmp/r143-product/naroth && PYTHONPATH=. python3 -B -m unittest -q tests.test_naroth_cli
+```
+
+Result: `Ran 742 tests in 1368.743s`, `FAILED (failures=9)`, exit code 1, wall time 1369 seconds. The patch is not green yet.
+
+### Failures (9)
+
+1. `test_chat_clear_keeps_undo_and_redo_history_journal_and_repo_unchanged` — `_apply_plan_for_diff` line 12923: `AssertionError: 'passed_verified' != 'passed_unverified'`.
+2. `test_chat_diff_after_undo_and_after_redo_same_diff_and_stat` — `_apply_plan_for_diff` line 12923: `AssertionError: 'passed_verified' != 'passed_unverified'`.
+3. `test_chat_diff_one_file_applied_unified_status_and_git_unchanged` — `_apply_plan_for_diff` line 12923: `AssertionError: 'passed_verified' != 'passed_unverified'`.
+4. `test_chat_diff_refuses_outside_and_protected_paths` — `_apply_plan_for_diff` line 12923: `AssertionError: 'passed_verified' != 'passed_unverified'`.
+5. `test_chat_diff_stat_only_shows_counts_and_totals` — `_apply_plan_for_diff` line 12923: `AssertionError: 'passed_verified' != 'passed_unverified'`.
+6. `test_chat_diff_two_files_and_single_path_filter` — `_apply_plan_for_diff` line 12923: `AssertionError: 'passed_verified' != 'passed_unverified'`.
+7. `test_chat_follow_up_show_that_file_and_named_file_bounded` — line 19611: `AssertionError: True is not false`.
+8. `test_doc_setup_commands_work_in_fresh_home` — line 230: `AssertionError: 'result: PASSED_VERIFIED' not found` (output was `PASSED_UNVERIFIED`).
+9. `test_round87_task_file_run_writes_no_abstention_log` — `cli_gap_discovery_round87_tests.py` line 315: `AssertionError: 'passed_verified' != 'passed_unverified'`.
+
+### Unpatched comparison
+
+The same 9 tests on clean unpatched `dce4792`:
+
+```bash
+cd /tmp/r141-unpatched/naroth
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python3 -B -m unittest -v <the same 9 test names>
+```
+
+Result: `Ran 9 tests in 13.787s`, `OK`, exit 0. All 9 failures are patch-induced, not pre-existing. I did not fix them in this job.
+
 ## Still unproven
 
 - I did not test a real ABI 4 kernel. The boundary tests and the behavior probe mock the ABI probe; this runner has ABI 8.
-- I did not run the full product test suite on the patched copy. I ran the isolation module, count guard, and prune test batches.
+- The full product suite ran on the patched copy and failed with 9 patch-induced failures; see the Round 143 section. It is not green.
 - I did not run the full branch suite in this job.
 - The 5 kept tests are not about the old direct path conceptually, but they only pass with isolation off on this runner because they assert `passed_unverified`. They remain flagged.
