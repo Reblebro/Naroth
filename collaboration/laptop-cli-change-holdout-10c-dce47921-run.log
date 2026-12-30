@@ -1,0 +1,25 @@
+RC1 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC2 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC3 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC4 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC5 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC6 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC7 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC8 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC9 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC10 Simple: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC1 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC2 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC3 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC4 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC5 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC6 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC7 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC8 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC9 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+RC10 MAX: fixed=False cli_exit=4 cli_status=refused changed=[] after=not_run post_ok=False
+wrote 20 runs to /tmp/naroth-change-holdout-10c-dce47921-results.json
+Simple: 0/10 fixed
+MAX: 0/10 fixed
+fixed both: []
+not fixed both: ['RC1', 'RC2', 'RC3', 'RC4', 'RC5', 'RC6', 'RC7', 'RC8', 'RC9', 'RC10']
