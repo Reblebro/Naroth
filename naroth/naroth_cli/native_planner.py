@@ -17,6 +17,7 @@ import json
 import subprocess
 import tempfile
 import copy
+import textwrap
 import itertools
 import keyword
 from pathlib import Path
@@ -935,23 +936,42 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
             return None
         if any(isinstance(arg, ast.Starred) for arg in call_node.args):
             return None
-        if len(call_node.args) + len(call_node.keywords) > len(params):
-            return None
+        provided_count = len(call_node.args) + len(call_node.keywords)
+        implicit_self = False
         func = call_node.func
         if isinstance(func, ast.Name):
             if func.id != name:
                 return None
         elif isinstance(func, ast.Attribute):
-            if func.attr != name:
+            if func.attr != name.split(".")[-1]:
                 return None
-            module = _attribute_call_module(func, aliases, env, shadowed)
-            if module is None or not _module_matches_target(module, target_path, files):
+            implicit_method_call = "." in name and params and params[0] in ("self", "cls")
+            if implicit_method_call:
+                # Method calls on instances are not module aliases, so module
+                # resolution does not apply; the target path is already fixed.
+                module_ok = True
+            else:
+                module = _attribute_call_module(func, aliases, env, shadowed)
+                module_ok = (module is not None and
+                             _module_matches_target(module, target_path, files))
+            if not module_ok:
                 return None
+            # A method called on an instance omits its leading self/cls
+            # argument; bind that parameter so the gathered example matches
+            # the method's full parameter list.
+            if (implicit_method_call and
+                    provided_count <= len(params) - 1):
+                implicit_self = True
         else:
             return None
+        if provided_count > len(params) - (1 if implicit_self else 0):
+            return None
         args = [_UNSET] * len(params)
+        if implicit_self:
+            args[0] = None
+        offset = 1 if implicit_self else 0
         for i, arg in enumerate(call_node.args):
-            args[i] = _constant_expr(arg, env)
+            args[offset + i] = _constant_expr(arg, env)
         for kw in call_node.keywords:
             if kw.arg is None:
                 return None
@@ -1285,7 +1305,7 @@ def _function_source(target: dict) -> str:
     text = target["data"]["text"]
     raw = target["data"]["raw"]
     start, end = _byte_offsets(text, target["node"])
-    return raw[start:end].decode("utf-8")
+    return textwrap.dedent(raw[start:end].decode("utf-8"))
 
 
 def _function_helpers(target: dict) -> dict:
@@ -1661,7 +1681,7 @@ def _function_node_edit(target: dict, replace_node: ast.AST, new_node: ast.AST):
     new_raw = raw_func[:rel_start] + new_text.encode("utf-8") + raw_func[rel_end:]
     try:
         new_function = new_raw.decode("utf-8")
-        parsed = ast.parse(new_function)
+        parsed = ast.parse(textwrap.dedent(new_function))
     except (UnicodeError, SyntaxError, ValueError, RecursionError):
         return None, None
     if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
@@ -1676,7 +1696,7 @@ def _function_node_edit(target: dict, replace_node: ast.AST, new_node: ast.AST):
     edit = _replace_function_edit(target, new_function)
     if edit is None:
         return None, None
-    return edit, new_function
+    return edit, textwrap.dedent(new_function)
 
 
 def _straight_line_body(target: dict):
@@ -3167,6 +3187,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     wrapped_cases = [(args, expected) for args, expected, _source in (wrapped_examples or {}).values()]
     raise_cases = [(args, expected) for args, expected, _source in (raise_examples or {}).values()]
     substring_cases = [(args, substrings) for args, substrings, _source in (substring_examples or {}).values()]
+    function_name = name.split(".")[-1]
     if not normal_cases and not wrapped_cases and not raise_cases and not substring_cases:
         info["reason"] = "no gathered examples are available to verify the function body"
 
@@ -3183,10 +3204,10 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     try:
         parsed_current = ast.parse(current_source)
         if (len(parsed_current.body) != 1 or not isinstance(parsed_current.body[0], ast.FunctionDef) or
-                parsed_current.body[0].name != name):
+                parsed_current.body[0].name != function_name):
             raise ValueError("target source shape")
         code_gate69.validate_function(
-            parsed_current.body[0], name, params, set(constants), helpers=helpers,
+            parsed_current.body[0], function_name, params, set(constants), helpers=helpers,
             extra_exceptions=extra_exceptions,
         )
     except (SyntaxError, ValueError, TypeError, RecursionError):
@@ -3194,7 +3215,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
 
         return None, info
     if code_gate69.verify_function(
-            current_source, name, params, normal_cases, constants=constants,
+            current_source, function_name, params, normal_cases, constants=constants,
             helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
             substring_cases=substring_cases, extra_exceptions=extra_exceptions):
         info["reason"] = "current function already satisfies the available examples"
@@ -3323,7 +3344,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             if edit is None:
                 continue
             if not code_gate69.verify_function(
-                    candidate_source, name, params, normal_cases, constants=constants,
+                    candidate_source, function_name, params, normal_cases, constants=constants,
                     helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
                     substring_cases=substring_cases, extra_exceptions=extra_exceptions):
                 continue
@@ -3470,7 +3491,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         for entry in ordered:
             candidate_source = entry["source"]
             if candidate_source is not None and code_gate69.verify_function(
-                    candidate_source, name, params, normal_cases, constants=constants,
+                    candidate_source, function_name, params, normal_cases, constants=constants,
                     helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
                     substring_cases=substring_cases, extra_exceptions=extra_exceptions):
                 chosen = entry
@@ -7112,6 +7133,7 @@ def _try_multi_missing_branch(name: str, target: dict, task: str, examples: dict
     if len(params) != 1:
         info["reason"] = "multi-statement missing-branch repair requires a single parameter"
         return None, info
+    function_name = name.split(".")[-1]
     if not re.search(r"\bcombining\b", task, re.I):
         info["reason"] = "task does not name a supported bounded predicate for the missing branch"
         return None, info
@@ -7131,16 +7153,16 @@ def _try_multi_missing_branch(name: str, target: dict, task: str, examples: dict
     try:
         parsed_current = ast.parse(current_source)
         if (len(parsed_current.body) != 1 or not isinstance(parsed_current.body[0], ast.FunctionDef) or
-                parsed_current.body[0].name != name):
+                parsed_current.body[0].name != function_name):
             raise ValueError("target source shape")
         code_gate69.validate_function(
-            parsed_current.body[0], name, params, set(constants), helpers=helpers,
+            parsed_current.body[0], function_name, params, set(constants), helpers=helpers,
         )
     except (SyntaxError, ValueError, TypeError, RecursionError):
         info["reason"] = "target function body is outside the bounded function grammar"
         return None, info
     if code_gate69.verify_function(
-            current_source, name, params, normal_cases, constants=constants,
+            current_source, function_name, params, normal_cases, constants=constants,
             helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
             substring_cases=substring_cases):
         info["reason"] = "current function already satisfies the available examples"
@@ -7208,7 +7230,7 @@ def _try_multi_missing_branch(name: str, target: dict, task: str, examples: dict
     try:
         parsed = ast.parse(new_function)
         if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
-                parsed.body[0].name != name):
+                parsed.body[0].name != function_name):
             raise ValueError("candidate shape")
         if (ast.dump(parsed.body[0].args, include_attributes=False) !=
                 ast.dump(target["node"].args, include_attributes=False)):
@@ -7217,12 +7239,12 @@ def _try_multi_missing_branch(name: str, target: dict, task: str, examples: dict
         new_returns = ast.dump(parsed.body[0].returns, include_attributes=False) if parsed.body[0].returns is not None else None
         if old_returns != new_returns:
             raise ValueError("candidate return annotation")
-        code_gate69.validate_function(parsed.body[0], name, params, set(constants), helpers=helpers)
+        code_gate69.validate_function(parsed.body[0], function_name, params, set(constants), helpers=helpers)
     except (SyntaxError, ValueError, TypeError, RecursionError):
         info["reason"] = "missing-branch candidate is outside the bounded function grammar"
         return None, info
     if not code_gate69.verify_function(
-            new_function, name, params, normal_cases, constants=constants,
+            new_function, function_name, params, normal_cases, constants=constants,
             helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
             substring_cases=substring_cases):
         info["reason"] = "missing-branch candidate did not match all gathered examples"
