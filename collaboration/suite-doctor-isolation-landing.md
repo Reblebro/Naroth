@@ -242,6 +242,28 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python3 -B -m unittest -v <the same 9 tes
 
 Result: `Ran 9 tests in 13.787s`, `OK`, exit 0. All 9 failures are patch-induced, not pre-existing. I did not fix them in this job.
 
+## Round 144 isolation audit of the 9 failures
+
+I did not change code or tests. I captured each run's real isolation record on the patched copy.
+
+| # | Failing test | How the run starts | Isolation expected? | Isolation record | Verdict |
+|---|---|---|---|---|---|
+| 1 | `test_chat_clear_keeps_undo_and_redo_history_journal_and_repo_unchanged` | `_apply_plan_for_diff` -> `core.run_task(..., allow_tests=True, apply_patch=True)` with Docker mocked unavailable | Yes | top: available true, kind landlock+netns, landlock_abi 8, unshare /usr/bin/unshare; after: applied true, kind landlock+netns, landlock_abi 8 | A |
+| 2 | `test_chat_diff_after_undo_and_after_redo_same_diff_and_stat` | same helper | Yes | same as row 1 | A |
+| 3 | `test_chat_diff_one_file_applied_unified_status_and_git_unchanged` | same helper | Yes | same as row 1 | A |
+| 4 | `test_chat_diff_refuses_outside_and_protected_paths` | same helper | Yes | same as row 1 | A |
+| 5 | `test_chat_diff_stat_only_shows_counts_and_totals` | same helper | Yes | same as row 1 | A |
+| 6 | `test_chat_diff_two_files_and_single_path_filter` | same helper | Yes | same as row 1 | A |
+| 7 | `test_chat_follow_up_show_that_file_and_named_file_bounded` | CLI subprocess via patched `run_cli` (no disable env in `run_cli`) | Yes | runner isolated-local, sandbox landlock+netns, landlock_abi 8, unshare /usr/bin/unshare; after applied true, landlock_abi 8 | A |
+| 8 | `test_doc_setup_commands_work_in_fresh_home` | CLI subprocess with `NAROTH_DISABLE_ISOLATION=1` set in the test | No | available false, reason "isolation disabled by NAROTH_DISABLE_ISOLATION", landlock_abi 8; after applied false, same reason | B |
+| 9 | `test_round87_task_file_run_writes_no_abstention_log` | direct `core.run_task(..., task_file=plan, allow_tests=True)` | Yes | runner isolated-local, sandbox landlock+netns, landlock_abi 8, unshare /usr/bin/unshare; after applied true, landlock_abi 8 | A |
+
+Counts: A = 8, B = 1.
+
+For the 8 A rows, isolation really applied, so `passed_verified` is true and the test expectations that still say `passed_unverified` are out of date. The verified label for those rows is set by `runner.py:173` (`return PASS_VERIFIED` when the isolated run really applied).
+
+For the 1 B row, isolation did not apply. The code did not make a false verified claim: it reported `passed_unverified`. The patched test expectation `PASSED_VERIFIED` is the stale part. The decision line is `runner.py:174` (`return PASS_UNVERIFIED`), the fallback when the run is not a real isolated run. I did not fix this in this job.
+
 ## Still unproven
 
 - I did not test a real ABI 4 kernel. The boundary tests and the behavior probe mock the ABI probe; this runner has ABI 8.
