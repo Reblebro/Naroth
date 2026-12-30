@@ -336,13 +336,17 @@ def _scan(work) -> tuple[dict, dict, dict]:
         if data["tree"] is None or data["inventory"].get("status") != "ok":
             continue
         # Use project_structure's real inventory rows to identify top-level functions.
-        real = set()
+        real = []
         for item in data["inventory"].get("definitions", []):
-            if item.get("kind") == "function" and "." not in str(item.get("name", "")):
-                real.add((item["name"], item["line"]))
-        for node in data["tree"].body:
-            if isinstance(node, ast.FunctionDef) and (node.name, node.lineno) in real:
-                functions.setdefault(node.name, []).append({"path": path, "node": node, "data": data})
+            if item.get("kind") in ("function", "async_function"):
+                real.append((str(item.get("name", "")), int(item.get("line", 0))))
+        for node in ast.walk(data["tree"]):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for qname, line in real:
+                if line == node.lineno and qname.split(".")[-1] == node.name:
+                    functions.setdefault(qname, []).append({"path": path, "node": node, "data": data})
+                    break
     scan_info = {
         "limit": MAX_SCAN_FILES,
         "tracked_python_files": len(paths),
@@ -495,8 +499,16 @@ def _bounded_literal_shape(value) -> bool:
     return False
 
 
+def _resolve_function_names(functions: dict, function: str) -> list[str]:
+    """Resolve a bare or qualified name to matching repository function keys."""
+    if function in functions:
+        return [function]
+    matches = [name for name in functions if name.split(".")[-1] == function]
+    return matches
+
+
 def _find_target_from_failure(functions: dict, failure_context: dict | None) -> tuple[str | None, str, dict | None]:
-    """Pick one top-level target from traceback frames or the failing test call."""
+    """Pick one target from traceback frames or the failing test call, including methods and nested functions."""
     if not isinstance(failure_context, dict):
         return None, "no failing test context", None
     for item in failure_context.get("target_candidates") or []:
@@ -506,9 +518,14 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None) -> 
         path = item.get("path")
         if not isinstance(function, str) or not isinstance(path, str):
             continue
-        entries = [entry for entry in functions.get(function) or [] if entry.get("path") == path]
-        if len(entries) == 1:
-            return function, "", entries[0]
+        names = _resolve_function_names(functions, function)
+        if len(names) > 1:
+            return None, "failing test frame matches more than one repository method or function: " + ", ".join(sorted(names)), None
+        if len(names) == 1:
+            name = names[0]
+            entries = [entry for entry in functions.get(name, []) if entry.get("path") == path]
+            if len(entries) == 1:
+                return name, "", entries[0]
     ambiguous = []
     candidates = []
     example = failure_context.get("example")
@@ -520,18 +537,26 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None) -> 
     )
     for item in candidates:
         function = item.get("function")
-        if not isinstance(function, str) or function not in functions:
+        if not isinstance(function, str):
             continue
-        entries = functions[function]
+        names = _resolve_function_names(functions, function)
+        if not names:
+            continue
+        if len(names) > 1:
+            if function not in ambiguous:
+                ambiguous.append(function)
+            continue
+        name = names[0]
+        entries = functions[name]
         module_path = item.get("module_path")
         if isinstance(module_path, str) and module_path:
             matching = [entry for entry in entries if entry.get("path") == module_path]
             if len(matching) == 1:
-                return function, "", matching[0]
+                return name, "", matching[0]
         if len(entries) == 1:
-            return function, "", entries[0]
-        if function not in ambiguous:
-            ambiguous.append(function)
+            return name, "", entries[0]
+        if name not in ambiguous:
+            ambiguous.append(name)
     if len(ambiguous) == 1:
         return None, f"function {ambiguous[0]} is defined more than once and the failing test import does not name one path", None
     if ambiguous:
