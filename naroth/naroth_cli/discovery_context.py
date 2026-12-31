@@ -350,12 +350,12 @@ def _test_module_namespace(tree):
     env = {}
     for stmt in getattr(tree, "body", []) or []:
         if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
-            if isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+            if isinstance(stmt.value, (ast.Constant, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
                 value, good = _eval_node(stmt.value, env)
                 if good:
                     env[stmt.targets[0].id] = value
         elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
-            if isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+            if isinstance(stmt.value, (ast.Constant, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
                 value, good = _eval_node(stmt.value, env)
                 if good:
                     env[stmt.target.id] = value
@@ -382,12 +382,12 @@ def _method_env_up_to(method_node, line, namespace=None):
         if getattr(stmt, "lineno", 0) and getattr(stmt, "lineno", 0) >= line:
             break
         if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
-            if isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+            if isinstance(stmt.value, (ast.Constant, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
                 value, good = _eval_node(stmt.value, env)
                 if good:
                     env[stmt.targets[0].id] = value
         elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
-            if isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+            if isinstance(stmt.value, (ast.Constant, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
                 value, good = _eval_node(stmt.value, env)
                 if good:
                     env[stmt.target.id] = value
@@ -455,7 +455,7 @@ def _call_example(node, path: str, line: int, env=None, call_map=None):
         if expected_node is None:
             expected = name == "assertTrue"
         else:
-            if isinstance(expected_node, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+            if isinstance(expected_node, (ast.Constant, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
                 expected, good = _eval_node(expected_node, env)
             else:
                 expected, good = None, False
@@ -622,7 +622,7 @@ def _assignment_rhs_is_simple(tree: ast.Module, method: str, name: str) -> bool:
                 if (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
                         and isinstance(stmt.targets[0], ast.Name)
                         and stmt.targets[0].id == name):
-                    return isinstance(stmt.value, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set))
+                    return isinstance(stmt.value, (ast.Constant, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set))
     return False
 
 
@@ -849,7 +849,7 @@ def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Pa
         if not good:
             return None, [], None, {"non_literal_assertion": True, "expected_constant": True}
         args.append(value)
-    if isinstance(expected_node, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
+    if isinstance(expected_node, (ast.Constant, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
         expected, good = _eval_node(expected_node, env)
     else:
         expected, good = None, False
