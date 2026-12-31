@@ -724,9 +724,10 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
     for c in (failure_context.get("method_calls") or []) + (failure_context.get("assertion_calls") or []):
         if isinstance(c, dict) and isinstance(c.get("function"), str):
             _ran.add(c["function"])
-    # collect callees level by level (distance 1, then distance 2)
+    # collect callees level by level (distance 1, 2, then 3)
     _level1 = []
     _level2 = []
+    _level3 = []
     for item in _raw:
         if not isinstance(item, dict):
             continue
@@ -756,8 +757,20 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
                 continue
             _seen.add(sc)
             _level2.append(sc)
-    # resolve callee -> candidate item (path from functions), level1 then level2
-    for _dist, _group in ((1, _level1), (2, _level2)):
+    # level 3: callees of level-2 callees
+    for callee in list(_level2):
+        resolved = _resolve_function_names(functions, callee)
+        if not resolved:
+            continue
+        qname = resolved[0]
+        sub = _callees_of_function(functions, qname)
+        for sc in sub:
+            if sc in _seen:
+                continue
+            _seen.add(sc)
+            _level3.append(sc)
+    # resolve callee -> candidate item (path from functions), level1 then 2 then 3
+    for _dist, _group in ((1, _level1), (2, _level2), (3, _level3)):
         for callee in _group:
             resolved = _resolve_function_names(functions, callee)
             if not resolved:
@@ -769,17 +782,17 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
                                      "line": getattr(entry.get("node"), "lineno", 1) or 1,
                                      "_distance": _dist})
                     break
-            if len(_extended) >= 8:
+            if len(_extended) >= 12:
                 break
-        if len(_extended) >= 8:
+        if len(_extended) >= 12:
             break
-    # cap total at 8
-    _extended = _extended[:8]
+    # cap total at 12
+    _extended = _extended[:12]
     _dist_map = {it.get("function"): it.get("_distance", 0) for it in _extended if isinstance(it, dict)}
     # log candidate count
     import sys as _sys
     if len(_extended) > 4:
-        _sys.stderr.write("CANDIDATES: %d (cap 8)\n" % len(_extended))
+        _sys.stderr.write("CANDIDATES: %d (cap 12)\n" % len(_extended))
     _excl = set(excluded or [])
     fallback = None  # (depth_index, qname, entry, path)
     depth = 0
@@ -8280,7 +8293,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     tried = set()
     result = None
     first_result = None
-    for _attempt in range(8):
+    for _attempt in range(12):
         result = _plan_impl(
             work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
             test_command=test_command, memory_hint=memory_hint, named_paths=named_paths,
