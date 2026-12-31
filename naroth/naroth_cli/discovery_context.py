@@ -15,9 +15,9 @@ import os
 _ANSI_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
 _CTX_HEADER_RE = re.compile(r"^(FAIL|ERROR):\s+(\S+)\s+\(([^)]+)\)\s*$")
 _CTX_FRAME_RE = re.compile(r'^\s*File "([^"]+)", line (\d+), in ([^\s]+)\s*$')
-_PYTEST_HEADER_RE = re.compile(r"^_{3,}\s+(.+?)\s+_{3,}\s*$")
+_PYTEST_HEADER_RE = re.compile(r"^_+\s+(.+?)\s+_+\s*$")
 _PYTEST_FRAME_RE = re.compile(
-    r'^(?P<path>[^\s:][^:]*\.py):(?P<line>\d+):(?:\s+in\s+(?P<func>[^\s]+))?\s*$'
+    r'^(?P<path>[^\s:][^:]*\.py):(?P<line>\d+)(?::\s*(?:in\s+(?P<func>[^\s]+))?)?'
 )
 _ERROR_RE = re.compile(
     r"^(?P<kind>[A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Failure)):\s*(?P<text>.*)$"
