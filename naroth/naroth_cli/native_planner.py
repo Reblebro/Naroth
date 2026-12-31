@@ -8840,6 +8840,11 @@ def _try_condition_synthesis(name: str, target: dict, task: str,
         return None, info
     # Build candidate condition strings from parameters and bad example args
     bad_args = example.get("args") or []
+    if not bad_args:
+        _bv, _bsrc = _bad_value_from_test_line(failure_context, name)
+        if _bv is not None:
+            bad_args = [_bv]
+            info["bad_value_source"] = _bsrc
     candidates = []
     # type-based conditions
     for idx, pname in enumerate(params):
@@ -8952,6 +8957,10 @@ def _try_widen_guard(name: str, target: dict, task: str,
         return None, info
     info["applicable"] = True
     bad_args = example.get("args") or []
+    if not bad_args:
+        _bv, _bsrc = _bad_value_from_test_line(failure_context, name)
+        if _bv is not None:
+            bad_args = [_bv]
     # For each raise, find enclosing if
     candidates = []
     for raise_node, exc in raises:
@@ -9025,9 +9034,10 @@ def _try_widen_guard(name: str, target: dict, task: str,
     # Re-parse original
     orig_tree = ast.parse(source)
     orig_func = orig_tree.body[0]
+    orig_raises, orig_types, orig_err = _target_raise_nodes(orig_func)
     # rebuild candidate widened sources
     cand_sources = []
-    for raise_node, exc in raises:
+    for raise_node, exc in orig_raises:
         enc = _enclosing_if(orig_func, raise_node)
         if enc is None:
             continue
@@ -9036,26 +9046,26 @@ def _try_widen_guard(name: str, target: dict, task: str,
         except Exception:
             continue
         names_in_cond = [n.id for n in ast.walk(enc.test) if isinstance(n, ast.Name)]
-        var = names_in_cond[0] if names_in_cond else None
-        if var is None:
+        # candidate variables: all names in cond plus all params
+        cand_vars = list(dict.fromkeys(names_in_cond + (_simple_params(orig_func) or [])))
+        if not cand_vars:
             continue
-        param_idx = None
-        for i, p in enumerate(_simple_params(orig_func) or []):
-            if p == var:
-                param_idx = i
-                break
         extras = []
-        if param_idx is not None and param_idx < len(bad_args):
-            try:
-                extras.append(f"{var} == {repr(bad_args[param_idx])}")
-            except Exception:
-                pass
-        for ba in bad_args:
-            try:
-                extras.append(f"{var} == {repr(ba)}")
-            except Exception:
-                pass
-        extras.append(f"not {var}")
+        for var in cand_vars:
+            for ba in bad_args:
+                try:
+                    extras.append(f"{var} == {repr(ba)}")
+                except Exception:
+                    pass
+            extras.append(f"not {var}")
+        # de-dup keeping order
+        seen_e = set()
+        uniq_extras = []
+        for e in extras:
+            if e not in seen_e:
+                seen_e.add(e)
+                uniq_extras.append(e)
+        extras = uniq_extras
         seen = set()
         for extra in extras:
             if extra in seen:
@@ -9078,12 +9088,22 @@ def _try_widen_guard(name: str, target: dict, task: str,
             if target_if is None:
                 continue
             new_cond = f"({cond_src}) or ({extra})"
+            # Preserve original indentation: splice new_cond into source by byte offset
+            # (source is the raw function slice; ast.parse gives offsets relative to it).
             try:
-                target_if.test = ast.parse(new_cond, mode="eval").body
-                new_src = ast.unparse(f)
+                cstart, cend = _byte_offsets(source, target_if.test)
+                new_src = source[:cstart] + new_cond + source[cend:]
+                cand_sources.append(new_src)
             except Exception:
-                continue
-            cand_sources.append(new_src)
+                # fallback: text replace
+                if cond_src and cond_src in source:
+                    cand_sources.append(source.replace(cond_src, new_cond, 1))
+                else:
+                    try:
+                        target_if.test = ast.parse(new_cond, mode="eval").body
+                        cand_sources.append(ast.unparse(f))
+                    except Exception:
+                        continue
     # no-guard case: wrap immediate use
     # (skip for now; handle if no candidates)
     if not cand_sources:
@@ -9118,3 +9138,125 @@ def _try_widen_guard(name: str, target: dict, task: str,
             return edit, info
     info["reason"] = "no widened guard passed the run"
     return None, info
+
+
+def _bad_value_from_test_line(failure_context: dict, target_name: str):
+    """Extract a bad value literal from the failing test line. Returns (value, source) or (None, reason)."""
+    if not isinstance(failure_context, dict):
+        return None, "no failing test context"
+    texts = []
+    fa = failure_context.get("failing_assertion")
+    if isinstance(fa, str):
+        texts.append(fa)
+    el = failure_context.get("error_line")
+    if isinstance(el, str):
+        texts.append(el)
+    bare = target_name.split(".")[-1] if isinstance(target_name, str) else None
+    # Track variable -> literal assignments across lines.
+    var_map = {}
+    # First pass: collect assignments from all lines.
+    for txt in texts:
+        for line in txt.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            # assignment: name = literal
+            m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", line)
+            if m:
+                name = m.group(1)
+                valsrc = m.group(2).strip()
+                try:
+                    node = ast.parse(valsrc, mode='eval').body
+                except Exception:
+                    try:
+                        node = ast.parse(valsrc).body[0]
+                        if isinstance(node, ast.Expr):
+                            node = node.value
+                    except Exception:
+                        node = None
+                if isinstance(node, ast.Constant):
+                    var_map[name] = node.value
+    # Helper: extract a literal from a node, using var_map for names.
+    def _literal_from_node(node):
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.Name) and node.id in var_map:
+            return var_map[node.id]
+        if isinstance(node, ast.Call):
+            # try positional args first
+            for arg in node.args:
+                v = _literal_from_node(arg)
+                if v is not None or isinstance(arg, ast.Constant):
+                    # accept even None if it was a literal None
+                    if isinstance(arg, ast.Constant):
+                        return arg.value
+                    if isinstance(arg, ast.Name) and arg.id in var_map:
+                        return var_map[arg.id]
+            for kw in node.keywords:
+                if isinstance(kw.value, ast.Constant):
+                    return kw.value.value
+                if isinstance(kw.value, ast.Name) and kw.value.id in var_map:
+                    return var_map[kw.value.id]
+        return None
+    # Second pass: find target call and extract bad value.
+    for txt in texts:
+        for line in txt.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                tree = ast.parse(line)
+            except Exception:
+                try:
+                    tree = ast.parse(line, mode="eval")
+                except Exception:
+                    continue
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                func = node.func
+                call_name = None
+                if isinstance(func, ast.Attribute):
+                    call_name = func.attr
+                elif isinstance(func, ast.Name):
+                    call_name = func.id
+                if bare is not None and call_name != bare:
+                    continue
+                # extract first literal arg
+                for arg in node.args:
+                    if isinstance(arg, ast.Constant):
+                        return arg.value, "test line literal"
+                    if isinstance(arg, ast.Name) and arg.id in var_map:
+                        return var_map[arg.id], "test line variable"
+                for kw in node.keywords:
+                    if isinstance(kw.value, ast.Constant):
+                        return kw.value.value, "test line literal"
+                    if isinstance(kw.value, ast.Name) and kw.value.id in var_map:
+                        return var_map[kw.value.id], "test line variable"
+    # Third pass: any call in the assertion with a literal (helper case).
+    for txt in texts:
+        for line in txt.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                tree = ast.parse(line)
+            except Exception:
+                try:
+                    tree = ast.parse(line, mode="eval")
+                except Exception:
+                    continue
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                v = _literal_from_node(node)
+                # only accept if node has a constant somewhere
+                has_const = any(isinstance(n, ast.Constant) for n in ast.walk(node))
+                if has_const and v is not None:
+                    # but ensure it's not the target's "good" value? We can't tell; return first.
+                    pass
+                # collect literals from this call
+                for n in ast.walk(node):
+                    if isinstance(n, ast.Constant):
+                        return n.value, "test line literal"
+    return None, "no traceable literal in test line"

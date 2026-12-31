@@ -1090,6 +1090,17 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
         pkt["traceback"] = frames
         pkt["diff"] = failing_assertion or error_line
         pkt["expected_exception"] = meta.get("exception_expectation")
+        # Extract a bad value from the failing test line (literal, variable, or helper).
+        try:
+            from naroth_cli import native_planner as _np
+            _target_name = target_frame.get("function") if isinstance(target_frame, dict) else None
+            _bv, _bsrc = _np._bad_value_from_test_line(
+                {"failing_assertion": failing_assertion, "error_line": error_line}, _target_name or "")
+            pkt["bad_value"] = _bv
+            pkt["bad_value_source"] = _bsrc
+        except Exception:
+            pkt["bad_value"] = None
+            pkt["bad_value_source"] = "unavailable"
         spec_packet = pkt
         ctx = {
         "kind": kind,
