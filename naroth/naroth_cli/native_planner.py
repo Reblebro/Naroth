@@ -3909,6 +3909,53 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             allow_constants=True,
             interleave_comparisons=not boundary_repair)
         fallback_statement_candidates = False
+    # Wrap-call-argument family: for a Call in the body, try wrapping one
+    # argument with a string literal or str()/len().
+    wrap_candidates = []
+    try:
+        _lits = []
+        # literals in the function
+        for _n in ast.walk(target["node"]):
+            if isinstance(_n, ast.Constant) and isinstance(_n.value, str):
+                if _n.value not in _lits:
+                    _lits.append(_n.value)
+        # literals from example args/expected
+        for _a, _e in normal_cases:
+            for _v in list(_a) + [_e]:
+                if isinstance(_v, str) and _v not in _lits:
+                    _lits.append(_v)
+        # short set
+        for _s in ["/", "\\", ",", ".", " ", "\n", "_"]:
+            if _s not in _lits:
+                _lits.append(_s)
+        for _node in ast.walk(target["node"]):
+            if not isinstance(_node, ast.Call):
+                continue
+            # positional + keyword args
+            _args_list = list(_node.args) + [kw.value for kw in _node.keywords if kw.value is not None]
+            for _arg in _args_list:
+                if not isinstance(_arg, ast.expr):
+                    continue
+                # skip if already a BinOp/Call wrapping? just try
+                for _s in _lits[:12]:
+                    wrap_candidates.append((_arg, ast.BinOp(left=_arg, op=ast.Add(), right=ast.Constant(value=_s)), "wrap+"))
+                    wrap_candidates.append((_arg, ast.BinOp(left=ast.Constant(value=_s), op=ast.Add(), right=_arg), "wrap+"))
+                wrap_candidates.append((_arg, ast.Call(func=ast.Name(id="str", ctx=ast.Load()), args=[_arg], keywords=[]), "str()"))
+                wrap_candidates.append((_arg, ast.Call(func=ast.Name(id="len", ctx=ast.Load()), args=[_arg], keywords=[]), "len()"))
+        # dedup by dump
+        _seen = set()
+        _uniq = []
+        for rc, nc, kc in wrap_candidates:
+            key = (ast.dump(rc), ast.dump(nc))
+            if key in _seen:
+                continue
+            _seen.add(key)
+            _uniq.append((rc, nc, kc))
+        wrap_candidates = _uniq[:24]
+    except Exception as _e:
+        wrap_candidates = []
+    if wrap_candidates:
+        candidate_iter = itertools.chain(candidate_iter, iter(wrap_candidates))
     verified_candidates = []
     tried_ms = 0
     for phase in range(2):
@@ -3953,6 +4000,37 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                 interleave_comparisons=not boundary_repair)
         else:
             break
+    # Wrap-call-argument family: try if nothing verified yet.
+    if not verified_candidates and wrap_candidates:
+        for rc, nc, kc in wrap_candidates:
+            if tried_ms >= 24:
+                break
+            if info["steps"] >= budget:
+                break
+            tried_ms += 1
+            info["steps"] += 1
+            edit, candidate_source = _function_node_edit(target, rc, nc)
+            if edit is None:
+                continue
+            ok = code_gate69.verify_function(
+                    candidate_source, function_name, params, normal_cases, constants=constants,
+                    helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+                    substring_cases=substring_cases, extra_exceptions=extra_exceptions)
+            pc = 0
+            for _case in normal_cases:
+                if code_gate69.verify_function(
+                        candidate_source, function_name, params, [_case], constants=constants,
+                        helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+                        substring_cases=substring_cases, extra_exceptions=extra_exceptions):
+                    pc += 1
+            print(f"wrap-candidate: {ast.unparse(nc)} -> {pc}/{len(normal_cases)}")
+            info.setdefault("_best", [])
+            info["_best"].append((pc, ast.unparse(nc)))
+            info["_best"].sort(reverse=True)
+            info["_best"] = info["_best"][:3]
+            if not ok:
+                continue
+            verified_candidates.append((edit, nc, kc, info["steps"], rc))
     # Prefer repairs that change a data-dependent comparison over repairs that only
     # mutate a constant threshold (which usually pass verification vacuously).
     non_constant = [c for c in verified_candidates
@@ -9659,7 +9737,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             _accept = True
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
-                if not _edit_copies_test_expectation(boundary_edit, _collect_forbidden_literals(work)):
+                _mem = _edit_copies_test_expectation(boundary_edit, _collect_forbidden_literals(work))
+                if not _mem:
                     _passed, _ = _verify_edit_by_run(work, boundary_edit, test_command,
                                                      test_failure_context.get("test_id"), 15)
                     _accept = _passed
@@ -10111,6 +10190,10 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=15):
         # build command
         cmd = [str(x) for x in (test_command or [])]
         if not cmd:
+            cmd = [sys.executable, "-B", "-m", "unittest", "-q"]
+        if "discover" in cmd:
+            # discovery commands misparse a test id as a start directory;
+            # run the specific test directly instead.
             cmd = [sys.executable, "-B", "-m", "unittest", "-q"]
         if test_id and test_id not in cmd:
             cmd = cmd + [test_id]

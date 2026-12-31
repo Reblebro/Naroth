@@ -6333,6 +6333,40 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             default_workspace.dispatch({"tool": "create", "path": str(blocked), "content": "x"})
         self.assertFalse(blocked.exists())
 
+    def test_wrap_call_argument_appends_slash(self):
+        calc = (
+            "def path_matches(path, prefix):\n"
+            "    if not prefix:\n"
+            "        return True\n"
+            "    return path == prefix or path.startswith(prefix)\n"
+        )
+        test_code = (
+            "import unittest\n"
+            "from calc import path_matches\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_pm(self):\n"
+            "        self.assertTrue(path_matches(\"a/b\", \"a\"))\n"
+            "        self.assertTrue(path_matches(\"a\", \"a\"))\n"
+            "        self.assertFalse(path_matches(\"ab\", \"a\"))\n"
+            "        self.assertTrue(path_matches(\"x\", \"\"))\n"
+        )
+        repo = self.make_repo(calc=calc, test=test_code, name="wrap-call-arg-repo")
+        report = self.run_task_direct(repo, "One test fails. Fix the code.")
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
+        expected = (
+            "def path_matches(path, prefix):\n"
+            "    if not prefix:\n"
+            "        return True\n"
+            "    return path == prefix or path.startswith(prefix + '/')\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+
+
     def test_shipped_cli_uses_only_stdlib_and_naroth_code(self):
         package_dir = NAROTH_DIR / "naroth_cli"
         stdlib = set(sys.stdlib_module_names) | {"__future__"}
