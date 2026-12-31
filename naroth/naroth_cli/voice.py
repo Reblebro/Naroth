@@ -1551,7 +1551,7 @@ def approve_paths_line(level: str, paths) -> str:
     cleaned = []
     for item in paths or []:
         text = _path_text(item)
-        if text and text not in cleaned:
+        if text:
             cleaned.append(text)
     shown = ", ".join(cleaned) if cleaned else "(none)"
     templates = {

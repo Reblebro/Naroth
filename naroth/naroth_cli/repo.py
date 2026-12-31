@@ -71,7 +71,7 @@ def clip(text: str, n: int = MAX_OUTPUT) -> str:
 
 
 def _protected_part(part: str) -> bool:
-    low = part.lower()
+    low = part
     return (
         low in _PROTECTED_NAMES
         or low in _PRIVATE_KEY_NAMES

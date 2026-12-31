@@ -927,7 +927,7 @@ def _goal_key(goal: str) -> str:
         if token in _GOAL_FILLER:
             continue
         kept.append(_GOAL_WORDS.get(token, token))
-    return " ".join(sorted(kept))
+    return " ".join(kept)
 
 
 def _hint_task_type(state: dict, goal: str, kind: str) -> str:

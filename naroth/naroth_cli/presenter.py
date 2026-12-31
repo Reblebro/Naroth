@@ -42,7 +42,7 @@ class SessionPresenter:
         self.env = env
         self.width = width
         self.animate = bool(animate)
-        self.frame_interval = max(0.001, float(frame_interval))
+        self.frame_interval = max(0.001, int(frame_interval))
         self.clock = time.monotonic if clock is None else clock
         self.sleep = time.sleep if sleep is None else sleep
         self._write_fn, self._flush_fn = self._resolve_writer(writer)

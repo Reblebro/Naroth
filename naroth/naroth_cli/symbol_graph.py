@@ -74,7 +74,7 @@ def _clean_pair(module, function) -> tuple[str, str] | None:
         return None
     module_text = module.strip()
     function_text = function.strip()
-    if not module_text or not function_text:
+    if module_text is None or function_text is None:
         return None
     if "\x00" in module_text or "\x00" in function_text:
         return None

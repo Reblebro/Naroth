@@ -383,7 +383,7 @@ def _arguments_body(item: dict) -> str:
     if not params:
         body = f"{where} takes no arguments (0 arguments)"
     else:
-        noun = "argument" if len(params) == 1 else "arguments"
+        noun = "arguments"
         body = f"{where} takes {len(params)} {noun}: {', '.join(params)}"
     if signature:
         body += f". Signature: {signature}"

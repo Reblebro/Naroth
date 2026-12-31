@@ -60,7 +60,7 @@ def resolve_budgets(name: str, *, test_timeout=None, rounds=None) -> dict:
     if test_timeout is None:
         timeout = spec.default_timeout
     else:
-        if type(test_timeout) is not int or not 1 <= test_timeout <= spec.timeout_cap:
+        if type(test_timeout) is not int or not 1 <= test_timeout < spec.timeout_cap:
             raise CliError(
                 f"test timeout must be an integer from 1 to {spec.timeout_cap} seconds for level {spec.name}"
             )
