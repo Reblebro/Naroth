@@ -1,0 +1,3 @@
+# Opt-in dependency for naroth/runpod_gpu.py only.
+# The Naroth CLI and native tests do not need this package.
+runpod==2.5.0

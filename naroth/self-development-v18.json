@@ -1,0 +1,356 @@
+{
+  "scope": "Both audit scopes run on the same disposable v0.18 tree. Coverage is a maintenance capability, not intelligence or performance.",
+  "legacy": {
+    "modules": 8,
+    "functions": 72,
+    "review_hints": 10
+  },
+  "expanded": {
+    "modules": 35,
+    "functions": 334,
+    "review_hints": 67
+  },
+  "expected_modules": 35,
+  "categories": [
+    {
+      "category": "Neural runtime",
+      "expected_modules": 8,
+      "archived_modules": 8,
+      "parsed_modules": 8,
+      "functions": 72,
+      "review_hints": 9,
+      "unreviewed": 9
+    },
+    {
+      "category": "Reasoning and evaluation",
+      "expected_modules": 7,
+      "archived_modules": 7,
+      "parsed_modules": 7,
+      "functions": 67,
+      "review_hints": 22,
+      "unreviewed": 22
+    },
+    {
+      "category": "Knowledge and evidence",
+      "expected_modules": 5,
+      "archived_modules": 5,
+      "parsed_modules": 5,
+      "functions": 69,
+      "review_hints": 6,
+      "unreviewed": 6
+    },
+    {
+      "category": "Development workflow",
+      "expected_modules": 12,
+      "archived_modules": 12,
+      "parsed_modules": 12,
+      "functions": 110,
+      "review_hints": 28,
+      "unreviewed": 28
+    },
+    {
+      "category": "Hardware and configuration",
+      "expected_modules": 3,
+      "archived_modules": 3,
+      "parsed_modules": 3,
+      "functions": 16,
+      "review_hints": 2,
+      "unreviewed": 2
+    }
+  ],
+  "static_import_edges": 119,
+  "repeat_cache_hits": 35,
+  "repeat_cache_misses": 0,
+  "repeat_audit_status": "unchanged",
+  "median_repeat_seconds": 0.005177284000637883,
+  "comment_only_delta": {
+    "path": "hardware.py",
+    "before_revision": 8,
+    "after_revision": 36,
+    "status": "same_module_ast",
+    "functions": [
+      {
+        "function": "candidates",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 63,
+            "ast_sha256": "cc1ffc147198f722b713c2440f25f8a72574f6555a4a4a517ef958582f0faaf5"
+          }
+        ],
+        "after": [
+          {
+            "line": 64,
+            "ast_sha256": "cc1ffc147198f722b713c2440f25f8a72574f6555a4a4a517ef958582f0faaf5"
+          }
+        ]
+      },
+      {
+        "function": "inventory",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 47,
+            "ast_sha256": "3987dd490e74b2aefc451ea71a3bda0c353fad8cfbe6bba10d3b01b1a56e2914"
+          }
+        ],
+        "after": [
+          {
+            "line": 48,
+            "ast_sha256": "3987dd490e74b2aefc451ea71a3bda0c353fad8cfbe6bba10d3b01b1a56e2914"
+          }
+        ]
+      },
+      {
+        "function": "limit_cpu",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 9,
+            "ast_sha256": "dc62b5d206c28080d2fd292373c9f1dfc0e0e448837679d6044f6f0fba87b9fc"
+          }
+        ],
+        "after": [
+          {
+            "line": 10,
+            "ast_sha256": "dc62b5d206c28080d2fd292373c9f1dfc0e0e448837679d6044f6f0fba87b9fc"
+          }
+        ]
+      },
+      {
+        "function": "memory_budget",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 29,
+            "ast_sha256": "bf963b0cd98ad316c2a4755b2b0620ee34c0c7dcbae219b413c391f011aeba56"
+          }
+        ],
+        "after": [
+          {
+            "line": 30,
+            "ast_sha256": "bf963b0cd98ad316c2a4755b2b0620ee34c0c7dcbae219b413c391f011aeba56"
+          }
+        ]
+      },
+      {
+        "function": "memory_values",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 16,
+            "ast_sha256": "334d42bb86d8898111d8c71d1d33f719cb2b2fdec2f897de58064db7a963d7d5"
+          }
+        ],
+        "after": [
+          {
+            "line": 17,
+            "ast_sha256": "334d42bb86d8898111d8c71d1d33f719cb2b2fdec2f897de58064db7a963d7d5"
+          }
+        ]
+      },
+      {
+        "function": "power_sources",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 38,
+            "ast_sha256": "7c41ac89b1ac1fda6cb2561743864b002374bb5c73bf3dce86b8186bc0775f2f"
+          }
+        ],
+        "after": [
+          {
+            "line": 39,
+            "ast_sha256": "7c41ac89b1ac1fda6cb2561743864b002374bb5c73bf3dce86b8186bc0775f2f"
+          }
+        ]
+      },
+      {
+        "function": "read",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 5,
+            "ast_sha256": "d15178d8c5644dc6dd746f8c7ce999e44ac30186a066b2469774c40f3904536f"
+          }
+        ],
+        "after": [
+          {
+            "line": 6,
+            "ast_sha256": "d15178d8c5644dc6dd746f8c7ce999e44ac30186a066b2469774c40f3904536f"
+          }
+        ]
+      },
+      {
+        "function": "signature",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 59,
+            "ast_sha256": "50847cf5f750cc330f6fe73fed35406ae1ecd2b53f43b9b5da15e8470afb5fe1"
+          }
+        ],
+        "after": [
+          {
+            "line": 60,
+            "ast_sha256": "50847cf5f750cc330f6fe73fed35406ae1ecd2b53f43b9b5da15e8470afb5fe1"
+          }
+        ]
+      }
+    ],
+    "imports_added": [],
+    "imports_removed": []
+  },
+  "added_function_delta": {
+    "path": "hardware.py",
+    "before_revision": 36,
+    "after_revision": 37,
+    "status": "changed_module_ast",
+    "functions": [
+      {
+        "function": "candidates",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 64,
+            "ast_sha256": "cc1ffc147198f722b713c2440f25f8a72574f6555a4a4a517ef958582f0faaf5"
+          }
+        ],
+        "after": [
+          {
+            "line": 63,
+            "ast_sha256": "cc1ffc147198f722b713c2440f25f8a72574f6555a4a4a517ef958582f0faaf5"
+          }
+        ]
+      },
+      {
+        "function": "demo_added_function",
+        "status": "added",
+        "before": [],
+        "after": [
+          {
+            "line": 68,
+            "ast_sha256": "deb65b1d130f0b2ca1ce02e71523f0343df959a52b8d42f8265c58d876b61c07"
+          }
+        ]
+      },
+      {
+        "function": "inventory",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 48,
+            "ast_sha256": "3987dd490e74b2aefc451ea71a3bda0c353fad8cfbe6bba10d3b01b1a56e2914"
+          }
+        ],
+        "after": [
+          {
+            "line": 47,
+            "ast_sha256": "3987dd490e74b2aefc451ea71a3bda0c353fad8cfbe6bba10d3b01b1a56e2914"
+          }
+        ]
+      },
+      {
+        "function": "limit_cpu",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 10,
+            "ast_sha256": "dc62b5d206c28080d2fd292373c9f1dfc0e0e448837679d6044f6f0fba87b9fc"
+          }
+        ],
+        "after": [
+          {
+            "line": 9,
+            "ast_sha256": "dc62b5d206c28080d2fd292373c9f1dfc0e0e448837679d6044f6f0fba87b9fc"
+          }
+        ]
+      },
+      {
+        "function": "memory_budget",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 30,
+            "ast_sha256": "bf963b0cd98ad316c2a4755b2b0620ee34c0c7dcbae219b413c391f011aeba56"
+          }
+        ],
+        "after": [
+          {
+            "line": 29,
+            "ast_sha256": "bf963b0cd98ad316c2a4755b2b0620ee34c0c7dcbae219b413c391f011aeba56"
+          }
+        ]
+      },
+      {
+        "function": "memory_values",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 17,
+            "ast_sha256": "334d42bb86d8898111d8c71d1d33f719cb2b2fdec2f897de58064db7a963d7d5"
+          }
+        ],
+        "after": [
+          {
+            "line": 16,
+            "ast_sha256": "334d42bb86d8898111d8c71d1d33f719cb2b2fdec2f897de58064db7a963d7d5"
+          }
+        ]
+      },
+      {
+        "function": "power_sources",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 39,
+            "ast_sha256": "7c41ac89b1ac1fda6cb2561743864b002374bb5c73bf3dce86b8186bc0775f2f"
+          }
+        ],
+        "after": [
+          {
+            "line": 38,
+            "ast_sha256": "7c41ac89b1ac1fda6cb2561743864b002374bb5c73bf3dce86b8186bc0775f2f"
+          }
+        ]
+      },
+      {
+        "function": "read",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 6,
+            "ast_sha256": "d15178d8c5644dc6dd746f8c7ce999e44ac30186a066b2469774c40f3904536f"
+          }
+        ],
+        "after": [
+          {
+            "line": 5,
+            "ast_sha256": "d15178d8c5644dc6dd746f8c7ce999e44ac30186a066b2469774c40f3904536f"
+          }
+        ]
+      },
+      {
+        "function": "signature",
+        "status": "unchanged_ast",
+        "before": [
+          {
+            "line": 60,
+            "ast_sha256": "50847cf5f750cc330f6fe73fed35406ae1ecd2b53f43b9b5da15e8470afb5fe1"
+          }
+        ],
+        "after": [
+          {
+            "line": 59,
+            "ast_sha256": "50847cf5f750cc330f6fe73fed35406ae1ecd2b53f43b9b5da15e8470afb5fe1"
+          }
+        ]
+      }
+    ],
+    "imports_added": [],
+    "imports_removed": []
+  },
+  "restored_revision_reused": true,
+  "integrity_ok": true,
+  "atlas_audit_records": 5
+}

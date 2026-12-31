@@ -1,0 +1,11 @@
+NAROTH CLI REGRESSION GATE
+commit: f297533c0629b404f3958be07fb56085f01567ac
+PASS full-cli-tests: 687 tests in 2337.733s; limit 3600s
+PASS self-test: NAROTH SELF-TEST PASSED
+PASS audit-55: pass=0 fixed=55 error=0
+PASS real-probe-36: fixed=36 abstain=0 fail=0
+PASS generalization-probe-30: fixed=13 abstain=17 fail=0
+PASS body-grammar-probe-3: fixed=3 abstain=0 fail=0
+PASS conditional-body-probe-3: fixed=3 abstain=0 fail=0
+PASS elif-chain-probe-3: fixed=3 abstain=0 fail=0
+PASS condition-boundary-probe-6: fixed=3 abstain=3 fail=0

@@ -1,0 +1,5215 @@
+{
+  "scope": "Additional fixed post-construction checks; no search tuning based on these results.",
+  "summary": {
+    "tasks": 6,
+    "validated": 5,
+    "domain_matched": 5
+  },
+  "rows": [
+    {
+      "baseline": "def f(a,b):\n    x=a>0\n    y=b>0\n    return x or y\n",
+      "reference": "def f(a,b):\n    return a>0 and b>0\n",
+      "report": {
+        "engine": "calculation-construction-v5",
+        "status": "validated_proposal",
+        "attempts": 3,
+        "candidate": "def f(a,b):\n    x=a>0\n    y=b>0\n    return (x and y)\n",
+        "baseline_sha256": "6334af44329457f8f60c58ece1cd91b195ba18755d9d020d36a48152a6e11ea3",
+        "fit": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -4,
+                -4
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -4,
+                -1
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -4,
+                0
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -4,
+                2
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -4,
+                5
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -1,
+                -4
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -1,
+                -1
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -1,
+                0
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -1,
+                2
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -1,
+                5
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                0,
+                -4
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                0,
+                -1
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                0,
+                0
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                0,
+                2
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                0,
+                5
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                2,
+                -4
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                2,
+                -1
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                2,
+                0
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                2,
+                2
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                2,
+                5
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                5,
+                -4
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                5,
+                -1
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                5,
+                0
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                5,
+                2
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                5,
+                5
+              ],
+              "expected": true
+            }
+          ]
+        },
+        "validation": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -9,
+                -9
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -9,
+                -2
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -9,
+                1
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -9,
+                3
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -9,
+                8
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -2,
+                -9
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -2,
+                -2
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -2,
+                1
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -2,
+                3
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                -2,
+                8
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                1,
+                -9
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                1,
+                -2
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                1,
+                1
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                1,
+                3
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                1,
+                8
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                3,
+                -9
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                3,
+                -2
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                3,
+                1
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                3,
+                3
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                3,
+                8
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                8,
+                -9
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                8,
+                -2
+              ],
+              "expected": false
+            },
+            {
+              "args": [
+                8,
+                1
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                8,
+                3
+              ],
+              "expected": true
+            },
+            {
+              "args": [
+                8,
+                8
+              ],
+              "expected": true
+            }
+          ]
+        },
+        "before_fit": {
+          "total": 25,
+          "passed": 13,
+          "cases": [
+            {
+              "args": [
+                -4,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                2
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -4,
+                5
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                2
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                5
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                0,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                2
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                0,
+                5
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                2
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                5
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                2
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                5
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            }
+          ]
+        },
+        "pair_attempts": 0,
+        "pair_limit": 0,
+        "edit_lines": [
+          4
+        ],
+        "before_validation": {
+          "total": 25,
+          "passed": 13,
+          "cases": [
+            {
+              "args": [
+                -9,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                1
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                3
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                8
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                1
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                3
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                8
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                1
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                3
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                8
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                1
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                3
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                8
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": true
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                1
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                3
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                8
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            }
+          ]
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "fallback_requested": false,
+        "fallback_status": "not_attempted",
+        "literal_loops": false,
+        "regroup": false,
+        "candidate_sha256": "c29989580ed6363fefb523e7d1f37b09e95fa53c08c7d8e4fbacafe7abf7f64e",
+        "after_fit": {
+          "total": 25,
+          "passed": 25,
+          "cases": [
+            {
+              "args": [
+                -4,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                5
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                5
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                5
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                2
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                5
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                -4
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                -1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                0
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                2
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                5
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            }
+          ]
+        },
+        "after_validation": {
+          "total": 25,
+          "passed": 25,
+          "cases": [
+            {
+              "args": [
+                -9,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                3
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                8
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                1
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                3
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                8
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                1
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                3
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                8
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                1
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                3
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                8
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                -9
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                -2
+              ],
+              "expected": false,
+              "result": {
+                "value": false
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                1
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                3
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                8
+              ],
+              "expected": true,
+              "result": {
+                "value": true
+              },
+              "passed": true
+            }
+          ]
+        },
+        "edit_line": 4,
+        "edit_count": 1,
+        "diff": "--- baseline\n+++ proposal\n@@ -1,4 +1,4 @@\n def f(a,b):\n     x=a>0\n     y=b>0\n-    return x or y\n+    return (x and y)\n"
+      },
+      "audit": {
+        "engine": "local-calculation-review-v2",
+        "status": "domain_matched",
+        "function": "f",
+        "axes": [
+          [
+            -9,
+            -8,
+            -7,
+            -6,
+            -5,
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          [
+            -9,
+            -8,
+            -7,
+            -6,
+            -5,
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        ],
+        "counts": {
+          "total": 361,
+          "reference_errors": 0,
+          "baseline_pass": 181,
+          "candidate_pass": 361,
+          "improvements": 180,
+          "regressions": 0,
+          "baseline_errors": 0,
+          "candidate_errors": 0
+        },
+        "counterexamples": [],
+        "counterexamples_truncated": false,
+        "sha256": {
+          "baseline": "6334af44329457f8f60c58ece1cd91b195ba18755d9d020d36a48152a6e11ea3",
+          "candidate": "c29989580ed6363fefb523e7d1f37b09e95fa53c08c7d8e4fbacafe7abf7f64e",
+          "reference": "cfb4591e5374e95864e8dd353cd6ab95544b586befd268da1438ff61d25940d0"
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "scope": "Read-only finite-domain review of standalone, straight-line/branching calculations.\nNo Python execution, imports, external calls, project edits or deployment.\nOpt-in literal-range loops are interpreted with strict static bounds.\n"
+      }
+    },
+    {
+      "baseline": "def f(a):\n    x=a*4\n    return x+1\n",
+      "reference": "def f(a):\n    return a*3+1\n",
+      "report": {
+        "engine": "calculation-construction-v5",
+        "status": "validated_proposal",
+        "attempts": 11,
+        "candidate": "def f(a):\n    x=(a * 3)\n    return x+1\n",
+        "baseline_sha256": "d1844df40896d7a6c5cfc812dbf9181a00a7e76bb36ce5d8c448692f0a842561",
+        "fit": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -4
+              ],
+              "expected": -11
+            },
+            {
+              "args": [
+                -1
+              ],
+              "expected": -2
+            },
+            {
+              "args": [
+                0
+              ],
+              "expected": 1
+            },
+            {
+              "args": [
+                2
+              ],
+              "expected": 7
+            },
+            {
+              "args": [
+                5
+              ],
+              "expected": 16
+            }
+          ]
+        },
+        "validation": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -9
+              ],
+              "expected": -26
+            },
+            {
+              "args": [
+                -2
+              ],
+              "expected": -5
+            },
+            {
+              "args": [
+                1
+              ],
+              "expected": 4
+            },
+            {
+              "args": [
+                3
+              ],
+              "expected": 10
+            },
+            {
+              "args": [
+                8
+              ],
+              "expected": 25
+            }
+          ]
+        },
+        "before_fit": {
+          "total": 5,
+          "passed": 1,
+          "cases": [
+            {
+              "args": [
+                -4
+              ],
+              "expected": -11,
+              "result": {
+                "value": -15
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1
+              ],
+              "expected": -2,
+              "result": {
+                "value": -3
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                0
+              ],
+              "expected": 1,
+              "result": {
+                "value": 1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2
+              ],
+              "expected": 7,
+              "result": {
+                "value": 9
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5
+              ],
+              "expected": 16,
+              "result": {
+                "value": 21
+              },
+              "passed": false
+            }
+          ]
+        },
+        "pair_attempts": 0,
+        "pair_limit": 0,
+        "edit_lines": [
+          2
+        ],
+        "before_validation": {
+          "total": 5,
+          "passed": 0,
+          "cases": [
+            {
+              "args": [
+                -9
+              ],
+              "expected": -26,
+              "result": {
+                "value": -35
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2
+              ],
+              "expected": -5,
+              "result": {
+                "value": -7
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1
+              ],
+              "expected": 4,
+              "result": {
+                "value": 5
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3
+              ],
+              "expected": 10,
+              "result": {
+                "value": 13
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8
+              ],
+              "expected": 25,
+              "result": {
+                "value": 33
+              },
+              "passed": false
+            }
+          ]
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "fallback_requested": false,
+        "fallback_status": "not_attempted",
+        "literal_loops": false,
+        "regroup": false,
+        "candidate_sha256": "26345af083f55f651bc2cc8c97da00795cd2cad39d9220421483bd46bee8f6ca",
+        "after_fit": {
+          "total": 5,
+          "passed": 5,
+          "cases": [
+            {
+              "args": [
+                -4
+              ],
+              "expected": -11,
+              "result": {
+                "value": -11
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1
+              ],
+              "expected": -2,
+              "result": {
+                "value": -2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0
+              ],
+              "expected": 1,
+              "result": {
+                "value": 1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2
+              ],
+              "expected": 7,
+              "result": {
+                "value": 7
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5
+              ],
+              "expected": 16,
+              "result": {
+                "value": 16
+              },
+              "passed": true
+            }
+          ]
+        },
+        "after_validation": {
+          "total": 5,
+          "passed": 5,
+          "cases": [
+            {
+              "args": [
+                -9
+              ],
+              "expected": -26,
+              "result": {
+                "value": -26
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2
+              ],
+              "expected": -5,
+              "result": {
+                "value": -5
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1
+              ],
+              "expected": 4,
+              "result": {
+                "value": 4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3
+              ],
+              "expected": 10,
+              "result": {
+                "value": 10
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8
+              ],
+              "expected": 25,
+              "result": {
+                "value": 25
+              },
+              "passed": true
+            }
+          ]
+        },
+        "edit_line": 2,
+        "edit_count": 1,
+        "diff": "--- baseline\n+++ proposal\n@@ -1,3 +1,3 @@\n def f(a):\n-    x=a*4\n+    x=(a * 3)\n     return x+1\n"
+      },
+      "audit": {
+        "engine": "local-calculation-review-v2",
+        "status": "domain_matched",
+        "function": "f",
+        "axes": [
+          [
+            -9,
+            -8,
+            -7,
+            -6,
+            -5,
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        ],
+        "counts": {
+          "total": 19,
+          "reference_errors": 0,
+          "baseline_pass": 1,
+          "candidate_pass": 19,
+          "improvements": 18,
+          "regressions": 0,
+          "baseline_errors": 0,
+          "candidate_errors": 0
+        },
+        "counterexamples": [],
+        "counterexamples_truncated": false,
+        "sha256": {
+          "baseline": "d1844df40896d7a6c5cfc812dbf9181a00a7e76bb36ce5d8c448692f0a842561",
+          "candidate": "26345af083f55f651bc2cc8c97da00795cd2cad39d9220421483bd46bee8f6ca",
+          "reference": "8763bb37562f6a49783b1e0b87ba2f9e5d8103323f5e1e8e31b74a295bb7b550"
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "scope": "Read-only finite-domain review of standalone, straight-line/branching calculations.\nNo Python execution, imports, external calls, project edits or deployment.\nOpt-in literal-range loops are interpreted with strict static bounds.\n"
+      }
+    },
+    {
+      "baseline": "def f(a,b):\n    x=a+b\n    return b\n",
+      "reference": "def f(a,b):\n    return a+b\n",
+      "report": {
+        "engine": "calculation-construction-v5",
+        "status": "validated_proposal",
+        "attempts": 4,
+        "candidate": "def f(a,b):\n    x=a+b\n    return (x)\n",
+        "baseline_sha256": "c35be4d4d3a734bc6fa9b73cd1044d1f8a7a8d386184df1cbfe8c3240cf077e7",
+        "fit": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -4,
+                -4
+              ],
+              "expected": -8
+            },
+            {
+              "args": [
+                -4,
+                -1
+              ],
+              "expected": -5
+            },
+            {
+              "args": [
+                -4,
+                0
+              ],
+              "expected": -4
+            },
+            {
+              "args": [
+                -4,
+                2
+              ],
+              "expected": -2
+            },
+            {
+              "args": [
+                -4,
+                5
+              ],
+              "expected": 1
+            },
+            {
+              "args": [
+                -1,
+                -4
+              ],
+              "expected": -5
+            },
+            {
+              "args": [
+                -1,
+                -1
+              ],
+              "expected": -2
+            },
+            {
+              "args": [
+                -1,
+                0
+              ],
+              "expected": -1
+            },
+            {
+              "args": [
+                -1,
+                2
+              ],
+              "expected": 1
+            },
+            {
+              "args": [
+                -1,
+                5
+              ],
+              "expected": 4
+            },
+            {
+              "args": [
+                0,
+                -4
+              ],
+              "expected": -4
+            },
+            {
+              "args": [
+                0,
+                -1
+              ],
+              "expected": -1
+            },
+            {
+              "args": [
+                0,
+                0
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                0,
+                2
+              ],
+              "expected": 2
+            },
+            {
+              "args": [
+                0,
+                5
+              ],
+              "expected": 5
+            },
+            {
+              "args": [
+                2,
+                -4
+              ],
+              "expected": -2
+            },
+            {
+              "args": [
+                2,
+                -1
+              ],
+              "expected": 1
+            },
+            {
+              "args": [
+                2,
+                0
+              ],
+              "expected": 2
+            },
+            {
+              "args": [
+                2,
+                2
+              ],
+              "expected": 4
+            },
+            {
+              "args": [
+                2,
+                5
+              ],
+              "expected": 7
+            },
+            {
+              "args": [
+                5,
+                -4
+              ],
+              "expected": 1
+            },
+            {
+              "args": [
+                5,
+                -1
+              ],
+              "expected": 4
+            },
+            {
+              "args": [
+                5,
+                0
+              ],
+              "expected": 5
+            },
+            {
+              "args": [
+                5,
+                2
+              ],
+              "expected": 7
+            },
+            {
+              "args": [
+                5,
+                5
+              ],
+              "expected": 10
+            }
+          ]
+        },
+        "validation": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -9,
+                -9
+              ],
+              "expected": -18
+            },
+            {
+              "args": [
+                -9,
+                -2
+              ],
+              "expected": -11
+            },
+            {
+              "args": [
+                -9,
+                1
+              ],
+              "expected": -8
+            },
+            {
+              "args": [
+                -9,
+                3
+              ],
+              "expected": -6
+            },
+            {
+              "args": [
+                -9,
+                8
+              ],
+              "expected": -1
+            },
+            {
+              "args": [
+                -2,
+                -9
+              ],
+              "expected": -11
+            },
+            {
+              "args": [
+                -2,
+                -2
+              ],
+              "expected": -4
+            },
+            {
+              "args": [
+                -2,
+                1
+              ],
+              "expected": -1
+            },
+            {
+              "args": [
+                -2,
+                3
+              ],
+              "expected": 1
+            },
+            {
+              "args": [
+                -2,
+                8
+              ],
+              "expected": 6
+            },
+            {
+              "args": [
+                1,
+                -9
+              ],
+              "expected": -8
+            },
+            {
+              "args": [
+                1,
+                -2
+              ],
+              "expected": -1
+            },
+            {
+              "args": [
+                1,
+                1
+              ],
+              "expected": 2
+            },
+            {
+              "args": [
+                1,
+                3
+              ],
+              "expected": 4
+            },
+            {
+              "args": [
+                1,
+                8
+              ],
+              "expected": 9
+            },
+            {
+              "args": [
+                3,
+                -9
+              ],
+              "expected": -6
+            },
+            {
+              "args": [
+                3,
+                -2
+              ],
+              "expected": 1
+            },
+            {
+              "args": [
+                3,
+                1
+              ],
+              "expected": 4
+            },
+            {
+              "args": [
+                3,
+                3
+              ],
+              "expected": 6
+            },
+            {
+              "args": [
+                3,
+                8
+              ],
+              "expected": 11
+            },
+            {
+              "args": [
+                8,
+                -9
+              ],
+              "expected": -1
+            },
+            {
+              "args": [
+                8,
+                -2
+              ],
+              "expected": 6
+            },
+            {
+              "args": [
+                8,
+                1
+              ],
+              "expected": 9
+            },
+            {
+              "args": [
+                8,
+                3
+              ],
+              "expected": 11
+            },
+            {
+              "args": [
+                8,
+                8
+              ],
+              "expected": 16
+            }
+          ]
+        },
+        "before_fit": {
+          "total": 25,
+          "passed": 5,
+          "cases": [
+            {
+              "args": [
+                -4,
+                -4
+              ],
+              "expected": -8,
+              "result": {
+                "value": -4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -4,
+                -1
+              ],
+              "expected": -5,
+              "result": {
+                "value": -1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -4,
+                0
+              ],
+              "expected": -4,
+              "result": {
+                "value": 0
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -4,
+                2
+              ],
+              "expected": -2,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -4,
+                5
+              ],
+              "expected": 1,
+              "result": {
+                "value": 5
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                -4
+              ],
+              "expected": -5,
+              "result": {
+                "value": -4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                -1
+              ],
+              "expected": -2,
+              "result": {
+                "value": -1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                0
+              ],
+              "expected": -1,
+              "result": {
+                "value": 0
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                2
+              ],
+              "expected": 1,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                5
+              ],
+              "expected": 4,
+              "result": {
+                "value": 5
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                0,
+                -4
+              ],
+              "expected": -4,
+              "result": {
+                "value": -4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                -1
+              ],
+              "expected": -1,
+              "result": {
+                "value": -1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                0
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                2
+              ],
+              "expected": 2,
+              "result": {
+                "value": 2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                5
+              ],
+              "expected": 5,
+              "result": {
+                "value": 5
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                -4
+              ],
+              "expected": -2,
+              "result": {
+                "value": -4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                -1
+              ],
+              "expected": 1,
+              "result": {
+                "value": -1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                0
+              ],
+              "expected": 2,
+              "result": {
+                "value": 0
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                2
+              ],
+              "expected": 4,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                5
+              ],
+              "expected": 7,
+              "result": {
+                "value": 5
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                -4
+              ],
+              "expected": 1,
+              "result": {
+                "value": -4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                -1
+              ],
+              "expected": 4,
+              "result": {
+                "value": -1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                0
+              ],
+              "expected": 5,
+              "result": {
+                "value": 0
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                2
+              ],
+              "expected": 7,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                5
+              ],
+              "expected": 10,
+              "result": {
+                "value": 5
+              },
+              "passed": false
+            }
+          ]
+        },
+        "pair_attempts": 0,
+        "pair_limit": 0,
+        "edit_lines": [
+          3
+        ],
+        "before_validation": {
+          "total": 25,
+          "passed": 0,
+          "cases": [
+            {
+              "args": [
+                -9,
+                -9
+              ],
+              "expected": -18,
+              "result": {
+                "value": -9
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                -2
+              ],
+              "expected": -11,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                1
+              ],
+              "expected": -8,
+              "result": {
+                "value": 1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                3
+              ],
+              "expected": -6,
+              "result": {
+                "value": 3
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                8
+              ],
+              "expected": -1,
+              "result": {
+                "value": 8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                -9
+              ],
+              "expected": -11,
+              "result": {
+                "value": -9
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                -2
+              ],
+              "expected": -4,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                1
+              ],
+              "expected": -1,
+              "result": {
+                "value": 1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                3
+              ],
+              "expected": 1,
+              "result": {
+                "value": 3
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                8
+              ],
+              "expected": 6,
+              "result": {
+                "value": 8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                -9
+              ],
+              "expected": -8,
+              "result": {
+                "value": -9
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                -2
+              ],
+              "expected": -1,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                1
+              ],
+              "expected": 2,
+              "result": {
+                "value": 1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                3
+              ],
+              "expected": 4,
+              "result": {
+                "value": 3
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                8
+              ],
+              "expected": 9,
+              "result": {
+                "value": 8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                -9
+              ],
+              "expected": -6,
+              "result": {
+                "value": -9
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                -2
+              ],
+              "expected": 1,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                1
+              ],
+              "expected": 4,
+              "result": {
+                "value": 1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                3
+              ],
+              "expected": 6,
+              "result": {
+                "value": 3
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                8
+              ],
+              "expected": 11,
+              "result": {
+                "value": 8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                -9
+              ],
+              "expected": -1,
+              "result": {
+                "value": -9
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                -2
+              ],
+              "expected": 6,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                1
+              ],
+              "expected": 9,
+              "result": {
+                "value": 1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                3
+              ],
+              "expected": 11,
+              "result": {
+                "value": 3
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                8
+              ],
+              "expected": 16,
+              "result": {
+                "value": 8
+              },
+              "passed": false
+            }
+          ]
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "fallback_requested": false,
+        "fallback_status": "not_attempted",
+        "literal_loops": false,
+        "regroup": false,
+        "candidate_sha256": "1d2a7fc36c8eaeb0ae448242d9997e9a020569ea1f224371d600184681c2f1b6",
+        "after_fit": {
+          "total": 25,
+          "passed": 25,
+          "cases": [
+            {
+              "args": [
+                -4,
+                -4
+              ],
+              "expected": -8,
+              "result": {
+                "value": -8
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                -1
+              ],
+              "expected": -5,
+              "result": {
+                "value": -5
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                0
+              ],
+              "expected": -4,
+              "result": {
+                "value": -4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                2
+              ],
+              "expected": -2,
+              "result": {
+                "value": -2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -4,
+                5
+              ],
+              "expected": 1,
+              "result": {
+                "value": 1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                -4
+              ],
+              "expected": -5,
+              "result": {
+                "value": -5
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                -1
+              ],
+              "expected": -2,
+              "result": {
+                "value": -2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                0
+              ],
+              "expected": -1,
+              "result": {
+                "value": -1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                2
+              ],
+              "expected": 1,
+              "result": {
+                "value": 1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1,
+                5
+              ],
+              "expected": 4,
+              "result": {
+                "value": 4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                -4
+              ],
+              "expected": -4,
+              "result": {
+                "value": -4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                -1
+              ],
+              "expected": -1,
+              "result": {
+                "value": -1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                0
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                2
+              ],
+              "expected": 2,
+              "result": {
+                "value": 2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                5
+              ],
+              "expected": 5,
+              "result": {
+                "value": 5
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                -4
+              ],
+              "expected": -2,
+              "result": {
+                "value": -2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                -1
+              ],
+              "expected": 1,
+              "result": {
+                "value": 1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                0
+              ],
+              "expected": 2,
+              "result": {
+                "value": 2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                2
+              ],
+              "expected": 4,
+              "result": {
+                "value": 4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                5
+              ],
+              "expected": 7,
+              "result": {
+                "value": 7
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                -4
+              ],
+              "expected": 1,
+              "result": {
+                "value": 1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                -1
+              ],
+              "expected": 4,
+              "result": {
+                "value": 4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                0
+              ],
+              "expected": 5,
+              "result": {
+                "value": 5
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                2
+              ],
+              "expected": 7,
+              "result": {
+                "value": 7
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5,
+                5
+              ],
+              "expected": 10,
+              "result": {
+                "value": 10
+              },
+              "passed": true
+            }
+          ]
+        },
+        "after_validation": {
+          "total": 25,
+          "passed": 25,
+          "cases": [
+            {
+              "args": [
+                -9,
+                -9
+              ],
+              "expected": -18,
+              "result": {
+                "value": -18
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                -2
+              ],
+              "expected": -11,
+              "result": {
+                "value": -11
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                1
+              ],
+              "expected": -8,
+              "result": {
+                "value": -8
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                3
+              ],
+              "expected": -6,
+              "result": {
+                "value": -6
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -9,
+                8
+              ],
+              "expected": -1,
+              "result": {
+                "value": -1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                -9
+              ],
+              "expected": -11,
+              "result": {
+                "value": -11
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                -2
+              ],
+              "expected": -4,
+              "result": {
+                "value": -4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                1
+              ],
+              "expected": -1,
+              "result": {
+                "value": -1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                3
+              ],
+              "expected": 1,
+              "result": {
+                "value": 1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2,
+                8
+              ],
+              "expected": 6,
+              "result": {
+                "value": 6
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                -9
+              ],
+              "expected": -8,
+              "result": {
+                "value": -8
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                -2
+              ],
+              "expected": -1,
+              "result": {
+                "value": -1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                1
+              ],
+              "expected": 2,
+              "result": {
+                "value": 2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                3
+              ],
+              "expected": 4,
+              "result": {
+                "value": 4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1,
+                8
+              ],
+              "expected": 9,
+              "result": {
+                "value": 9
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                -9
+              ],
+              "expected": -6,
+              "result": {
+                "value": -6
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                -2
+              ],
+              "expected": 1,
+              "result": {
+                "value": 1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                1
+              ],
+              "expected": 4,
+              "result": {
+                "value": 4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                3
+              ],
+              "expected": 6,
+              "result": {
+                "value": 6
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                8
+              ],
+              "expected": 11,
+              "result": {
+                "value": 11
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                -9
+              ],
+              "expected": -1,
+              "result": {
+                "value": -1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                -2
+              ],
+              "expected": 6,
+              "result": {
+                "value": 6
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                1
+              ],
+              "expected": 9,
+              "result": {
+                "value": 9
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                3
+              ],
+              "expected": 11,
+              "result": {
+                "value": 11
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8,
+                8
+              ],
+              "expected": 16,
+              "result": {
+                "value": 16
+              },
+              "passed": true
+            }
+          ]
+        },
+        "edit_line": 3,
+        "edit_count": 1,
+        "diff": "--- baseline\n+++ proposal\n@@ -1,3 +1,3 @@\n def f(a,b):\n     x=a+b\n-    return b\n+    return (x)\n"
+      },
+      "audit": {
+        "engine": "local-calculation-review-v2",
+        "status": "domain_matched",
+        "function": "f",
+        "axes": [
+          [
+            -9,
+            -8,
+            -7,
+            -6,
+            -5,
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          [
+            -9,
+            -8,
+            -7,
+            -6,
+            -5,
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        ],
+        "counts": {
+          "total": 361,
+          "reference_errors": 0,
+          "baseline_pass": 19,
+          "candidate_pass": 361,
+          "improvements": 342,
+          "regressions": 0,
+          "baseline_errors": 0,
+          "candidate_errors": 0
+        },
+        "counterexamples": [],
+        "counterexamples_truncated": false,
+        "sha256": {
+          "baseline": "c35be4d4d3a734bc6fa9b73cd1044d1f8a7a8d386184df1cbfe8c3240cf077e7",
+          "candidate": "1d2a7fc36c8eaeb0ae448242d9997e9a020569ea1f224371d600184681c2f1b6",
+          "reference": "089668508e24159327be08b7c878b033ac8a9e5639ba6c9eb9bc8c4583f31bc1"
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "scope": "Read-only finite-domain review of standalone, straight-line/branching calculations.\nNo Python execution, imports, external calls, project edits or deployment.\nOpt-in literal-range loops are interpreted with strict static bounds.\n"
+      }
+    },
+    {
+      "baseline": "def f(a):\n    if a==0:\n        return 0\n    return a+1\n",
+      "reference": "def f(a):\n    return a if a==0 else a-1\n",
+      "report": {
+        "engine": "calculation-construction-v5",
+        "status": "validated_proposal",
+        "attempts": 3,
+        "candidate": "def f(a):\n    if a==0:\n        return 0\n    return (a - 1)\n",
+        "baseline_sha256": "bfc498226f2d00f7a396f5487247c6c1cb254064fa122151aca487bdff44b49f",
+        "fit": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -4
+              ],
+              "expected": -5
+            },
+            {
+              "args": [
+                -1
+              ],
+              "expected": -2
+            },
+            {
+              "args": [
+                0
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                2
+              ],
+              "expected": 1
+            },
+            {
+              "args": [
+                5
+              ],
+              "expected": 4
+            }
+          ]
+        },
+        "validation": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -9
+              ],
+              "expected": -10
+            },
+            {
+              "args": [
+                -2
+              ],
+              "expected": -3
+            },
+            {
+              "args": [
+                1
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                3
+              ],
+              "expected": 2
+            },
+            {
+              "args": [
+                8
+              ],
+              "expected": 7
+            }
+          ]
+        },
+        "before_fit": {
+          "total": 5,
+          "passed": 1,
+          "cases": [
+            {
+              "args": [
+                -4
+              ],
+              "expected": -5,
+              "result": {
+                "value": -3
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1
+              ],
+              "expected": -2,
+              "result": {
+                "value": 0
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                0
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2
+              ],
+              "expected": 1,
+              "result": {
+                "value": 3
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5
+              ],
+              "expected": 4,
+              "result": {
+                "value": 6
+              },
+              "passed": false
+            }
+          ]
+        },
+        "pair_attempts": 0,
+        "pair_limit": 0,
+        "edit_lines": [
+          4
+        ],
+        "before_validation": {
+          "total": 5,
+          "passed": 0,
+          "cases": [
+            {
+              "args": [
+                -9
+              ],
+              "expected": -10,
+              "result": {
+                "value": -8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2
+              ],
+              "expected": -3,
+              "result": {
+                "value": -1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1
+              ],
+              "expected": 0,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3
+              ],
+              "expected": 2,
+              "result": {
+                "value": 4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8
+              ],
+              "expected": 7,
+              "result": {
+                "value": 9
+              },
+              "passed": false
+            }
+          ]
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "fallback_requested": false,
+        "fallback_status": "not_attempted",
+        "literal_loops": false,
+        "regroup": false,
+        "candidate_sha256": "af82d8de9c008d365d2c1243747868fc547f6b654ba06f18cbd8948a557b7885",
+        "after_fit": {
+          "total": 5,
+          "passed": 5,
+          "cases": [
+            {
+              "args": [
+                -4
+              ],
+              "expected": -5,
+              "result": {
+                "value": -5
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1
+              ],
+              "expected": -2,
+              "result": {
+                "value": -2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2
+              ],
+              "expected": 1,
+              "result": {
+                "value": 1
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5
+              ],
+              "expected": 4,
+              "result": {
+                "value": 4
+              },
+              "passed": true
+            }
+          ]
+        },
+        "after_validation": {
+          "total": 5,
+          "passed": 5,
+          "cases": [
+            {
+              "args": [
+                -9
+              ],
+              "expected": -10,
+              "result": {
+                "value": -10
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2
+              ],
+              "expected": -3,
+              "result": {
+                "value": -3
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3
+              ],
+              "expected": 2,
+              "result": {
+                "value": 2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8
+              ],
+              "expected": 7,
+              "result": {
+                "value": 7
+              },
+              "passed": true
+            }
+          ]
+        },
+        "edit_line": 4,
+        "edit_count": 1,
+        "diff": "--- baseline\n+++ proposal\n@@ -1,4 +1,4 @@\n def f(a):\n     if a==0:\n         return 0\n-    return a+1\n+    return (a - 1)\n"
+      },
+      "audit": {
+        "engine": "local-calculation-review-v2",
+        "status": "domain_matched",
+        "function": "f",
+        "axes": [
+          [
+            -9,
+            -8,
+            -7,
+            -6,
+            -5,
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        ],
+        "counts": {
+          "total": 19,
+          "reference_errors": 0,
+          "baseline_pass": 1,
+          "candidate_pass": 19,
+          "improvements": 18,
+          "regressions": 0,
+          "baseline_errors": 0,
+          "candidate_errors": 0
+        },
+        "counterexamples": [],
+        "counterexamples_truncated": false,
+        "sha256": {
+          "baseline": "bfc498226f2d00f7a396f5487247c6c1cb254064fa122151aca487bdff44b49f",
+          "candidate": "af82d8de9c008d365d2c1243747868fc547f6b654ba06f18cbd8948a557b7885",
+          "reference": "f1f42f8ac97d2b4b356b3a7163c0f16646dcc796fde7eb9398fc1fb1402fca32"
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "scope": "Read-only finite-domain review of standalone, straight-line/branching calculations.\nNo Python execution, imports, external calls, project edits or deployment.\nOpt-in literal-range loops are interpreted with strict static bounds.\n"
+      }
+    },
+    {
+      "baseline": "def f(a):\n    if a<0:\n        return a+2\n    return a-2\n",
+      "reference": "def f(a):\n    return a-2 if a<0 else a+2\n",
+      "report": {
+        "engine": "calculation-construction-v5",
+        "status": "validated_proposal",
+        "attempts": 13,
+        "candidate": "def f(a):\n    if (a >= 0):\n        return a+2\n    return a-2\n",
+        "baseline_sha256": "93ab86dcad34d22401e585402139fcb61e3304058d396299ae1b59b3d6d501ac",
+        "fit": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -4
+              ],
+              "expected": -6
+            },
+            {
+              "args": [
+                -1
+              ],
+              "expected": -3
+            },
+            {
+              "args": [
+                0
+              ],
+              "expected": 2
+            },
+            {
+              "args": [
+                2
+              ],
+              "expected": 4
+            },
+            {
+              "args": [
+                5
+              ],
+              "expected": 7
+            }
+          ]
+        },
+        "validation": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -9
+              ],
+              "expected": -11
+            },
+            {
+              "args": [
+                -2
+              ],
+              "expected": -4
+            },
+            {
+              "args": [
+                1
+              ],
+              "expected": 3
+            },
+            {
+              "args": [
+                3
+              ],
+              "expected": 5
+            },
+            {
+              "args": [
+                8
+              ],
+              "expected": 10
+            }
+          ]
+        },
+        "before_fit": {
+          "total": 5,
+          "passed": 0,
+          "cases": [
+            {
+              "args": [
+                -4
+              ],
+              "expected": -6,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1
+              ],
+              "expected": -3,
+              "result": {
+                "value": 1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                0
+              ],
+              "expected": 2,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2
+              ],
+              "expected": 4,
+              "result": {
+                "value": 0
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5
+              ],
+              "expected": 7,
+              "result": {
+                "value": 3
+              },
+              "passed": false
+            }
+          ]
+        },
+        "pair_attempts": 0,
+        "pair_limit": 0,
+        "edit_lines": [
+          2
+        ],
+        "before_validation": {
+          "total": 5,
+          "passed": 0,
+          "cases": [
+            {
+              "args": [
+                -9
+              ],
+              "expected": -11,
+              "result": {
+                "value": -7
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2
+              ],
+              "expected": -4,
+              "result": {
+                "value": 0
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1
+              ],
+              "expected": 3,
+              "result": {
+                "value": -1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3
+              ],
+              "expected": 5,
+              "result": {
+                "value": 1
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8
+              ],
+              "expected": 10,
+              "result": {
+                "value": 6
+              },
+              "passed": false
+            }
+          ]
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "fallback_requested": false,
+        "fallback_status": "not_attempted",
+        "literal_loops": false,
+        "regroup": false,
+        "candidate_sha256": "961b8c1a23b0b49c17162a5df1a75582ac700e7558c88db4cc1c0e285242f40d",
+        "after_fit": {
+          "total": 5,
+          "passed": 5,
+          "cases": [
+            {
+              "args": [
+                -4
+              ],
+              "expected": -6,
+              "result": {
+                "value": -6
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -1
+              ],
+              "expected": -3,
+              "result": {
+                "value": -3
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0
+              ],
+              "expected": 2,
+              "result": {
+                "value": 2
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2
+              ],
+              "expected": 4,
+              "result": {
+                "value": 4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                5
+              ],
+              "expected": 7,
+              "result": {
+                "value": 7
+              },
+              "passed": true
+            }
+          ]
+        },
+        "after_validation": {
+          "total": 5,
+          "passed": 5,
+          "cases": [
+            {
+              "args": [
+                -9
+              ],
+              "expected": -11,
+              "result": {
+                "value": -11
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                -2
+              ],
+              "expected": -4,
+              "result": {
+                "value": -4
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                1
+              ],
+              "expected": 3,
+              "result": {
+                "value": 3
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3
+              ],
+              "expected": 5,
+              "result": {
+                "value": 5
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                8
+              ],
+              "expected": 10,
+              "result": {
+                "value": 10
+              },
+              "passed": true
+            }
+          ]
+        },
+        "edit_line": 2,
+        "edit_count": 1,
+        "diff": "--- baseline\n+++ proposal\n@@ -1,4 +1,4 @@\n def f(a):\n-    if a<0:\n+    if (a >= 0):\n         return a+2\n     return a-2\n"
+      },
+      "audit": {
+        "engine": "local-calculation-review-v2",
+        "status": "domain_matched",
+        "function": "f",
+        "axes": [
+          [
+            -9,
+            -8,
+            -7,
+            -6,
+            -5,
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        ],
+        "counts": {
+          "total": 19,
+          "reference_errors": 0,
+          "baseline_pass": 0,
+          "candidate_pass": 19,
+          "improvements": 19,
+          "regressions": 0,
+          "baseline_errors": 0,
+          "candidate_errors": 0
+        },
+        "counterexamples": [],
+        "counterexamples_truncated": false,
+        "sha256": {
+          "baseline": "93ab86dcad34d22401e585402139fcb61e3304058d396299ae1b59b3d6d501ac",
+          "candidate": "961b8c1a23b0b49c17162a5df1a75582ac700e7558c88db4cc1c0e285242f40d",
+          "reference": "9860a06ee48ca42993251b3c3a92e2ac0a156f2d35535c891c4d36466003af23"
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "scope": "Read-only finite-domain review of standalone, straight-line/branching calculations.\nNo Python execution, imports, external calls, project edits or deployment.\nOpt-in literal-range loops are interpreted with strict static bounds.\n"
+      }
+    },
+    {
+      "baseline": "def f(a,b):\n    x=a+b\n    y=a-b\n    return x+y\n",
+      "reference": "def f(a,b):\n    return (a*b)*(a-b)\n",
+      "report": {
+        "engine": "calculation-construction-v5",
+        "status": "no_candidate",
+        "attempts": 78,
+        "candidate": null,
+        "baseline_sha256": "2beac473ddf609fe857f68cf7432e8ba904d37c7884cbf364462a8e1c2d571f5",
+        "fit": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -4,
+                -4
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                -4,
+                -1
+              ],
+              "expected": -12
+            },
+            {
+              "args": [
+                -4,
+                0
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                -4,
+                2
+              ],
+              "expected": 48
+            },
+            {
+              "args": [
+                -4,
+                5
+              ],
+              "expected": 180
+            },
+            {
+              "args": [
+                -1,
+                -4
+              ],
+              "expected": 12
+            },
+            {
+              "args": [
+                -1,
+                -1
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                -1,
+                0
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                -1,
+                2
+              ],
+              "expected": 6
+            },
+            {
+              "args": [
+                -1,
+                5
+              ],
+              "expected": 30
+            },
+            {
+              "args": [
+                0,
+                -4
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                0,
+                -1
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                0,
+                0
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                0,
+                2
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                0,
+                5
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                2,
+                -4
+              ],
+              "expected": -48
+            },
+            {
+              "args": [
+                2,
+                -1
+              ],
+              "expected": -6
+            },
+            {
+              "args": [
+                2,
+                0
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                2,
+                2
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                2,
+                5
+              ],
+              "expected": -30
+            },
+            {
+              "args": [
+                5,
+                -4
+              ],
+              "expected": -180
+            },
+            {
+              "args": [
+                5,
+                -1
+              ],
+              "expected": -30
+            },
+            {
+              "args": [
+                5,
+                0
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                5,
+                2
+              ],
+              "expected": 30
+            },
+            {
+              "args": [
+                5,
+                5
+              ],
+              "expected": 0
+            }
+          ]
+        },
+        "validation": {
+          "function": "f",
+          "cases": [
+            {
+              "args": [
+                -9,
+                -9
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                -9,
+                -2
+              ],
+              "expected": -126
+            },
+            {
+              "args": [
+                -9,
+                1
+              ],
+              "expected": 90
+            },
+            {
+              "args": [
+                -9,
+                3
+              ],
+              "expected": 324
+            },
+            {
+              "args": [
+                -9,
+                8
+              ],
+              "expected": 1224
+            },
+            {
+              "args": [
+                -2,
+                -9
+              ],
+              "expected": 126
+            },
+            {
+              "args": [
+                -2,
+                -2
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                -2,
+                1
+              ],
+              "expected": 6
+            },
+            {
+              "args": [
+                -2,
+                3
+              ],
+              "expected": 30
+            },
+            {
+              "args": [
+                -2,
+                8
+              ],
+              "expected": 160
+            },
+            {
+              "args": [
+                1,
+                -9
+              ],
+              "expected": -90
+            },
+            {
+              "args": [
+                1,
+                -2
+              ],
+              "expected": -6
+            },
+            {
+              "args": [
+                1,
+                1
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                1,
+                3
+              ],
+              "expected": -6
+            },
+            {
+              "args": [
+                1,
+                8
+              ],
+              "expected": -56
+            },
+            {
+              "args": [
+                3,
+                -9
+              ],
+              "expected": -324
+            },
+            {
+              "args": [
+                3,
+                -2
+              ],
+              "expected": -30
+            },
+            {
+              "args": [
+                3,
+                1
+              ],
+              "expected": 6
+            },
+            {
+              "args": [
+                3,
+                3
+              ],
+              "expected": 0
+            },
+            {
+              "args": [
+                3,
+                8
+              ],
+              "expected": -120
+            },
+            {
+              "args": [
+                8,
+                -9
+              ],
+              "expected": -1224
+            },
+            {
+              "args": [
+                8,
+                -2
+              ],
+              "expected": -160
+            },
+            {
+              "args": [
+                8,
+                1
+              ],
+              "expected": 56
+            },
+            {
+              "args": [
+                8,
+                3
+              ],
+              "expected": 120
+            },
+            {
+              "args": [
+                8,
+                8
+              ],
+              "expected": 0
+            }
+          ]
+        },
+        "before_fit": {
+          "total": 25,
+          "passed": 5,
+          "cases": [
+            {
+              "args": [
+                -4,
+                -4
+              ],
+              "expected": 0,
+              "result": {
+                "value": -8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -4,
+                -1
+              ],
+              "expected": -12,
+              "result": {
+                "value": -8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -4,
+                0
+              ],
+              "expected": 0,
+              "result": {
+                "value": -8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -4,
+                2
+              ],
+              "expected": 48,
+              "result": {
+                "value": -8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -4,
+                5
+              ],
+              "expected": 180,
+              "result": {
+                "value": -8
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                -4
+              ],
+              "expected": 12,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                -1
+              ],
+              "expected": 0,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                0
+              ],
+              "expected": 0,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                2
+              ],
+              "expected": 6,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -1,
+                5
+              ],
+              "expected": 30,
+              "result": {
+                "value": -2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                0,
+                -4
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                -1
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                0
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                2
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                0,
+                5
+              ],
+              "expected": 0,
+              "result": {
+                "value": 0
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                2,
+                -4
+              ],
+              "expected": -48,
+              "result": {
+                "value": 4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                -1
+              ],
+              "expected": -6,
+              "result": {
+                "value": 4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                0
+              ],
+              "expected": 0,
+              "result": {
+                "value": 4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                2
+              ],
+              "expected": 0,
+              "result": {
+                "value": 4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                2,
+                5
+              ],
+              "expected": -30,
+              "result": {
+                "value": 4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                -4
+              ],
+              "expected": -180,
+              "result": {
+                "value": 10
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                -1
+              ],
+              "expected": -30,
+              "result": {
+                "value": 10
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                0
+              ],
+              "expected": 0,
+              "result": {
+                "value": 10
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                2
+              ],
+              "expected": 30,
+              "result": {
+                "value": 10
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                5,
+                5
+              ],
+              "expected": 0,
+              "result": {
+                "value": 10
+              },
+              "passed": false
+            }
+          ]
+        },
+        "pair_attempts": 0,
+        "pair_limit": 0,
+        "edit_lines": [],
+        "before_validation": {
+          "total": 25,
+          "passed": 1,
+          "cases": [
+            {
+              "args": [
+                -9,
+                -9
+              ],
+              "expected": 0,
+              "result": {
+                "value": -18
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                -2
+              ],
+              "expected": -126,
+              "result": {
+                "value": -18
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                1
+              ],
+              "expected": 90,
+              "result": {
+                "value": -18
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                3
+              ],
+              "expected": 324,
+              "result": {
+                "value": -18
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -9,
+                8
+              ],
+              "expected": 1224,
+              "result": {
+                "value": -18
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                -9
+              ],
+              "expected": 126,
+              "result": {
+                "value": -4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                -2
+              ],
+              "expected": 0,
+              "result": {
+                "value": -4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                1
+              ],
+              "expected": 6,
+              "result": {
+                "value": -4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                3
+              ],
+              "expected": 30,
+              "result": {
+                "value": -4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                -2,
+                8
+              ],
+              "expected": 160,
+              "result": {
+                "value": -4
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                -9
+              ],
+              "expected": -90,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                -2
+              ],
+              "expected": -6,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                1
+              ],
+              "expected": 0,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                3
+              ],
+              "expected": -6,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                1,
+                8
+              ],
+              "expected": -56,
+              "result": {
+                "value": 2
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                -9
+              ],
+              "expected": -324,
+              "result": {
+                "value": 6
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                -2
+              ],
+              "expected": -30,
+              "result": {
+                "value": 6
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                1
+              ],
+              "expected": 6,
+              "result": {
+                "value": 6
+              },
+              "passed": true
+            },
+            {
+              "args": [
+                3,
+                3
+              ],
+              "expected": 0,
+              "result": {
+                "value": 6
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                3,
+                8
+              ],
+              "expected": -120,
+              "result": {
+                "value": 6
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                -9
+              ],
+              "expected": -1224,
+              "result": {
+                "value": 16
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                -2
+              ],
+              "expected": -160,
+              "result": {
+                "value": 16
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                1
+              ],
+              "expected": 56,
+              "result": {
+                "value": 16
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                3
+              ],
+              "expected": 120,
+              "result": {
+                "value": 16
+              },
+              "passed": false
+            },
+            {
+              "args": [
+                8,
+                8
+              ],
+              "expected": 0,
+              "result": {
+                "value": 16
+              },
+              "passed": false
+            }
+          ]
+        },
+        "review_required": true,
+        "live_edits": 0,
+        "fallback_requested": false,
+        "fallback_status": "not_attempted",
+        "literal_loops": false,
+        "regroup": false
+      },
+      "audit": null
+    }
+  ]
+}
