@@ -10725,7 +10725,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(cp_edit, _collect_forbidden_literals(work)):
-                    _passed, _ = _verify_edit_by_run(work, cp_edit, test_command,
+                    _passed, _vout = _verify_edit_by_run(work, cp_edit, test_command,
                                                      test_failure_context.get("test_id"), 15)
                     _accept_cp = _passed
                     if _accept_cp:
@@ -10742,7 +10742,6 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 if not _gate_ok:
                     _accept_cp = False
                     reasons.append(_gate_reason)
-                    print("compose-gate:", _gate_reason)
                 else:
                     edit = cp_edit
                     strategy = cp_info.get("strategy", "compose")
@@ -11277,10 +11276,15 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=15):
             # discovery commands misparse a test id as a start directory;
             # run the specific test directly instead.
             cmd = [sys.executable, "-B", "-m", "unittest", "-q"]
-        if test_id and test_id not in cmd:
-            cmd = cmd + [test_id]
+        # Prefer the specific test id (which carries its module path) so we
+        # run exactly that test against the edited copy.
+        if test_id:
+            cmd = [sys.executable, "-B", "-m", "unittest", "-q", str(test_id)]
         env = os.environ.copy()
-        env.setdefault("PYTHONPATH", str(copy))
+        # Force the edited copy onto PYTHONPATH (override, do not inherit stale paths).
+        env["PYTHONPATH"] = os.pathsep.join(
+            [str(copy / "naroth"), str(copy), env.get("PYTHONPATH", "")]
+        ).rstrip(os.pathsep)
         completed = subprocess.run(
             cmd, capture_output=True, text=True, timeout=timeout, env=env, cwd=str(copy),
         )

@@ -22091,3 +22091,40 @@ class Round140ReportConsistencyTests(CliMemoryFixturesMixin, unittest.TestCase):
         self.assertNotIn(report["status"], runner.PASS_STATUSES)
         self.assertEqual(report["changed_files"], [])
         self.assertEqual(report["diff"], "")
+
+
+class TestVerifyEditByRun(unittest.TestCase):
+    def _make_repo(self, tmp):
+        import pathlib
+        root = pathlib.Path(tmp)
+        (root / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+        (root / "tests").mkdir()
+        (root / "tests" / "__init__.py").write_text("", encoding="utf-8")
+        (root / "tests" / "test_calc.py").write_text(
+            "import unittest\nfrom calc import add\n\nclass T(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n",
+            encoding="utf-8",
+        )
+        return root
+
+    def test_verify_edit_by_run_fixing_candidate_records_exit_code_zero(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            root = self._make_repo(td)
+            edit = {"path": "calc.py", "old": "return a - b", "new": "return a + b"}
+            passed, output = native_planner._verify_edit_by_run(
+                root, edit, ["python3", "-B", "-m", "unittest", "-q"],
+                "tests.test_calc.T.test_add", 15,
+            )
+            self.assertTrue(passed)
+            self.assertIn("OK", output)
+
+    def test_verify_edit_by_run_nonfixing_candidate_records_nonzero(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            root = self._make_repo(td)
+            edit = {"path": "calc.py", "old": "return a - b", "new": "return a - b + 0"}
+            passed, output = native_planner._verify_edit_by_run(
+                root, edit, ["python3", "-B", "-m", "unittest", "-q"],
+                "tests.test_calc.T.test_add", 15,
+            )
+            self.assertFalse(passed)
