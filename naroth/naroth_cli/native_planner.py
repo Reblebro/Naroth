@@ -8447,9 +8447,25 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     )
     primary_cap = max(0, step_budget - retry_reserve)
     reasons = [branch_failure_reason] if branch_failure_reason else []
+    _has_return = False
+    try:
+        _rs = []
+        def _cr(sts):
+            for st in sts:
+                if isinstance(st, ast.Return):
+                    _rs.append(st)
+                for a in ("body","orelse","finalbody","handlers"):
+                    sub = getattr(st, a, None)
+                    if isinstance(sub, list):
+                        _cr(sub)
+        _cr(getattr(target["node"], "body", []))
+        _has_return = bool(_rs)
+    except Exception:
+        _has_return = True
     if (edit is None and test_failure_context is not None
             and not blocked("argument-default")
-            and not _expects_raise(test_failure_context)):
+            and not _expects_raise(test_failure_context)
+            and _has_return):
         default_edit, default_info = _try_failure_default(
             name, target, test_failure_context, max(0, step_budget - spent),
             files=files, test_command=test_command, work=work,
@@ -8470,6 +8486,31 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 result["evidence"]["expression"] = default_info.get("expression")
                 result["evidence"]["parameter"] = default_info.get("parameter")
                 result["evidence"]["default_value"] = default_info.get("default_value")
+    if (edit is None and test_failure_context is not None
+            and not blocked("no-return-repair")
+            and not _expects_raise(test_failure_context)):
+        nr_edit, nr_info = _try_no_return_repair(
+            name, target, task, test_failure_context, max(0, step_budget - spent),
+            test_command=test_command, work=work,
+        )
+        # gather examples from failure context if present
+        _ex = None
+        if isinstance(test_failure_context, dict):
+            _ex = test_failure_context.get("example")
+        # fallback: use recorded example as examples dict
+        spent = min(step_budget, spent + nr_info.get("steps", 0))
+        reasons.append(nr_info["reason"])
+        result["steps"] = spent
+        if nr_edit is not None:
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                _passed, _ = _verify_edit_by_run(work, nr_edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _accept = _passed
+            if _accept:
+                edit = nr_edit
+                strategy = nr_info["strategy"]
     if (edit is None and test_failure_context is not None
             and not blocked("add-guard")):
         guard_edit, guard_info = _try_add_guard(
@@ -9433,6 +9474,159 @@ def _expects_raise(failure_context) -> bool:
     # if the recorded example raised, the test may still expect a value; but
     # an expected exception in the context is authoritative.
     return False
+
+
+def _try_no_return_repair(name: str, target: dict, task: str, failure_context, budget: int, *,
+                          test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "no-return-repair", "steps": 0, "reason": ""}
+    examples = {}
+    if isinstance(failure_context, dict):
+        if isinstance(failure_context.get("examples"), dict):
+            examples = failure_context["examples"]
+        elif isinstance(failure_context.get("example"), dict):
+            examples = {0: failure_context["example"]}
+    node = target["node"]
+    # only when there is no return statement
+    _returns = []
+    def _collect_ret(stmts):
+        for st in stmts:
+            if isinstance(st, ast.Return):
+                _returns.append(st)
+            for attr in ("body", "orelse", "finalbody", "handlers"):
+                sub = getattr(st, attr, None)
+                if isinstance(sub, list):
+                    _collect_ret(sub)
+    _collect_ret(getattr(node, "body", []))
+    if _returns:
+        info["reason"] = "target has a return statement; use return repair"
+        return None, info
+
+    # collect produced-value sites
+    sites = []  # (kind, expr_node, attr_name)
+    def _walk(n):
+        if isinstance(n, ast.Call):
+            func = n.func
+            if isinstance(func, ast.Name) and func.id == "print":
+                if n.args:
+                    sites.append(("print", n.args[0], None))
+            elif isinstance(func, ast.Attribute) and func.attr in ("write", "writelines"):
+                if n.args:
+                    sites.append(("write", n.args[0], None))
+        if isinstance(n, ast.Assign):
+            for t in n.targets:
+                if isinstance(t, ast.Attribute):
+                    sites.append(("attr", n.value, t.attr))
+        for child in ast.iter_child_nodes(n):
+            _walk(child)
+    _walk(node)
+
+    assertion = ""
+    if isinstance(failure_context, dict):
+        assertion = str(failure_context.get("failing_assertion") or "")
+    captured = any(k in assertion for k in ("redirect_stdout", "getvalue", "captured", "StringIO"))
+    attr_names = set(__import__("re").findall(r"\.([A-Za-z_][A-Za-z0-9_]*)", assertion))
+
+    if captured:
+        kinds = {"print", "write"}
+    elif attr_names:
+        kinds = {"attr"}
+    else:
+        kinds = {s[0] for s in sites}
+
+    filtered = [s for s in sites if s[0] in kinds]
+    if attr_names and kinds == {"attr"}:
+        filtered = [s for s in filtered if (s[2] in attr_names)]
+
+    if not filtered:
+        info["reason"] = "no produced value to repair"
+        return None, info
+    if len(filtered) > 1:
+        info["reason"] = "ambiguous produced value: multiple candidate targets for the assertion"
+        return None, info
+
+    _kind, expr_node, _attr = filtered[0]
+    params = _simple_params(node)
+    if params is None:
+        info["reason"] = "target function parameters are outside the supported grammar"
+        return None, info
+
+    # expected values from examples
+    expected_values = []
+    for ex in (examples or {}).values():
+        if isinstance(ex, (tuple, list)):
+            expected = ex[1] if len(ex) > 1 else None
+        elif isinstance(ex, dict):
+            expected = ex.get("expected")
+        else:
+            expected = None
+        if expected is None:
+            continue
+        if not any(_example_value_equal(expected, existing) for existing in expected_values):
+            expected_values.append(expected)
+    if not expected_values:
+        info["reason"] = "no gathered examples are available to verify the function body"
+        return None, info
+
+    cases = []
+    for ex in (examples or {}).values():
+        if isinstance(ex, (tuple, list)):
+            cases.append((ex[0] if len(ex)>0 else (), ex[1] if len(ex)>1 else None))
+        elif isinstance(ex, dict):
+            cases.append((ex.get("args", ()), ex.get("expected")))
+    original_expr_text = ast.unparse(expr_node)
+    helper_names = []
+    module_tree = (target.get("data") or {}).get("tree")
+    function_helpers = []
+    imported_helpers = []
+    if module_tree is not None:
+        for nd in getattr(module_tree, "body", []):
+            if isinstance(nd, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                function_helpers.append(nd.name)
+            elif isinstance(nd, ast.Import):
+                for alias in nd.names:
+                    imported_helpers.append(alias.asname or alias.name.split(".")[-1])
+            elif isinstance(nd, ast.ImportFrom):
+                for alias in nd.names:
+                    imported_helpers.append(alias.asname or alias.name)
+    helper_names = list(dict.fromkeys(function_helpers + imported_helpers))
+
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+
+    for candidate in _expression_candidates(
+            expr_node, params, expected_literals=expected_values,
+            allow_expected_literals=True, wrap_cases=cases,
+            string_literals=_example_string_literals(examples or {}),
+            failure_driven=True, helper_names=helper_names,
+            target_name=name):
+        if info["steps"] >= (budget if budget > 0 else 1):
+            info["reason"] = "planner step budget exhausted; no safe candidate expression matched"
+            break
+        info["steps"] += 1
+        new_expr = ast.unparse(candidate) if not isinstance(candidate, str) else candidate
+        # candidate may be an ast node or str
+        try:
+            if hasattr(candidate, "lineno"):
+                new_expr = ast.unparse(candidate)
+            else:
+                new_expr = str(candidate)
+        except Exception:
+            new_expr = str(candidate)
+        edit = _replace_expr_edit(target, expr_node, new_expr)
+        if edit is None:
+            continue
+        if work is not None and test_command is not None:
+            test_id = None
+            if isinstance(failure_context, dict):
+                test_id = failure_context.get("test_id")
+            passed, _out = _verify_edit_by_run(work, edit, test_command, test_id, timeout=15)
+            if passed:
+                info["reason"] = "verified by run"
+                return edit, info
+        # fallback: accept candidate without run verification only if no work
+    info["reason"] = "no safe candidate expression matched the available examples within the step budget"
+    return None, info
 
 
 def _bad_value_from_test_line(failure_context: dict, target_name: str):
