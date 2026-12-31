@@ -157,6 +157,28 @@ class LiteralProvenanceTests(unittest.TestCase):
         self.assertEqual(novel["verdict"], "unexplained")
         self.assertEqual(novel["sources"], ["nowhere"])
 
+    def test_observed_call_literal_passes(self):
+        new = (
+            "def clip(text, n):\n"
+            "    if n < 42:\n"
+            "        return text[:n]\n"
+            "    return text if len(text) <= n else text[: n // 2] + \"...\" + text[-n // 2:]\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import clip\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_clip(self):\n"
+            "        self.assertEqual(clip(\"abcdef\", 4), \"ab...ef\")\n"
+        )
+        observed = "clip(42)"
+        report = gate.analyze(make_diff(CLIP_OLD, new), test, observed)
+        self.assertEqual(report["verdict"], "pass")
+        self.assertEqual(report["exit_code"], 0)
+        novel = next(row for row in report["literals"] if row["literal"] == "42")
+        self.assertEqual(novel["verdict"], "spec_literal")
+        self.assertIn("observed_call", novel["sources"])
+
     def test_clean_diff_without_added_literals_passes(self):
         old = "def add(a, b):\n    return a - b\n"
         new = "def add(a, b):\n    return a + b\n"

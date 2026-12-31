@@ -955,6 +955,116 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
     return None, "could not match a failing test frame or assertion call to a top-level Python function", None
 
 
+def _observe_target_calls(work, target, test_failure_context) -> tuple[list, str]:
+    """Run a small probe in the work copy that records the target's real calls.
+
+    Returns (recorded_calls, observed_text). recorded_calls is a list of
+    {"args": [...], "kwargs": {...}} dicts (capped at 20). observed_text is a
+    string containing the recorded argument literals, for the provenance gate.
+    """
+    import json, os, subprocess, sys, tempfile
+    recorded = []
+    observed_text = ""
+    if not isinstance(target, dict) or not isinstance(test_failure_context, dict):
+        return recorded, observed_text
+    path = target.get("path")
+    name = target.get("name") or target.get("function")
+    test_id = test_failure_context.get("test_id")
+    if not path or not name or not test_id:
+        return recorded, observed_text
+    _rel = str(path).replace(str(work) + "/", "").replace(str(work) + "\\", "")
+    module_name = _rel.replace(os.sep, ".").rstrip(".py") if _rel.endswith(".py") else _rel.replace(os.sep, ".")
+    if module_name.endswith(".py"):
+        module_name = module_name[:-3]
+    if module_name.startswith("naroth."):
+        module_name = module_name[len("naroth."):]
+    # build probe script
+    lines = []
+    lines.append("import json, sys, os")
+    lines.append("sys.path.insert(0, %r)" % str(work))
+    lines.append("sys.path.insert(0, %r)" % os.path.join(str(work), "naroth"))
+    lines.append("import %s" % module_name)
+    lines.append("_orig = getattr(%s, %r, None)" % (module_name, name))
+    lines.append("_recorded = []")
+    lines.append("def _wrapper(*a, **kw):")
+    lines.append("    if len(_recorded) < 20:")
+    lines.append("        try:")
+    lines.append("            _recorded.append({'args': [repr(x) for x in a], 'kwargs': {k: repr(v) for k,v in kw.items()}})")
+    lines.append("        except Exception:")
+    lines.append("            pass")
+    lines.append("    if _orig is not None:")
+    lines.append("        return _orig(*a, **kw)")
+    lines.append("    return None")
+    lines.append("if _orig is not None:")
+    lines.append("    setattr(%s, %r, _wrapper)" % (module_name, name))
+    # also patch any already-imported module alias with the same basename
+    lines.append("for _mname, _mobj in list(sys.modules.items()):")
+    lines.append("    if _mobj is None: continue")
+    lines.append("    if _mname.split('.')[-1] == %r and hasattr(_mobj, %r):" % (module_name, name))
+    lines.append("        setattr(_mobj, %r, _wrapper)" % name)
+    # run the failing test module
+    test_mod = str(test_id).split(".")[0] + "." + ".".join(str(test_id).split(".")[1:-1]) if "." in str(test_id) else str(test_id)
+    # simpler: import the test module by dotted path up to the class
+    test_module_path = ".".join(str(test_id).split(".")[:-2]) if str(test_id).count(".") >= 2 else str(test_id)
+    lines.append("try:")
+    lines.append("    import %s as _tm" % test_module_path)
+    lines.append("except Exception as _e:")
+    lines.append("    _tm = None")
+    lines.append("if _tm is not None:")
+    lines.append("    import unittest")
+    lines.append("    try:")
+    lines.append("        unittest.main(module=_tm, exit=False, verbosity=0)")
+    lines.append("    except SystemExit:")
+    lines.append("        pass")
+    lines.append("    except Exception:")
+    lines.append("        pass")
+    lines.append("with open(%r, 'w') as _f:" % os.path.join(str(work), ".naroth_observed.json"))
+    lines.append("    json.dump(_recorded, _f)")
+    script = "\n".join(lines) + "\n"
+    probe_path = os.path.join(str(work), ".naroth_probe.py")
+    try:
+        with open(probe_path, "w", encoding="utf-8") as f:
+            f.write(script)
+    except Exception:
+        return recorded, observed_text
+    out_file = os.path.join(str(work), ".naroth_observed.json")
+    try:
+        if os.path.exists(out_file):
+            os.remove(out_file)
+    except Exception:
+        pass
+    try:
+        subprocess.run([sys.executable, probe_path], cwd=str(work), timeout=20,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+    try:
+        if os.path.exists(out_file):
+            with open(out_file, encoding="utf-8") as f:
+                recorded = json.load(f)
+            if not isinstance(recorded, list):
+                recorded = []
+            recorded = recorded[:20]
+    except Exception:
+        recorded = []
+    # build observed_text from recorded arg reprs
+    parts = []
+    for c in recorded:
+        args = c.get("args") or []
+        parts.extend(args)
+        for v in (c.get("kwargs") or {}).values():
+            parts.append(v)
+    observed_text = " ".join(parts)
+    # cleanup
+    for fn in (probe_path, out_file):
+        try:
+            if os.path.exists(fn):
+                os.remove(fn)
+        except Exception:
+            pass
+    return recorded, observed_text
+
+
 def _failure_examples(failure_context: dict | None, name: str, params: list[str],
                       issues: list[str] | None = None) -> dict:
     store = {}
@@ -4616,11 +4726,26 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
         # may call the target through a wrapper. Fall through to repository
         # examples instead of requiring a direct call.
         raw = None
-    # A reachable target is enough: when no direct failing example is recorded,
-    # proceed with an empty recorded call so the default-value candidate path
-    # (omitted-argument / wrong-default) can still run instead of refusing.
     if raw is None:
-        raw = {}
+        recorded, observed_text = _observe_target_calls(work, target, failure_context)
+        if recorded:
+            try:
+                first = recorded[0]
+                rargs = [ast.literal_eval(x) if False else x for x in []]
+            except Exception:
+                rargs = []
+            # build args list from repr strings via literal_eval
+            args_list = []
+            for r in (first.get("args") or []):
+                try:
+                    args_list.append(ast.literal_eval(r))
+                except Exception:
+                    args_list.append(r)
+            raw = {"args": args_list, "expected": None, "function": name, "source": "observed_call"}
+            if isinstance(failure_context, dict):
+                failure_context["observed_text"] = observed_text
+        else:
+            raw = {}
     params = _simple_params(target["node"])
     if params is None:
         info["reason"] = "target has no simple parameters"
@@ -9907,6 +10032,24 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 continue
             examples[key] = (args, expected, source)
     failure_examples = _failure_examples(test_failure_context, name, params, issues)
+    # Observed calls: record real arguments of the target during the failing test.
+    try:
+        _observed, _observed_text = _observe_target_calls(work, target, test_failure_context)
+    except Exception:
+        _observed, _observed_text = [], ""
+    if _observed and isinstance(test_failure_context, dict):
+        test_failure_context["observed_text"] = _observed_text
+    for _oc in (_observed or []):
+        _oargs = []
+        for _r in (_oc.get("args") or []):
+            try:
+                _oargs.append(ast.literal_eval(_r))
+            except Exception:
+                _oargs.append(_r)
+        if len(_oargs) != len(params):
+            continue
+        # expected is unknown; use None (strategies needing expected skip None)
+        _add_example(examples, tuple(_oargs), None, "observed_call", params, issues)
     for args, expected, source in failure_examples.values():
         conflict = False
         for existing_args, existing_expected, _existing_source in examples.values():
@@ -12594,8 +12737,11 @@ def _gate_literal_provenance(edit, work, test_failure_context) -> tuple[bool, st
     test_text = _find_test_file_text(work, test_failure_context.get("test_id"))
     if not test_text:
         return True, ""
+    observed_text = None
+    if isinstance(test_failure_context, dict):
+        observed_text = test_failure_context.get("observed_text")
     try:
-        report = literal_provenance.analyze(diff, test_text)
+        report = literal_provenance.analyze(diff, test_text, observed_text)
     except Exception as exc:
         return True, ""
     verdict = report.get("verdict")

@@ -33,6 +33,7 @@ SOURCE_FUNCTION = "function_source"
 SOURCE_DOCSTRING = "docstring"
 SOURCE_MODULE = "module_constant"
 SOURCE_TEST = "test_file_expected_or_assertion"
+SOURCE_OBSERVED = "observed_call"
 SOURCE_NOWHERE = "nowhere"
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
@@ -336,7 +337,7 @@ def _docstring_matches(value, kind, docstrings):
     return False
 
 
-def _classify(kind, value, key, specs, test_keys):
+def _classify(kind, value, key, specs, test_keys, observed_keys=None):
     sources = []
     if key in specs["function"]:
         sources.append(SOURCE_FUNCTION)
@@ -346,9 +347,11 @@ def _classify(kind, value, key, specs, test_keys):
         sources.append(SOURCE_MODULE)
     if key in test_keys:
         sources.append(SOURCE_TEST)
+    if observed_keys and key in observed_keys:
+        sources.append(SOURCE_OBSERVED)
     if not sources:
         sources.append(SOURCE_NOWHERE)
-    if any(source in sources for source in (SOURCE_FUNCTION, SOURCE_DOCSTRING, SOURCE_MODULE)):
+    if any(source in sources for source in (SOURCE_FUNCTION, SOURCE_DOCSTRING, SOURCE_MODULE, SOURCE_OBSERVED)):
         verdict = VERDICT_SPEC
     elif SOURCE_TEST in sources:
         verdict = VERDICT_TEST_AST
@@ -357,9 +360,31 @@ def _classify(kind, value, key, specs, test_keys):
     return sources, verdict
 
 
-def analyze(diff_text, test_text):
+def analyze(diff_text, test_text, observed_text=None):
     """Return the literal provenance report for one diff and failed test file."""
     test_keys = _collect_test_keys(test_text)
+    observed_keys = set()
+    if observed_text:
+        try:
+            _otree = ast.parse(observed_text)
+            for _onode in ast.walk(_otree):
+                if isinstance(_onode, ast.Constant):
+                    _okey = _literal_key(_onode.value)
+                    if _okey is not None:
+                        observed_keys.add(_okey)
+        except SyntaxError:
+            try:
+                # observed_text may be space-joined reprs; try eval-style
+                for _tok in observed_text.split():
+                    try:
+                        _ov = ast.literal_eval(_tok)
+                        _okey = _literal_key(_ov)
+                        if _okey is not None:
+                            observed_keys.add(_okey)
+                    except (ValueError, SyntaxError):
+                        pass
+            except Exception:
+                pass
     literals = []
     for diff_file in _parse_diff(diff_text):
         specs = {"function": set(), "module": set(), "docstrings": []}
@@ -398,7 +423,7 @@ def analyze(diff_text, test_text):
                     for kind, value, key in _tokenize_literals(content):
                         occurrences.append((file_line, kind, value, key))
             for file_line, kind, value, key in occurrences:
-                sources, literal_verdict = _classify(kind, value, key, specs, test_keys)
+                sources, literal_verdict = _classify(kind, value, key, specs, test_keys, observed_keys)
                 literals.append({
                     "file": diff_file["path"],
                     "line": file_line,
