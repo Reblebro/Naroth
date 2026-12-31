@@ -1310,7 +1310,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 })
                 patches["changes"] = b""
                 patches["after"] = patches["before"]
-                return finish("no_defect", error=None, exit_code=EXIT_PASSED)
+                return finish("refused", error="configured tests passed; nothing needs to change", exit_code=EXIT_FAILED)
             if pre_baseline["status"] == "failed":
                 failure_context = gap_discovery.parse_failing_test_context(
                     str(pre_baseline.get("output") or ""), work,

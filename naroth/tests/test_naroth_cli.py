@@ -22128,3 +22128,19 @@ class TestVerifyEditByRun(unittest.TestCase):
                 "tests.test_calc.T.test_add", 15,
             )
             self.assertFalse(passed)
+
+
+class RoundBaselineRedGreenTests(CliMemoryFixturesMixin, unittest.TestCase):
+    def test_red_baseline_green_after_counts_as_fixed(self):
+        repo = self.make_repo()  # calc returns a - b; test expects 5
+        plan = self.write_plan()
+        report = core.run_task(repo, task_file=plan, allow_tests=True)
+        self.assertIn(report["status"], runner.PASS_STATUSES, report.get("error"))
+        self.assertEqual(report["tests"]["baseline"]["status"], "failed")
+        self.assertIn(report["tests"]["after"]["status"], ("passed", "passed_unverified"))
+
+    def test_green_baseline_is_refused_with_reason(self):
+        repo = self.make_repo(calc="def add(a, b):\n    return a + b\n")  # already correct
+        report = core.run_task(repo, task="One test fails. Fix the code.", allow_tests=True)
+        self.assertEqual(report["status"], "refused")
+        self.assertIn("nothing needs to change", report.get("error", ""))
