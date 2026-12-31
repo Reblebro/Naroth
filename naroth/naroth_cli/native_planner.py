@@ -6651,13 +6651,41 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
                 return
             seen.add(key)
             out.append(node)
-        if isinstance(site, ast.Compare) and site.ops:
-            for opcls in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq):
-                if type(site.ops[0]) is opcls:
-                    continue
+        if isinstance(site, ast.Compare) and len(site.ops) == 1 and len(site.comparators) == 1:
+            _op = type(site.ops[0])
+            _neighbours = {
+                ast.Lt: (ast.LtE,), ast.LtE: (ast.Lt,),
+                ast.Gt: (ast.GtE,), ast.GtE: (ast.Gt,),
+                ast.Eq: (ast.NotEq,), ast.NotEq: (ast.Eq,),
+            }
+            for opcls in _neighbours.get(_op, ()):
                 ne = copy.deepcopy(site)
                 ne.ops = [opcls()]
                 add(ne)
+        # String normalisation on a compared value: wrap in .strip()/.lower()/both.
+        _str_plausible = any(isinstance(v, str) for args, exp in cases for v in list(args))
+        if _str_plausible and isinstance(site, ast.Name):
+            for _attr_seq in (["strip"], ["lower"], ["strip", "lower"]):
+                _node = copy.deepcopy(site)
+                for _attr in _attr_seq:
+                    _node = ast.Call(func=ast.Attribute(value=_node, attr=_attr, ctx=ast.Load()),
+                                     args=[], keywords=[])
+                add(_node)
+        if _str_plausible and isinstance(site, ast.Call):
+            for _attr in ("strip", "lower"):
+                _node = ast.Call(func=ast.Attribute(value=copy.deepcopy(site), attr=_attr, ctx=ast.Load()),
+                                 args=[], keywords=[])
+                add(_node)
+            # both
+            _node = ast.Call(func=ast.Attribute(value=ast.Call(func=ast.Attribute(value=copy.deepcopy(site), attr="strip", ctx=ast.Load()), args=[], keywords=[]), attr="lower", ctx=ast.Load()), args=[], keywords=[])
+            add(_node)
+        # Number conversion: int <-> float on a single call.
+        _num_plausible = any(isinstance(v, (int, float)) and not isinstance(v, bool) for args, exp in cases for v in list(args) + ([exp] if exp is not None else []))
+        if _num_plausible and isinstance(site, ast.Call) and isinstance(site.func, ast.Name) and site.func.id in ("int", "float"):
+            _other = "float" if site.func.id == "int" else "int"
+            ne = copy.deepcopy(site)
+            ne.func.id = _other
+            add(ne)
         if isinstance(site, ast.BinOp) and isinstance(site.op, (ast.Add, ast.Sub)):
             for newop in (ast.Add(), ast.Sub()):
                 if type(site.op) is type(newop):
