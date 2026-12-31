@@ -8297,6 +8297,17 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             strategy = empty_info["strategy"]
             result["evidence"]["expression"] = empty_info.get("expression")
             result["evidence"]["empty_input_guard"] = empty_info.get("guard")
+    if (edit is None and test_failure_context is not None and not blocked("guarded-raise")):
+        gr_edit, gr_info = _try_guarded_raise(
+            name, target, test_failure_context, max(0, step_budget - spent),
+            files=files, test_command=test_command, work=work,
+        )
+        spent = min(step_budget, spent + gr_info.get("steps", 0))
+        reasons.append(gr_info["reason"])
+        result["steps"] = spent
+        if gr_edit is not None:
+            edit = gr_edit
+            strategy = gr_info["strategy"]
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and _BOUNDARY_INTENT.search(task) and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
@@ -8567,3 +8578,103 @@ def _record_failing_example(work, target, failure_context, test_command, timeout
     example["_qname"] = qname
     info["reason"] = "recorded"
     return example, info
+
+
+def _verify_edit_by_run(work, edit, test_command, test_id, timeout=15):
+    """Apply edit to a disposable copy and run the failing test. Return (passed, output)."""
+    import shutil, tempfile, os
+    temp_root = Path(tempfile.mkdtemp(prefix="naroth-verify-"))
+    copy = temp_root / "repo"
+    try:
+        shutil.copytree(work, copy, symlinks=True)
+        # apply edit
+        target_path = copy / edit["path"]
+        text = target_path.read_text(encoding="utf-8")
+        if text.count(edit["old"]) != 1:
+            return False, "old text not found uniquely"
+        text = text.replace(edit["old"], edit["new"], 1)
+        target_path.write_text(text, encoding="utf-8")
+        # build command
+        cmd = [str(x) for x in (test_command or [])]
+        if not cmd:
+            cmd = [sys.executable, "-B", "-m", "unittest", "-q"]
+        if test_id and test_id not in cmd:
+            cmd = cmd + [test_id]
+        env = os.environ.copy()
+        env.setdefault("PYTHONPATH", str(copy))
+        completed = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout, env=env, cwd=str(copy),
+        )
+        output = (completed.stdout or "") + (completed.stderr or "")
+        # pass if returncode 0 and no FAILED/ERROR in output
+        passed = completed.returncode == 0 and "FAILED" not in output and "ERROR" not in output and "FAIL:" not in output
+        return passed, output
+    except (subprocess.TimeoutExpired, OSError, Exception) as exc:
+        return False, str(exc)
+    finally:
+        shutil.rmtree(temp_root, ignore_errors=True)
+
+
+def _try_guarded_raise(name: str, target: dict, failure_context: dict | None,
+                        budget: int, *, files: dict, test_command=None, work=None) -> tuple[dict | None, dict]:
+    """Try a condition-guarded raise by adjusting existing string guards (case-insensitive)
+    and verify by running the failing test in a disposable copy."""
+    info = {"strategy": "guarded-raise", "steps": 0, "reason": ""}
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if not failure_context.get("example") or not failure_context["example"].get("raised"):
+        info["reason"] = "no recorded raised example"
+        return None, info
+    test_id = failure_context.get("test_id")
+    if not test_id:
+        info["reason"] = "no failing test id"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    source = _function_source(target)
+    # candidate transformations on string equality guards
+    variants = []
+    # find quoted string literals in if-conditions: x == "str" / x == 'str'
+    import re
+    # pattern: == "..." or == '...'
+    pattern = re.compile(r'==\s*("([^"]*)"|\'([^\']*)\')')
+    for m in pattern.finditer(source):
+        quoted = m.group(0)
+        # try case-insensitive variants
+        strval = m.group(2) if m.group(2) is not None else m.group(3)
+        # variant: .lower() on left side + lowercased literal
+        # We'll do text replacements on the whole source.
+        pass
+    # Generate candidate sources by replacing `== "X"` with `== "X"` case-insensitive forms.
+    # Try a set of transformations.
+    candidate_sources = []
+    # Transformation 1: add .lower() to the left operand of == "str"
+    # Simple approach: replace `== "X"` -> `.lower() == "x"` is not syntactically safe without knowing left operand.
+    # Instead, try replacing the whole condition line's `==` with a casefold comparison by wrapping.
+    # Fallback: try a few regex-based rewrites.
+    rewrites = []
+    # rewrite: foo == "bar"  ->  foo.lower() == "bar"
+    rewrites.append((re.compile(r'(\w+)\s*==\s*"([^"]*)"'), lambda m: m.group(1) + '.lower() == "' + m.group(2).lower() + '"'))
+    rewrites.append((re.compile(r'(\w+)\s*==\s*\'([^\']*)\''), lambda m: m.group(1) + ".lower() == '" + m.group(2).lower() + "'"))
+    for rx, fn in rewrites:
+        new_src = rx.sub(fn, source)
+        if new_src != source:
+            candidate_sources.append(new_src)
+    # also try the original (no change) - skip, already failed
+    if not candidate_sources:
+        info["reason"] = "no string guard to adjust"
+        return None, info
+    # try each candidate
+    for cand_src in candidate_sources:
+        edit = _replace_function_edit(target, cand_src)
+        if edit is None:
+            continue
+        passed, output = _verify_edit_by_run(work, edit, test_command, test_id, timeout=15)
+        if passed:
+            info["steps"] = 1
+            info["reason"] = "guarded raise verified by run"
+            return edit, info
+    info["reason"] = "no guarded-raise candidate passed the run"
+    return None, info
