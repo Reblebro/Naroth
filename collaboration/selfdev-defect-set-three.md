@@ -29,3 +29,19 @@ After applying only that row's matching one-line fix in a scratch copy, each row
 - Row 6: red exit 1, green exit 0 (`OK`).
 - Row 7: red exit 1, green exit 0 (`OK`).
 - Row 8: red exit 1, green exit 0 (`OK`).
+
+## Fair transfer
+
+Only rows 1, 2 and 4 count toward transfer.
+
+- Row 1: fair transfer. Context difference: the comparison sits inside a compound `and` guard, not a chained comparison on the tested value.
+- Row 2: fair transfer. Context difference: the `.strip()` is needed in a list-comprehension filter, not in an `any(...)` call.
+- Row 4: fair transfer. Context difference: the exception name is in a `raise` inside an `if base is None` guard, not in a type-conversion call.
+- Row 3: dropped: the failing clue names the value slot, not the key slot.
+
+## Out-of-grammar rows 5 to 8
+
+- Row 5: a planner must notice that the loop skips the last diff section. Not reachable by the current 8 kinds.
+- Row 6: a planner must notice that the two arguments to `re.search` are in the wrong order. Not reachable by the current 8 kinds.
+- Row 7: a planner must notice that the symlink guard does nothing and should skip that candidate. Not reachable by the current 8 kinds.
+- Row 8: a planner must notice that the function returns before writing, replacing, and cleaning up. Not reachable by the current 8 kinds.
