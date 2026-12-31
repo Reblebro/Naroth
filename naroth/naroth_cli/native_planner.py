@@ -4105,6 +4105,111 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
 
     entries = _parameter_defaults(target["node"])
     if not entries:
+        # Add a missing default when the call omits an argument and raises TypeError.
+        _raw_args = raw.get("args") if isinstance(raw, dict) else None
+        _raised = raw.get("raised") if isinstance(raw, dict) else None
+        _nargs = raw.get("nargs") if isinstance(raw, dict) else None
+        # determine if an argument was omitted
+        _is_method = bool(params and params[0] in ("self", "cls"))
+        _passed_count = _nargs if isinstance(_nargs, int) else (len(_raw_args) if isinstance(_raw_args, list) else len(params))
+        if _is_method:
+            _passed_count = max(0, _passed_count - 1)
+            _param_count = len(params) - 1
+        else:
+            _param_count = len(params)
+        _omitted = _passed_count < _param_count
+        if (_omitted and _raised == "TypeError"):
+            # candidate default values for omitted params
+            omitted_indices = list(range(_passed_count, _param_count))
+            # map back to full params (including self for methods)
+            if _is_method:
+                omitted_indices = [i + 1 for i in omitted_indices]
+            candidates = {}
+            ok = True
+            constants = target.get("constants") or {}
+            # neighbour/contract example values
+            neighbour_vals = {}
+            if isinstance(failure_context, dict):
+                for ne in (failure_context.get("neighbour_examples") or []):
+                    if isinstance(ne, dict) and isinstance(ne.get("args"), list):
+                        for idx, v in enumerate(ne["args"]):
+                            if idx in omitted_indices and idx not in neighbour_vals:
+                                neighbour_vals[idx] = v
+            for idx in omitted_indices:
+                pname = params[idx]
+                val = None
+                found = False
+                if idx in neighbour_vals:
+                    val = neighbour_vals[idx]
+                    found = True
+                elif pname in constants:
+                    val = constants[pname]
+                    found = True
+                else:
+                    # None only if body checks it
+                    body_src = _function_source(target)
+                    if (pname + " is None") in body_src or (pname + " is not None") in body_src:
+                        val = None
+                        found = True
+                if not found:
+                    ok = False
+                    break
+                candidates[idx] = val
+            if not ok:
+                info["reason"] = "no known default value for omitted parameter"
+                return None, info
+            # build new function source with defaults added
+            text = target["data"]["text"]
+            raw_data = target["data"]["raw"]
+            func_node = target["node"]
+            # collect arg nodes in order
+            arg_nodes = list(func_node.args.args) + list(func_node.args.kwonlyargs)
+            # map param index to arg node
+            edits = []
+            for idx in omitted_indices:
+                if idx >= len(arg_nodes):
+                    ok = False
+                    break
+                anode = arg_nodes[idx]
+                start, end = _byte_offsets(text, anode)
+                pname = params[idx]
+                val = candidates[idx]
+                new_token = pname + "=" + repr(val)
+                edits.append((start, end, new_token))
+            if not ok:
+                info["reason"] = "could not locate omitted parameter node"
+                return None, info
+            # apply edits from end to start
+            raw_func_start, raw_func_end = _byte_offsets(text, func_node)
+            raw_func = raw_data[raw_func_start:raw_func_end].decode("utf-8")
+            # work on a mutable byte array of the function slice
+            func_bytes = bytearray(raw_func.encode("utf-8"))
+            # adjust offsets relative to func slice
+            rel_edits = []
+            for start, end, new_token in edits:
+                rel_edits.append((start - raw_func_start, end - raw_func_start, new_token))
+            rel_edits.sort(reverse=True)
+            for rs, re_, nt in rel_edits:
+                func_bytes[rs:re_] = nt.encode("utf-8")
+            new_func = func_bytes.decode("utf-8")
+            try:
+                ast.parse(new_func)
+            except (SyntaxError, ValueError, RecursionError):
+                info["reason"] = "add-default edit produced invalid Python"
+                return None, info
+            _changed = _identity_changed(target, new_func)
+            if _changed is not None:
+                info["reason"] = "edit changed the target identity: " + _changed
+                return None, info
+            edit = _replace_function_edit(target, new_func)
+            if edit is None:
+                info["reason"] = "could not build a unique add-default edit"
+                return None, info
+            info["steps"] = 1
+            info["parameter"] = params[omitted_indices[0]]
+            info["default_value"] = repr(candidates[omitted_indices[0]])
+            info["reason"] = "added missing default for " + ", ".join(params[i] for i in omitted_indices)
+            return edit, info
         bad_value, _bv_src = _bad_value_from_test_line(failure_context, name)
         _raw_args = raw.get("args") if isinstance(raw, dict) else None
         _expected = raw.get("expected") if isinstance(raw, dict) else None
@@ -8901,6 +9006,7 @@ def _record_failing_example(work, target, failure_context, test_command, timeout
         "def wrapper(*a, **k):\n"
         "    import sys as _sys\n"
         "    _entry = {'called': True}\n"
+        "    _entry['args_count'] = len(a)\n"
         "    try:\n"
         "        _entry['args_repr'] = repr(a)\n"
         "    except Exception:\n"
@@ -9026,6 +9132,7 @@ def _record_failing_example(work, target, failure_context, test_command, timeout
     example = {
         "function": qname.split(".")[-1],
         "args": args,
+        "nargs": chosen.get("args_count"),
         "source": f"recorded:{target['path']}",
     }
     if chosen.get("raised"):
