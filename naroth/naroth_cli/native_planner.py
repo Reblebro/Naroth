@@ -1403,6 +1403,59 @@ def _replace_function_edit(target: dict, new_function: str) -> dict | None:
     return {"path": target["path"], "old": old_func, "new": new_function}
 
 
+def _target_identity(target: dict) -> dict:
+    """Return identity fields of a target function for before/after comparison."""
+    node = target["node"]
+    # enclosing class (if method)
+    cls = None
+    tree = target["data"].get("tree")
+    if tree is not None:
+        for item in getattr(tree, "body", []):
+            if isinstance(item, ast.ClassDef):
+                for sub in item.body:
+                    if sub is node:
+                        cls = item.name
+    decorators = [ast.unparse(d) for d in getattr(node, "decorator_list", [])]
+    arg_names = [a.arg for a in node.args.args] + [a.arg for a in node.args.kwonlyargs]
+    if node.args.vararg is not None:
+        arg_names.append("*" + node.args.vararg.arg)
+    if node.args.kwarg is not None:
+        arg_names.append("**" + node.args.kwarg.arg)
+    return {
+        "name": node.name,
+        "decorators": decorators,
+        "args": arg_names,
+        "class": cls,
+    }
+
+
+def _identity_changed(target: dict, new_source: str) -> str | None:
+    """Return the changed field name if new_source alters target identity, else None."""
+    try:
+        parsed = ast.parse(new_source)
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    if not parsed.body or not isinstance(parsed.body[0], ast.FunctionDef):
+        return None
+    new_func = parsed.body[0]
+    old_id = _target_identity(target)
+    # decorators
+    new_decorators = [ast.unparse(d) for d in new_func.decorator_list]
+    if new_decorators != old_id["decorators"]:
+        return "decorators"
+    if new_func.name != old_id["name"]:
+        return "name"
+    new_args = [a.arg for a in new_func.args.args] + [a.arg for a in new_func.args.kwonlyargs]
+    if new_func.args.vararg is not None:
+        new_args.append("*" + new_func.args.vararg.arg)
+    if new_func.args.kwarg is not None:
+        new_args.append("**" + new_func.args.kwarg.arg)
+    if new_args != old_id["args"]:
+        return "arguments"
+    # enclosing class check requires re-scanning; skip here (class unchanged by byte edit)
+    return None
+
+
 def _function_source(target: dict) -> str:
     text = target["data"]["text"]
     raw = target["data"]["raw"]
@@ -4138,6 +4191,10 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
     except (SyntaxError, ValueError, RecursionError):
         info["reason"] = "default edit produced invalid Python"
         return None, info
+    _changed = _identity_changed(target, new_func)
+    if _changed is not None:
+        info["reason"] = "edit changed the target identity: " + _changed
+        return None, info
     edit = _replace_function_edit(target, new_func)
     if edit is None:
         info["reason"] = "could not build a unique argument-default edit"
@@ -4267,12 +4324,6 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
         info["reason"] = "task does not ask for a wrong exception type repair"
         return None, info
     info["applicable"] = True
-    task_desired, error = _desired_exception_from_task(task)
-    if not task_desired and failure_type_mismatch:
-        task_desired = failure_context["exception_expectation"].get("exception")
-    if error:
-        info["reason"] = error
-        return None, info
     raises, current_types, error = _target_raise_nodes(target["node"])
     if error:
         info["reason"] = error
@@ -4280,6 +4331,26 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
     if not raises:
         info["reason"] = "target function has no simple raise statement to edit"
         info["applicable"] = False
+        return None, info
+    # Only treat as a type mismatch if the actually raised exception is one of
+    # the types the target itself raises (not an assertion failure from a
+    # message/argument mismatch).
+    if failure_type_mismatch:
+        _actual = (failure_context.get("actual_exception") or {}).get("type")
+        if _actual not in (current_types or []):
+            failure_type_mismatch = False
+            info["applicable"] = False
+            info["reason"] = "task does not ask for a wrong exception type repair"
+            return None, info
+    if not _EXCEPTION_INTENT.search(task) and not failure_type_mismatch:
+        info["reason"] = "task does not ask for a wrong exception type repair"
+        return None, info
+    info["applicable"] = True
+    task_desired, error = _desired_exception_from_task(task)
+    if not task_desired and failure_type_mismatch:
+        task_desired = failure_context["exception_expectation"].get("exception")
+    if error:
+        info["reason"] = error
         return None, info
     test_expected, issues = _repo_raised_exceptions(
         files, name, target, test_command=test_command, work=work,
@@ -4347,9 +4418,14 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
     except (UnicodeError, SyntaxError, ValueError, RecursionError):
         info["reason"] = "exception type edit produced invalid Python"
         return None, info
+    _bare_name = name.split(".")[-1] if isinstance(name, str) else name
     if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
-            parsed.body[0].name != name):
+            parsed.body[0].name != _bare_name):
         info["reason"] = "exception type edit changed the named function shape"
+        return None, info
+    _changed_field = _identity_changed(target, new_func)
+    if _changed_field is not None:
+        info["reason"] = "edit changed the target identity: " + _changed_field
         return None, info
     new_raises, new_types, new_error = _target_raise_nodes(parsed.body[0])
     if new_error or not new_raises or set(new_types) != {desired}:
@@ -8864,6 +8940,10 @@ def _try_guarded_raise(name: str, target: dict, failure_context: dict | None,
         return None, info
     # try each candidate
     for cand_src in candidate_sources:
+        _changed = _identity_changed(target, cand_src)
+        if _changed is not None:
+            info["reason"] = "edit changed the target identity: " + _changed
+            continue
         edit = _replace_function_edit(target, cand_src)
         if edit is None:
             continue
@@ -8949,6 +9029,10 @@ def _try_condition_synthesis(name: str, target: dict, task: str,
         # Simple: insert after the def line
         new_lines = [lines[0], guard.rstrip("\n")] + lines[1:]
         new_src = "\n".join(new_lines)
+        _changed = _identity_changed(target, new_src)
+        if _changed is not None:
+            info["reason"] = "edit changed the target identity: " + _changed
+            continue
         edit = _replace_function_edit(target, new_src)
         if edit is None:
             continue
@@ -9193,6 +9277,10 @@ def _try_widen_guard(name: str, target: dict, task: str,
         info["reason"] = "no guard found to widen and no bad value to compare"
         return None, info
     for cand_src in cand_sources:
+        _changed = _identity_changed(target, cand_src)
+        if _changed is not None:
+            info["reason"] = "edit changed the target identity: " + _changed
+            continue
         edit = _replace_function_edit(target, cand_src)
         if edit is None:
             continue
