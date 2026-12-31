@@ -969,6 +969,9 @@ def _observe_target_calls(work, target, test_failure_context) -> tuple[list, str
         return recorded, observed_text
     path = target.get("path")
     name = target.get("name") or target.get("function")
+    if not name:
+        node = target.get("node")
+        name = getattr(node, "name", None)
     test_id = test_failure_context.get("test_id")
     if not path or not name or not test_id:
         return recorded, observed_text
@@ -1006,10 +1009,18 @@ def _observe_target_calls(work, target, test_failure_context) -> tuple[list, str
     test_mod = str(test_id).split(".")[0] + "." + ".".join(str(test_id).split(".")[1:-1]) if "." in str(test_id) else str(test_id)
     # simpler: import the test module by dotted path up to the class
     test_module_path = ".".join(str(test_id).split(".")[:-2]) if str(test_id).count(".") >= 2 else str(test_id)
-    lines.append("try:")
-    lines.append("    import %s as _tm" % test_module_path)
-    lines.append("except Exception as _e:")
-    lines.append("    _tm = None")
+    # Try the module under the naroth package first, then as given.
+    _candidates = []
+    if not test_module_path.startswith("naroth."):
+        _candidates.append("naroth." + test_module_path)
+    _candidates.append(test_module_path)
+    lines.append("_tm = None")
+    for _cand in _candidates:
+        lines.append("if _tm is None:")
+        lines.append("    try:")
+        lines.append("        import %s as _tm" % _cand)
+        lines.append("    except Exception:")
+        lines.append("        _tm = None")
     lines.append("if _tm is not None:")
     lines.append("    import unittest")
     lines.append("    try:")
