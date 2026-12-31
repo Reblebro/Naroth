@@ -672,17 +672,31 @@ def _failure_examples(failure_context: dict | None, name: str, params: list[str]
     store = {}
     if not isinstance(failure_context, dict):
         return store
-    example = failure_context.get("example")
-    if not isinstance(example, dict) or example.get("function") != name:
-        return store
-    args = example.get("args")
-    if not isinstance(args, list) or len(args) != len(params):
-        return store
-    expected = example.get("expected")
-    if not _bounded_literal_shape(expected) or not all(_bounded_literal_shape(arg) for arg in args):
-        return store
-    source = str(example.get("source") or "failure")
-    _add_example(store, tuple(args), expected, source, params, issues)
+    candidates = []
+    ex = failure_context.get("example")
+    if isinstance(ex, dict):
+        candidates.append(ex)
+    for ne in (failure_context.get("neighbour_examples") or []):
+        if isinstance(ne, dict):
+            candidates.append(ne)
+    for example in candidates:
+        if not isinstance(example, dict) or example.get("function") not in (None, name):
+            # require function match only when present
+            if example.get("function") not in (None, name):
+                continue
+        if example.get("function") is not None and example.get("function") != name:
+            continue
+        args = example.get("args")
+        if not isinstance(args, list) or len(args) != len(params):
+            continue
+        expected = example.get("expected")
+        # raised examples carry no expected value; skip for value examples
+        if example.get("raised"):
+            continue
+        if not _bounded_literal_shape(expected) or not all(_bounded_literal_shape(arg) for arg in args):
+            continue
+        source = str(example.get("source") or "neighbour")
+        _add_example(store, tuple(args), expected, source, params, issues)
     return store
 
 
@@ -8056,6 +8070,17 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         else:
             if isinstance(test_failure_context, dict):
                 test_failure_context.setdefault("_record_reason", rec_info.get("reason"))
+    # Gather additional good examples from neighbouring tests in the same file.
+    if (test_failure_context is not None and work is not None and test_command is not None
+            and test_failure_context.get("test_id")):
+        try:
+            neighbours = _gather_neighbour_examples(
+                work, target, test_failure_context, test_command, timeout=15, max_count=5,
+            )
+        except Exception:
+            neighbours = []
+        if neighbours:
+            test_failure_context.setdefault("neighbour_examples", []).extend(neighbours)
     result["attempts"] = 1
     default_edit, default_info = _try_default_value(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
@@ -9482,9 +9507,14 @@ def _try_no_return_repair(name: str, target: dict, task: str, failure_context, b
     examples = {}
     if isinstance(failure_context, dict):
         if isinstance(failure_context.get("examples"), dict):
-            examples = failure_context["examples"]
+            examples = dict(failure_context["examples"])
         elif isinstance(failure_context.get("example"), dict):
             examples = {0: failure_context["example"]}
+        # merge neighbour examples
+        ne = failure_context.get("neighbour_examples")
+        if isinstance(ne, list):
+            for i, e in enumerate(ne):
+                examples[1000 + i] = e
     node = target["node"]
     # only when there is no return statement
     _returns = []
@@ -9627,6 +9657,211 @@ def _try_no_return_repair(name: str, target: dict, task: str, failure_context, b
         # fallback: accept candidate without run verification only if no work
     info["reason"] = "no safe candidate expression matched the available examples within the step budget"
     return None, info
+
+
+def _gather_neighbour_examples(work, target, failure_context, test_command, timeout=15, max_count=5):
+    """Run other tests in the same file that call the target; keep passing ones as examples."""
+    import os, json, tempfile, subprocess, ast as _ast
+    result = []
+    if not isinstance(failure_context, dict):
+        return result
+    test_id = failure_context.get("test_id")
+    if not isinstance(test_id, str) or "." not in test_id:
+        return result
+    parts = test_id.split(".")
+    if len(parts) < 3:
+        return result
+    module_name, class_name, method_name = parts[0], parts[1], parts[2]
+    test_file = os.path.join(work, module_name + ".py")
+    if not os.path.exists(test_file):
+        return result
+    qname = target.get("_qname")
+    if not isinstance(qname, str):
+        return result
+    # find candidate test methods in the same class (and others)
+    try:
+        tree = _ast.parse(open(test_file, encoding="utf-8").read())
+    except (SyntaxError, OSError):
+        return result
+    method_names = []
+    for node in tree.body:
+        if isinstance(node, _ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, _ast.FunctionDef) and item.name.startswith("test_"):
+                    if item.name != method_name:
+                        method_names.append((node.name, item.name))
+    # prefer nearest by name: sort by similarity to method_name
+    method_names.sort(key=lambda x: (x[0] != class_name, x[1]))
+    seen_tests = set()
+    for cls_name, mname in method_names:
+        if len(result) >= max_count:
+            break
+        tid = f"{module_name}.{cls_name}.{mname}"
+        if tid in seen_tests:
+            continue
+        seen_tests.add(tid)
+        # run recorder
+        cmd_base = list(test_command) if isinstance(test_command, (list, tuple)) else []
+        if not cmd_base:
+            cmd_base = [sys.executable, "-B", "-m", "unittest", "-q"]
+        # write recorder script (same as _record_failing_example)
+        script = (
+            "import sys, json, os, importlib.util, unittest\n"
+            "work = sys.argv[1]\n"
+            "relpath = sys.argv[2]\n"
+            "qname = sys.argv[3]\n"
+            "testid = sys.argv[4]\n"
+            "sys.path.insert(0, work)\n"
+            "modname = os.path.splitext(os.path.basename(relpath))[0]\n"
+            "full = os.path.join(work, relpath)\n"
+            "spec = importlib.util.spec_from_file_location(modname, full)\n"
+            "mod = importlib.util.module_from_spec(spec)\n"
+            "sys.modules[modname] = mod\n"
+            "spec.loader.exec_module(mod)\n"
+            "parts = qname.split('.')\n"
+            "parent = mod\n"
+            "for p in parts[:-1]:\n"
+            "    parent = getattr(parent, p)\n"
+            "attr = parts[-1]\n"
+            "orig = getattr(parent, attr)\n"
+            "recorded = []\n"
+            "def wrapper(*a, **k):\n"
+            "    import sys as _sys\n"
+            "    _entry = {'called': True}\n"
+            "    try:\n"
+            "        _entry['args_repr'] = repr(a)\n"
+            "    except Exception:\n"
+            "        _entry['args_repr'] = repr(tuple(type(x).__name__ for x in a))\n"
+            "    try:\n"
+            "        _entry['kwargs_repr'] = repr(k)\n"
+            "    except Exception:\n"
+            "        _entry['kwargs_repr'] = '{}'\n"
+            "    _entry['line'] = _sys._getframe(1).f_lineno\n"
+            "    try:\n"
+            "        r = orig(*a, **k)\n"
+            "        try:\n"
+            "            _entry['return_repr'] = repr(r)\n"
+            "        except Exception:\n"
+            "            _entry['return_repr'] = '<unreprable>'\n"
+            "        _entry['raised'] = None\n"
+            "        recorded.append(_entry)\n"
+            "        return r\n"
+            "    except BaseException as e:\n"
+            "        _entry['raised'] = type(e).__name__\n"
+            "        _entry['raised_msg'] = str(e)\n"
+            "        recorded.append(_entry)\n"
+            "        raise\n"
+            "setattr(parent, attr, wrapper)\n"
+            "loader = unittest.TestLoader()\n"
+            "suite = loader.loadTestsFromName(testid)\n"
+            "runner = unittest.TextTestRunner(verbosity=0)\n"
+            "res = runner.run(suite)\n"
+            "print('RECORD_JSON:' + json.dumps({'calls': recorded, 'called': bool(recorded), 'errors': len(res.errors), 'failures': len(res.failures)}))\n"
+        )
+        fd, sp = tempfile.mkstemp(suffix=".py", prefix="rec-")
+        os.close(fd)
+        with open(sp, "w", encoding="utf-8") as f:
+            f.write(script)
+        env = os.environ.copy()
+        env.setdefault("PYTHONPATH", work)
+        try:
+            completed = subprocess.run(
+                [sys.executable, "-B", sp, work, target["path"], qname, tid],
+                capture_output=True, text=True, timeout=timeout, env=env, cwd=work,
+            )
+        except (subprocess.TimeoutExpired, OSError):
+            try:
+                os.unlink(sp)
+            except OSError:
+                pass
+            continue
+        try:
+            os.unlink(sp)
+        except OSError:
+            pass
+        recorded = None
+        for line in (completed.stdout or "").splitlines():
+            if line.startswith("RECORD_JSON:"):
+                try:
+                    recorded = json.loads(line[len("RECORD_JSON:"):])
+                except json.JSONDecodeError:
+                    recorded = None
+                break
+        if not isinstance(recorded, dict):
+            continue
+        if recorded.get("errors", 0) > 0 or recorded.get("failures", 0) > 0:
+            continue  # only passing tests
+        calls = recorded.get("calls")
+        if not isinstance(calls, list) or not calls:
+            continue
+        # build example from each call (prefer last)
+        for chosen in calls:
+            import ast as _ast
+            args = []
+            kwargs = {}
+            try:
+                a = _ast.literal_eval(chosen.get("args_repr", "()"))
+                if not isinstance(a, tuple):
+                    a = (a,)
+                args = list(a)
+            except (ValueError, SyntaxError):
+                args = []
+            try:
+                k = _ast.literal_eval(chosen.get("kwargs_repr", "{}"))
+                if isinstance(k, dict):
+                    kwargs = k
+            except (ValueError, SyntaxError):
+                kwargs = {}
+            params = None
+            try:
+                params = _simple_params(target["node"])
+            except Exception:
+                params = None
+            if params and params and params[0] in ("self", "cls") and len(args) >= 1:
+                args = args[1:]
+                params = params[1:]
+            if params:
+                full = [None] * len(params)
+                for i, v in enumerate(args):
+                    if i < len(full):
+                        full[i] = v
+                for k, v in kwargs.items():
+                    if k in params:
+                        full[params.index(k)] = v
+                args = full
+            if not isinstance(args, list):
+                continue
+            # expected value
+            if chosen.get("raised"):
+                ex = {
+                    "function": qname.split(".")[-1],
+                    "args": args,
+                    "source": f"neighbour:{tid}",
+                    "raised": chosen["raised"],
+                    "exception": chosen["raised"],
+                    "_qname": qname,
+                }
+            else:
+                try:
+                    val = _ast.literal_eval(chosen.get("return_repr", ""))
+                except (ValueError, SyntaxError):
+                    val = None
+                ex = {
+                    "function": qname.split(".")[-1],
+                    "args": args,
+                    "source": f"neighbour:{tid}",
+                    "_qname": qname,
+                }
+                if val is not None:
+                    ex["expected"] = val
+                    ex["expected_repr"] = chosen.get("return_repr")
+            ex["module_path"] = target["path"]
+            result.append(ex)
+            if len(result) >= max_count:
+                break
+        if len(result) >= max_count:
+            break
+    return result[:max_count]
 
 
 def _bad_value_from_test_line(failure_context: dict, target_name: str):
