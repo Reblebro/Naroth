@@ -3957,7 +3957,12 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
         return None, info
     raw = failure_context.get("example")
     if not isinstance(raw, dict) or raw.get("function") != name:
-        info["reason"] = "failing assertion does not call the target function directly"
+        # A reachable target is enough to make a candidate; the failing test
+        # may call the target through a wrapper. Fall through to repository
+        # examples instead of requiring a direct call.
+        raw = None
+    if raw is None:
+        info["reason"] = "no failing example available; target is reachable but not directly called"
         return None, info
     params, expr = _simple_return(target)
     if params is None:
