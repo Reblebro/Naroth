@@ -3964,10 +3964,76 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
     if raw is None:
         info["reason"] = "no failing example available; target is reachable but not directly called"
         return None, info
-    params, expr = _simple_return(target)
+    params = _simple_params(target["node"])
     if params is None:
-        info["reason"] = "argument-default repair needs one return statement"
+        info["reason"] = "target has no simple parameters"
         return None, info
+    # Collect candidate return expressions (top-level returns, including those
+    # nested one level in a top-level if/for/while/try/with).
+    func_node = target["node"]
+    body = list(func_node.body)
+    if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and type(body[0].value.value) is str):
+        body = body[1:]
+    return_nodes = []
+    for stmt in body:
+        if isinstance(stmt, ast.Return) and stmt.value is not None:
+            return_nodes.append(stmt)
+        elif isinstance(stmt, (ast.If, ast.For, ast.While, ast.With, ast.Try)):
+            for sub in getattr(stmt, "body", []) + getattr(stmt, "orelse", []) + getattr(stmt, "finalbody", []):
+                if isinstance(sub, ast.Return) and sub.value is not None:
+                    return_nodes.append(sub)
+    if not return_nodes:
+        info["reason"] = "argument-default repair needs at least one return statement"
+        return None, info
+    # Existing defaults for filling.
+    entries = _parameter_defaults(target["node"])
+    defaults = {}
+    for entry in (entries or []):
+        v = _literal(entry["node"])
+        if v is not _UNSET:
+            defaults[entry["param"]] = v
+    raw_args = raw.get("args") if isinstance(raw, dict) else None
+    expected = raw.get("expected") if isinstance(raw, dict) else None
+    # Choose the return on the path the recorded call actually took:
+    # evaluate enclosing guards with recorded args (+ current defaults); prefer
+    # returns whose guard holds (or unconditional returns). Fall back to the
+    # last top-level return when no guard can be evaluated.
+    chosen = None
+    chosen_reason = ""
+    env = {}
+    if isinstance(raw_args, list):
+        for i, p in enumerate(params):
+            if i < len(raw_args):
+                env[p] = raw_args[i]
+            elif p in defaults:
+                env[p] = defaults[p]
+    gns = dict(defaults)
+    candidate_returns = []
+    for rn in return_nodes:
+        enc = None
+        for stmt in body:
+            if isinstance(stmt, ast.If):
+                for sub in getattr(stmt, "body", []) + getattr(stmt, "orelse", []):
+                    if sub is rn:
+                        enc = stmt
+        guard_holds = True
+        if enc is not None:
+            try:
+                guard_holds = bool(eval(compile(ast.Expression(enc.test), "<g>", "eval"), gns, env))
+            except Exception:
+                guard_holds = True
+        candidate_returns.append((rn, guard_holds))
+    holding = [rn for rn, h in candidate_returns if h]
+    if holding:
+        chosen = holding[0]
+        chosen_reason = "return on recorded path (guard held)"
+    else:
+        chosen = return_nodes[-1]
+        chosen_reason = "last top-level return (no guard matched)"
+    expr = chosen.value
+    info["return_choice"] = chosen_reason
+
     entries = _parameter_defaults(target["node"])
     if not entries or any(entry["kwonly"] for entry in entries):
         info["reason"] = "target has no supported positional default argument"
