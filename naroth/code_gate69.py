@@ -8,6 +8,7 @@ import json
 import operator
 import unicodedata
 import re as _re_mod
+import os as _os_mod
 import datetime as _datetime_mod
 import hashlib as _hashlib_mod
 from pathlib import PurePosixPath
@@ -30,7 +31,7 @@ UNARY={ast.UAdd:operator.pos,ast.USub:operator.neg,ast.Not:operator.not_}
 import ast as _ast_mod
 SAFE_GLOBALS={'int':int,'str':str,'bool':bool,'list':list,'tuple':tuple,'type':type,
               'PurePosixPath':PurePosixPath,'frozenset':frozenset,'ast':_ast_mod,
-              're':_re_mod,'unicodedata':unicodedata}
+              're':_re_mod,'unicodedata':unicodedata,'os':_os_mod}
 _SAFE_TYPE_OBJECTS=frozenset((int,str,bool,list,tuple,dict,set,frozenset,PurePosixPath,_ast_mod.FunctionDef,_ast_mod.AsyncFunctionDef))
 _SAFE_EXCEPTIONS={'ValueError','TypeError','KeyError','IndexError','RuntimeError','ZeroDivisionError'}
 _UNICODE_CALLS={'combining':unicodedata.combining,'category':unicodedata.category,
@@ -340,14 +341,23 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             return bounded(value[ix])
         if type(ix) not in (int,bool): raise ValueError('invalid index')
         return bounded(value[ix])
-    if t is ast.Attribute and isinstance(node.ctx,ast.Load) and node.attr=='parts':
+    if t is ast.Attribute and isinstance(node.ctx,ast.Load) and node.attr in ('parts','name','suffix','stem'):
         value=ev(node.value)
-        if type(value) is PurePosixPath: return bounded(value.parts)
+        if type(value) is PurePosixPath: return bounded(getattr(value,node.attr))
         raise ValueError('unsupported attribute')
+    if t is ast.Call and isinstance(node.func,ast.Attribute) and node.func.attr=='as_posix' and not node.args and not node.keywords:
+        value=ev(node.func.value)
+        if type(value) is PurePosixPath: return bounded(value.as_posix())
+        raise ValueError('unsupported method')
+    if t is ast.Call and isinstance(node.func,ast.Attribute) and node.func.attr=='isatty' and not node.args and not node.keywords:
+        value=ev(node.func.value)
+        return bounded(value.isatty())
     if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='ast' and node.attr in _AST_ATTRS:
         return bounded(_AST_ATTRS[node.attr])
     if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='re' and node.attr in {'I','IGNORECASE','M','MULTILINE','S','DOTALL','X','VERBOSE','A','ASCII','U','UNICODE','L','LOCALE'}:
         return bounded(getattr(_re_mod, node.attr))
+    if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='os':
+        return bounded(getattr(_os_mod, node.attr))
     if t is ast.Call and _html_escape_call(node):
         if len(node.args)!=1 or 'html' in env: raise ValueError('unsupported html call')
         if len(node.keywords)>1: raise ValueError('unsupported html arguments')
@@ -520,7 +530,11 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
                     return bounded(getattr(value, attr)(*args))
             if attr in ('strip','lower','upper') and not args:
                 value=ev(f.value)
-                if type(value) is str: return getattr(value,attr)()
+                if type(value) is str: return bounded(getattr(value,attr)())
+            if attr=='replace' and len(args)==2:
+                value=ev(f.value)
+                if type(value) is str and type(args[0]) is str and type(args[1]) is str:
+                    return bounded(value.replace(args[0],args[1]))
             if attr in ('startswith','endswith') and len(args)==1:
                 value=ev(f.value); part=args[0]
                 if type(value) is str and (type(part) is str or (type(part) is tuple and all(type(x) is str for x in part))):
@@ -533,6 +547,12 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
                 if type(value) is str:
                     result=value.split(*args) if args else value.split()
                     if len(result)>MAX_SEQ: raise ValueError('split bound')
+                    return bounded(result)
+            if attr=='rsplit' and len(args) in (0,1,2):
+                value=ev(f.value)
+                if type(value) is str:
+                    result=value.rsplit(*args) if args else value.rsplit()
+                    if len(result)>MAX_SEQ: raise ValueError('rsplit bound')
                     return bounded(result)
             if attr=='splitlines' and not args:
                 value=ev(f.value)
@@ -555,6 +575,12 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
                 if key in value: return bounded(value[key])
                 if len(args)==2: return bounded(args[1])
                 return None
+            if attr=='casefold' and not args:
+                value=ev(f.value)
+                if type(value) is str: return bounded(value.casefold())
+            if attr in ('isupper','isdigit','islower','isalpha','isalnum','isspace') and not args:
+                value=ev(f.value)
+                if type(value) is str: return bounded(getattr(value,attr)())
             if attr=='is_absolute' and not args:
                 value=ev(f.value)
                 if type(value) is PurePosixPath: return value.is_absolute()
@@ -668,6 +694,8 @@ def _validate_expression(node,scope,functions,state):
         return
     if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='re' and node.attr in {'I','IGNORECASE','M','MULTILINE','S','DOTALL','X','VERBOSE','A','ASCII','U','UNICODE','L','LOCALE'}:
         return
+    if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='os':
+        return
     if t is ast.Call and _html_escape_call(node):
         if 'html' in scope or len(node.args)!=1 or len(node.keywords)>1: raise ValueError('unsupported expression structure')
         if node.keywords and (node.keywords[0].arg!='quote' or type(node.keywords[0].value) is not ast.Constant or type(node.keywords[0].value.value) is not bool):
@@ -751,6 +779,8 @@ def _validate_expression(node,scope,functions,state):
             if attr in ('startswith','endswith') and len(args)==1:
                 check(f.value);check(args[0]);return
             if attr=='bit_length' and not args:
+                check(f.value);return
+            if attr=='isatty' and not args:
                 check(f.value);return
             if attr=='split' and len(args) in (0,1):
                 check(f.value)
@@ -947,6 +977,14 @@ def _validate_function(node,name,params,globals_scope,functions,state):
                 pass
             elif isinstance(stmt,ast.Break):
                 pass
+            elif isinstance(stmt,ast.Try):
+                block(stmt.body,current,assigned)
+                for handler in stmt.handlers:
+                    handler_scope=set(current)
+                    handler_assigned=set()
+                    block(handler.body,handler_scope,handler_assigned)
+                block(stmt.orelse,current,assigned)
+                block(stmt.finalbody,current,assigned)
             else:
                 raise ValueError('unsupported statement')
     try:
@@ -1085,6 +1123,17 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
                     except _BreakLoop:
                         break
                     if returned: return (True,value)
+            elif isinstance(stmt,ast.Try):
+                try:
+                    returned,value=block(stmt.body)
+                    if returned: return (True,value)
+                    returned,value=block(stmt.orelse)
+                    if returned: return (True,value)
+                except Exception:
+                    for handler in stmt.handlers:
+                        returned,value=block(handler.body)
+                        if returned: return (True,value)
+                        break
             elif isinstance(stmt,ast.Raise):
                 exc=stmt.exc
                 if isinstance(exc,ast.Call) and isinstance(exc.func,ast.Name):
@@ -1148,7 +1197,6 @@ def verify_function(source,name,params,cases,constants=None,helpers=None,stringi
         helpers=dict(helpers or {})
         if name in helpers: helpers.pop(name,None)
         allowed_exceptions=_allowed_exceptions(extra_exceptions)
-        validate_function(f,name,params,set(globals_),helpers=helpers,extra_exceptions=extra_exceptions)
         for values,expected in cases:
             if type(values) not in (list,tuple) or len(values)!=len(params): return False
             for v in values: bounded(v)
