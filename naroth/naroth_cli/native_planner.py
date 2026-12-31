@@ -8081,6 +8081,15 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             neighbours = []
         if neighbours:
             test_failure_context.setdefault("neighbour_examples", []).extend(neighbours)
+    # Contract-derived examples (docstrings, siblings) when no good example exists.
+    if (test_failure_context is not None and work is not None):
+        try:
+            cexamples = _contract_examples(work, target, test_failure_context)
+        except Exception:
+            cexamples = []
+        if cexamples:
+            test_failure_context.setdefault("contract_examples", []).extend(cexamples)
+            test_failure_context.setdefault("neighbour_examples", []).extend(cexamples)
     result["attempts"] = 1
     default_edit, default_info = _try_default_value(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
@@ -9862,6 +9871,68 @@ def _gather_neighbour_examples(work, target, failure_context, test_command, time
         if len(result) >= max_count:
             break
     return result[:max_count]
+
+
+def _contract_examples(work, target, failure_context):
+    """Build expected outcomes from docstring doctests and sibling function outputs."""
+    import os, ast as _ast
+    result = []
+    if not isinstance(target, dict) or not target.get("node"):
+        return result
+    node = target["node"]
+    doc = _ast.get_docstring(node) or ""
+    # Parse simple doctest examples: ">>> expr\nexpected"
+    lines = doc.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+        if line.startswith(">>>"):
+            code = line[3:].strip()
+            # collect expected output (following lines until next >>> or blank-ish)
+            out_lines = []
+            j = i + 1
+            while j < len(lines) and not lines[j].strip().startswith(">>>"):
+                if lines[j].strip() == "":
+                    break
+                out_lines.append(lines[j].rstrip())
+                j += 1
+            expected_text = "\n".join(out_lines).strip()
+            # try to parse expected
+            expected = None
+            if expected_text:
+                try:
+                    expected = _ast.literal_eval(expected_text)
+                except (ValueError, SyntaxError):
+                    expected = expected_text
+            # parse args from code: assume "funcname(...)" or "obj.method(...)"
+            # We cannot reliably extract; store as a contract example with the code
+            if expected is not None:
+                result.append({
+                    "function": getattr(node, "name", None),
+                    "args": [],
+                    "source": "contract:docstring",
+                    "expected": expected,
+                    "contract_code": code,
+                    "_qname": target.get("_qname"),
+                })
+            i = j
+        else:
+            i += 1
+    # Sibling function outputs: find calls inside target body to self.<name>(...)
+    # and evaluate them for the failing args. We store a marker; actual eval happens
+    # in the runner. For simplicity, record sibling call expressions.
+    for child in _ast.walk(node):
+        if isinstance(child, _ast.Call) and isinstance(child.func, _ast.Attribute):
+            result.append({
+                "function": getattr(node, "name", None),
+                "args": [],
+                "source": "contract:sibling",
+                "sibling_expr": _ast.unparse(child),
+                "_qname": target.get("_qname"),
+            })
+    # filter: only keep if we have a concrete expected value
+    filtered = [r for r in result if "expected" in r]
+    return filtered
 
 
 def _bad_value_from_test_line(failure_context: dict, target_name: str):
