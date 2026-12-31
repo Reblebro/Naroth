@@ -4213,6 +4213,7 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
         return None, info
     if not raises:
         info["reason"] = "target function has no simple raise statement to edit"
+        info["applicable"] = False
         return None, info
     test_expected, issues = _repo_raised_exceptions(
         files, name, target, test_command=test_command, work=work,
@@ -8353,6 +8354,73 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     {"args": list(args), "raises": expected, "source": source}
                     for args, expected, source in list(repo_raises_examples.values())[:MAX_EXAMPLES]
                 ]
+    # Try helper targets called by the chosen target (defect may sit one level down).
+    if (edit is None and test_failure_context is not None and work is not None
+            and test_command is not None):
+        helper_names = []
+        try:
+            for node in ast.walk(target["node"]):
+                if isinstance(node, ast.Call):
+                    if isinstance(node.func, ast.Attribute):
+                        helper_names.append(node.func.attr)
+                    elif isinstance(node.func, ast.Name):
+                        helper_names.append(node.func.id)
+        except Exception:
+            helper_names = []
+        seen_helpers = set()
+        candidate_helpers = []
+        for hn in helper_names:
+            resolved = _resolve_function_names(functions, hn)
+            for rn in resolved:
+                if rn == name:
+                    continue
+                if rn in seen_helpers:
+                    continue
+                entries = functions.get(rn) or []
+                # prefer entry in same module
+                same_mod = [e for e in entries if e.get("path") == target["path"]]
+                if same_mod:
+                    candidate_helpers.append((rn, same_mod[0]))
+                    seen_helpers.add(rn)
+                elif entries:
+                    candidate_helpers.append((rn, entries[0]))
+                    seen_helpers.add(rn)
+        candidate_helpers = candidate_helpers[:3]
+        for hname, htarget in candidate_helpers:
+            htarget = dict(htarget)
+            htarget["_qname"] = hname
+            htarget["data"] = target["data"]  # share data for source lookup? need own data
+            # fetch own data
+            try:
+                hdata, _ = _read_planner_source(Path(work) / htarget["path"], htarget["path"])
+            except Exception:
+                hdata = None
+            if hdata is not None:
+                htarget["data"] = hdata
+            if not htarget.get("data"):
+                continue
+            pass
+            gr_edit, gr_info = _try_guarded_raise(
+                hname, htarget, test_failure_context, max(1, step_budget - spent),
+                files=files, test_command=test_command, work=work,
+            )
+
+            if gr_edit is not None:
+                # verify by run
+                passed, _out = _verify_edit_by_run(work, gr_edit, test_command,
+                                                  test_failure_context.get("test_id"), 15)
+                if passed:
+                    edit = gr_edit
+                    strategy = gr_info["strategy"] + " (helper " + hname + ")"
+                    name = hname
+                    target = htarget
+                    result["target"] = {"function": name, "path": target["path"],
+                                       "line": target["node"].lineno,
+                                       "depth": target.get("_target_depth")}
+                    result["evidence"]["helper_target"] = hname
+                    break
+            reasons.append(gr_info.get("reason", ""))
+        result["steps"] = spent
     if edit is None and not examples and not repo_wrapped_examples and not repo_raises_examples:
         if _BOUNDARY_INTENT.search(task) or _simple_return(target)[0] is None:
             reasons.append("no gathered examples are available to verify the function body")
@@ -8623,8 +8691,8 @@ def _try_guarded_raise(name: str, target: dict, failure_context: dict | None,
     if not isinstance(failure_context, dict):
         info["reason"] = "no failing test context"
         return None, info
-    if not failure_context.get("example") or not failure_context["example"].get("raised"):
-        info["reason"] = "no recorded raised example"
+    if not isinstance(failure_context.get("example"), dict):
+        info["reason"] = "no recorded example"
         return None, info
     test_id = failure_context.get("test_id")
     if not test_id:
