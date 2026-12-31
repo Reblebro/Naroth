@@ -10,6 +10,7 @@ import ast
 import sys
 from pathlib import Path
 import re
+import os
 
 _ANSI_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
 _CTX_HEADER_RE = re.compile(r"^(FAIL|ERROR):\s+(\S+)\s+\(([^)]+)\)\s*$")
@@ -1390,9 +1391,56 @@ def _parse_pytest_failure(output: str, work: Path) -> dict | None:
     return _build_context("FAIL", method, test_id, frames, error_line, work)
 
 
+def _drop_unrelated_collection_errors(text, work):
+    """Drop collection/import-error blocks from files that are not the failing test.
+
+    Naroth refuses a whole repo when an unrelated broken file fails to collect.
+    Keep only the failing test's own frames by removing collection-error sections
+    whose file does not match a file named in a FAILED line.
+    """
+    lines = text.splitlines()
+    # collect candidate test files from FAILED lines
+    failed_files = set()
+    for line in lines:
+        m = re.match(r"^FAILED\s+(\S+)", line.strip())
+        if m:
+            pth = m.group(1).split("::")[0]
+            failed_files.add(pth)
+    # also from pytest failure headers like "test_foo.py::test_bar FAILED"
+    for line in lines:
+        m = re.match(r"^(\S+\.py)::", line.strip())
+        if m:
+            failed_files.add(m.group(1))
+    # normalise to basenames
+    failed_bases = {os.path.basename(f) for f in failed_files}
+    # Identify collection-error blocks to drop (pytest style: "ERROR collecting X")
+    out = []
+    i = 0
+    n = len(lines)
+    while i < n:
+        line = lines[i]
+        m = re.match(r"^_{3,}\s*ERROR collecting\s+(.+?)\s*_{3,}\s*$", line)
+        if m:
+            coll_file = m.group(1).strip()
+            coll_base = os.path.basename(coll_file)
+            # find block end
+            j = i + 1
+            while j < n and not (lines[j].startswith("=" * 10) or lines[j].startswith("_" * 10)):
+                j += 1
+            # drop if unrelated (file not in failed set)
+            if (not failed_files or coll_base in failed_bases or coll_file in failed_files):
+                out.extend(lines[i:j])
+            i = j
+            continue
+        out.append(line)
+        i += 1
+    return "\n".join(out)
+
+
 def parse_failing_test_context(test_output, repo_root) -> dict | None:
     """Parse the first unittest or pytest-style failure block into a context."""
     text = _ANSI_RE.sub("", str(test_output or ""))
+    text = _drop_unrelated_collection_errors(text, Path(repo_root))
     parsed = _parse_unittest_failure(text, Path(repo_root))
     if parsed is not None:
         return parsed
