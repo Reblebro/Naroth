@@ -4029,13 +4029,15 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
             and type(body[0].value.value) is str):
         body = body[1:]
     return_nodes = []
-    for stmt in body:
-        if isinstance(stmt, ast.Return) and stmt.value is not None:
-            return_nodes.append(stmt)
-        elif isinstance(stmt, (ast.If, ast.For, ast.While, ast.With, ast.Try)):
-            for sub in getattr(stmt, "body", []) + getattr(stmt, "orelse", []) + getattr(stmt, "finalbody", []):
-                if isinstance(sub, ast.Return) and sub.value is not None:
-                    return_nodes.append(sub)
+    def _collect_returns(stmts):
+        for stmt in stmts:
+            if isinstance(stmt, ast.Return) and stmt.value is not None:
+                return_nodes.append(stmt)
+            for attr in ("body", "orelse", "finalbody", "handlers"):
+                sub = getattr(stmt, attr, None)
+                if isinstance(sub, list):
+                    _collect_returns(sub)
+    _collect_returns(body)
     if not return_nodes:
         info["reason"] = "argument-default repair needs at least one return statement"
         return None, info
@@ -8445,7 +8447,9 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     )
     primary_cap = max(0, step_budget - retry_reserve)
     reasons = [branch_failure_reason] if branch_failure_reason else []
-    if edit is None and test_failure_context is not None and not blocked("argument-default"):
+    if (edit is None and test_failure_context is not None
+            and not blocked("argument-default")
+            and not _expects_raise(test_failure_context)):
         default_edit, default_info = _try_failure_default(
             name, target, test_failure_context, max(0, step_budget - spent),
             files=files, test_command=test_command, work=work,
@@ -9414,6 +9418,21 @@ def _try_widen_guard(name: str, target: dict, task: str,
             return edit, info
     info["reason"] = "no widened guard passed the run"
     return None, info
+
+
+def _expects_raise(failure_context) -> bool:
+    if not isinstance(failure_context, dict):
+        return False
+    ee = failure_context.get("exception_expectation")
+    if isinstance(ee, dict) and ee.get("exception"):
+        return True
+    fa = failure_context.get("failing_assertion")
+    if isinstance(fa, str) and "assertRaises" in fa:
+        return True
+    ae = failure_context.get("actual_exception")
+    # if the recorded example raised, the test may still expect a value; but
+    # an expected exception in the context is authoritative.
+    return False
 
 
 def _bad_value_from_test_line(failure_context: dict, target_name: str):
