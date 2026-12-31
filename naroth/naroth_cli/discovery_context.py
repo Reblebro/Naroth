@@ -626,6 +626,44 @@ def _assignment_rhs_is_simple(tree: ast.Module, method: str, name: str) -> bool:
     return False
 
 
+def _extract_expected_node(assertion_node):
+    """Return the AST node for the expected value in an assertion, or None."""
+    if isinstance(assertion_node, ast.Assert) and isinstance(assertion_node.test, ast.Compare):
+        inner = assertion_node.test
+        if (len(inner.ops) == 1 and isinstance(inner.ops[0], ast.Eq)
+                and len(inner.comparators) == 1):
+            return inner.comparators[0]
+    if isinstance(assertion_node, ast.Call):
+        func_name = (assertion_node.func.attr if isinstance(assertion_node.func, ast.Attribute)
+                     else getattr(assertion_node.func, "id", ""))
+        if func_name == "assertEqual" and len(assertion_node.args) >= 2:
+            if isinstance(assertion_node.args[0], ast.Call) and not isinstance(assertion_node.args[1], ast.Call):
+                return assertion_node.args[1]
+            if isinstance(assertion_node.args[1], ast.Call) and not isinstance(assertion_node.args[0], ast.Call):
+                return assertion_node.args[0]
+            return assertion_node.args[1]
+    return None
+
+
+def _node_is_constant_value(tree, method, node) -> bool:
+    """True when node can be read as a constant (literal or literal-only expression)."""
+    if node is None:
+        return True
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        return all(_node_is_constant_value(tree, method, e) for e in node.elts)
+    if isinstance(node, ast.Dict):
+        return all(_node_is_constant_value(tree, method, k) and _node_is_constant_value(tree, method, v)
+                   for k, v in zip(node.keys, node.values))
+    if isinstance(node, ast.Name):
+        return _assignment_rhs_is_simple(tree, method, node.id)
+    if isinstance(node, ast.Subscript):
+        return True
+    # Call, Attribute, comprehension, BinOp, etc. are not constants.
+    return False
+
+
 def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: Path):
     try:
         text = test_path.read_text(encoding="utf-8")
@@ -736,9 +774,12 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
                     unresolved = name
     except Exception:
         unresolved = None
+    expected_node = _extract_expected_node(assertions[0]) if assertions else None
+    expected_constant = _node_is_constant_value(tree, method, expected_node)
     meta = {"non_literal_assertion": True}
     if unresolved:
         meta["unresolved_expectation"] = unresolved
+    meta["expected_constant"] = expected_constant
     return None, all_calls, ast.unparse(assertions[0]), meta
 
 
@@ -806,7 +847,7 @@ def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Pa
     for arg in actual_node.args:
         value, good = _eval_node(arg, env)
         if not good:
-            return None, [], None, {"non_literal_assertion": True}
+            return None, [], None, {"non_literal_assertion": True, "expected_constant": True}
         args.append(value)
     if isinstance(expected_node, (ast.Constant, ast.Name, ast.Subscript, ast.List, ast.Tuple, ast.Dict, ast.Set)):
         expected, good = _eval_node(expected_node, env)
@@ -816,6 +857,7 @@ def _helper_call_example(test_path: Path, method: str, frame_line: int, work: Pa
         meta = {"non_literal_assertion": True}
         if isinstance(expected_node, (ast.Name, ast.Subscript)):
             meta["unresolved_expectation"] = ast.unparse(expected_node)
+        meta["expected_constant"] = _node_is_constant_value(tree, method, expected_node)
         return None, [], None, meta
     calls = [item for item in _assertion_calls(expr_node, imports) if item["function"] != helper_name]
     example = {
@@ -1055,9 +1097,16 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
     if example is None:
         expectation = meta.get("exception_expectation")
         if isinstance(expectation, dict):
-            if not expectation.get("raised", True):
-                # Expected exception was not raised and there is no guard to
-                # adjust; the planner has no supported raise/exception edit.
+            if (not expectation.get("raised", True)
+                    and not any(c.get("function", "").startswith("assert")
+                                and c.get("function", "") not in ("assertRaises", "assertRaisesRegex",
+                                                                  "assertWarns", "assertWarnsRegex")
+                                for c in method_calls)):
+                # Rule: refuse only when the test expects an exception and the
+                # traceback shows no exception and there is no value assertion
+                # elsewhere in the method (round117 case). A test that expects a
+                # value and a raise at different call sites, or that raises and
+                # asserts, passes through to the planner.
                 refusal_reason = (
                     "test expects %s to be raised; "
                     "no supported raise/exception edit strategy" % expectation.get("exception", "an exception")
@@ -1080,7 +1129,12 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                     "could not find a target frame in the failing test traceback; "
                     "refusing to guess an oracle"
                 )
-            elif ((meta.get("non_literal_assertion") and not unresolved) or not has_traceback):
+            elif (not meta.get("expected_constant", True) or not has_traceback):
+                # Rule: refuse only when the expected value cannot be read as a
+                # constant at all (a call, an attribute on a computed object, a
+                # comprehension, or a name that is not a literal assignment). A
+                # literal inside an assert, or a value from a literal-only
+                # expression, passes through to the planner.
                 refusal_reason = (
                     "failing assertion does not expose a direct literal expected value; "
                     "expected value is computed, aggregated, or indirect; refusing to guess an oracle"
