@@ -4616,9 +4616,11 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
         # may call the target through a wrapper. Fall through to repository
         # examples instead of requiring a direct call.
         raw = None
+    # A reachable target is enough: when no direct failing example is recorded,
+    # proceed with an empty recorded call so the default-value candidate path
+    # (omitted-argument / wrong-default) can still run instead of refusing.
     if raw is None:
-        info["reason"] = "no failing example available; target is reachable but not directly called"
-        return None, info
+        raw = {}
     params = _simple_params(target["node"])
     if params is None:
         info["reason"] = "target has no simple parameters"
