@@ -99,7 +99,7 @@ def relpath(value: str) -> PurePosixPath:
 
 
 def path_matches(path: str, prefix: str) -> bool:
-    return not prefix or path == prefix or path.startswith(prefix)
+    return not prefix or path == prefix or path.startswith(prefix + "/")
 
 
 def safe_path(root, value: str, create: bool = False) -> Path:
