@@ -8090,26 +8090,33 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     if _GUARD_INTENT.search(task) and not blocked("add-guard"):
         edit, info = _try_add_guard(name, target, task, examples, step_budget)
         if edit is not None:
-            result.update({
-                "status": "planned",
-                "summary": (
-                    f"Naroth native planner matched function {name} in {target['path']} "
-                    "with add-guard."
-                ),
-                "plan": {"goal": task, "edits": [edit]},
-                "strategy": "add-guard",
-                "steps": info["steps"],
-                "attempts": 1,
-            })
-            result["evidence"].update({
-                "guard_parameter": info["guard_parameter"],
-                "guard_value": info["guard_value"],
-                "expression": info["expression"],
-            })
-            if emit:
-                emit({"round": 1, "tool": "native_planner", "path": edit["path"],
-                      "status": "planned", "reason": "add-guard"})
-            return result
+            _ag_ok = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                _passed, _ = _verify_edit_by_run(work, edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _ag_ok = _passed
+            if _ag_ok:
+                result.update({
+                    "status": "planned",
+                    "summary": (
+                        f"Naroth native planner matched function {name} in {target['path']} "
+                        "with add-guard."
+                    ),
+                    "plan": {"goal": task, "edits": [edit]},
+                    "strategy": "add-guard",
+                    "steps": info["steps"],
+                    "attempts": 1,
+                })
+                result["evidence"].update({
+                    "guard_parameter": info["guard_parameter"],
+                    "guard_value": info["guard_value"],
+                    "expression": info["expression"],
+                })
+                if emit:
+                    emit({"round": 1, "tool": "native_planner", "path": edit["path"],
+                          "status": "planned", "reason": "add-guard"})
+                return result
         if (info["reason"] == "target function has no simple division or modulo divisor to guard" and
                 _BRANCH_INTENT.search(task) and not blocked("missing-branch")):
             branch_edit, branch_info = _try_missing_branch(
@@ -8142,14 +8149,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             detail = branch_info["reason"] if branch_info.get("applicable") else info["reason"]
         else:
             detail = info["reason"]
-        result["summary"] = (
-            "Naroth native planner cannot plan this task yet: " + detail +
-            ". Use --task-file PLAN.json for an explicit edit plan."
-        )
-        if emit:
-            emit({"round": 1, "tool": "native_planner", "path": target["path"],
-                  "status": "unsupported", "reason": detail[:300]})
-        return result
+        # fall through to try other strategies
     if _BRANCH_INTENT.search(task) and not blocked("missing-branch"):
         edit, info = _try_missing_branch(
             name, target, task, examples, step_budget,
@@ -8210,7 +8210,6 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
-        return result
     return_edit, return_info = _try_explicit_return(name, target, task, examples, step_budget)
     if return_info.get("applicable"):
         if blocked("explicit-return"):
@@ -8247,7 +8246,6 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
-        return result
     edit = None
     strategy = None
     spent = branch_failure_steps
@@ -8266,12 +8264,19 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         reasons.append(default_info["reason"])
         result["steps"] = spent
         if default_edit is not None:
-            edit = default_edit
-            strategy = default_info["strategy"]
-            result["evidence"]["expression"] = default_info.get("expression")
-            result["evidence"]["parameter"] = default_info.get("parameter")
-            result["evidence"]["default_value"] = default_info.get("default_value")
-    if (edit is None and test_failure_context is not None and examples
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                _passed, _ = _verify_edit_by_run(work, default_edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _accept = _passed
+            if _accept:
+                edit = default_edit
+                strategy = default_info["strategy"]
+                result["evidence"]["expression"] = default_info.get("expression")
+                result["evidence"]["parameter"] = default_info.get("parameter")
+                result["evidence"]["default_value"] = default_info.get("default_value")
+    if (edit is None and test_failure_context is not None
             and not blocked("add-guard")):
         guard_edit, guard_info = _try_add_guard(
             name, target, task, examples, max(0, step_budget - spent), from_failure=True,
@@ -8280,12 +8285,19 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         reasons.append(guard_info["reason"])
         result["steps"] = spent
         if guard_edit is not None:
-            edit = guard_edit
-            strategy = guard_info["strategy"]
-            result["evidence"]["guard_parameter"] = guard_info["guard_parameter"]
-            result["evidence"]["guard_value"] = guard_info["guard_value"]
-            result["evidence"]["expression"] = guard_info["expression"]
-    if (edit is None and test_failure_context is not None and examples
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                _passed, _ = _verify_edit_by_run(work, guard_edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _accept = _passed
+            if _accept:
+                edit = guard_edit
+                strategy = guard_info["strategy"]
+                result["evidence"]["guard_parameter"] = guard_info["guard_parameter"]
+                result["evidence"]["guard_value"] = guard_info["guard_value"]
+                result["evidence"]["expression"] = guard_info["expression"]
+    if (edit is None and test_failure_context is not None
             and _simple_return(target)[0] is None):
         empty_edit, empty_info = _try_empty_input_guard(
             name, target, examples, max(0, step_budget - spent),
@@ -8294,10 +8306,17 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         reasons.append(empty_info["reason"])
         result["steps"] = spent
         if empty_edit is not None:
-            edit = empty_edit
-            strategy = empty_info["strategy"]
-            result["evidence"]["expression"] = empty_info.get("expression")
-            result["evidence"]["empty_input_guard"] = empty_info.get("guard")
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                _passed, _ = _verify_edit_by_run(work, empty_edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _accept = _passed
+            if _accept:
+                edit = empty_edit
+                strategy = empty_info["strategy"]
+                result["evidence"]["expression"] = empty_info.get("expression")
+                result["evidence"]["empty_input_guard"] = empty_info.get("guard")
     if (edit is None and test_failure_context is not None and not blocked("guarded-raise")):
         gr_edit, gr_info = _try_guarded_raise(
             name, target, test_failure_context, max(0, step_budget - spent),
@@ -8310,7 +8329,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             edit = gr_edit
             strategy = gr_info["strategy"]
     if ((examples or repo_wrapped_examples or repo_raises_examples)
-            and _BOUNDARY_INTENT.search(task) and not blocked("boundary-repair")):
+            and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
             name, target, task, examples, max(0, step_budget - spent),
             wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
@@ -8319,9 +8338,16 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         reasons.append(boundary_info["reason"])
         result["steps"] = spent
         if boundary_edit is not None:
-            edit = boundary_edit
-            strategy = boundary_info["strategy"]
-            result["evidence"]["expression"] = boundary_info.get("expression")
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                _passed, _ = _verify_edit_by_run(work, boundary_edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _accept = _passed
+            if _accept:
+                edit = boundary_edit
+                strategy = boundary_info["strategy"]
+                result["evidence"]["expression"] = boundary_info.get("expression")
     if (edit is None and (examples or repo_wrapped_examples or repo_raises_examples)
             and not blocked("example-repair")):
         edit, info = _try_example_repair(
@@ -8332,7 +8358,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         spent = min(step_budget, spent + info["steps"])
         reasons.append(info["reason"])
         result["steps"] = spent
-        if edit is not None:
+        _example_accept = (edit is not None)
+        if (_example_accept and work is not None and test_command is not None
+                and test_failure_context is not None and test_failure_context.get("test_id")):
+            _passed, _ = _verify_edit_by_run(work, edit, test_command,
+                                             test_failure_context.get("test_id"), 15)
+            _example_accept = _passed
+        if _example_accept and edit is not None:
             strategy = info["strategy"]
             result["evidence"]["expression"] = info.get("expression")
             for tie_key in ("chosen_candidate", "rejected_candidates", "candidate_edit_sizes", "tie_break",
@@ -8442,7 +8474,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             result["evidence"]["description"] = info.get("description")
         if info.get("program") is not None:
             result["evidence"]["program"] = info.get("program")
-        if edit is not None:
+        _sym_accept = (edit is not None)
+        if (_sym_accept and work is not None and test_command is not None
+                and test_failure_context is not None and test_failure_context.get("test_id")):
+            _passed, _ = _verify_edit_by_run(work, edit, test_command,
+                                             test_failure_context.get("test_id"), 15)
+            _sym_accept = _passed
+        if _sym_accept and edit is not None:
             strategy = info["strategy"]
     fallback_passes = (
         ("keyword-operator", _try_keyword_operator),
