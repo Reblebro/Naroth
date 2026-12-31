@@ -154,6 +154,21 @@ _CMP_OPS = (ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 _ARITH_OPS = (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod)
 
 
+
+def _log_strategy(name, info):
+    try:
+        info = info or {}
+        applicable = info.get("applicable")
+        reason = info.get("reason", "")
+        print(
+            "strategy-tried: name=%s applicable=%s reason=%s"
+            % (name, applicable, reason),
+            file=sys.stderr,
+        )
+    except (OSError, ValueError, TypeError, RuntimeError):
+        pass
+
+
 def _is_prose_or_comment_task(task: str) -> bool:
     """Return True when the task asks for prose/comments, not an expression repair."""
     return bool(_PROSE_TASK.search(str(task)))
@@ -3764,7 +3779,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             guard_proof_reason = proof_reason
             candidate_iter = _statement_candidates(
                 target, params, examples, wrapped_examples, raise_examples=raise_examples,
-                allow_constants=not bool(_BRANCH_INTENT.search(task)),
+                allow_constants=True,
                 interleave_comparisons=not boundary_repair,
                 allow_boolean_operators=False)
             fallback_statement_candidates = False
@@ -3776,7 +3791,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     else:
         candidate_iter = _statement_candidates(
             target, params, examples, wrapped_examples, raise_examples=raise_examples,
-            allow_constants=not bool(_BRANCH_INTENT.search(task)),
+            allow_constants=True,
             interleave_comparisons=not boundary_repair)
         fallback_statement_candidates = False
     verified_candidates = []
@@ -3800,7 +3815,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         if fallback_statement_candidates and phase == 0:
             candidate_iter = _statement_candidates(
                 target, params, examples, wrapped_examples, raise_examples=raise_examples,
-                allow_constants=not bool(_BRANCH_INTENT.search(task)),
+                allow_constants=True,
                 interleave_comparisons=not boundary_repair)
         else:
             break
@@ -4135,8 +4150,8 @@ def _try_default_value(name: str, target: dict, task: str, files: dict, *,
                        test_command=None, work=None, budget: int = 8) -> tuple[dict | None, dict]:
     info = {"strategy": "default-value", "steps": 0, "reason": "", "applicable": False}
     entries = _parameter_defaults(target["node"])
-    if not entries or not _DEFAULT_INTENT.search(task):
-        info["reason"] = "task does not name a default parameter repair"
+    if not entries:
+        info["reason"] = "target has no default parameters"
         return None, info
     info["applicable"] = True
     entry, desired, error = _parse_default_request(task, entries, target["data"]["tree"])
@@ -4835,7 +4850,7 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
         and failure_context["actual_exception"].get("type")
         != failure_context["exception_expectation"].get("exception")
     )
-    if not _EXCEPTION_INTENT.search(task) and not failure_type_mismatch:
+    if not failure_type_mismatch:
         info["reason"] = "task does not ask for a wrong exception type repair"
         return None, info
     info["applicable"] = True
@@ -4857,7 +4872,7 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
             info["applicable"] = False
             info["reason"] = "task does not ask for a wrong exception type repair"
             return None, info
-    if not _EXCEPTION_INTENT.search(task) and not failure_type_mismatch:
+    if not failure_type_mismatch:
         info["reason"] = "task does not ask for a wrong exception type repair"
         return None, info
     info["applicable"] = True
@@ -5786,9 +5801,7 @@ def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
                          raise_examples: dict | None = None,
                          substring_examples: dict | None = None) -> tuple[dict | None, dict]:
     info = {"strategy": "boundary-repair", "steps": 0, "reason": ""}
-    if not _BOUNDARY_INTENT.search(task):
-        info["reason"] = "task does not ask for a boundary repair"
-        return None, info
+    # No keyword gate: applicability is decided by evidence below.
     params, expr = _simple_return(target)
     if params is None:
         if not examples and not wrapped_examples and not raise_examples and not substring_examples:
@@ -6665,9 +6678,7 @@ def _try_keyword_negated(name: str, target: dict, task: str, examples: dict,
 
 def _try_missing_import(name: str, target: dict, task: str) -> tuple[dict | None, dict]:
     info = {"strategy": "missing-import", "steps": 0, "reason": ""}
-    if not _IMPORT_INTENT.search(task):
-        info["reason"] = "task does not ask for a missing import"
-        return None, info
+    # No keyword gate.
     tree = target["data"]["tree"]
     if tree is None:
         info["reason"] = "target file could not be parsed"
@@ -6737,14 +6748,7 @@ def _apply_line_edits(text: str, replacements: dict, insertions: dict) -> str:
 
 def _try_add_docstrings(files: dict, task: str, named_paths=None) -> tuple[list[dict] | None, dict]:
     info = {"strategy": "add-docstrings", "steps": 0, "reason": "", "applicable": False}
-    if not re.search(r"\bdocstrings?\b", task, re.I):
-        info["reason"] = "task does not ask for docstrings"
-        return None, info
-    if not re.search(r"\b(?:every|all|each)\b[^.\n]{0,50}\bpublic\s+functions?\b|"
-                     r"\bpublic\s+functions?\b[^.\n]{0,50}\b(?:docstrings?)\b", task, re.I):
-        info["reason"] = "task does not ask for a docstring on every public function in one file"
-        return None, info
-    info["applicable"] = True
+    # No keyword gate.
     target = None
     if named_paths:
         for item in named_paths:
@@ -6754,6 +6758,7 @@ def _try_add_docstrings(files: dict, task: str, named_paths=None) -> tuple[list[
     if target is None:
         info["reason"] = "task does not name one scanned Python file"
         return None, info
+    info["applicable"] = True
     data = files[target]
     tree = data["tree"]
     public = _public_function_nodes(tree)
@@ -6880,12 +6885,8 @@ def _try_change_string_constant(files: dict, task: str, named_paths=None) -> tup
     named_upper = re.search(
         r"\b(?:change|update|replace|set)\s+(?:the\s+)?[A-Z][A-Z0-9_]{1,}\b", task
     )
-    if (not re.search(r"\b(?:constant|string)\b", task, re.I)
-            and not quoted_pair and not named_upper):
-        info["reason"] = "task does not ask to change a string constant"
-        return None, info
-    if not re.search(r"\b(?:change|update|replace|set|rename)\b", task, re.I):
-        info["reason"] = "task does not ask for a constant change"
+    if not quoted_pair and not named_upper and not _quoted_strings(task):
+        info["reason"] = "task does not give a string value"
         return None, info
     literals = _quoted_strings(task)
     if not literals:
@@ -7024,9 +7025,7 @@ def _assertion_lines(expr: str, *, use_self: bool) -> tuple[list[str], str]:
 
 def _try_add_test(files: dict, task: str, named_paths=None) -> tuple[list[dict] | None, dict]:
     info = {"strategy": "add-test", "steps": 0, "reason": "", "applicable": False}
-    if not re.search(r"\badd\s+(?:a\s+|one\s+)?(?:new\s+)?test(?:\s+function)?\b", task, re.I):
-        info["reason"] = "task does not ask to add a test function"
-        return None, info
+    # No keyword gate.
     target = None
     for item in named_paths or []:
         item = str(item)
@@ -7124,10 +7123,7 @@ def _try_delete_file(files: dict, task: str, named_paths=None) -> tuple[list[dic
         r"\b(?:delete|remove)\s+(?:(?:a|an|the)\s+)?(?:file\b|"
         r"(?:[\w.-]+/)*[\w.-]+\.[A-Za-z0-9_]+\b)"
     )
-    if not re.search(delete_re, task, re.I):
-        info["reason"] = "task does not ask to delete a file"
-        return None, info
-    info["applicable"] = True
+    # No keyword gate.
     target = None
     for item in named_paths or []:
         item = str(item)
@@ -7137,6 +7133,7 @@ def _try_delete_file(files: dict, task: str, named_paths=None) -> tuple[list[dic
     if target is None:
         info["reason"] = "task does not name one scanned Python file to delete"
         return None, info
+    info["applicable"] = True
     info["steps"] = 1
     info["target"] = {"path": target}
     info["reason"] = "delete " + target
@@ -7153,6 +7150,7 @@ def _try_ordinary_edits(files: dict, functions: dict, task: str, named_paths=Non
     )
     for strategy, runner_fn in checks:
         edits, info = runner_fn()
+        _log_strategy(strategy, info)
         if not info.get("applicable"):
             continue
         if edits is None:
@@ -7434,9 +7432,7 @@ def _try_add_helper(files: dict, functions: dict, task: str, *, test_command=Non
 def _try_add_guard(name: str, target: dict, task: str, examples: dict,
                    budget: int, *, from_failure: bool = False) -> tuple[dict | None, dict]:
     info = {"strategy": "add-guard", "steps": 0, "reason": ""}
-    if not from_failure and not _GUARD_INTENT.search(task):
-        info["reason"] = "task does not ask for a guard"
-        return None, info
+    # No keyword gate.
     if not examples:
         info["reason"] = "no gathered examples are available to verify guard behavior"
         return None, info
@@ -8036,9 +8032,7 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
                         raise_examples: dict | None = None,
                         substring_examples: dict | None = None) -> tuple[dict | None, dict]:
     info = {"strategy": "missing-branch", "steps": 0, "reason": "", "applicable": False}
-    if not _BRANCH_INTENT.search(task):
-        info["reason"] = "task does not ask for a missing branch"
-        return None, info
+    # No keyword gate.
     info["applicable"] = True
     if not examples:
         info["reason"] = "no gathered examples are available to verify the missing branch"
@@ -8466,6 +8460,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if (kept := [entry for entry in entries if entry.get("path") in allowed_paths])
         }
     rename_edits, rename_info = _try_rename(files, functions, task)
+    _log_strategy("rename", rename_info)
     if rename_edits is not None and not blocked("rename-function"):
         result.update({
             "status": "planned",
@@ -8504,6 +8499,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         helper_edit, helper_info = _try_add_helper(
             files, functions, task, test_command=test_command, work=work, budget=step_budget,
         )
+        _log_strategy("helper", helper_info)
         if helper_edit is not None:
             result.update({
                 "status": "planned",
@@ -8591,7 +8587,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     default_edit, default_info = _try_default_value(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
     )
-    if default_info.get("applicable") and not blocked("default-value"):
+    _log_strategy("default", default_info)
+    if default_edit is not None and not blocked("default-value"):
         if default_edit is not None:
             result.update({
                 "status": "planned",
@@ -8626,7 +8623,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
         failure_context=test_failure_context,
     )
-    if exception_info.get("applicable") and not blocked("exception-type"):
+    _log_strategy("exception", exception_info)
+    if exception_edit is not None and not blocked("exception-type"):
         if exception_edit is not None:
             result.update({
                 "status": "planned",
@@ -8765,7 +8763,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             emit({"round": 1, "tool": "native_planner", "path": target["path"], "status": "unsupported",
                   "reason": detail[:300]})
         return result
-    if _IMPORT_INTENT.search(task) and not blocked("missing-import"):
+    if not blocked("missing-import"):
         edit, info = _try_missing_import(name, target, task)
         if edit is not None:
             result.update({
@@ -8792,7 +8790,6 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
-        return result
     if _is_prose_or_comment_task(task):
         detail = (
             "task asks for prose or comments, not an expression repair; "
@@ -8857,6 +8854,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
                 substring_examples=repo_substring_examples,
             )
+            _log_strategy("branch", branch_info)
             if branch_edit is not None:
                 result.update({
                     "status": "planned",
@@ -8917,6 +8915,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         name, target, task, examples, step_budget,
         substring_examples=repo_substring_examples,
     )
+    _log_strategy("arg", arg_info)
     if arg_info.get("applicable") and not blocked("argument-handling"):
         if arg_edit is not None:
             result.update({
@@ -8945,6 +8944,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                   "status": "unsupported", "reason": detail[:300]})
         return result
     return_edit, return_info = _try_explicit_return(name, target, task, examples, step_budget)
+    _log_strategy("return", return_info)
     if return_info.get("applicable"):
         if blocked("explicit-return"):
             result["summary"] = (
@@ -9013,6 +9013,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             name, target, test_failure_context, max(0, step_budget - spent),
             files=files, test_command=test_command, work=work,
         )
+        _log_strategy("default", default_info)
         spent = min(step_budget, spent + default_info.get("steps", 0))
         reasons.append(default_info["reason"])
         result["steps"] = spent
@@ -9045,6 +9046,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             name, target, task, test_failure_context, 16,
             test_command=test_command, work=work,
         )
+        _log_strategy("kl", kl_info)
         reasons.append(kl_info["reason"])
         if kl_edit is not None:
             spent = min(step_budget, spent + kl_info.get("steps", 0))
@@ -9075,6 +9077,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             name, target, task, test_failure_context, max(0, step_budget - spent),
             test_command=test_command, work=work,
         )
+        _log_strategy("nr", nr_info)
         # gather examples from failure context if present
         _ex = None
         if isinstance(test_failure_context, dict):
@@ -9108,6 +9111,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         guard_edit, guard_info = _try_add_guard(
             name, target, task, examples, max(0, step_budget - spent), from_failure=True,
         )
+        _log_strategy("guard", guard_info)
         spent = min(step_budget, spent + guard_info["steps"])
         reasons.append(guard_info["reason"])
         result["steps"] = spent
@@ -9139,6 +9143,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         empty_edit, empty_info = _try_empty_input_guard(
             name, target, examples, max(0, step_budget - spent),
         )
+        _log_strategy("empty", empty_info)
         spent = min(step_budget, spent + empty_info["steps"])
         reasons.append(empty_info["reason"])
         result["steps"] = spent
@@ -9169,6 +9174,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             name, target, test_failure_context, max(0, step_budget - spent),
             files=files, test_command=test_command, work=work,
         )
+        _log_strategy("gr", gr_info)
         spent = min(step_budget, spent + gr_info.get("steps", 0))
         reasons.append(gr_info["reason"])
         result["steps"] = spent
@@ -9199,6 +9205,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             name, target, task, test_failure_context, max(0, step_budget - spent),
             files=files, test_command=test_command, work=work, examples=examples,
         )
+        _log_strategy("cs", cs_info)
         spent = min(step_budget, spent + cs_info.get("steps", 0))
         reasons.append(cs_info["reason"])
         result["steps"] = spent
@@ -9230,6 +9237,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             name, target, task, test_failure_context, max(0, step_budget - spent),
             files=files, test_command=test_command, work=work, examples=examples,
         )
+        _log_strategy("wg", wg_info)
         spent = min(step_budget, spent + wg_info.get("steps", 0))
         reasons.append(wg_info["reason"])
         result["steps"] = spent
@@ -9260,6 +9268,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             name, target, task, test_failure_context, max(0, step_budget - spent),
             files=files, test_command=test_command, work=work,
         )
+        _log_strategy("ps", ps_info)
         spent = min(step_budget, spent + ps_info.get("steps", 0))
         reasons.append(ps_info["reason"])
         result["steps"] = spent
@@ -9290,6 +9299,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             name, target, task, test_failure_context, max(0, step_budget - spent),
             files=files, test_command=test_command, work=work,
         )
+        _log_strategy("csa", csa_info)
         spent = min(step_budget, spent + csa_info.get("steps", 0))
         reasons.append(csa_info["reason"])
         result["steps"] = spent
@@ -9318,9 +9328,10 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
-            name, target, task, examples, max(0, step_budget - spent),
+            name, target, task, examples, step_budget,
             wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
         )
+        _log_strategy("boundary", boundary_info)
         spent = min(step_budget, spent + boundary_info["steps"])
         reasons.append(boundary_info["reason"])
         result["steps"] = spent
@@ -9433,6 +9444,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 hname, htarget, test_failure_context, max(1, step_budget - spent),
                 files=files, test_command=test_command, work=work,
             )
+            _log_strategy("gr", gr_info)
 
             if gr_edit is not None:
                 # verify by run

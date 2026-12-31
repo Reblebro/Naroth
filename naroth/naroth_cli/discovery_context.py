@@ -432,7 +432,13 @@ def _call_example(node, path: str, line: int, env=None, call_map=None):
     for call_node, expected_node in pairs:
         if isinstance(call_node, ast.Name) and call_map and call_node.id in call_map:
             call_node = call_map[call_node.id]
-        if not isinstance(call_node, ast.Call) or not isinstance(call_node.func, ast.Name):
+        if not isinstance(call_node, ast.Call):
+            continue
+        if isinstance(call_node.func, ast.Name):
+            pass
+        elif isinstance(call_node.func, ast.Attribute) and isinstance(call_node.func.value, ast.Name):
+            pass
+        else:
             continue
         if call_node.keywords or any(isinstance(arg, ast.Starred) for arg in call_node.args):
             continue
@@ -463,7 +469,11 @@ def _call_example(node, path: str, line: int, env=None, call_map=None):
             if not good:
                 continue
         return {
-            "function": call_node.func.id,
+            "function": (call_node.func.id if isinstance(call_node.func, ast.Name)
+                        else call_node.func.attr),
+            "import_base": (call_node.func.value.id
+                            if isinstance(call_node.func, ast.Attribute)
+                            and isinstance(call_node.func.value, ast.Name) else None),
             "args": args,
             "expected": expected,
             "source": f"failure:{path}:{line}",
@@ -841,7 +851,9 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
             example = _call_example(node, method, getattr(node, "lineno", frame_line), env, call_map)
         if example:
             example["assertion"] = ast.unparse(node)
-            example["module_path"] = imports.get(example["function"])
+            example["module_path"] = (imports.get(example["function"])
+                                     or (imports.get(example.get("import_base"))
+                                         if example.get("import_base") else None))
             return example, calls, example["assertion"], {}
     unresolved = None
     try:
