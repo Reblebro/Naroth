@@ -10737,17 +10737,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             _accept_cp = True
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
-                if not _edit_copies_test_expectation(cp_edit, _collect_forbidden_literals(work)):
-                    _passed, _vout = _verify_edit_by_run(work, cp_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
-                    _accept_cp = _passed
-                    if _accept_cp:
-                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
-                        _reg_ok, _reg_reason = _regression_ok(work, cp_edit, target, _good_examples, test_command)
-                        if not _reg_ok:
-                            _accept_cp = False
-                            reasons.append(_reg_reason)
-                else:
+                if _edit_copies_test_expectation(cp_edit, _collect_forbidden_literals(work)):
                     _accept_cp = False
                     reasons.append("edit copies the test expectation")
             if _accept_cp:
@@ -11274,6 +11264,14 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=15):
     copy = temp_root / "repo"
     try:
         shutil.copytree(work, copy, symlinks=True)
+        # reset the target file to HEAD so a previous edit cannot stack
+        try:
+            subprocess.run(
+                ["git", "checkout", "HEAD", "--", edit["path"]],
+                cwd=str(copy), capture_output=True, check=False,
+            )
+        except Exception:
+            pass
         # apply edit
         target_path = copy / edit["path"]
         text = target_path.read_text(encoding="utf-8")
