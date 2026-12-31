@@ -529,62 +529,150 @@ def _function_containing_line(functions: dict, path: str, line: int) -> tuple[st
     return best[1], best[2]
 
 
+def _class_name_of_call(call_node):
+    fn = call_node.func
+    if isinstance(fn, ast.Name):
+        return fn.id
+    if isinstance(fn, ast.Attribute):
+        return fn.attr
+    return None
+
+
 def _callees_of_function(functions: dict, qname: str) -> list[str]:
     """Return callee names one level deep that resolve to repo functions.
 
-    Attribute calls inside a class method (self.x / obj.x) resolve to the
-    method x of the enclosing class when present. Module-level calls keep
-    resolving by bare name as before.
+    Attribute calls are resolved using enclosing-class and local-type rules:
+    - self.x / obj.x inside a class method -> EnclosingClass.x when present.
+    - local name assigned ClassName(...) -> ClassName.method for name.method().
+    - module-level bare calls resolve by name as before.
     """
-    result = []
     entries = functions.get(qname) or []
     if not entries:
-        return result
-    entry = entries[0]
-    node = entry.get("node")
+        return []
+    node = entries[0].get("node")
     if node is None:
-        return result
-    # Enclosing class (if any) derived from the qualified name.
+        return []
     if "." in qname:
-        _cls = qname.rsplit(".", 1)[0]
+        enclosing_class = qname.rsplit(".", 1)[0]
     else:
-        _cls = None
-    names = set()
-    qualified = set()
-    for n in ast.walk(node):
-        if not isinstance(n, ast.Call):
-            continue
-        fn = n.func
-        if isinstance(fn, ast.Name):
-            names.add(fn.id)
-        elif isinstance(fn, ast.Attribute):
-            attr = fn.attr
-            # Resolve to enclosing class method when available.
-            if _cls is not None and (_cls + "." + attr) in functions:
-                qualified.add(_cls + "." + attr)
+        enclosing_class = None
+
+    found = set()
+    local_types = {}  # name -> class name or None (ambiguous)
+
+    def _handle_assign(targets, value):
+        # Process value first (calls happen before binding).
+        _walk(value)
+        for t in targets:
+            if not isinstance(t, ast.Name):
+                continue
+            name = t.id
+            cls = None
+            if isinstance(value, ast.Call):
+                cls = _class_name_of_call(value)
+            if name in local_types:
+                # assigned more than once -> not resolvable
+                local_types[name] = None
             else:
-                names.add(attr)
-    # Module-level / bare names.
-    for name in names:
-        if _resolve_function_names(functions, name):
-            result.append(name)
-    # Qualified class methods (dedup against already added bare names).
-    for qn in qualified:
-        if qn.split(".")[-1] not in result:
-            result.append(qn)
-    # Class instantiation: Foo() -> Foo.__init__ / __new__ if present.
-    for n in ast.walk(node):
-        if not isinstance(n, ast.Call):
-            continue
-        fn = n.func
-        if isinstance(fn, ast.Name) and (fn.id in functions) is False:
-            # fn.id might be a class name; check for constructor method.
-            cls_name = fn.id
-            for ctor in ("__init__", "__new__"):
-                key = cls_name + "." + ctor
-                if key in functions and key not in result:
-                    result.append(key)
-                    break
+                local_types[name] = cls
+
+    def _walk(n):
+        if isinstance(n, list):
+            for item in n:
+                _walk(item)
+            return
+        if not isinstance(n, ast.AST):
+            return
+        if isinstance(n, ast.Assign):
+            _handle_assign(n.targets, n.value)
+            return
+        if isinstance(n, ast.Return):
+            if n.value is not None:
+                _walk(n.value)
+            return
+        if isinstance(n, ast.Expr):
+            if n.value is not None:
+                _walk(n.value)
+            return
+        if isinstance(n, ast.AnnAssign):
+            if n.value is not None:
+                _walk(n.value)
+                if isinstance(n.target, ast.Name):
+                    cls = _class_name_of_call(n.value) if isinstance(n.value, ast.Call) else None
+                    name = n.target.id
+                    if name in local_types:
+                        local_types[name] = None
+                    else:
+                        local_types[name] = cls
+            return
+        if isinstance(n, ast.Call):
+            fn = n.func
+            if isinstance(fn, ast.Name):
+                found.add(fn.id)
+            elif isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
+                base = fn.value.id
+                attr = fn.attr
+                if base == "self" and enclosing_class is not None:
+                    if (enclosing_class + "." + attr) in functions:
+                        found.add(enclosing_class + "." + attr)
+                    else:
+                        found.add(attr)
+                elif base in local_types and local_types[base] is not None:
+                    cls = local_types[base]
+                    if (cls + "." + attr) in functions:
+                        found.add(cls + "." + attr)
+                    else:
+                        found.add(attr)
+                else:
+                    found.add(attr)
+            elif isinstance(fn, ast.Attribute):
+                found.add(fn.attr)
+            # recurse into arguments
+            for a in n.args:
+                _walk(a)
+            for kw in n.keywords:
+                _walk(kw.value)
+            return
+        # Compound statements: process bodies in order.
+        for field in ("body", "orelse", "finalbody", "handlers"):
+            if hasattr(n, field):
+                val = getattr(n, field)
+                if isinstance(val, list):
+                    for stmt in val:
+                        _walk(stmt)
+        # Generic recursion for other fields (skip handled).
+        for field in getattr(n, "_fields", ()):
+            if field in ("body", "orelse", "finalbody", "handlers", "targets", "value", "func", "args", "keywords", "target"):
+                continue
+            val = getattr(n, field, None)
+            if isinstance(val, ast.AST):
+                _walk(val)
+            elif isinstance(val, list):
+                for item in val:
+                    if isinstance(item, ast.AST):
+                        _walk(item)
+
+    _walk(node)
+
+    result = []
+    # Resolve found names to functions.
+    for name in found:
+        if name in functions:
+            if name not in result:
+                result.append(name)
+        else:
+            resolved = _resolve_function_names(functions, name)
+            for r in resolved:
+                if r not in result:
+                    result.append(r)
+    # Class instantiation: if a bare name is a class with __init__/__new__, add it.
+    for name in list(found):
+        if name not in functions and (name + ".__init__") in functions:
+            if (name + ".__init__") not in result:
+                result.append(name + ".__init__")
+        elif name not in functions and (name + ".__new__") in functions:
+            if (name + ".__new__") not in result:
+                result.append(name + ".__new__")
     return result
 
 
