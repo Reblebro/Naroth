@@ -7,6 +7,7 @@ example with a literal expected value or a clear refusal reason.
 from __future__ import annotations
 
 import ast
+import sys
 from pathlib import Path
 import re
 
@@ -471,21 +472,107 @@ def _call_example(node, path: str, line: int, env=None, call_map=None):
     return None
 
 
+def _log_resolve(module, candidate, found):
+    try:
+        print(
+            "resolve-import: module=%s candidate=%s found=%s"
+            % (module, candidate, "yes" if found else "no"),
+            file=sys.stderr,
+        )
+    except (OSError, ValueError, TypeError, RuntimeError):
+        pass
+
+
+def _module_file_candidates(base: Path, parts: list) -> list:
+    base = Path(base)
+    if not parts:
+        return [base / "__init__.py"]
+    path = base.joinpath(*parts)
+    return [path.with_suffix(".py"), path / "__init__.py"]
+
+
+def _resolve_import_module(module, level, test_path, work) -> "str | None":
+    """Resolve an import module to a repo-relative file path, or None."""
+    work = Path(work).resolve()
+    test_path = Path(test_path).resolve()
+    # Relative import: anchored to the test file's package.
+    if level and level > 0:
+        base = test_path.parent
+        for _ in range(level - 1):
+            base = base.parent
+        parts = module.split(".") if module else []
+        for cand in _module_file_candidates(base, parts):
+            found = cand.is_file()
+            _log_resolve(module if module else ".", str(cand), found)
+            if found:
+                try:
+                    return cand.resolve().relative_to(work).as_posix()
+                except (ValueError, OSError):
+                    return None
+        return None
+    if not module:
+        return None
+    parts = module.split(".")
+    # Walk up from the test file's directory, then the repo root, then src/.
+    bases = []
+    cur = test_path.parent
+    while True:
+        bases.append(cur)
+        if cur == work or cur == cur.parent:
+            break
+        cur = cur.parent
+    if work not in bases:
+        bases.append(work)
+    src = work / "src"
+    if src.is_dir() and src not in bases:
+        bases.append(src)
+    seen = set()
+    uniq = []
+    for b in bases:
+        if b not in seen:
+            seen.add(b)
+            uniq.append(b)
+    for base in uniq:
+        for cand in _module_file_candidates(base, parts):
+            found = cand.is_file()
+            _log_resolve(module, str(cand), found)
+            if found:
+                try:
+                    return cand.resolve().relative_to(work).as_posix()
+                except (ValueError, OSError):
+                    return None
+    return None
+
+
 def _test_import_map(test_path: Path, work: Path) -> dict:
     try:
-        tree = ast.parse(test_path.read_text(encoding="utf-8"))
+        tree = ast.parse(Path(test_path).read_text(encoding="utf-8"))
     except (OSError, UnicodeError, SyntaxError, ValueError):
         return {}
     imports = {}
     for node in ast.walk(tree):
-        if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
-            continue
-        relative = node.module.replace(".", "/") + ".py"
-        if not (Path(work) / relative).is_file():
-            continue
-        for alias in node.names:
-            if alias.name != "*":
-                imports[alias.asname or alias.name] = relative
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if not alias.name:
+                    continue
+                resolved = _resolve_import_module(alias.name, 0, test_path, work)
+                if resolved:
+                    key = alias.asname or alias.name.split(".")[-1]
+                    imports[key] = resolved
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module
+            level = node.level or 0
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                # Try submodule first: from pkg import name -> pkg/name.py
+                sub_module = (module + "." + alias.name) if module else alias.name
+                resolved = _resolve_import_module(sub_module, level, test_path, work)
+                if resolved is None and module:
+                    resolved = _resolve_import_module(module, level, test_path, work)
+                if resolved is None:
+                    continue
+                imports[alias.asname or alias.name] = resolved
     return imports
 
 
@@ -497,13 +584,18 @@ def _assertion_calls(node, imports: dict) -> list[dict]:
             continue
         if isinstance(child.func, ast.Name):
             name = child.func.id
+            module_path = imports.get(name)
         elif isinstance(child.func, ast.Attribute):
             name = child.func.attr
+            if isinstance(child.func.value, ast.Name) and child.func.value.id in imports:
+                module_path = imports[child.func.value.id]
+            else:
+                module_path = imports.get(name)
         else:
             continue
         if name in _ASSERT_NAMES:
             continue
-        item = {"function": name, "module_path": imports.get(name)}
+        item = {"function": name, "module_path": module_path}
         key = (item["function"], item["module_path"])
         if key not in seen:
             calls.append(item)
