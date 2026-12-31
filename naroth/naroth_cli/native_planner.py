@@ -27,6 +27,7 @@ import sys
 import os
 
 import code_gate69
+from . import literal_provenance
 import project_structure
 import synthesis65
 
@@ -10549,9 +10550,15 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     _accept_cp = False
                     reasons.append("edit copies the test expectation")
             if _accept_cp:
-                edit = cp_edit
-                strategy = cp_info.get("strategy", "compose")
-                result["evidence"]["expression"] = cp_info.get("expression")
+                _gate_ok, _gate_reason = _gate_literal_provenance(cp_edit, work, test_failure_context)
+                if not _gate_ok:
+                    _accept_cp = False
+                    reasons.append(_gate_reason)
+                    print("compose-gate:", _gate_reason)
+                else:
+                    edit = cp_edit
+                    strategy = cp_info.get("strategy", "compose")
+                    result["evidence"]["expression"] = cp_info.get("expression")
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and _family_fallback and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
@@ -12533,6 +12540,73 @@ def _edit_copies_test_expectation(edit, forbidden) -> bool:
         if ('"' + val + '"') in new and ('"' + val + '"') not in old:
             return True
     return False
+
+def _find_test_file_text(work, test_id) -> str:
+    """Find the test file in work that defines test_id's last component; return its text or ''."""
+    if not work or not test_id:
+        return ""
+    name = str(test_id).split(".")[-1]
+    try:
+        root = Path(work)
+    except Exception:
+        return ""
+    try:
+        for path in root.rglob("*.py"):
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if ("def " + name + "(") in text:
+                return text
+    except Exception:
+        pass
+    return ""
+
+
+def _gate_literal_provenance(edit, work, test_failure_context) -> tuple[bool, str]:
+    """Return (accepted, reason). Rejects test_ast_literal edits; accepts spec_literal
+    and pass; accepts unexplained only when the diff adds no literal at all."""
+    if not isinstance(edit, dict):
+        return True, ""
+    if work is None or not test_failure_context or not test_failure_context.get("test_id"):
+        return True, ""
+    try:
+        target_path = Path(work) / edit["path"]
+        original_text = target_path.read_text(encoding="utf-8")
+    except Exception:
+        return True, ""
+    new_text = original_text.replace(edit["old"], edit["new"], 1)
+    if new_text == original_text:
+        return True, ""
+    import difflib
+    diff = "".join(difflib.unified_diff(
+        original_text.splitlines(keepends=True),
+        new_text.splitlines(keepends=True),
+        fromfile="a/" + edit["path"],
+        tofile="b/" + edit["path"],
+    ))
+    test_text = _find_test_file_text(work, test_failure_context.get("test_id"))
+    if not test_text:
+        return True, ""
+    try:
+        report = literal_provenance.analyze(diff, test_text)
+    except Exception as exc:
+        return True, ""
+    verdict = report.get("verdict")
+    literals = report.get("literals") or []
+    if verdict == literal_provenance.VERDICT_TEST_AST:
+        rej = [l for l in literals if l.get("verdict") == literal_provenance.VERDICT_TEST_AST]
+        lit = rej[0]["literal"] if rej else "?"
+        src = ",".join(rej[0].get("sources") or []) if rej else "?"
+        return False, f"gate rejected: test_ast_literal literal={lit} source={src}"
+    if verdict == literal_provenance.VERDICT_UNEXPLAINED:
+        if not literals:
+            return True, ""
+        rej = [l for l in literals if l.get("verdict") == literal_provenance.VERDICT_UNEXPLAINED]
+        lit = rej[0]["literal"] if rej else "?"
+        return False, f"gate rejected: unexplained literal={lit}"
+    return True, ""
+
 
 def _run_good_examples(work, target, examples):
     """Run each good example on work's target; return list of outcome strings."""
