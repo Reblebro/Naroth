@@ -8690,6 +8690,12 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     _passed, _ = _verify_edit_by_run(work, default_edit, test_command,
                                                      test_failure_context.get("test_id"), 15)
                     _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, default_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
                 else:
                     _accept = False
                     reasons.append("edit copies the test expectation")
@@ -8716,6 +8722,12 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     _passed, _ = _verify_edit_by_run(work, kl_edit, test_command,
                                                      test_failure_context.get("test_id"), 15)
                     _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, kl_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
                 else:
                     _accept = False
                     reasons.append("edit copies the test expectation")
@@ -8745,6 +8757,12 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     _passed, _ = _verify_edit_by_run(work, nr_edit, test_command,
                                                      test_failure_context.get("test_id"), 15)
                     _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, nr_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
                 else:
                     _accept = False
                     reasons.append("edit copies the test expectation")
@@ -8767,6 +8785,12 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     _passed, _ = _verify_edit_by_run(work, guard_edit, test_command,
                                                      test_failure_context.get("test_id"), 15)
                     _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, guard_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
                 else:
                     _accept = False
                     reasons.append("edit copies the test expectation")
@@ -8792,6 +8816,12 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     _passed, _ = _verify_edit_by_run(work, empty_edit, test_command,
                                                      test_failure_context.get("test_id"), 15)
                     _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, empty_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
                 else:
                     _accept = False
                     reasons.append("edit copies the test expectation")
@@ -8809,8 +8839,27 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         reasons.append(gr_info["reason"])
         result["steps"] = spent
         if gr_edit is not None:
-            edit = gr_edit
-            strategy = gr_info["strategy"]
+            _accept_gr = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(gr_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, gr_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept_gr = _passed
+                    if _accept_gr:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, gr_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept_gr = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept_gr = False
+                    reasons.append("edit copies the test expectation")
+            if _accept_gr:
+                edit = gr_edit
+                strategy = gr_info["strategy"]
+            else:
+                gr_edit = None
     if (edit is None and test_failure_context is not None and not blocked("condition-synthesis")):
         cs_edit, cs_info = _try_condition_synthesis(
             name, target, task, test_failure_context, max(0, step_budget - spent),
@@ -8820,9 +8869,28 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         reasons.append(cs_info["reason"])
         result["steps"] = spent
         if cs_edit is not None:
-            edit = cs_edit
-            strategy = cs_info["strategy"]
-            result["evidence"]["condition"] = cs_info.get("condition")
+            _accept_cs = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(cs_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, cs_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept_cs = _passed
+                    if _accept_cs:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, cs_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept_cs = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept_cs = False
+                    reasons.append("edit copies the test expectation")
+            if _accept_cs:
+                edit = cs_edit
+                strategy = cs_info["strategy"]
+                result["evidence"]["condition"] = cs_info.get("condition")
+            else:
+                cs_edit = None
     if (edit is None and test_failure_context is not None and not blocked("widen-guard")):
         wg_edit, wg_info = _try_widen_guard(
             name, target, task, test_failure_context, max(0, step_budget - spent),
@@ -8832,8 +8900,27 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         reasons.append(wg_info["reason"])
         result["steps"] = spent
         if wg_edit is not None:
-            edit = wg_edit
-            strategy = wg_info["strategy"]
+            _accept_wg = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(wg_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, wg_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept_wg = _passed
+                    if _accept_wg:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, wg_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept_wg = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept_wg = False
+                    reasons.append("edit copies the test expectation")
+            if _accept_wg:
+                edit = wg_edit
+                strategy = wg_info["strategy"]
+            else:
+                wg_edit = None
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
@@ -8851,6 +8938,12 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     _passed, _ = _verify_edit_by_run(work, boundary_edit, test_command,
                                                      test_failure_context.get("test_id"), 15)
                     _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, boundary_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
                 else:
                     _accept = False
                     reasons.append("edit copies the test expectation")
@@ -9109,6 +9202,7 @@ def _record_failing_example(work, target, failure_context, test_command, timeout
         "mod = importlib.util.module_from_spec(spec)\n"
         "sys.modules[modname] = mod\n"
         "spec.loader.exec_module(mod)\n"
+        "globals().update(getattr(mod, '__dict__', {}))\n"
         "parts = qname.split('.')\n"
         "parent = mod\n"
         "for p in parts[:-1]:\n"
@@ -10105,12 +10199,32 @@ def _gather_neighbour_examples(work, target, failure_context, test_command, time
 
 def _contract_examples(work, target, failure_context):
     """Build expected outcomes from docstring doctests and sibling function outputs."""
-    import os, ast as _ast
+    import os, ast as _ast, sys as _sys
     result = []
     if not isinstance(target, dict) or not target.get("node"):
         return result
     node = target["node"]
     doc = _ast.get_docstring(node) or ""
+    # If the target is a method with no docstring, fall back to the enclosing
+    # class docstring (which often carries doctest examples).
+    if not doc:
+        try:
+            import os as _os
+            _cand = _os.path.join(work, target.get("path", "")) if isinstance(work, str) else None
+            if _cand and _os.path.exists(_cand):
+                _tree = _ast.parse(open(_cand, encoding="utf-8").read())
+                _lineno = getattr(node, "lineno", None)
+                for _cls in _ast.walk(_tree):
+                    if isinstance(_cls, _ast.ClassDef):
+                        _start = _cls.lineno
+                        _end = getattr(_cls, "end_lineno", None) or (_start + 10000)
+                        if _lineno is not None and _start <= _lineno <= _end:
+                            _d = _ast.get_docstring(_cls)
+                            if _d:
+                                doc = _d
+                            break
+        except Exception:
+            pass
     # Parse simple doctest examples: ">>> expr\nexpected"
     lines = doc.splitlines()
     i = 0
@@ -10331,6 +10445,156 @@ def _edit_copies_test_expectation(edit, forbidden) -> bool:
         if ('"' + val + '"') in new and ('"' + val + '"') not in old:
             return True
     return False
+
+def _run_good_examples(work, target, examples):
+    """Run each good example on work's target; return list of outcome strings."""
+    import os, json, tempfile, subprocess, sys
+    outcomes = []
+    if not isinstance(examples, list) or not examples:
+        return outcomes
+    if not isinstance(target, dict) or not target.get("path"):
+        return outcomes
+    qname = target.get("_qname")
+    if not isinstance(qname, str):
+        return outcomes
+    # build a compact list with args_repr/kwargs_repr
+    compact = []
+    for ex in examples:
+        if not isinstance(ex, dict):
+            continue
+        cc = ex.get("contract_code")
+        if isinstance(cc, str) and cc.strip():
+            compact.append({"contract_code": cc})
+            continue
+        ar = ex.get("args_repr")
+        if not isinstance(ar, str):
+            args = ex.get("args")
+            if isinstance(args, list):
+                try:
+                    ar = repr(tuple(args))
+                except Exception:
+                    ar = None
+        kr = ex.get("kwargs_repr") or "{}"
+        if not isinstance(ar, str):
+            continue
+        compact.append({"args_repr": ar, "kwargs_repr": kr})
+    if not compact:
+        return outcomes
+    script = (
+        "import sys, json, os, importlib.util\n"
+        "work = sys.argv[1]\n"
+        "relpath = sys.argv[2]\n"
+        "qname = sys.argv[3]\n"
+        "examples = json.loads(sys.argv[4])\n"
+        "sys.path.insert(0, work)\n"
+        "modname = os.path.splitext(os.path.basename(relpath))[0]\n"
+        "full = os.path.join(work, relpath)\n"
+        "spec = importlib.util.spec_from_file_location(modname, full)\n"
+        "mod = importlib.util.module_from_spec(spec)\n"
+        "sys.modules[modname] = mod\n"
+        "spec.loader.exec_module(mod)\n"
+        "parts = qname.split('.')\n"
+        "parent = mod\n"
+        "for pp in parts[:-1]:\n"
+        "    parent = getattr(parent, pp)\n"
+        "func = getattr(parent, parts[-1])\n"
+        "out = []\n"
+        "for ex in examples:\n"
+        "    if 'contract_code' in ex:\n"
+        "        try:\n"
+        "            r = eval(ex['contract_code'], mod.__dict__)\n"
+        "            out.append('return:' + repr(r))\n"
+        "        except BaseException as e:\n"
+        "            out.append('raise:' + type(e).__name__ + ':' + str(e))\n"
+        "        continue\n"
+        "    try:\n"
+        "        a = eval(ex['args_repr'])\n"
+        "        k = eval(ex.get('kwargs_repr') or '{}')\n"
+        "    except Exception as e:\n"
+        "        out.append('eval_error:' + type(e).__name__ + ':' + str(e))\n"
+        "        continue\n"
+        "    try:\n"
+        "        r = func(*a, **k)\n"
+        "        out.append('return:' + repr(r))\n"
+        "    except BaseException as e:\n"
+        "        out.append('raise:' + type(e).__name__ + ':' + str(e))\n"
+        "print('OUTCOMES_JSON:' + json.dumps(out))\n"
+    )
+    fd, sp = tempfile.mkstemp(suffix=".py", prefix="reg-")
+    os.close(fd)
+    with open(sp, "w", encoding="utf-8") as f:
+        f.write(script)
+    env = os.environ.copy()
+    env.setdefault("PYTHONPATH", work)
+    try:
+        completed = subprocess.run(
+            [sys.executable, "-B", sp, work, target["path"], qname, json.dumps(compact)],
+            capture_output=True, text=True, timeout=30, env=env, cwd=work,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        try:
+            os.unlink(sp)
+        except OSError:
+            pass
+        return outcomes
+    try:
+        os.unlink(sp)
+    except OSError:
+        pass
+    for line in (completed.stdout or "").splitlines():
+        if line.startswith("OUTCOMES_JSON:"):
+            try:
+                outcomes = json.loads(line[len("OUTCOMES_JSON:"):])
+            except (json.JSONDecodeError, ValueError):
+                outcomes = []
+            break
+    return outcomes
+
+
+def _regression_ok(base_work, edit, target, good_examples, test_command):
+    """Return (ok, reason). Reject if any good example changes outcome."""
+    import os, shutil, tempfile
+    if not good_examples:
+        return True, ""
+    # base outcomes
+    base_outcomes = _run_good_examples(base_work, target, good_examples)
+    if not base_outcomes:
+        return True, ""
+    # apply edit to a copy
+    tmp = tempfile.mkdtemp(prefix="regcheck-")
+    try:
+        # copy base_work into tmp
+        for name in os.listdir(base_work):
+            src = os.path.join(base_work, name)
+            dst = os.path.join(tmp, name)
+            if os.path.isdir(src):
+                shutil.copytree(src, dst, dirs_exist_ok=True)
+            else:
+                shutil.copy2(src, dst)
+        # apply edit
+        path = os.path.join(tmp, edit.get("path", ""))
+        if not os.path.exists(path):
+            return True, ""
+        text = open(path, encoding="utf-8").read()
+        old = edit.get("old")
+        new = edit.get("new")
+        if isinstance(old, str) and isinstance(new, str) and old in text:
+            text = text.replace(old, new, 1)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        else:
+            return True, ""
+        edited_outcomes = _run_good_examples(tmp, target, good_examples)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if len(edited_outcomes) != len(base_outcomes):
+        return True, ""
+    for i, (b, a) in enumerate(zip(base_outcomes, edited_outcomes)):
+        if b != a:
+            ex = good_examples[i] if i < len(good_examples) else {}
+            inp = ex.get("args_repr") or ex.get("contract_code") or "<input>"
+            return False, "edit changes a good example: input=%s before=%s after=%s" % (inp, b, a)
+    return True, ""
 
 
 _BUILTIN_NAMES = set(dir(__builtins__)) if not isinstance(__builtins__, dict) else set(__builtins__.keys())
