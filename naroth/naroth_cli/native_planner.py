@@ -8626,6 +8626,25 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 result["evidence"]["parameter"] = default_info.get("parameter")
                 result["evidence"]["default_value"] = default_info.get("default_value")
     if (edit is None and test_failure_context is not None
+            and not blocked("kwarg-literal-repair")):
+        kl_edit, kl_info = _try_kwarg_literal_repair(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        reasons.append(kl_info["reason"])
+        if kl_edit is not None:
+            spent = min(step_budget, spent + kl_info.get("steps", 0))
+            result["steps"] = spent
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                _passed, _ = _verify_edit_by_run(work, kl_edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _accept = _passed
+            if _accept:
+                edit = kl_edit
+                strategy = kl_info["strategy"]
+    if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
         nr_edit, nr_info = _try_no_return_repair(
@@ -10040,6 +10059,109 @@ def _contract_examples(work, target, failure_context):
     # filter: only keep if we have a concrete expected value
     filtered = [r for r in result if "expected" in r]
     return filtered
+
+
+def _try_kwarg_literal_repair(name: str, target: dict, task: str, failure_context, budget: int, *,
+                               test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "kwarg-literal-repair", "steps": 0, "reason": ""}
+    node = target["node"]
+    assertion = ""
+    if isinstance(failure_context, dict):
+        assertion = str(failure_context.get("failing_assertion") or "")
+    # candidate values from assertion string literals
+    import re as _re
+    cand_strings = set(_re.findall(r'"((?:[^"\\]|\\.)*)"', assertion) + _re.findall(r"'((?:[^'\\]|\\.)*)'", assertion))
+    cand_values = list(cand_strings) + ["", " ", "\n", None, True, False, 0, 1]
+    # collect mutable pieces: (node, current_text)
+    pieces = []
+    def _add_piece(n):
+        if n is None:
+            return
+        try:
+            txt = ast.unparse(n)
+        except Exception:
+            return
+        pieces.append((n, txt))
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Call):
+            func = sub.func
+            is_print = isinstance(func, ast.Name) and func.id == "print"
+            is_write = isinstance(func, ast.Attribute) and func.attr in ("write", "writelines")
+            is_raise_msg = False
+            if isinstance(sub, ast.Call) and isinstance(func, ast.Name) and func.id == "raise":
+                is_raise_msg = True
+            # keywords are always mutable pieces
+            for kw in sub.keywords:
+                if kw.value is not None:
+                    _add_piece(kw.value)
+            # print/write: first positional string constant is a piece
+            if (is_print or is_write) and sub.args:
+                if isinstance(sub.args[0], ast.Constant) and isinstance(sub.args[0].value, str):
+                    _add_piece(sub.args[0])
+        if isinstance(sub, ast.Raise) and sub.exc is not None:
+            exc = sub.exc
+            if isinstance(exc, ast.Call):
+                # message is first positional or keyword
+                if exc.args:
+                    arg0 = exc.args[0]
+                    if isinstance(arg0, ast.Constant):
+                        _add_piece(arg0)
+                for kw in exc.keywords:
+                    if kw.arg in ("msg", "message", "reason", "text") and kw.value is not None:
+                        _add_piece(kw.value)
+        if isinstance(sub, ast.Return) and sub.value is not None:
+            if isinstance(sub.value, ast.Constant) and isinstance(sub.value.value, str):
+                _add_piece(sub.value)
+    # de-dup by id
+    seen = set()
+    uniq = []
+    for n, t in pieces:
+        if id(n) in seen:
+            continue
+        seen.add(id(n))
+        uniq.append((n, t))
+    pieces = uniq
+    if not pieces:
+        info["reason"] = "no mutable keyword or string piece found in produced value"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+
+    # For each piece, find a candidate that makes the test pass
+    passing = {}  # piece_index -> (candidate_value, edit)
+    test_id = failure_context.get("test_id") if isinstance(failure_context, dict) else None
+    for pi, (pnode, ptext) in enumerate(pieces):
+        if info["steps"] >= budget:
+            break
+        for cand in cand_values:
+            if info["steps"] >= budget:
+                break
+            info["steps"] += 1
+            new_text = repr(cand) if not isinstance(cand, str) else repr(cand)
+            # for str candidates keep as repr string
+            if isinstance(cand, str):
+                new_text = repr(cand)
+            else:
+                new_text = repr(cand)
+            edit = _replace_expr_edit(target, pnode, new_text)
+            if edit is None:
+                continue
+            if work is not None and test_command is not None and test_id:
+                passed, _out = _verify_edit_by_run(work, edit, test_command, test_id, timeout=15)
+                if passed:
+                    passing[pi] = (cand, edit, new_text)
+                    break
+    if not passing:
+        info["reason"] = "no keyword or string change made the test pass"
+        return None, info
+    if len(passing) > 1:
+        info["reason"] = "ambiguous: multiple pieces can be changed to make the test pass"
+        return None, info
+    pi = next(iter(passing))
+    cand, edit, new_text = passing[pi]
+    info["reason"] = "changed produced value piece to " + new_text
+    return edit, info
 
 
 def _bad_value_from_test_line(failure_context: dict, target_name: str):
