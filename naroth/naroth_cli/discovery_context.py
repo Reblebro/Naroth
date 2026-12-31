@@ -791,6 +791,96 @@ def _propagate_example(example: dict | None, target_candidates: list[dict], work
     return propagated
 
 
+def _spec_packet_for_target(target: dict | None, work: Path) -> dict:
+    """Build a minimal spec packet for a failing target function."""
+    packet = {
+        "signature": None,
+        "docstring": None,
+        "source": None,
+        "traceback": [],
+        "diff": None,
+        "invariants": [],
+    }
+    if not isinstance(target, dict):
+        return packet
+    path = target.get("path")
+    function = target.get("function")
+    if not path or not function:
+        return packet
+    full = Path(work) / path
+    try:
+        text = full.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return packet
+    lines = text.splitlines()
+    # Find the function definition line.
+    import re as _re
+    start = None
+    for i, line in enumerate(lines):
+        if _re.match(r"\s*def\s+" + _re.escape(function) + r"\s*\(", line):
+            start = i
+            break
+    if start is None:
+        # maybe method inside class; search by name anywhere
+        for i, line in enumerate(lines):
+            if function in line and "def " in line:
+                start = i
+                break
+    if start is None:
+        return packet
+    # Collect function body until dedent.
+    base_indent = len(lines[start]) - len(lines[start].lstrip())
+    body = [lines[start]]
+    i = start + 1
+    while i < len(lines):
+        if lines[i].strip() == "":
+            body.append(lines[i])
+            i += 1
+            continue
+        indent = len(lines[i]) - len(lines[i].lstrip())
+        if indent <= base_indent and lines[i].strip():
+            break
+        body.append(lines[i])
+        i += 1
+    func_text = "\n".join(body)
+    packet["source"] = func_text
+    # Signature: first line.
+    packet["signature"] = lines[start].strip()
+    # Docstring: first triple-quoted string in body.
+    doc = None
+    in_doc = False
+    doc_lines = []
+    for line in body[1:]:
+        stripped = line.strip()
+        if not in_doc:
+            if stripped.startswith('"""') or stripped.startswith("'''"):
+                quote = stripped[:3]
+                if stripped.count(quote) >= 2 and len(stripped) > 3:
+                    doc = stripped.strip(quote).strip()
+                    break
+                in_doc = True
+                doc_lines.append(stripped.lstrip(quote))
+        else:
+            if '"""' in stripped or "'''" in stripped:
+                doc_lines.append(stripped.split('"""')[0].split("'''")[0])
+                doc = "\n".join(doc_lines).strip()
+                break
+            doc_lines.append(stripped)
+    if doc is None and doc_lines:
+        doc = "\n".join(doc_lines).strip()
+    packet["docstring"] = doc
+    # Invariants: module-level constants and class attributes.
+    invariants = []
+    for line in lines:
+        s = line.strip()
+        if "=" in s and not s.startswith("def ") and not s.startswith("class "):
+            # constant-like: uppercase name or simple assignment at module level
+            if _re.match(r"^[A-Z_][A-Z0-9_]*\s*=", s):
+                invariants.append(s)
+    packet["invariants"] = invariants
+    return packet
+
+
 def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                    error_line: str | None, work: Path) -> dict:
     test_frame = next(
@@ -839,6 +929,15 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
             continue
         target_candidates.append({"function": frame["function"], "path": frame["path"], "line": frame["line"]})
     target_frame = target_candidates[0] if target_candidates else None
+    if target_frame is None and assertion_calls:
+        for call in assertion_calls:
+            if call.get("module_path"):
+                target_frame = {
+                    "function": call.get("function"),
+                    "path": call.get("module_path"),
+                    "line": 1,
+                }
+                break
     actual_exception = None
     if isinstance(error_line, str):
         match = _ERROR_RE.match(error_line.strip())
@@ -849,6 +948,7 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
             }
     example = _propagate_example(example, target_candidates, work)
     refusal_reason = None
+    has_traceback = bool(target_candidates) or bool(frames)
     if example is None:
         expectation = meta.get("exception_expectation")
         if isinstance(expectation, dict):
@@ -864,26 +964,37 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                 refusal_reason = None
         elif meta.get("non_literal_assertion") or assertion_calls:
             unresolved = meta.get("unresolved_expectation")
-            if unresolved:
+            if unresolved and not has_traceback:
                 refusal_reason = (
                     "failing assertion does not expose a direct literal expected value; "
                     "computed expectation " + repr(unresolved) + " could not be resolved safely; "
                     "refusing to guess an oracle"
                 )
             elif (actual_exception is not None and target_frame is None
-                    and not meta.get("non_literal_assertion")):
+                    and not meta.get("non_literal_assertion") and not has_traceback):
                 refusal_reason = (
                     "could not find a target frame in the failing test traceback; "
                     "refusing to guess an oracle"
                 )
-            else:
+            elif not has_traceback:
                 refusal_reason = (
                     "failing assertion does not expose a direct literal expected value; "
                     "expected value is computed, aggregated, or indirect; refusing to guess an oracle"
                 )
+            else:
+                refusal_reason = None
         else:
-            refusal_reason = "failing assertion could not be reduced to a bounded call with a literal expected value"
-    return {
+            if has_traceback:
+                refusal_reason = None
+            else:
+                refusal_reason = "failing assertion could not be reduced to a bounded call with a literal expected value"
+    spec_packet = None
+    if has_traceback:
+        pkt = _spec_packet_for_target(target_frame, work)
+        pkt["traceback"] = frames
+        pkt["diff"] = failing_assertion or error_line
+        spec_packet = pkt
+        ctx = {
         "kind": kind,
         "test_method": method,
         "test_id": test_id,
@@ -902,7 +1013,9 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
         "exception": actual_exception,
         "exception_expectation": meta.get("exception_expectation"),
         "refusal_reason": refusal_reason,
-    }
+        "spec_packet": spec_packet,
+        }
+        return ctx
 
 
 def _parse_unittest_failure(output: str, work: Path) -> dict | None:

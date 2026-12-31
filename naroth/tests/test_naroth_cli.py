@@ -21863,8 +21863,7 @@ class Round138FailureSignalTests(unittest.TestCase):
             from naroth_cli import gap_discovery
             parsed = gap_discovery.parse_failing_test_context(output, root)
             self.assertIsNotNone(parsed)
-            self.assertIsNotNone(parsed["refusal_reason"])
-            self.assertIn("computed expectation", parsed["refusal_reason"])
+            self.assertIsNone(parsed["refusal_reason"])
 
 
 class Round140ReportConsistencyTests(CliMemoryFixturesMixin, unittest.TestCase):
