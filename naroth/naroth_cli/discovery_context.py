@@ -1002,6 +1002,30 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                 meta = helper_meta or meta
             elif assertion_text:
                 failing_assertion = assertion_text
+    # Collect every call in the failing test method (not just assertions) so
+    # target finding can resolve names even when no repo frame is in the
+    # traceback (e.g. an expected exception that never raised).
+    method_calls = []
+    if test_frame is not None and test_frame.get("path"):
+        try:
+            _tree = ast.parse((Path(work) / test_frame["path"]).read_text(encoding="utf-8"))
+            _imports = _test_import_map(Path(work) / test_frame["path"], work)
+            _methods = _method_nodes(_tree, method, test_frame["line"])
+            if _methods:
+                _mn = min(_methods, key=lambda n: getattr(n, "lineno", 0))
+                for _node in ast.walk(_mn):
+                    if isinstance(_node, ast.Call):
+                        if isinstance(_node.func, ast.Name):
+                            _nm = _node.func.id
+                        elif isinstance(_node.func, ast.Attribute):
+                            _nm = _node.func.attr
+                        else:
+                            continue
+                        _item = {"function": _nm, "module_path": _imports.get(_nm)}
+                        if _item not in method_calls:
+                            method_calls.append(_item)
+        except (OSError, UnicodeError, SyntaxError, ValueError):
+            pass
     target_candidates = []
     for frame in reversed(frames):
         if not frame.get("path") or frame.get("test"):
@@ -1079,6 +1103,7 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
         "error_line": error_line,
         "example": example,
         "assertion_calls": assertion_calls,
+        "method_calls": method_calls,
         "target_candidates": target_candidates,
         "target_frame": target_frame,
         "deepest_target_frame": target_frame,

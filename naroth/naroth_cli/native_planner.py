@@ -595,11 +595,54 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None) -> 
         item for item in failure_context.get("assertion_calls") or []
         if isinstance(item, dict)
     )
+    candidates.extend(
+        item for item in failure_context.get("method_calls") or []
+        if isinstance(item, dict)
+    )
     for item in candidates:
         function = item.get("function")
         if not isinstance(function, str):
             continue
         names = _resolve_function_names(functions, function)
+        if not names:
+            # Class name: resolve to a method of that class.
+            prefix = function + "."
+            class_methods = [n for n in functions if n.startswith(prefix)]
+            if class_methods:
+                # Prefer dunder for serialization/entry points if present.
+                all_names = " ".join(
+                    str(c.get("function") or "") for c in candidates
+                )
+                text = " ".join(
+                    str(failure_context.get(k) or "")
+                    for k in ("failing_assertion", "error_line")
+                ) + " " + all_names
+                lower = text.lower()
+                preferred = []
+                if ("pickle" in lower or "copy" in lower
+                        or "dumps" in lower or "loads" in lower
+                        or "deepcopy" in lower):
+                    preferred = ["__reduce_ex__", "__reduce__", "__copy__", "__deepcopy__"]
+                else:
+                    preferred = ["__init__", "__new__"]
+                chosen = None
+                for dunder in preferred:
+                    key = function + "." + dunder
+                    if key in functions:
+                        chosen = key
+                        break
+                # Fallback: search all classes for the dunder (inheritance),
+                # only for serialization/copy dunders.
+                if chosen is None and any(d in ("__reduce__", "__reduce_ex__", "__copy__", "__deepcopy__") for d in preferred):
+                    for dunder in preferred:
+                        cands = [n for n in functions if n.split(".")[-1] == dunder]
+                        if cands:
+                            chosen = max(cands, key=lambda n: (functions[n][0].get("node").lineno if (functions[n][0].get("node") is not None) else 0))
+                            break
+                if chosen is None and len(class_methods) == 1:
+                    chosen = class_methods[0]
+                if chosen is not None:
+                    names = [chosen]
         if not names:
             continue
         if len(names) > 1:
