@@ -91,6 +91,15 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
+class PathMatchesTests(unittest.TestCase):
+    def test_path_matches_prefix_boundary(self):
+        from naroth_cli import repo as repo_mod
+        self.assertTrue(repo_mod.path_matches("a/b", "a"))
+        self.assertTrue(repo_mod.path_matches("a", "a"))
+        self.assertFalse(repo_mod.path_matches("ab", "a"))
+        self.assertTrue(repo_mod.path_matches("x", ""))
+
+
 class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, R87Mixin, R88Mixin, R89Mixin, R90Mixin, CliIsolationRound129TestsMixin, ChatLookupR129Tests, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
@@ -7134,6 +7143,40 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(
             (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
             calc.replace("if b <= a:", "if b <= a and 1 < a:"),
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_early_return_small_input(self):
+        calc = (
+            "def f(text, n):\n"
+            "    if n < len(text):\n"
+            "        return text[:n // 2] + \"\\n[output truncated]\\n\" + text[-n // 2:]\n"
+            "    return text\n"
+        )
+        test_code = (
+            "import unittest\n"
+            "from calc import f\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_f(self):\n"
+            "        self.assertEqual(f(\"abcdef\", 0), \"\")\n"
+            "        self.assertEqual(f(\"abcdef\", 1), \"a\")\n"
+            "        self.assertEqual(f(\"abcdef\", 3), \"a\\n[output truncated]\\nef\")\n"
+            "        self.assertEqual(f(\"abcdef\", 10), \"abcdef\")\n"
+        )
+        repo = self.make_repo(calc=calc, test=test_code, name="early-return-small-input-repo")
+        report = self.run_task_direct(repo, "One test fails. Fix the code.")
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
+        expected = (
+            "def f(text, n):\n"
+            "    if n <= 1:\n"
+            "        return text[:n]\n"
+            "    if n < len(text):\n"
+            "        return text[:n // 2] + \"\\n[output truncated]\\n\" + text[-n // 2:]\n"
+            "    return text\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
         )
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
