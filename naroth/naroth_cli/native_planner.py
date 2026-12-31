@@ -3207,6 +3207,54 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                     candidate = _replace_at(current, path, replacement)
                     if fresh(candidate):
                         yield candidate
+        # Count on either side: add lower bound on the count variable (role-based).
+        if (isinstance(node, ast.Compare) and len(node.ops) == 1
+                and type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE)):
+            left_is_count = isinstance(node.left, ast.Name) and node.left.id in names
+            right_is_count = (len(node.comparators) == 1
+                              and isinstance(node.comparators[0], ast.Name)
+                              and node.comparators[0].id in names)
+            if left_is_count != right_is_count:
+                count_name = node.left.id if left_is_count else node.comparators[0].id
+                limit_side = (node.comparators[0] if left_is_count else node.left)
+                los = [0, 1]
+                for _p, _n in _paths(current):
+                    if isinstance(_n, ast.Constant) and type(_n.value) is int and _n.value not in los:
+                        los.append(_n.value)
+                orig_compare = copy.deepcopy(node)
+                for lo in los:
+                    if left_is_count:
+                        # OR variant: keep original, also skip when count <= lo
+                        or_cand = ast.BoolOp(
+                            op=ast.Or(),
+                            values=[orig_compare,
+                                    ast.Compare(left=copy.deepcopy(node.left), ops=[ast.LtE()],
+                                                comparators=[ast.Constant(value=lo)])],
+                        )
+                        candidate = _replace_at(current, path, or_cand)
+                        if fresh(candidate):
+                            yield candidate
+                    else:
+                        # count on right: AND variant
+                        and_cand = ast.BoolOp(
+                            op=ast.And(),
+                            values=[orig_compare,
+                                    ast.Compare(left=ast.Constant(value=lo), ops=[ast.Lt()],
+                                                comparators=[copy.deepcopy(node.comparators[0])])],
+                        )
+                        candidate = _replace_at(current, path, and_cand)
+                        if fresh(candidate):
+                            yield candidate
+                        # OR variant
+                        or_cand = ast.BoolOp(
+                            op=ast.Or(),
+                            values=[orig_compare,
+                                    ast.Compare(left=copy.deepcopy(node.comparators[0]), ops=[ast.LtE()],
+                                                comparators=[ast.Constant(value=lo)])],
+                        )
+                        candidate = _replace_at(current, path, or_cand)
+                        if fresh(candidate):
+                            yield candidate
         elif include_chained_ops and isinstance(node, ast.Compare) and len(node.ops) > 1:
             for op_index, current_op in enumerate(node.ops):
                 current_type = type(current_op)
@@ -5889,9 +5937,60 @@ def _boundary_candidates(expr: ast.AST, params: list[str], *, comparison_first: 
                 if candidate is not None:
                     yield candidate
 
+    def role_bound_candidates():
+        # Count variable may be on either side of the comparison.
+        los = [0, 1]
+        for _path, _node in _paths(expr):
+            if isinstance(_node, ast.Constant) and type(_node.value) is int and _node.value not in los:
+                los.append(_node.value)
+        for path, node in _paths(expr):
+            if not (isinstance(node, ast.Compare) and len(node.ops) == 1
+                    and type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE)):
+                continue
+            left_is_count = isinstance(node.left, ast.Name) and node.left.id in params
+            right_is_count = (len(node.comparators) == 1 and isinstance(node.comparators[0], ast.Name)
+                              and node.comparators[0].id in params)
+            if left_is_count == right_is_count:
+                continue
+            count_var = node.left if left_is_count else node.comparators[0]
+            for lo in los:
+                if left_is_count:
+                    # OR variant: original or count <= lo
+                    replacement = ast.BoolOp(
+                        op=ast.Or(),
+                        values=[copy.deepcopy(node),
+                                ast.Compare(left=copy.deepcopy(count_var), ops=[ast.LtE()],
+                                            comparators=[ast.Constant(value=lo)])],
+                    )
+                    candidate = fresh(_replace_at(expr, path, replacement))
+                    if candidate is not None:
+                        yield candidate
+                else:
+                    # count on right: AND variant
+                    replacement = ast.BoolOp(
+                        op=ast.And(),
+                        values=[copy.deepcopy(node),
+                                ast.Compare(left=ast.Constant(value=lo), ops=[ast.Lt()],
+                                            comparators=[copy.deepcopy(count_var)])],
+                    )
+                    candidate = fresh(_replace_at(expr, path, replacement))
+                    if candidate is not None:
+                        yield candidate
+                    # OR variant
+                    replacement = ast.BoolOp(
+                        op=ast.Or(),
+                        values=[copy.deepcopy(node),
+                                ast.Compare(left=copy.deepcopy(count_var), ops=[ast.LtE()],
+                                            comparators=[ast.Constant(value=lo)])],
+                    )
+                    candidate = fresh(_replace_at(expr, path, replacement))
+                    if candidate is not None:
+                        yield candidate
+
     # Tighten upper bounds are already produced by comparison_candidates (Lt<->LtE).
     # Lower-bound family:
     yield from lower_bound_candidates()
+    yield from role_bound_candidates()
     if comparison_first:
         yield from comparison_candidates()
         yield from constant_candidates()
