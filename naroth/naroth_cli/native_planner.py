@@ -3214,9 +3214,7 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
             right_is_count = (len(node.comparators) == 1
                               and isinstance(node.comparators[0], ast.Name)
                               and node.comparators[0].id in names)
-            if left_is_count != right_is_count:
-                count_name = node.left.id if left_is_count else node.comparators[0].id
-                limit_side = (node.comparators[0] if left_is_count else node.left)
+            if left_is_count or right_is_count:
                 los = [0, 1]
                 for _p, _n in _paths(current):
                     if isinstance(_n, ast.Constant) and type(_n.value) is int and _n.value not in los:
@@ -3224,7 +3222,7 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                 orig_compare = copy.deepcopy(node)
                 for lo in los:
                     if left_is_count:
-                        # OR variant: keep original, also skip when count <= lo
+                        # count on left: OR variant: original or count <= lo
                         or_cand = ast.BoolOp(
                             op=ast.Or(),
                             values=[orig_compare,
@@ -3234,7 +3232,7 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                         candidate = _replace_at(current, path, or_cand)
                         if fresh(candidate):
                             yield candidate
-                    else:
+                    if right_is_count:
                         # count on right: AND variant
                         and_cand = ast.BoolOp(
                             op=ast.And(),
@@ -3475,6 +3473,25 @@ def _condition_boundary_proven(original_test, candidate_test, params: list[str],
     """Require gathered examples to pin any changed comparison boundary."""
     before = [node for node in ast.walk(original_test) if isinstance(node, ast.Compare)]
     after = [node for node in ast.walk(candidate_test) if isinstance(node, ast.Compare)]
+    # Allow adding one comparison (e.g. a lower-bound guard).
+    if len(after) == len(before) + 1:
+        # All original compares must be preserved unchanged.
+        for ob in before:
+            if not any(ast.dump(ob, include_attributes=False) == ast.dump(oa, include_attributes=False)
+                       for oa in after):
+                return False
+        # The extra compare must be a simple bound on a param, and pinned.
+        extra = [oa for oa in after if not any(
+            ast.dump(oa, include_attributes=False) == ast.dump(ob, include_attributes=False) for ob in before)]
+        for e in extra:
+            if len(e.ops) != 1:
+                return False
+            b = _comparison_boundary(e.left, e.comparators[0], params, constants)
+            if b is None:
+                return False
+            if not _boundary_pinned(*b, normal_cases):
+                return False
+        return True
     if len(before) != len(after):
         return False
     for old, new in zip(before, after):
@@ -5950,11 +5967,11 @@ def _boundary_candidates(expr: ast.AST, params: list[str], *, comparison_first: 
             left_is_count = isinstance(node.left, ast.Name) and node.left.id in params
             right_is_count = (len(node.comparators) == 1 and isinstance(node.comparators[0], ast.Name)
                               and node.comparators[0].id in params)
-            if left_is_count == right_is_count:
+            if not (left_is_count or right_is_count):
                 continue
-            count_var = node.left if left_is_count else node.comparators[0]
             for lo in los:
                 if left_is_count:
+                    count_var = node.left
                     # OR variant: original or count <= lo
                     replacement = ast.BoolOp(
                         op=ast.Or(),
@@ -5965,8 +5982,9 @@ def _boundary_candidates(expr: ast.AST, params: list[str], *, comparison_first: 
                     candidate = fresh(_replace_at(expr, path, replacement))
                     if candidate is not None:
                         yield candidate
-                else:
-                    # count on right: AND variant
+                if right_is_count:
+                    count_var = node.comparators[0]
+                    # AND variant
                     replacement = ast.BoolOp(
                         op=ast.And(),
                         values=[copy.deepcopy(node),
