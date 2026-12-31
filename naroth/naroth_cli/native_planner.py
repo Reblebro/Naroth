@@ -530,7 +530,12 @@ def _function_containing_line(functions: dict, path: str, line: int) -> tuple[st
 
 
 def _callees_of_function(functions: dict, qname: str) -> list[str]:
-    """Return bare callee names one level deep that resolve to repo functions."""
+    """Return callee names one level deep that resolve to repo functions.
+
+    Attribute calls inside a class method (self.x / obj.x) resolve to the
+    method x of the enclosing class when present. Module-level calls keep
+    resolving by bare name as before.
+    """
     result = []
     entries = functions.get(qname) or []
     if not entries:
@@ -539,7 +544,13 @@ def _callees_of_function(functions: dict, qname: str) -> list[str]:
     node = entry.get("node")
     if node is None:
         return result
+    # Enclosing class (if any) derived from the qualified name.
+    if "." in qname:
+        _cls = qname.rsplit(".", 1)[0]
+    else:
+        _cls = None
     names = set()
+    qualified = set()
     for n in ast.walk(node):
         if not isinstance(n, ast.Call):
             continue
@@ -547,10 +558,33 @@ def _callees_of_function(functions: dict, qname: str) -> list[str]:
         if isinstance(fn, ast.Name):
             names.add(fn.id)
         elif isinstance(fn, ast.Attribute):
-            names.add(fn.attr)
+            attr = fn.attr
+            # Resolve to enclosing class method when available.
+            if _cls is not None and (_cls + "." + attr) in functions:
+                qualified.add(_cls + "." + attr)
+            else:
+                names.add(attr)
+    # Module-level / bare names.
     for name in names:
         if _resolve_function_names(functions, name):
             result.append(name)
+    # Qualified class methods (dedup against already added bare names).
+    for qn in qualified:
+        if qn.split(".")[-1] not in result:
+            result.append(qn)
+    # Class instantiation: Foo() -> Foo.__init__ / __new__ if present.
+    for n in ast.walk(node):
+        if not isinstance(n, ast.Call):
+            continue
+        fn = n.func
+        if isinstance(fn, ast.Name) and (fn.id in functions) is False:
+            # fn.id might be a class name; check for constructor method.
+            cls_name = fn.id
+            for ctor in ("__init__", "__new__"):
+                key = cls_name + "." + ctor
+                if key in functions and key not in result:
+                    result.append(key)
+                    break
     return result
 
 
