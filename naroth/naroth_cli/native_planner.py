@@ -3797,81 +3797,6 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         info["reason"] = "current function already satisfies the available examples"
 
         return None, info
-    # Early-return family: prepend an if-statement handling a boundary input.
-    # Identify the text-like and count-like params from examples.
-    text_param = None
-    count_param = None
-    for i, pname in enumerate(params):
-        vals = [args[i] for args, _exp in normal_cases if i < len(args)]
-        if vals and all(isinstance(v, str) for v in vals) and text_param is None:
-            text_param = pname
-        if vals and all(isinstance(v, int) and not isinstance(v, bool) for v in vals) and count_param is None:
-            count_param = pname
-    if count_param is not None and budget > 0:
-        # candidate conditions
-        conds = [f"{count_param} <= 0", f"{count_param} <= 1", f"{count_param} < 1"]
-        # candidate return values
-        ret_vals = []
-        if text_param is not None:
-            ret_vals.append(f"{text_param}[:{count_param}]")
-            ret_vals.append(text_param)
-        ret_vals.append('""')
-        ret_vals.append(count_param)
-        ret_vals.append("0")
-        ret_vals.append("1")
-        # also use expected values from failing cases
-        for _args, _exp in normal_cases:
-            if isinstance(_exp, int) and not isinstance(_exp, bool):
-                if str(_exp) not in ret_vals:
-                    ret_vals.append(str(_exp))
-            if isinstance(_exp, str):
-                if repr(_exp) not in ret_vals:
-                    ret_vals.append(repr(_exp))
-        tried_er = 0
-        for cond in conds:
-            for rv in ret_vals:
-                if tried_er >= 24:
-                    break
-                if budget <= 0:
-                    break
-                budget -= 1
-                tried_er += 1
-                new_func = current_source.replace(
-                    f"def {function_name}(",
-                    f"def {function_name}(", 1)
-                # Build new function by prepending early return
-                lines = current_source.splitlines()
-                # find the def line and body start
-                # Insert after docstring if present
-                insert_idx = 1
-                if len(lines) > 1 and lines[1].strip().startswith('"""') or (len(lines)>1 and lines[1].strip().startswith(chr(39)*3)):
-                    # skip docstring (simple: find closing)
-                    pass
-                # Simple: insert before first body line (index 1, assuming def at 0)
-                indent = "    "
-                early = [f"{indent}if {cond}:", f"{indent}    return {rv}"]
-                new_lines = [lines[0]] + early + lines[1:]
-                new_source = "\n".join(new_lines)
-                try:
-                    parsed = ast.parse(new_source)
-                except SyntaxError:
-                    continue
-                if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)):
-                    continue
-                # verify
-                if not code_gate69.verify_function(
-                        new_source, function_name, params, normal_cases, constants=constants,
-                        helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
-                        substring_cases=substring_cases, extra_exceptions=extra_exceptions):
-                    print(f"early-return-candidate: if {cond}: return {rv} -> fail")
-                    continue
-                print(f"early-return-candidate: if {cond}: return {rv} -> pass")
-                edit = _replace_function_edit(target, new_source)
-                if edit is None:
-                    continue
-                info["strategy"] = "early-return"
-                info["reason"] = "early-return candidate passed bounded verification on available examples"
-                return edit, info
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
 
@@ -4202,6 +4127,82 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         info["steps"] = step
         info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
         return edit, info
+    # Early-return family: prepend an if-statement handling a boundary input.
+    # Identify the text-like and count-like params from examples.
+    text_param = None
+    count_param = None
+    for i, pname in enumerate(params):
+        vals = [args[i] for args, _exp in normal_cases if i < len(args)]
+        if vals and all(isinstance(v, str) for v in vals) and text_param is None:
+            text_param = pname
+        if vals and all(isinstance(v, int) and not isinstance(v, bool) for v in vals) and count_param is None:
+            count_param = pname
+    if count_param is not None and budget > 0:
+        # candidate conditions
+        conds = [f"{count_param} <= 0", f"{count_param} <= 1", f"{count_param} < 1"]
+        # candidate return values
+        ret_vals = []
+        if text_param is not None:
+            ret_vals.append(f"{text_param}[:{count_param}]")
+            ret_vals.append(text_param)
+        ret_vals.append('""')
+        ret_vals.append(count_param)
+        ret_vals.append("0")
+        ret_vals.append("1")
+        # also use expected values from failing cases
+        for _args, _exp in normal_cases:
+            if isinstance(_exp, int) and not isinstance(_exp, bool):
+                if str(_exp) not in ret_vals:
+                    ret_vals.append(str(_exp))
+            if isinstance(_exp, str):
+                if repr(_exp) not in ret_vals:
+                    ret_vals.append(repr(_exp))
+        tried_er = 0
+        for cond in conds:
+            for rv in ret_vals:
+                if tried_er >= 24:
+                    break
+                if budget <= 0:
+                    break
+                budget -= 1
+                tried_er += 1
+                new_func = current_source.replace(
+                    f"def {function_name}(",
+                    f"def {function_name}(", 1)
+                # Build new function by prepending early return
+                lines = current_source.splitlines()
+                # find the def line and body start
+                # Insert after docstring if present
+                insert_idx = 1
+                if len(lines) > 1 and lines[1].strip().startswith('"""') or (len(lines)>1 and lines[1].strip().startswith(chr(39)*3)):
+                    # skip docstring (simple: find closing)
+                    pass
+                # Simple: insert before first body line (index 1, assuming def at 0)
+                indent = "    "
+                early = [f"{indent}if {cond}:", f"{indent}    return {rv}"]
+                new_lines = [lines[0]] + early + lines[1:]
+                new_source = "\n".join(new_lines)
+                try:
+                    parsed = ast.parse(new_source)
+                except SyntaxError:
+                    continue
+                if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)):
+                    continue
+                # verify
+                if not code_gate69.verify_function(
+                        new_source, function_name, params, normal_cases, constants=constants,
+                        helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+                        substring_cases=substring_cases, extra_exceptions=extra_exceptions):
+                    print(f"early-return-candidate: if {cond}: return {rv} -> fail")
+                    continue
+                print(f"early-return-candidate: if {cond}: return {rv} -> pass")
+                edit = _replace_function_edit(target, new_source)
+                if edit is None:
+                    continue
+                info["strategy"] = "early-return"
+                info["reason"] = "early-return candidate passed bounded verification on available examples"
+                return edit, info
+
     if not info["reason"]:
         info["reason"] = guard_proof_reason or (
             "no safe function-body candidate matched the gathered examples within the step budget"
