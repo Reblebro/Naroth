@@ -554,7 +554,7 @@ def _callees_of_function(functions: dict, qname: str) -> list[str]:
     return result
 
 
-def _find_target_from_failure(functions: dict, failure_context: dict | None) -> tuple[str | None, str, dict | None]:
+def _find_target_from_failure(functions: dict, failure_context: dict | None, excluded: set | None = None) -> tuple[str | None, str, dict | None]:
     """Pick one target from traceback frames or the failing test call, including methods and nested functions."""
     if not isinstance(failure_context, dict):
         return None, "no failing test context", None
@@ -610,9 +610,13 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None) -> 
     import sys as _sys
     if len(_extended) > 4:
         _sys.stderr.write("CANDIDATES: %d (cap 8)\n" % len(_extended))
+    _excl = set(excluded or [])
     fallback = None  # (depth_index, qname, entry, path)
     depth = 0
     for item in _extended:
+        if isinstance(item, dict) and item.get("function") in _excl:
+            depth += 1
+            continue
         if not isinstance(item, dict):
             depth += 1
             continue
@@ -629,13 +633,13 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None) -> 
             if len(names) == 1:
                 name = names[0]
                 entries = [entry for entry in functions.get(name, []) if entry.get("path") == path]
-                if len(entries) == 1:
+                if len(entries) == 1 and name not in _excl:
                     entries[0]["_target_depth"] = depth
                     return name, "", entries[0]
         # Fallback: resolve by line containment, deepest frame first.
         if isinstance(line, int) and fallback is None:
             qname, entry = _function_containing_line(functions, path, line)
-            if qname is not None and entry is not None:
+            if qname is not None and entry is not None and qname not in _excl:
                 fallback = (depth, qname, entry, path)
         depth += 1
     if fallback is not None:
@@ -658,6 +662,7 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None) -> 
             entries = functions[qname]
             if len(entries) == 1:
                 matches.append((qname, entries[0]))
+    matches = [m for m in matches if m[0] not in _excl]
     if len(matches) == 1:
         qname, entry = matches[0]
         entry = dict(entry)
@@ -731,9 +736,9 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None) -> 
         module_path = item.get("module_path")
         if isinstance(module_path, str) and module_path:
             matching = [entry for entry in entries if entry.get("path") == module_path]
-            if len(matching) == 1:
+            if len(matching) == 1 and name not in _excl:
                 return name, "", matching[0]
-        if len(entries) == 1:
+        if len(entries) == 1 and name not in _excl:
             return name, "", entries[0]
         if name not in ambiguous:
             ambiguous.append(name)
@@ -8096,11 +8101,49 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
          test_command=None, memory_hint=None, named_paths=None, callers=None,
          test_failure_context=None) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
-    result = _plan_impl(
-        work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
-        test_command=test_command, memory_hint=memory_hint, named_paths=named_paths,
-        callers=callers, test_failure_context=test_failure_context,
-    )
+    tried = set()
+    result = None
+    first_result = None
+    for _attempt in range(8):
+        result = _plan_impl(
+            work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
+            test_command=test_command, memory_hint=memory_hint, named_paths=named_paths,
+            callers=callers, test_failure_context=test_failure_context,
+            excluded_targets=tried,
+        )
+        if not isinstance(result, dict):
+            break
+        if first_result is None:
+            first_result = result
+        if result.get("status") == "planned":
+            break
+        # log per-candidate line
+        tgt = result.get("target")
+        tname = None
+        if isinstance(tgt, dict):
+            tname = tgt.get("function")
+        elif isinstance(tgt, str):
+            tname = tgt
+        strategy = result.get("strategy")
+        summary = result.get("summary") or ""
+        gate = "no edit"
+        if "changes a good example" in summary:
+            gate = "regression gate"
+        elif "copies the test expectation" in summary:
+            gate = "memorization guard"
+        elif "verified by run" not in summary and strategy is None:
+            gate = "strategy"
+        import sys as _sys
+        _sys.stderr.write("CANDIDATE %d: target=%s strategy=%s rejected_by=%s\n" % (_attempt + 1, tname, strategy, gate))
+        if tname:
+            tried.add(tname)
+        # if no target found, stop
+        if tname is None:
+            break
+    if not isinstance(result, dict):
+        result = {"status": "unsupported", "summary": "no plan", "plan": None}
+    if (not isinstance(result, dict) or result.get("status") != "planned") and first_result is not None:
+        result = first_result
     if isinstance(result, dict) and isinstance(result.get("plan"), dict):
         result["plan"]["callers"] = list(result.get("callers") or [])
     evidence = result.get("evidence") if isinstance(result, dict) else None
@@ -8119,13 +8162,14 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
 
 def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
                test_command=None, memory_hint=None, named_paths=None, callers=None,
-               test_failure_context=None) -> dict:
+               test_failure_context=None, excluded_targets=None) -> dict:
     caller_list = _clean_callers(callers)
     requested_step_budget = (
         step_budget if type(step_budget) is int and step_budget > 0 else 1
     )
     step_budget = plan_step_cap(requested_step_budget)
     retry_budget = retry_budget if type(retry_budget) is int and retry_budget > 0 else 0
+    _excluded = set(excluded_targets or [])
     memory = memory_hint if isinstance(memory_hint, dict) else {}
     avoid_raw = memory.get("avoid_strategies")
     avoid_list = []
@@ -8300,10 +8344,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             emit({"round": 1, "tool": "native_planner", "path": None,
                   "status": "unsupported", "reason": detail[:300]})
         return result
-    name, reason, target = _find_target(functions, task)
+    if _excluded:
+        name, reason, target = None, "excluded", None
+    else:
+        name, reason, target = _find_target(functions, task)
     if name is None or target is None:
         if test_failure_context is not None:
-            name, reason, target = _find_target_from_failure(functions, test_failure_context)
+            name, reason, target = _find_target_from_failure(functions, test_failure_context, excluded=_excluded)
     if name is None or target is None:
         result["summary"] = "Naroth native planner cannot plan this task yet: " + reason + ". Use --task-file PLAN.json for an explicit edit plan."
         if emit:
