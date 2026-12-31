@@ -7085,6 +7085,32 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             ["x"], {}, [((-1,), True), ((1,), False)],
         ))
 
+    def test_native_planner_lower_bound_candidate_adds_lower_bound(self):
+        calc = (
+            "def f(a, b):\n"
+            "    if a < b:\n"
+            "        return a + 1\n"
+            "    return a\n"
+        )
+        test_code = (
+            "import unittest\n"
+            "from calc import f\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_f(self):\n"
+            "        self.assertEqual(f(0, 5), 0)\n"
+            "        self.assertEqual(f(1, 5), 1)\n"
+            "        self.assertEqual(f(3, 5), 4)\n"
+            "        self.assertEqual(f(5, 5), 5)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test_code, name="lower-bound-candidate-repo")
+        report = self.run_task_direct(repo, "One test fails. Fix the code.")
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            calc.replace("if a < b:", "if 1 < a < b:"),
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
     def test_native_planner_range_to_equality_requires_neighbor_examples(self):
         boundary_cases = [
             ("x >= 5", "x == 5", [((0,), 0), ((5,), 1), ((10,), 1)],

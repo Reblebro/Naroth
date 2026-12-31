@@ -3186,6 +3186,27 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                 ))
                 if fresh(candidate):
                     yield candidate
+        # Add a lower bound to a single comparison (chained), when allowed.
+        if (include_chained_ops and isinstance(node, ast.Compare)
+                and len(node.ops) == 1 and type(node.ops[0]) in (ast.Lt, ast.LtE)
+                and isinstance(node.left, ast.Name) and node.left.id in names):
+            los = [0, 1]
+            for _p, _n in _paths(current):
+                if isinstance(_n, ast.Constant) and type(_n.value) is int and _n.value not in los:
+                    los.append(_n.value)
+            orig_op = type(node.ops[0])
+            lim = copy.deepcopy(node.comparators[0])
+            var = copy.deepcopy(node.left)
+            for lo in los:
+                for lower_op in (ast.Lt, ast.LtE):
+                    replacement = ast.Compare(
+                        left=ast.Constant(value=lo),
+                        ops=[lower_op(), orig_op()],
+                        comparators=[var, lim],
+                    )
+                    candidate = _replace_at(current, path, replacement)
+                    if fresh(candidate):
+                        yield candidate
         elif include_chained_ops and isinstance(node, ast.Compare) and len(node.ops) > 1:
             for op_index, current_op in enumerate(node.ops):
                 current_type = type(current_op)
@@ -3412,6 +3433,33 @@ def _condition_boundary_proven(original_test, candidate_test, params: list[str],
         if ast.dump(old, include_attributes=False) == ast.dump(new, include_attributes=False):
             continue
         if len(old.ops) != 1 or len(new.ops) != 1:
+            # Adding a lower bound: single comparison becomes chained.
+            if len(old.ops) == 1 and len(new.ops) == 2:
+                # New lower boundary is the first comparison (constant vs param).
+                lower_bound = _comparison_boundary(new.left, new.comparators[0], params, constants)
+                if lower_bound is None:
+                    return False
+                # New lower boundary (constant) must be pinned.
+                if not _boundary_pinned(*lower_bound, normal_cases):
+                    return False
+                continue
+            # Dropping a lower bound: chained becomes single.
+            if len(old.ops) == 2 and len(new.ops) == 1:
+                old_bounds = _chained_comparison_boundaries(old, params, constants)
+                new_bound = _comparison_boundary(new.left, new.comparators[0], params, constants)
+                if old_bounds is None or new_bound is None:
+                    return False
+                # Remaining boundary must be the original last bound.
+                if old_bounds[-1][:2] != new_bound[:2]:
+                    return False
+                if not _boundary_pinned(*new_bound, normal_cases):
+                    return False
+                metric_on_left = _comparison_metric(old.left, params) is not None
+                if not _range_equality_transition_proven(
+                        old.ops[1], new.ops[0], old_bounds[-1], new_bound, normal_cases,
+                        metric_on_left=metric_on_left):
+                    return False
+                continue
             old_bounds = _chained_comparison_boundaries(old, params, constants)
             new_bounds = _chained_comparison_boundaries(new, params, constants)
             if old_bounds is None or new_bounds is None or old_bounds != new_bounds:
@@ -3644,6 +3692,8 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                                 boundary_repair: bool = False):
     if budget > 0 and not boundary_repair:
         budget = max(budget, 32)
+    elif boundary_repair:
+        budget = max(budget, 24)
     normal_cases = [(args, expected) for args, expected, _source in examples.values()]
     wrapped_cases = [(args, expected) for args, expected, _source in (wrapped_examples or {}).values()]
     raise_cases = [(args, expected) for args, expected, _source in (raise_examples or {}).values()]
@@ -3795,19 +3845,38 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             interleave_comparisons=not boundary_repair)
         fallback_statement_candidates = False
     verified_candidates = []
+    tried_ms = 0
     for phase in range(2):
         for replace_node, new_node, kind in candidate_iter:
+            if tried_ms >= 24:
+                info["reason"] = "candidate cap reached"
+                break
             if info["steps"] >= budget:
                 info["reason"] = "planner step budget exhausted"
                 break
+            tried_ms += 1
             info["steps"] += 1
             edit, candidate_source = _function_node_edit(target, replace_node, new_node)
             if edit is None:
                 continue
-            if not code_gate69.verify_function(
+            ok = code_gate69.verify_function(
                     candidate_source, function_name, params, normal_cases, constants=constants,
                     helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
-                    substring_cases=substring_cases, extra_exceptions=extra_exceptions):
+                    substring_cases=substring_cases, extra_exceptions=extra_exceptions)
+            # pass count for logging/best-three
+            pc = 0
+            for _case in normal_cases:
+                if code_gate69.verify_function(
+                        candidate_source, function_name, params, [_case], constants=constants,
+                        helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+                        substring_cases=substring_cases, extra_exceptions=extra_exceptions):
+                    pc += 1
+            print(f"boundary-candidate: {ast.unparse(new_node)} -> {pc}/{len(normal_cases)}")
+            info.setdefault("_best", [])
+            info["_best"].append((pc, ast.unparse(new_node)))
+            info["_best"].sort(reverse=True)
+            info["_best"] = info["_best"][:3]
+            if not ok:
                 continue
             verified_candidates.append((edit, new_node, kind, info["steps"], replace_node))
         if info["reason"] == "planner step budget exhausted":
@@ -3827,6 +3896,12 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                             and isinstance(c[4].comparators[0], ast.Constant))]
     if non_constant and len(non_constant) < len(verified_candidates):
         verified_candidates = non_constant
+    # Log best three by examples passed.
+    best = info.get("_best", [])
+    if best:
+        print("boundary-best-three:")
+        for pc, ct in best[:3]:
+            print(f"  {pc} {ct}")
     if verified_candidates:
         ordered = []
         for generation_order, item in enumerate(verified_candidates):
@@ -5788,6 +5863,35 @@ def _boundary_candidates(expr: ast.AST, params: list[str], *, comparison_first: 
                     if candidate is not None:
                         yield candidate
 
+    def lower_bound_candidates():
+        # Candidate lower bounds: 0, 1, and integer literals in expr.
+        los = [0, 1]
+        for _path, _node in _paths(expr):
+            if isinstance(_node, ast.Constant) and type(_node.value) is int:
+                if _node.value not in los:
+                    los.append(_node.value)
+        for path, node in _paths(expr):
+            if not (isinstance(node, ast.Compare) and len(node.ops) == 1
+                    and type(node.ops[0]) in (ast.Lt, ast.LtE)
+                    and isinstance(node.left, ast.Name) and node.left.id in params):
+                continue
+            orig_op = type(node.ops[0])
+            lim = copy.deepcopy(node.comparators[0])
+            var = copy.deepcopy(node.left)
+            for lo in los:
+                # lo < var < lim  (or <= on the right matching original)
+                replacement = ast.Compare(
+                    left=ast.Constant(value=lo),
+                    ops=[ast.Lt(), orig_op()],
+                    comparators=[var, lim],
+                )
+                candidate = fresh(_replace_at(expr, path, replacement))
+                if candidate is not None:
+                    yield candidate
+
+    # Tighten upper bounds are already produced by comparison_candidates (Lt<->LtE).
+    # Lower-bound family:
+    yield from lower_bound_candidates()
     if comparison_first:
         yield from comparison_candidates()
         yield from constant_candidates()
@@ -5827,17 +5931,35 @@ def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
         r"|\b(?:check|comparison|condition)\b[^.;\n]{0,40}\blength\b",
         task, re.I,
     ))
+    CAP = 24
+    tried = 0
+    best = []  # list of (pass_count, candidate_text)
     for candidate in _boundary_candidates(expr, params, comparison_first=comparison_first):
+        if tried >= CAP:
+            info["reason"] = "candidate cap reached"
+            break
         if info["steps"] >= budget:
             info["reason"] = "planner step budget exhausted"
             return None, info
         info["steps"] += 1
+        tried += 1
         try:
             code_gate69.validate_expression(candidate, _scope(target, params))
         except ValueError:
+            print(f"boundary-candidate: {ast.unparse(candidate)} -> invalid")
             continue
         candidate_text = ast.unparse(candidate)
-        if not _verify_with_constants(name, params, candidate_text, cases, target):
+        # Score by number of examples passed.
+        pass_count = 0
+        for case in cases:
+            if _verify_with_constants(name, params, candidate_text, [case], target):
+                pass_count += 1
+        full = (pass_count == len(cases) and len(cases) > 0)
+        print(f"boundary-candidate: {candidate_text} -> {pass_count}/{len(cases)}")
+        best.append((pass_count, candidate_text))
+        best.sort(reverse=True)
+        best = best[:3]
+        if not full:
             continue
         edit = _replace_expr_edit(target, expr, candidate_text)
         if edit is None:
@@ -5849,6 +5971,11 @@ def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
         return edit, info
     if not info["reason"]:
         info["reason"] = "no safe boundary candidate matched the available examples within the step budget"
+    # Log best three.
+    print("boundary-best-three:")
+    for pc, ct in best:
+        print(f"  {pc}/{len(cases)} {ct}")
+    info["best_three"] = [(pc, ct) for pc, ct in best]
     return None, info
 
 
