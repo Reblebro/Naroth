@@ -74,6 +74,9 @@ def bounded(v,depth=0,budget=None):
     if type(v) in (bool,int):
         if abs(v)>MAX_INT: raise ValueError('integer outside supported bounds')
         return v
+    if type(v) is float:
+        if abs(v)>MAX_INT: raise ValueError('float outside supported bounds')
+        return v
     if type(v) is str and len(v)<=MAX_TEXT: return v
     if type(v) in (list,tuple) and len(v)<=MAX_SEQ:
         for item in v: bounded(item,depth+1,budget)

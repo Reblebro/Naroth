@@ -860,7 +860,7 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
         bare = qname.split(".")[-1]
         if len(bare) < 4:
             continue
-        if bare in text:
+        if re.search(r"\b" + re.escape(bare) + r"\b", text):
             entries = functions[qname]
             if len(entries) == 1:
                 matches.append((qname, entries[0]))
@@ -968,10 +968,14 @@ def _observe_target_calls(work, target, test_failure_context) -> tuple[list, str
     if not isinstance(target, dict) or not isinstance(test_failure_context, dict):
         return recorded, observed_text
     path = target.get("path")
-    name = target.get("name") or target.get("function")
+    name = target.get("_qname") or target.get("name") or target.get("function")
     if not name:
         node = target.get("node")
         name = getattr(node, "name", None)
+    # If only a bare name, try to qualify with class from node's qualname-ish.
+    if name and "." not in str(name):
+        # Fall back: search functions? Use node name only; probe will patch module-level.
+        pass
     test_id = test_failure_context.get("test_id")
     if not path or not name or not test_id:
         return recorded, observed_text
@@ -987,7 +991,16 @@ def _observe_target_calls(work, target, test_failure_context) -> tuple[list, str
     lines.append("sys.path.insert(0, %r)" % str(work))
     lines.append("sys.path.insert(0, %r)" % os.path.join(str(work), "naroth"))
     lines.append("import %s" % module_name)
-    lines.append("_orig = getattr(%s, %r, None)" % (module_name, name))
+    # Support dotted names (e.g. ClassName.method) by navigating attributes.
+    lines.append("_orig = None")
+    lines.append("_host = %s" % module_name)
+    lines.append("_attr = %r" % name)
+    lines.append("for _seg in _attr.split('.'):")
+    lines.append("    if _host is None: break")
+    lines.append("    if _seg == _attr.split('.')[-1]:")
+    lines.append("        _orig = getattr(_host, _seg, None)")
+    lines.append("    else:")
+    lines.append("        _host = getattr(_host, _seg, None)")
     lines.append("_recorded = []")
     lines.append("def _wrapper(*a, **kw):")
     lines.append("    if len(_recorded) < 20:")
@@ -1004,13 +1017,18 @@ def _observe_target_calls(work, target, test_failure_context) -> tuple[list, str
     lines.append("                pass")
     lines.append("        return _r")
     lines.append("    return None")
-    lines.append("if _orig is not None:")
-    lines.append("    setattr(%s, %r, _wrapper)" % (module_name, name))
+    lines.append("if _orig is not None and _host is not None:")
+    lines.append("    setattr(_host, _attr.split('.')[-1], _wrapper)")
     # also patch any already-imported module alias with the same basename
     lines.append("for _mname, _mobj in list(sys.modules.items()):")
     lines.append("    if _mobj is None: continue")
-    lines.append("    if _mname.split('.')[-1] == %r and hasattr(_mobj, %r):" % (module_name, name))
-    lines.append("        setattr(_mobj, %r, _wrapper)" % name)
+    lines.append("    if _mname.split('.')[-1] == %r:" % module_name)
+    lines.append("        _h = _mobj")
+    lines.append("        for _seg in %r.split('.')[:-1]:" % name)
+    lines.append("            _h = getattr(_h, _seg, None)")
+    lines.append("            if _h is None: break")
+    lines.append("        if _h is not None and hasattr(_h, %r):" % name.split(".")[-1])
+    lines.append("            setattr(_h, %r, _wrapper)" % name.split(".")[-1])
     # run the failing test module
     test_mod = str(test_id).split(".")[0] + "." + ".".join(str(test_id).split(".")[1:-1]) if "." in str(test_id) else str(test_id)
     # simpler: import the test module by dotted path up to the class
@@ -1831,10 +1849,32 @@ def _replace_function_edit(target: dict, new_function: str) -> dict | None:
     text = target["data"]["text"]
     raw = target["data"]["raw"]
     start, end = _byte_offsets(text, target["node"])
-    old_func = raw[start:end].decode("utf-8")
+    # Extract old_func including leading whitespace by starting at line boundary.
+    _line_start = text.rfind("\n", 0, start) + 1
+    old_func = raw[_line_start:end].decode("utf-8")
+    # But node.col_offset may indent; ensure old_func starts at the def keyword's line.
+    # Actually keep full line including leading spaces.
     new_function = new_function.rstrip("\n")
     if not old_func or old_func == new_function or text.count(old_func) != 1:
-        return None
+        # Fall back to col_offset-based extraction.
+        old_func = raw[start:end].decode("utf-8")
+        if not old_func or old_func == new_function or text.count(old_func) != 1:
+            return None
+    # Determine leading indent of the function definition line in the file.
+    _def_line = text.splitlines()[target["node"].lineno - 1]
+    _file_indent = len(_def_line) - len(_def_line.lstrip())
+    # Re-indent new_function: ast.unparse gives 0-indent def; apply file indent.
+    _new_lines = new_function.splitlines()
+    _un = _new_lines[0] if _new_lines else ""
+    _new_indent = len(_un) - len(_un.lstrip())
+    if _file_indent != _new_indent:
+        _delta = _file_indent - _new_indent
+        if _delta >= 0:
+            _new_lines = [(" " * _delta + line) if line.strip() else line for line in _new_lines]
+        else:
+            _strip = -_delta
+            _new_lines = [line[_strip:] if line.startswith(" " * _strip) else line for line in _new_lines]
+        new_function = "\n".join(_new_lines)
     return {"path": target["path"], "old": old_func, "new": new_function}
 
 
@@ -6492,6 +6532,8 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
         info["reason"] = "target parameters are outside the supported grammar"
         return None, info
     cases = [(args, expected) for args, expected, _source in (examples or {}).values()]
+    import sys as _dbg
+    _dbg.stderr.write("DEBUG _try_compose examples=%d cases=%d\n" % (len(examples or {}), len(cases)))
     if not cases:
         info["reason"] = "no gathered examples are available"
         return None, info
@@ -10153,12 +10195,28 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     if _observed and isinstance(test_failure_context, dict):
         test_failure_context["observed_text"] = _observed_text
     for _oc in (_observed or []):
+        _raw_args = list(_oc.get("args") or [])
+        _raw_kw = _oc.get("kwargs") or {}
+        # Merge kwargs into positional slots based on param names.
         _oargs = []
-        for _r in (_oc.get("args") or []):
+        for _r in _raw_args:
             try:
                 _oargs.append(ast.literal_eval(_r))
             except Exception:
                 _oargs.append(_r)
+        # Pad with kwargs in param order.
+        if len(_oargs) < len(params):
+            _kw_vals = []
+            for _pname in params[len(_oargs):]:
+                if _pname in _raw_kw:
+                    _v = _raw_kw[_pname]
+                    try:
+                        _kw_vals.append(ast.literal_eval(_v))
+                    except Exception:
+                        _kw_vals.append(_v)
+                else:
+                    _kw_vals.append(None)
+            _oargs.extend(_kw_vals)
         if len(_oargs) != len(params):
             continue
         # expected is unknown; use None (strategies needing expected skip None)
