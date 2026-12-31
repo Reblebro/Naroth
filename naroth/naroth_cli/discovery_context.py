@@ -524,7 +524,7 @@ def _with_exception_expectation(node):
             name = expr.func.id
         else:
             continue
-        if name not in ("assertRaises", "raises"):
+        if name not in ("assertRaises", "assertRaisesRegex", "raises"):
             continue
         exception = "Exception"
         if expr.args and isinstance(expr.args[0], ast.Name):
@@ -532,6 +532,71 @@ def _with_exception_expectation(node):
         elif expr.args and isinstance(expr.args[0], ast.Attribute):
             exception = expr.args[0].attr
         return exception
+    return None
+
+
+def _with_exception_pattern(node):
+    """Return the regex/pattern for an assertRaisesRegex or pytest.raises(match=...)."""
+    if not isinstance(node, ast.With):
+        return None
+    for item in node.items:
+        expr = item.context_expr
+        if not isinstance(expr, ast.Call):
+            continue
+        if isinstance(expr.func, ast.Attribute):
+            name = expr.func.attr
+        elif isinstance(expr.func, ast.Name):
+            name = expr.func.id
+        else:
+            continue
+        if name == "assertRaisesRegex":
+            # second positional arg is the regex
+            if len(expr.args) >= 2:
+                arg = expr.args[1]
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                    return arg.value
+                if isinstance(arg, ast.Str):
+                    return arg.s
+        if name in ("assertRaises", "raises"):
+            for kw in expr.keywords:
+                if kw.arg == "match" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                    return kw.value.value
+                if kw.arg == "match" and isinstance(kw.value, ast.Str):
+                    return kw.value.s
+    return None
+
+
+def _try_exception_expectation(node):
+    """Return exception name for a try/except/else: self.fail(...) shape."""
+    if not isinstance(node, ast.Try):
+        return None
+    if not node.handlers:
+        return None
+    # orelse must contain a self.fail / pytest.fail / fail call
+    has_fail = False
+    for stmt in node.orelse:
+        for sub in ast.walk(stmt):
+            if isinstance(sub, ast.Call):
+                if isinstance(sub.func, ast.Attribute) and sub.func.attr == "fail":
+                    has_fail = True
+                elif isinstance(sub.func, ast.Name) and sub.func.id == "fail":
+                    has_fail = True
+    if not has_fail:
+        return None
+    handler = node.handlers[0]
+    if handler.type is None:
+        return "Exception"
+    if isinstance(handler.type, ast.Name):
+        return handler.type.id
+    if isinstance(handler.type, ast.Attribute):
+        return handler.type.attr
+    if isinstance(handler.type, ast.Tuple):
+        # take first
+        first = handler.type.elts[0] if handler.type.elts else None
+        if isinstance(first, ast.Name):
+            return first.id
+        if isinstance(first, ast.Attribute):
+            return first.attr
     return None
 
 
@@ -579,6 +644,8 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
             assertions.append(node)
         elif isinstance(node, ast.With) and _with_exception_expectation(node):
             assertions.append(node)
+        elif isinstance(node, ast.Try) and _try_exception_expectation(node):
+            assertions.append(node)
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             if node.func.attr in _ASSERT_NAMES:
                 assertions.append(node)
@@ -601,9 +668,21 @@ def _test_method_assertion(test_path: Path, method: str, frame_line: int, work: 
                 all_calls.append(item)
         if isinstance(node, ast.With):
             exception = _with_exception_expectation(node)
+            pattern = _with_exception_pattern(node)
             return None, calls, ast.unparse(node), {
                 "exception_expectation": {
                     "exception": exception,
+                    "pattern": pattern,
+                    "raised": False,
+                    "source": f"failure:{test_path.name}:{getattr(node, 'lineno', frame_line)}",
+                },
+            }
+        if isinstance(node, ast.Try):
+            exception = _try_exception_expectation(node)
+            return None, calls, ast.unparse(node), {
+                "exception_expectation": {
+                    "exception": exception,
+                    "pattern": None,
                     "raised": False,
                     "source": f"failure:{test_path.name}:{getattr(node, 'lineno', frame_line)}",
                 },
@@ -952,16 +1031,9 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
     if example is None:
         expectation = meta.get("exception_expectation")
         if isinstance(expectation, dict):
-            actual_type = (actual_exception or {}).get("type") if isinstance(actual_exception, dict) else None
-            if actual_exception is None or actual_type == "AssertionError":
-                refusal_reason = (
-                    f"test expects {expectation.get('exception') or 'an exception'} but the failing call "
-                    "returned without raising; plain-prompt planner has no supported raise/exception edit strategy"
-                )
-            else:
-                # The raised exception is captured in actual_exception; let the
-                # planner build a candidate instead of refusing up front.
-                refusal_reason = None
+            # The test declares an expected exception. Whether or not the call
+            # raised, the missing raise is the bug to repair; send to planner.
+            refusal_reason = None
         elif meta.get("non_literal_assertion") or assertion_calls:
             unresolved = meta.get("unresolved_expectation")
             if unresolved and not has_traceback:
@@ -993,6 +1065,7 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
         pkt = _spec_packet_for_target(target_frame, work)
         pkt["traceback"] = frames
         pkt["diff"] = failing_assertion or error_line
+        pkt["expected_exception"] = meta.get("exception_expectation")
         spec_packet = pkt
         ctx = {
         "kind": kind,
