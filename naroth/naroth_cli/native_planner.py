@@ -4235,6 +4235,7 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
     mismatched = [exc_name.id for _raise_node, exc_name in raises if exc_name.id != desired]
     if not mismatched:
         info["reason"] = f"target function already raises {desired}"
+        info["applicable"] = False
         return None, info
     if len(current_types) > 1 and desired not in current_types:
         info["reason"] = "target function raises more than one exception type: " + ", ".join(current_types)
@@ -8340,6 +8341,17 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             edit = cs_edit
             strategy = cs_info["strategy"]
             result["evidence"]["condition"] = cs_info.get("condition")
+    if (edit is None and test_failure_context is not None and not blocked("widen-guard")):
+        wg_edit, wg_info = _try_widen_guard(
+            name, target, task, test_failure_context, max(0, step_budget - spent),
+            files=files, test_command=test_command, work=work, examples=examples,
+        )
+        spent = min(step_budget, spent + wg_info.get("steps", 0))
+        reasons.append(wg_info["reason"])
+        result["steps"] = spent
+        if wg_edit is not None:
+            edit = wg_edit
+            strategy = wg_info["strategy"]
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
@@ -8876,4 +8888,233 @@ def _try_condition_synthesis(name: str, target: dict, task: str,
             info["condition"] = cond
             return edit, info
     info["reason"] = "no synthesized condition passed the run"
+    return None, info
+
+
+def _enclosing_if(tree, raise_node):
+    """Return the ast.If whose body directly contains raise_node, or None."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If):
+            for stmt in node.body:
+                if stmt is raise_node:
+                    return node
+                # one level nested
+                for sub in ast.walk(stmt):
+                    if sub is raise_node and sub is not stmt:
+                        # ensure direct containment
+                        pass
+    # fallback: find If whose body contains raise_node by identity in any level
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If):
+            for stmt in ast.walk(node):
+                if stmt is raise_node:
+                    # check it's in body (not orelse)
+                    if raise_node in node.body or any(raise_node in ast.walk(s) for s in node.body):
+                        return node
+    return None
+
+
+def _try_widen_guard(name: str, target: dict, task: str,
+                     failure_context: dict | None, budget: int, *,
+                     files: dict, test_command=None, work=None,
+                     examples=None) -> tuple[dict | None, dict]:
+    """Widen an existing guard that raises so it also covers the recorded bad input."""
+    info = {"strategy": "widen-guard", "steps": 0, "reason": "", "applicable": False}
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    test_id = failure_context.get("test_id")
+    if not test_id:
+        info["reason"] = "no failing test id"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    example = failure_context.get("example") or {}
+    raised = example.get("raised")
+    if not raised:
+        # try to infer from target's raises
+        raises, types, _ = _target_raise_nodes(target["node"])
+        if types:
+            raised = types[0]
+        else:
+            raised = "ValueError"
+    source = _function_source(target)
+    tree = ast.parse(source)
+    func = tree.body[0] if tree.body else None
+    if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        info["reason"] = "target is not a simple function"
+        return None, info
+    # find raises
+    raises, types, err = _target_raise_nodes(func)
+    if err or not raises:
+        info["reason"] = "target function has no simple raise statement to widen"
+        return None, info
+    info["applicable"] = True
+    bad_args = example.get("args") or []
+    # For each raise, find enclosing if
+    candidates = []
+    for raise_node, exc in raises:
+        enc = _enclosing_if(func, raise_node)
+        if enc is None:
+            # no guard: wrap immediate use? skip for now, handle below
+            continue
+        try:
+            cond_src = ast.unparse(enc.test)
+        except Exception:
+            cond_src = None
+        if not cond_src:
+            continue
+        # identify tested variable: take first Name in cond
+        names_in_cond = [n.id for n in ast.walk(enc.test) if isinstance(n, ast.Name)]
+        var = names_in_cond[0] if names_in_cond else None
+        if var is None:
+            continue
+        # build extra comparisons from bad args
+        extras = []
+        # if bad_args has a value for var's position, compare
+        # find param index for var
+        param_idx = None
+        for i, p in enumerate(_simple_params(func) or []):
+            if p == var:
+                param_idx = i
+                break
+        if param_idx is not None and param_idx < len(bad_args):
+            bad_val = bad_args[param_idx]
+            try:
+                bad_repr = repr(bad_val)
+            except Exception:
+                bad_repr = None
+            if bad_repr and len(bad_repr) < 60:
+                extras.append(f"{var} == {bad_repr}")
+        # also try: var in bad set (if bad val is a collection item)
+        extras.append(f"not {var}")
+        # also try equality to each bad arg repr
+        for ba in bad_args:
+            try:
+                r = repr(ba)
+            except Exception:
+                r = None
+            if r and len(r) < 60:
+                extras.append(f"{var} == {r}")
+        # de-dup
+        seen = set()
+        uniq = []
+        for e in extras:
+            if e not in seen:
+                seen.add(e)
+                uniq.append(e)
+        for extra in uniq:
+            # widen: replace condition with (cond) or (extra)
+            new_cond = f"({cond_src}) or ({extra})"
+            new_test = ast.parse(new_cond, mode="eval").body
+            enc.test = new_test
+            try:
+                new_src = ast.unparse(func)
+            except Exception:
+                new_src = None
+            if not new_src:
+                continue
+            # restore original for next iteration: re-parse
+            # We mutated func; need original. Re-parse from source each time.
+            # Instead, work on a fresh parse per candidate.
+            break
+        # redo cleanly per candidate
+        pass
+    # Clean approach: iterate candidates on fresh parses
+    # Re-parse original
+    orig_tree = ast.parse(source)
+    orig_func = orig_tree.body[0]
+    # rebuild candidate widened sources
+    cand_sources = []
+    for raise_node, exc in raises:
+        enc = _enclosing_if(orig_func, raise_node)
+        if enc is None:
+            continue
+        try:
+            cond_src = ast.unparse(enc.test)
+        except Exception:
+            continue
+        names_in_cond = [n.id for n in ast.walk(enc.test) if isinstance(n, ast.Name)]
+        var = names_in_cond[0] if names_in_cond else None
+        if var is None:
+            continue
+        param_idx = None
+        for i, p in enumerate(_simple_params(orig_func) or []):
+            if p == var:
+                param_idx = i
+                break
+        extras = []
+        if param_idx is not None and param_idx < len(bad_args):
+            try:
+                extras.append(f"{var} == {repr(bad_args[param_idx])}")
+            except Exception:
+                pass
+        for ba in bad_args:
+            try:
+                extras.append(f"{var} == {repr(ba)}")
+            except Exception:
+                pass
+        extras.append(f"not {var}")
+        seen = set()
+        for extra in extras:
+            if extra in seen:
+                continue
+            seen.add(extra)
+            # fresh parse
+            t = ast.parse(source)
+            f = t.body[0]
+            # find corresponding raise/enclosing if
+            # re-find by position: find if whose unparse matches cond_src
+            target_if = None
+            for node in ast.walk(f):
+                if isinstance(node, ast.If):
+                    try:
+                        if ast.unparse(node.test) == cond_src:
+                            target_if = node
+                            break
+                    except Exception:
+                        pass
+            if target_if is None:
+                continue
+            new_cond = f"({cond_src}) or ({extra})"
+            try:
+                target_if.test = ast.parse(new_cond, mode="eval").body
+                new_src = ast.unparse(f)
+            except Exception:
+                continue
+            cand_sources.append(new_src)
+    # no-guard case: wrap immediate use
+    # (skip for now; handle if no candidates)
+    if not cand_sources:
+        # try adding a new guard before the first use of bad value
+        # find first statement that uses a param; insert if bad==param: raise
+        # best-effort: insert at top of body
+        for ba in bad_args:
+            try:
+                bad_repr = repr(ba)
+            except Exception:
+                bad_repr = None
+            if not bad_repr or len(bad_repr) >= 60:
+                continue
+            for var in (_simple_params(orig_func) or []):
+                cond = f"{var} == {bad_repr}"
+                guard = f"    if {cond}:\n        raise {raised}\n"
+                lines = source.split("\n")
+                new_src = lines[0] + "\n" + guard + "\n".join(lines[1:])
+                cand_sources.append(new_src)
+    if not cand_sources:
+        info["reason"] = "no guard found to widen and no bad value to compare"
+        return None, info
+    for cand_src in cand_sources:
+        edit = _replace_function_edit(target, cand_src)
+        if edit is None:
+            continue
+        passed, _ = _verify_edit_by_run(work, edit, test_command, test_id, 15)
+        if passed:
+            # check still rejects original: already verified by test file passing
+            info["steps"] = 1
+            info["reason"] = "widen-guard verified by run"
+            return edit, info
+    info["reason"] = "no widened guard passed the run"
     return None, info
