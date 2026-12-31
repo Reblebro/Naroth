@@ -529,13 +529,90 @@ def _function_containing_line(functions: dict, path: str, line: int) -> tuple[st
     return best[1], best[2]
 
 
+def _callees_of_function(functions: dict, qname: str) -> list[str]:
+    """Return bare callee names one level deep that resolve to repo functions."""
+    result = []
+    entries = functions.get(qname) or []
+    if not entries:
+        return result
+    entry = entries[0]
+    node = entry.get("node")
+    if node is None:
+        return result
+    names = set()
+    for n in ast.walk(node):
+        if not isinstance(n, ast.Call):
+            continue
+        fn = n.func
+        if isinstance(fn, ast.Name):
+            names.add(fn.id)
+        elif isinstance(fn, ast.Attribute):
+            names.add(fn.attr)
+    for name in names:
+        if _resolve_function_names(functions, name):
+            result.append(name)
+    return result
+
+
 def _find_target_from_failure(functions: dict, failure_context: dict | None) -> tuple[str | None, str, dict | None]:
     """Pick one target from traceback frames or the failing test call, including methods and nested functions."""
     if not isinstance(failure_context, dict):
         return None, "no failing test context", None
+    # Build extended candidate list: recorded stack frames first, then callees
+    # of those frames (one level deep), capped at 8 total.
+    _raw = failure_context.get("target_candidates") or []
+    _extended = list(_raw)
+    _seen = {c.get("function") for c in _raw if isinstance(c, dict)}
+    # determine which callees ran (appear in method/assertion calls)
+    _ran = set()
+    for c in (failure_context.get("method_calls") or []) + (failure_context.get("assertion_calls") or []):
+        if isinstance(c, dict) and isinstance(c.get("function"), str):
+            _ran.add(c["function"])
+    # collect callees from frame functions
+    _ran_callees = []
+    _unran_callees = []
+    for item in _raw:
+        if not isinstance(item, dict):
+            continue
+        function = item.get("function")
+        path = item.get("path")
+        if not isinstance(function, str) or not isinstance(path, str):
+            continue
+        names = _resolve_function_names(functions, function)
+        if len(names) != 1:
+            continue
+        qname = names[0]
+        callees = _callees_of_function(functions, qname)
+        for callee in callees:
+            if callee in _seen:
+                continue
+            _seen.add(callee)
+            if callee in _ran:
+                _ran_callees.append(callee)
+            else:
+                _unran_callees.append(callee)
+    # resolve callee -> candidate item (path from functions)
+    for callee in _ran_callees + _unran_callees:
+        resolved = _resolve_function_names(functions, callee)
+        if not resolved:
+            continue
+        qn = resolved[0]
+        for entry in functions.get(qn, []):
+            if isinstance(entry.get("path"), str):
+                _extended.append({"function": callee, "path": entry["path"],
+                                 "line": getattr(entry.get("node"), "lineno", 1) or 1})
+                break
+        if len(_extended) >= 8:
+            break
+    # cap total at 8
+    _extended = _extended[:8]
+    # log candidate count
+    import sys as _sys
+    if len(_extended) > 4:
+        _sys.stderr.write("CANDIDATES: %d (cap 8)\n" % len(_extended))
     fallback = None  # (depth_index, qname, entry, path)
     depth = 0
-    for item in failure_context.get("target_candidates") or []:
+    for item in _extended:
         if not isinstance(item, dict):
             depth += 1
             continue
