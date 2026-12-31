@@ -508,25 +508,84 @@ def _resolve_function_names(functions: dict, function: str) -> list[str]:
     return matches
 
 
+def _function_containing_line(functions: dict, path: str, line: int) -> tuple[str | None, dict | None]:
+    """Return the qualified function name and entry whose node contains line in path."""
+    best = None  # (span_size, qname, entry)
+    for qname, entries in functions.items():
+        for entry in entries:
+            if entry.get("path") != path:
+                continue
+            node = entry.get("node")
+            if node is None:
+                continue
+            start = getattr(node, "lineno", 0)
+            end = getattr(node, "end_lineno", start)
+            if start <= line <= end:
+                span = end - start
+                if best is None or span < best[0]:
+                    best = (span, qname, entry)
+    if best is None:
+        return None, None
+    return best[1], best[2]
+
+
 def _find_target_from_failure(functions: dict, failure_context: dict | None) -> tuple[str | None, str, dict | None]:
     """Pick one target from traceback frames or the failing test call, including methods and nested functions."""
     if not isinstance(failure_context, dict):
         return None, "no failing test context", None
+    fallback = None  # (depth_index, qname, entry, path)
+    depth = 0
     for item in failure_context.get("target_candidates") or []:
         if not isinstance(item, dict):
+            depth += 1
             continue
         function = item.get("function")
         path = item.get("path")
-        if not isinstance(function, str) or not isinstance(path, str):
+        line = item.get("line")
+        if not isinstance(path, str):
+            depth += 1
             continue
-        names = _resolve_function_names(functions, function)
-        if len(names) > 1:
-            return None, "failing test frame matches more than one repository method or function: " + ", ".join(sorted(names)), None
-        if len(names) == 1:
-            name = names[0]
-            entries = [entry for entry in functions.get(name, []) if entry.get("path") == path]
+        if isinstance(function, str):
+            names = _resolve_function_names(functions, function)
+            if len(names) > 1:
+                return None, "failing test frame matches more than one repository method or function: " + ", ".join(sorted(names)), None
+            if len(names) == 1:
+                name = names[0]
+                entries = [entry for entry in functions.get(name, []) if entry.get("path") == path]
+                if len(entries) == 1:
+                    entries[0]["_target_depth"] = depth
+                    return name, "", entries[0]
+        # Fallback: resolve by line containment, deepest frame first.
+        if isinstance(line, int) and fallback is None:
+            qname, entry = _function_containing_line(functions, path, line)
+            if qname is not None and entry is not None:
+                fallback = (depth, qname, entry, path)
+        depth += 1
+    if fallback is not None:
+        _depth, qname, entry, path = fallback
+        # Record depth in entry for logging (non-destructive copy)
+        entry = dict(entry)
+        entry.setdefault("_target_depth", _depth)
+        return qname, "", entry
+    # Last resort: scan failing text for a unique repository function name.
+    text = " ".join(
+        str(failure_context.get(key) or "")
+        for key in ("failing_assertion", "error_line")
+    )
+    matches = []
+    for qname in functions:
+        bare = qname.split(".")[-1]
+        if len(bare) < 4:
+            continue
+        if bare in text:
+            entries = functions[qname]
             if len(entries) == 1:
-                return name, "", entries[0]
+                matches.append((qname, entries[0]))
+    if len(matches) == 1:
+        qname, entry = matches[0]
+        entry = dict(entry)
+        entry.setdefault("_target_depth", None)
+        return qname, "", entry
     ambiguous = []
     candidates = []
     example = failure_context.get("example")
@@ -7739,7 +7798,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                   "reason": reason[:300]})
         return result
     target["constants"] = _module_constants(target["data"]["tree"])
-    result["target"] = {"function": name, "path": target["path"], "line": target["node"].lineno}
+    result["target"] = {"function": name, "path": target["path"], "line": target["node"].lineno, "depth": target.get("_target_depth")}
     result["attempts"] = 1
     default_edit, default_info = _try_default_value(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
