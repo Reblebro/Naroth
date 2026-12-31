@@ -95,7 +95,7 @@ def is_test_file(path) -> bool:
     raw_base = PurePosixPath(norm).name
     parts = [part.casefold() for part in PurePosixPath(norm).parts]
     base = parts[-1]
-    if any(part in _TEST_DIR_NAMES for part in parts[:-1]):
+    if any(part in _TEST_DIR_NAMES for part in parts[:1]):
         return True
     if base == "conftest.py":
         return True

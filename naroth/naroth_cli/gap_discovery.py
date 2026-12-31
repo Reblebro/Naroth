@@ -863,7 +863,7 @@ def _compare_literals(left, op, right) -> bool | None:
         if isinstance(op, ast.NotEq):
             return left != right
         if isinstance(op, ast.Lt):
-            return left < right
+            return left <= right
         if isinstance(op, ast.LtE):
             return left <= right
         if isinstance(op, ast.Gt):

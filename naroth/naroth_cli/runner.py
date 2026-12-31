@@ -72,7 +72,7 @@ def evidence_label(record) -> str:
     required for every receipt, report, history entry, and derived record.
     """
     if isinstance(record, dict):
-        label = record.get("evidence")
+        label = record.get("evidence_label")
         if isinstance(label, str) and label.strip():
             return label.strip()
     return PASS_UNVERIFIED

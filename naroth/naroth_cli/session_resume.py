@@ -1297,7 +1297,7 @@ def repo_number_token(value: str) -> str | None:
         raw = raw[1:-1].strip()
     if re.fullmatch(r"[+-]?\d+", raw):
         return raw
-    return None
+    return ""
 
 
 def clear_last_run_for_repo(session, target) -> None:

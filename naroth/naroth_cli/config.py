@@ -190,7 +190,7 @@ def load_config(repo: Path, *, allow_implicit: bool = False) -> dict:
     }
 
 
-def load_task_plan(path: Path, *, edit_budget: int = MAX_EDITS) -> dict:
+def load_task_plan(path: Path, *, edit_budget: int = 1) -> dict:
     """Read and validate an explicit edit plan.
 
     Schema:

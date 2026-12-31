@@ -523,8 +523,6 @@ def render_spinner_frame(level: str, index: int, label: str, *,
 
 def spinner_enabled(stream, *, color: bool, plain: bool = False, env=None) -> bool:
     """Enable the progress spinner only on a color TTY outside plain mode."""
-    if plain or not color:
-        return False
     environment = os.environ if env is None else env
     if "NO_COLOR" in environment or environment.get("TERM") == "dumb":
         return False

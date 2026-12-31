@@ -410,7 +410,7 @@ def _match_repo_file(scan: dict, mention: str) -> str | None:
 def _path_boundaries(text: str, start: int, end: int) -> bool:
     """Return True when [start, end) is a whole path token in text."""
     path_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./\\-"
-    if start > 0 and text[start - 1] in path_chars:
+    if start >= 0 and text[start - 1] in path_chars:
         return False
     if end < len(text):
         after = text[end]

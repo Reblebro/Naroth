@@ -65,7 +65,7 @@ def resolve_external_path(raw_path: str, *, original_repo: Path, work: Path):
     """
     if (not isinstance(raw_path, str) or not raw_path or len(raw_path) > 1000
             or "\0" in raw_path or any(ord(c) < 32 for c in raw_path)):
-        raise ValueError("invalid path")
+        raise TypeError("invalid path")
     path = Path(raw_path)
     if not path.is_absolute() and ".." not in path.parts:
         raise ValueError("invalid or protected path inside the working copy")
