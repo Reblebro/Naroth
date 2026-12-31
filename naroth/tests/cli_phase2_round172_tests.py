@@ -42,6 +42,16 @@ class TestRound172ExprScope(unittest.TestCase):
         edit = {"path": "m.py", "old": "def f(x):\n    pass\n", "new": "def f(x):\n    if x == '.':\n        raise ValueError\n"}
         self.assertFalse(native_planner._edit_copies_test_expectation(edit, forbidden))
 
+    def test_edit_copies_test_expectation_retained_literal_does_not_fire(self):
+        forbidden = {"."}
+        edit = {"path": "m.py", "old": "def f(x):\n    if x == \".\":\n        return False\n", "new": "def f(x):\n    if x == '.':\n        return False\n"}
+        self.assertFalse(native_planner._edit_copies_test_expectation(edit, forbidden))
+
+    def test_edit_copies_test_expectation_new_test_only_literal_fires(self):
+        forbidden = {"secret"}
+        edit = {"path": "m.py", "old": "def f(x):\n    pass\n", "new": "def f(x):\n    if x == 'secret':\n        raise ValueError\n"}
+        self.assertTrue(native_planner._edit_copies_test_expectation(edit, forbidden))
+
 
 if __name__ == "__main__":
     unittest.main()

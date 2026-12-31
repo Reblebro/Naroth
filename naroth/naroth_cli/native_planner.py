@@ -12709,12 +12709,20 @@ def _edit_copies_test_expectation(edit, forbidden) -> bool:
     for val in forbidden:
         if not val:
             continue
+        # A literal survives the edit when it is already present in the original
+        # source in any quote form, so it is never a copy.
+        in_old_plain = val in old
+        in_old_sq = ("'" + val + "'") in old
+        in_old_dq = ('"' + val + '"') in old
+        retained = in_old_plain or in_old_sq or in_old_dq
+        if retained:
+            continue
         if val in new and val not in old:
             return True
         # also check quoted form
-        if ("'" + val + "'") in new and ("'" + val + "'") not in old:
+        if ("'" + val + "'") in new and not in_old_sq and not in_old_dq and not in_old_plain:
             return True
-        if ('"' + val + '"') in new and ('"' + val + '"') not in old:
+        if ('"' + val + '"') in new and not in_old_sq and not in_old_dq and not in_old_plain:
             return True
     return False
 
