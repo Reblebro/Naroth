@@ -277,5 +277,22 @@ class LiteralProvenanceTests(unittest.TestCase):
                 self.assertEqual(report["verdict"], expected_verdict)
 
 
+    def test_none_language_constant_passes(self):
+        old = "def f(x):\n    return x\n"
+        new = "def f(x):\n    if x is None:\n        return None\n    return x\n"
+        test = "import unittest\nfrom calc import f\n\nclass T(unittest.TestCase):\n    def test_f(self):\n        self.assertEqual(f(1), 1)\n"
+        report = gate.analyze(make_diff(old, new), test)
+        self.assertEqual(report["verdict"], "pass")
+        none_row = next(row for row in report["literals"] if row["literal"] == "None")
+        self.assertEqual(none_row["verdict"], "spec_literal")
+        self.assertIn("language_constant", none_row["sources"])
+
+    def test_test_only_number_still_fails(self):
+        old = "def f(x):\n    return x\n"
+        new = "def f(x):\n    if x == 7:\n        return x\n    return x\n"
+        test = "import unittest\nfrom calc import f\n\nclass T(unittest.TestCase):\n    def test_f(self):\n        self.assertEqual(f(7), 7)\n"
+        report = gate.analyze(make_diff(old, new), test)
+        self.assertEqual(report["verdict"], "test_ast_literal")
+
 if __name__ == "__main__":
     unittest.main()

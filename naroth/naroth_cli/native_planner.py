@@ -996,7 +996,13 @@ def _observe_target_calls(work, target, test_failure_context) -> tuple[list, str
     lines.append("        except Exception:")
     lines.append("            pass")
     lines.append("    if _orig is not None:")
-    lines.append("        return _orig(*a, **kw)")
+    lines.append("        _r = _orig(*a, **kw)")
+    lines.append("        if len(_recorded) <= 20 and _recorded:")
+    lines.append("            try:")
+    lines.append("                _recorded[-1]['result'] = repr(_r)")
+    lines.append("            except Exception:")
+    lines.append("                pass")
+    lines.append("        return _r")
     lines.append("    return None")
     lines.append("if _orig is not None:")
     lines.append("    setattr(%s, %r, _wrapper)" % (module_name, name))
@@ -4752,7 +4758,14 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
                     args_list.append(ast.literal_eval(r))
                 except Exception:
                     args_list.append(r)
-            raw = {"args": args_list, "expected": None, "function": name, "source": "observed_call"}
+            _expected = None
+            _res = first.get("result")
+            if _res is not None:
+                try:
+                    _expected = ast.literal_eval(_res)
+                except Exception:
+                    _expected = _res
+            raw = {"args": args_list, "expected": _expected, "function": name, "source": "observed_call"}
             if isinstance(failure_context, dict):
                 failure_context["observed_text"] = observed_text
         else:

@@ -34,6 +34,7 @@ SOURCE_DOCSTRING = "docstring"
 SOURCE_MODULE = "module_constant"
 SOURCE_TEST = "test_file_expected_or_assertion"
 SOURCE_OBSERVED = "observed_call"
+SOURCE_LANGUAGE = "language_constant"
 SOURCE_NOWHERE = "nowhere"
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
@@ -339,6 +340,9 @@ def _docstring_matches(value, kind, docstrings):
 
 def _classify(kind, value, key, specs, test_keys, observed_keys=None):
     sources = []
+    # None is a language constant, never a test's expected answer.
+    if kind == "none":
+        sources.append(SOURCE_LANGUAGE)
     if key in specs["function"]:
         sources.append(SOURCE_FUNCTION)
     if _docstring_matches(value, kind, specs["docstrings"]):
@@ -351,7 +355,7 @@ def _classify(kind, value, key, specs, test_keys, observed_keys=None):
         sources.append(SOURCE_OBSERVED)
     if not sources:
         sources.append(SOURCE_NOWHERE)
-    if any(source in sources for source in (SOURCE_FUNCTION, SOURCE_DOCSTRING, SOURCE_MODULE, SOURCE_OBSERVED)):
+    if any(source in sources for source in (SOURCE_FUNCTION, SOURCE_DOCSTRING, SOURCE_MODULE, SOURCE_OBSERVED, SOURCE_LANGUAGE)):
         verdict = VERDICT_SPEC
     elif SOURCE_TEST in sources:
         verdict = VERDICT_TEST_AST
