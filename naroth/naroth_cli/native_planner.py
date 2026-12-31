@@ -8818,26 +8818,40 @@ def _record_failing_example(work, target, failure_context, test_command, timeout
         "    parent = getattr(parent, p)\n"
         "attr = parts[-1]\n"
         "orig = getattr(parent, attr)\n"
-        "recorded = {'called': False}\n"
+        "recorded = []\n"
         "def wrapper(*a, **k):\n"
-        "    recorded['called'] = True\n"
-        "    recorded['args_repr'] = repr(a)\n"
-        "    recorded['kwargs_repr'] = repr(k)\n"
+        "    import sys as _sys\n"
+        "    _entry = {'called': True}\n"
+        "    try:\n"
+        "        _entry['args_repr'] = repr(a)\n"
+        "    except Exception:\n"
+        "        _entry['args_repr'] = repr(tuple(type(x).__name__ for x in a))\n"
+        "    try:\n"
+        "        _entry['kwargs_repr'] = repr(k)\n"
+        "    except Exception:\n"
+        "        _entry['kwargs_repr'] = '{}'\n"
+        "    _entry['line'] = _sys._getframe(1).f_lineno\n"
         "    try:\n"
         "        r = orig(*a, **k)\n"
-        "        recorded['return_repr'] = repr(r)\n"
-        "        recorded['raised'] = None\n"
+        "        try:\n"
+        "            _entry['return_repr'] = repr(r)\n"
+        "        except Exception:\n"
+        "            _entry['return_repr'] = '<unreprable>'\n"
+        "        _entry['raised'] = None\n"
+        "        recorded.append(_entry)\n"
         "        return r\n"
         "    except BaseException as e:\n"
-        "        recorded['raised'] = type(e).__name__\n"
-        "        recorded['raised_msg'] = str(e)\n"
+        "        _entry['raised'] = type(e).__name__\n"
+        "        _entry['raised_msg'] = str(e)\n"
+        "        recorded.append(_entry)\n"
         "        raise\n"
         "setattr(parent, attr, wrapper)\n"
+
         "loader = unittest.TestLoader()\n"
         "suite = loader.loadTestsFromName(testid)\n"
         "runner = unittest.TextTestRunner(verbosity=0)\n"
         "runner.run(suite)\n"
-        "print('RECORD_JSON:' + json.dumps(recorded))\n"
+        "print('RECORD_JSON:' + json.dumps({'calls': recorded, 'called': bool(recorded)}))\n"
     )
     fd, script_path = tempfile.mkstemp(suffix=".py", prefix="rec-")
     os.close(fd)
@@ -8869,32 +8883,93 @@ def _record_failing_example(work, target, failure_context, test_command, timeout
             except json.JSONDecodeError:
                 recorded = None
             break
-    if not isinstance(recorded, dict) or not recorded.get("called"):
+    if not isinstance(recorded, dict):
         info["reason"] = "target was never entered during the run"
         return None, info
-    # build example
+    calls = recorded.get("calls")
+    if not isinstance(calls, list) or not calls:
+        info["reason"] = "target was never entered during the run"
+        return None, info
+    # Prefer a call that raised (contradicts the assertion), then the last call
+    # (nearest the failing line). This skips setup calls with good values.
+    raised_calls = [c for c in calls if c.get("raised")]
+    if raised_calls:
+        chosen = raised_calls[-1]
+    else:
+        chosen = calls[-1]
+    # Detect conflict: same param count but different return/raised among calls.
+    distinct_outcomes = set()
+    for c in calls:
+        if c.get("raised"):
+            distinct_outcomes.add(("raised", c.get("raised")))
+        else:
+            distinct_outcomes.add(("return", c.get("return_repr")))
+    conflict = len(distinct_outcomes) > 1
+    # build example from chosen call
     import ast as _ast
     args = None
+    kwargs = {}
     try:
-        args = _ast.literal_eval(recorded.get("args_repr", "()"))
+        args = _ast.literal_eval(chosen.get("args_repr", "()"))
         if not isinstance(args, tuple):
             args = (args,)
         args = list(args)
     except (ValueError, SyntaxError):
         args = []
+    try:
+        kwargs = _ast.literal_eval(chosen.get("kwargs_repr", "{}"))
+        if not isinstance(kwargs, dict):
+            kwargs = {}
+    except (ValueError, SyntaxError):
+        kwargs = {}
+    params = None
+    try:
+        params = _simple_params(target["node"])
+    except Exception:
+        params = None
+    # strip leading self/cls for methods
+    if (params and params and params[0] in ("self", "cls")
+            and len(args) >= 1):
+        args = args[1:]
+        if params:
+            params = params[1:]
+    # merge kwargs into args by param position
+    if params:
+        full = [None] * len(params)
+        for i, v in enumerate(args):
+            if i < len(full):
+                full[i] = v
+        for k, v in kwargs.items():
+            if k in params:
+                full[params.index(k)] = v
+        # only keep if all filled or trailing None
+        args = full
     example = {
         "function": qname.split(".")[-1],
         "args": args,
         "source": f"recorded:{target['path']}",
     }
-    if recorded.get("raised"):
-        example["raised"] = recorded["raised"]
-        example["exception"] = recorded["raised"]
+    if chosen.get("raised"):
+        example["raised"] = chosen["raised"]
+        example["exception"] = chosen["raised"]
     else:
-        example["expected_repr"] = recorded.get("return_repr")
+        example["expected_repr"] = chosen.get("return_repr")
+        # parse expected value for downstream use
+        try:
+            import ast as _ast
+            val = _ast.literal_eval(chosen.get("return_repr", ""))
+            example["expected"] = val
+        except (ValueError, SyntaxError):
+            pass
     example["module_path"] = target["path"]
-    # also store qualified name for resolution
     example["_qname"] = qname
+    # store chosen line and conflict info
+    example["_recorded_line"] = chosen.get("line")
+    example["_recorded_calls"] = len(calls)
+    if conflict:
+        info["reason"] = ("recorded %d calls with conflicting outcomes: %s"
+                          % (len(calls), ", ".join(sorted(repr(x) for x in distinct_outcomes))))
+        return None, info
     info["reason"] = "recorded"
     return example, info
 
