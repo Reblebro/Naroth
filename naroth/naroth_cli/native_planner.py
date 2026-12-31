@@ -6331,7 +6331,7 @@ def _boolean_rewrite_candidates(expr):
 
 
 
-def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = ""):
+def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = "", error_line=None):
     info = info if isinstance(info, dict) else {}
     info.setdefault("strategy", "compose")
     info.setdefault("steps", 0)
@@ -6712,6 +6712,9 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
     mutable_types = (ast.Compare, ast.BinOp, ast.BoolOp, ast.UnaryOp, ast.Slice,
                      ast.Raise, ast.Return, ast.Call, ast.Subscript)
     filtered_sites = [s for s in sites if isinstance(s, mutable_types)]
+    if error_line is not None:
+        filtered_sites.sort(key=lambda n: (0 if getattr(n, "lineno", None) == error_line else 1,
+                                          priority.get(type(n), 99), getattr(n, "col_offset", 0)))
 
     # Flatten mutations across all sites, then interleave by site type so
     # no single site type starves others within the candidate cap.
@@ -10527,6 +10530,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     if (edit is None and examples and not blocked("compose")):
         cp_edit, cp_info = _try_compose(
             name, target, examples, max(0, primary_cap - spent), info={}, task=task,
+            error_line=(test_failure_context.get("error_line") if isinstance(test_failure_context, dict) else None),
         )
         _log_strategy("compose", cp_info)
         spent = min(step_budget, spent + 1)
