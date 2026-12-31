@@ -9273,6 +9273,36 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 strategy = ps_info["strategy"]
             else:
                 ps_edit = None
+    if (edit is None and test_failure_context is not None and not blocked("call-site-argument")):
+        csa_edit, csa_info = _try_call_site_argument_repair(
+            name, target, task, test_failure_context, max(0, step_budget - spent),
+            files=files, test_command=test_command, work=work,
+        )
+        spent = min(step_budget, spent + csa_info.get("steps", 0))
+        reasons.append(csa_info["reason"])
+        result["steps"] = spent
+        if csa_edit is not None:
+            _accept_csa = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(csa_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, csa_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept_csa = _passed
+                    if _accept_csa:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, csa_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept_csa = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept_csa = False
+                    reasons.append("edit copies the test expectation")
+            if _accept_csa:
+                edit = csa_edit
+                strategy = csa_info["strategy"]
+            else:
+                csa_edit = None
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
@@ -10327,6 +10357,237 @@ def _try_pattern_shorthand_repair(name: str, target: dict, task: str, failure_co
         return edit, info
 
     info["reason"] = "no pattern-shorthand repair passed the run"
+    return None, info
+
+
+def _try_call_site_argument_repair(name: str, target: dict, task: str, failure_context, budget: int, *, files: dict, test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "call-site-argument", "steps": 0, "reason": ""}
+    import sys as _sys
+    import copy as _copy
+    import ast as _ast
+
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    test_id = failure_context.get("test_id")
+    if not test_id:
+        info["reason"] = "no failing test id"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+
+    # target signature: params + defaults
+    func_node = target.get("node")
+    if not isinstance(func_node, _ast.FunctionDef) and not isinstance(func_node, _ast.AsyncFunctionDef):
+        info["reason"] = "target is not a function"
+        return None, info
+    params = [a.arg for a in (func_node.args.posonlyargs + func_node.args.args + func_node.args.kwonlyargs)]
+    if func_node.args.vararg is not None:
+        params.append("*" + func_node.args.vararg.arg)
+    if func_node.args.kwarg is not None:
+        params.append("**" + func_node.args.kwarg.arg)
+    # defaults aligned to trailing positional + kwonly
+    npos = len(func_node.args.posonlyargs) + len(func_node.args.args)
+    nkw = len(func_node.args.kwonlyargs)
+    pos_defaults = func_node.args.defaults or []
+    kw_defaults = func_node.args.kw_defaults or []
+    # map param -> default source (or None)
+    param_default_src = {}
+    # positional defaults apply to last len(pos_defaults) positional params
+    first_defaulted_pos = npos - len(pos_defaults)
+    for i in range(npos):
+        if i >= first_defaulted_pos:
+            dnode = pos_defaults[i - first_defaulted_pos]
+            try:
+                param_default_src[params[i]] = _ast.unparse(dnode) if dnode is not None else None
+            except Exception:
+                param_default_src[params[i]] = None
+        else:
+            param_default_src[params[i]] = None
+    for j in range(nkw):
+        pidx = npos + j
+        dnode = kw_defaults[j] if j < len(kw_defaults) else None
+        try:
+            param_default_src[params[pidx]] = _ast.unparse(dnode) if dnode is not None else None
+        except Exception:
+            param_default_src[params[pidx]] = None
+
+    defaulted_params = [p for p in params if param_default_src.get(p) is not None]
+    if not defaulted_params:
+        info["reason"] = "target has no parameters with defaults"
+        return None, info
+
+    # match target name for call sites
+    target_name = name.split(".")[-1] if "." in name else name
+    # also handle qualified names like EnclosingClass.method
+    qual_parts = name.split(".")
+
+    def _matches_call(call):
+        fn = call.func
+        if isinstance(fn, _ast.Name):
+            return fn.id == target_name or fn.id == name
+        if isinstance(fn, _ast.Attribute):
+            return fn.attr == target_name
+        return False
+
+    # product files only
+    product_files = []
+    for path, data in files.items():
+        base = path.split("/")[-1]
+        parts = path.split("/")
+        if base.startswith("test_") or base.endswith("_test.py") or "tests" in parts or "test" in parts:
+            continue
+        if not path.endswith(".py"):
+            continue
+        product_files.append(path)
+
+    # collect call sites
+    call_sites = []  # list of (path, call_node, file_text, file_tree)
+    for path in product_files:
+        data = files.get(path)
+        if not data:
+            continue
+        tree = data.get("tree")
+        text = data.get("text")
+        if tree is None or not isinstance(text, str):
+            try:
+                tree = _ast.parse(text)
+            except Exception:
+                continue
+        for node in _ast.walk(tree):
+            if isinstance(node, _ast.Call) and _matches_call(node):
+                call_sites.append((path, node, text, tree))
+
+    if not call_sites:
+        info["reason"] = "no call sites found for target"
+        return None, info
+
+    # generate candidate edits
+    candidates = []  # list of (path, old_text, new_text, label)
+    for path, call, text, tree in call_sites:
+        try:
+            start, end = _byte_offsets(text, call)
+            raw = text.encode("utf-8")
+            old_call_text = raw[start:end].decode("utf-8")
+        except Exception:
+            old_call_text = _ast.unparse(call)
+        if not old_call_text:
+            continue
+
+        # map positional args to params (best effort: first params are positional)
+        pos_params = [p for p in params if not p.startswith("*") and not p.startswith("**")]
+        # positional params that are not kwonly: first npos
+        posonly_count = len(func_node.args.posonlyargs)
+        regular_count = len(func_node.args.args)
+        # positional param names in order (positional-or-keyword + posonly)
+        ordered_pos_params = [a.arg for a in (func_node.args.posonlyargs + func_node.args.args)]
+
+        # Omit keyword arg whose param has default
+        for kw in list(call.keywords):
+            if kw.arg is None:
+                continue
+            if kw.arg not in param_default_src or param_default_src[kw.arg] is None:
+                continue
+            new_call = _copy.deepcopy(call)
+            new_call.keywords = [k for k in new_call.keywords if k.arg != kw.arg]
+            try:
+                new_text = _ast.unparse(new_call)
+            except Exception:
+                continue
+            if new_text != old_call_text:
+                candidates.append((path, old_call_text, new_text, "omit " + kw.arg))
+
+        # Omit last positional arg if its param has default
+        if call.args:
+            # try removing trailing args one at a time while the corresponding param has default
+            for i in range(len(call.args), 0, -1):
+                # param index for position i-1
+                if i - 1 >= len(ordered_pos_params):
+                    break
+                pname = ordered_pos_params[i - 1]
+                if param_default_src.get(pname) is None:
+                    break
+                new_call = _copy.deepcopy(call)
+                new_call.args = new_call.args[:i - 1]
+                try:
+                    new_text = _ast.unparse(new_call)
+                except Exception:
+                    continue
+                if new_text != old_call_text:
+                    candidates.append((path, old_call_text, new_text, "omit pos %d (%s)" % (i - 1, pname)))
+                    break
+
+        # Pass default explicitly for defaulted params not present in call
+        present_kw = {k.arg for k in call.keywords if k.arg}
+        present_pos = len(call.args)
+        for pname in defaulted_params:
+            if pname in present_kw:
+                continue
+            # if positional slot already filled, skip adding as kw? allow if not present
+            default_src = param_default_src.get(pname)
+            if not default_src:
+                continue
+            try:
+                default_node = _ast.parse(default_src, mode="eval").body
+            except Exception:
+                continue
+            new_call = _copy.deepcopy(call)
+            new_call.keywords = list(new_call.keywords) + [_ast.keyword(arg=pname, value=default_node)]
+            try:
+                new_text = _ast.unparse(new_call)
+            except Exception:
+                continue
+            if new_text != old_call_text:
+                candidates.append((path, old_call_text, new_text, "pass-default " + pname))
+
+    if not candidates:
+        info["reason"] = "no call-site argument candidate produced"
+        return None, info
+
+    # de-dup
+    seen_cand = set()
+    uniq = []
+    for path, old_text, new_text, label in candidates:
+        key = (path, old_text, new_text)
+        if key in seen_cand:
+            continue
+        seen_cand.add(key)
+        uniq.append((path, old_text, new_text, label))
+    candidates = uniq
+
+    _good_examples = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
+
+    for path, old_text, new_text, label in candidates:
+        if info["steps"] >= budget:
+            break
+        info["steps"] += 1
+        file_text = files[path]["text"]
+        if file_text.count(old_text) != 1:
+            _sys.stderr.write("CALLSITE: file=%s arg=%s gate=text_not_unique\n" % (path, label))
+            continue
+        edit = {"path": path, "old": old_text, "new": new_text}
+        # memorization guard
+        if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+            _sys.stderr.write("CALLSITE: file=%s arg=%s gate=memorization\n" % (path, label))
+            continue
+        # identity check: not applicable to call-site edits (target unchanged); skip
+        passed = False
+        if work is not None and test_command is not None:
+            passed, _ = _verify_edit_by_run(work, edit, test_command, test_id, timeout=15)
+        if not passed:
+            _sys.stderr.write("CALLSITE: file=%s arg=%s gate=run\n" % (path, label))
+            continue
+        if _good_examples:
+            _reg_ok, _reg_reason = _regression_ok(work, edit, target, _good_examples, test_command)
+            if not _reg_ok:
+                _sys.stderr.write("CALLSITE: file=%s arg=%s gate=regression (%s)\n" % (path, label, _reg_reason))
+                continue
+        _sys.stderr.write("CALLSITE: file=%s arg=%s gate=passed\n" % (path, label))
+        info["reason"] = "call-site argument repair: " + label
+        return edit, info
+
+    info["reason"] = "no call-site argument candidate passed the run"
     return None, info
 
 def _expects_raise(failure_context) -> bool:
