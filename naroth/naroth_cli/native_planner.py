@@ -719,9 +719,15 @@ def _simple_params(node: ast.FunctionDef) -> list[str] | None:
     if node.decorator_list or not isinstance(node, ast.FunctionDef) or isinstance(node, ast.AsyncFunctionDef):
         return None
     args = node.args
-    if args.posonlyargs or args.vararg or args.kwarg:
+    if args.posonlyargs:
         return None
-    return [arg.arg for arg in args.args] + [arg.arg for arg in args.kwonlyargs]
+    result = [arg.arg for arg in args.args]
+    if args.vararg is not None:
+        result.append(args.vararg.arg)
+    result += [arg.arg for arg in args.kwonlyargs]
+    if args.kwarg is not None:
+        result.append(args.kwarg.arg)
+    return result
 
 
 def _has_defaults(node: ast.FunctionDef) -> bool:
