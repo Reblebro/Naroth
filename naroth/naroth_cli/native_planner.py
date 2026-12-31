@@ -9243,6 +9243,36 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 strategy = wg_info["strategy"]
             else:
                 wg_edit = None
+    if (edit is None and test_failure_context is not None and not blocked("pattern-shorthand-repair")):
+        ps_edit, ps_info = _try_pattern_shorthand_repair(
+            name, target, task, test_failure_context, max(0, step_budget - spent),
+            files=files, test_command=test_command, work=work,
+        )
+        spent = min(step_budget, spent + ps_info.get("steps", 0))
+        reasons.append(ps_info["reason"])
+        result["steps"] = spent
+        if ps_edit is not None:
+            _accept_ps = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(ps_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, ps_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept_ps = _passed
+                    if _accept_ps:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, ps_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept_ps = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept_ps = False
+                    reasons.append("edit copies the test expectation")
+            if _accept_ps:
+                edit = ps_edit
+                strategy = ps_info["strategy"]
+            else:
+                ps_edit = None
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
@@ -10138,6 +10168,166 @@ def _try_widen_guard(name: str, target: dict, task: str,
     info["reason"] = "no widened guard passed the run"
     return None, info
 
+
+
+def _try_pattern_shorthand_repair(name: str, target: dict, task: str, failure_context, budget: int, *, files: dict, test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "pattern-shorthand-repair", "steps": 0, "reason": ""}
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    test_id = failure_context.get("test_id")
+    if not test_id:
+        info["reason"] = "no failing test id"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+
+    import sys as _sys
+    source_path = target.get("path")
+    if not isinstance(source_path, str) or source_path not in files:
+        info["reason"] = "target source not available"
+        return None, info
+
+    # collect regex pattern string constants in this file
+    tree = files[source_path].get("tree")
+    if tree is None:
+        info["reason"] = "could not parse target source"
+        return None, info
+
+    RE_SUFFIXES = ("_re", "_format", "_pattern")
+    RE_FUNCS = {"compile", "match", "search", "fullmatch"}
+
+    # file must use re. somewhere
+    file_text = files[source_path]["text"]
+    if "re." not in file_text:
+        info["reason"] = "no re. usage in file"
+        return None, info
+
+    const_nodes = []  # list of (node, name_or_None)
+    # assignment to name ending in suffix
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            val = node.value
+            if val is None:
+                continue
+            for t in targets:
+                if not isinstance(t, ast.Name):
+                    continue
+                if t.id.lower().endswith(RE_SUFFIXES):
+                    # value may be str constant or re.xxx(str)
+                    cn = None
+                    if isinstance(val, ast.Constant) and isinstance(val.value, str):
+                        cn = val
+                    elif isinstance(val, ast.Call):
+                        func = val.func
+                        is_re = (isinstance(func, ast.Attribute) and func.attr in RE_FUNCS
+                                 and isinstance(func.value, ast.Name) and func.value.id == "re")
+                        if is_re and val.args and isinstance(val.args[0], ast.Constant) and isinstance(val.args[0].value, str):
+                            cn = val.args[0]
+                    if cn is not None:
+                        const_nodes.append((cn, t.id))
+        # re.compile/match/search/fullmatch calls anywhere
+        if isinstance(node, ast.Call):
+            func = node.func
+            is_re = (isinstance(func, ast.Attribute) and func.attr in RE_FUNCS
+                     and isinstance(func.value, ast.Name) and func.value.id == "re")
+            if is_re and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                const_nodes.append((node.args[0], None))
+
+    # de-dup by id
+    seen_ids = set()
+    uniq = []
+    for cn, nm in const_nodes:
+        if id(cn) in seen_ids:
+            continue
+        seen_ids.add(id(cn))
+        uniq.append((cn, nm))
+    const_nodes = uniq
+
+    if not const_nodes:
+        info["reason"] = "no regex pattern constant found"
+        return None, info
+
+    # repair rules: produce repaired string from original
+    def _repair_letter(s, letter):
+        # replace unescaped standalone letter with backslash+letter
+        import re as _re
+        # negative lookbehind for backslash and word char; negative lookahead for word char
+        pat = _re.compile(r"(?<!\\)(?<!\w)(" + _re.escape(letter) + r")(?!\w)")
+        return pat.sub(lambda m: "\\" + m.group(1), s)
+
+    def _repair_quantifiers(s):
+        s2 = s.replace("**", "*").replace("++", "+").replace("*+", "*")
+        return s2
+
+    repairs = []  # list of (label, old_str, new_str)
+    for cn, nm in const_nodes:
+        old_str = cn.value
+        # letter repairs
+        for letter in ("d", "w", "s", "b", "A"):
+            new_str = _repair_letter(old_str, letter)
+            if new_str != old_str:
+                repairs.append((nm or "pattern", old_str, new_str))
+        # quantifier repair
+        new_str = _repair_quantifiers(old_str)
+        if new_str != old_str:
+            repairs.append((nm or "pattern", old_str, new_str))
+
+    if not repairs:
+        info["reason"] = "no shorthand repair applicable"
+        return None, info
+
+    # de-dup repair candidates by (constant node identity via old_str, new_str)
+    seen_repairs = set()
+    uniq_repairs = []
+    for nm, old_str, new_str in repairs:
+        key = (old_str, new_str)
+        if key in seen_repairs:
+            continue
+        seen_repairs.add(key)
+        uniq_repairs.append((nm, old_str, new_str))
+    repairs = uniq_repairs
+
+    # try each repair
+    for nm, old_str, new_str in repairs:
+        # find the const node for this old_str
+        target_cn = None
+        for cn, curname in const_nodes:
+            if cn.value == old_str:
+                target_cn = cn
+                break
+        if target_cn is None:
+            continue
+        edit = _replace_expr_edit(target, target_cn, repr(new_str))
+        if edit is None:
+            _sys.stderr.write("REPAIR: constant=%s old=%r new=%r gate=edit_none\n" % (nm, old_str, new_str))
+            continue
+        if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+            _sys.stderr.write("REPAIR: constant=%s old=%r new=%r gate=memorization\n" % (nm, old_str, new_str))
+            continue
+        passed = False
+        output = ""
+        if work is not None and test_command is not None:
+            passed, output = _verify_edit_by_run(work, edit, test_command, test_id, timeout=15)
+        if not passed:
+            _sys.stderr.write("REPAIR: constant=%s old=%r new=%r gate=run\n" % (nm, old_str, new_str))
+            continue
+        # regression gate
+        _good_examples = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
+        if _good_examples:
+            _reg_ok, _reg_reason = _regression_ok(work, edit, target, _good_examples, test_command)
+            if not _reg_ok:
+                _sys.stderr.write("REPAIR: constant=%s old=%r new=%r gate=regression (%s)\n" % (nm, old_str, new_str, _reg_reason))
+                continue
+        _sys.stderr.write("REPAIR: constant=%s old=%r new=%r gate=passed\n" % (nm, old_str, new_str))
+        info["steps"] = 1
+        info["reason"] = "pattern shorthand repaired: %r -> %r" % (old_str, new_str)
+        return edit, info
+
+    info["reason"] = "no pattern-shorthand repair passed the run"
+    return None, info
 
 def _expects_raise(failure_context) -> bool:
     if not isinstance(failure_context, dict):
