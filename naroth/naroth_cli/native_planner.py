@@ -592,6 +592,9 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
             if key not in _seen_raw:
                 _seen_raw.add(key)
                 _raw.append({"function": tf.get("function"), "path": tf.get("path"), "line": tf.get("line", 1)})
+    for _it in _raw:
+        if isinstance(_it, dict):
+            _it.setdefault("_distance", 0)
     _extended = list(_raw)
     _seen = {c.get("function") for c in _raw if isinstance(c, dict)}
     # determine which callees ran (appear in method/assertion calls)
@@ -599,9 +602,9 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
     for c in (failure_context.get("method_calls") or []) + (failure_context.get("assertion_calls") or []):
         if isinstance(c, dict) and isinstance(c.get("function"), str):
             _ran.add(c["function"])
-    # collect callees from frame functions
-    _ran_callees = []
-    _unran_callees = []
+    # collect callees level by level (distance 1, then distance 2)
+    _level1 = []
+    _level2 = []
     for item in _raw:
         if not isinstance(item, dict):
             continue
@@ -618,25 +621,39 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
             if callee in _seen:
                 continue
             _seen.add(callee)
-            if callee in _ran:
-                _ran_callees.append(callee)
-            else:
-                _unran_callees.append(callee)
-    # resolve callee -> candidate item (path from functions)
-    for callee in _ran_callees + _unran_callees:
+            _level1.append(callee)
+    # level 2: callees of level-1 callees
+    for callee in list(_level1):
         resolved = _resolve_function_names(functions, callee)
         if not resolved:
             continue
-        qn = resolved[0]
-        for entry in functions.get(qn, []):
-            if isinstance(entry.get("path"), str):
-                _extended.append({"function": callee, "path": entry["path"],
-                                 "line": getattr(entry.get("node"), "lineno", 1) or 1})
+        qname = resolved[0]
+        sub = _callees_of_function(functions, qname)
+        for sc in sub:
+            if sc in _seen:
+                continue
+            _seen.add(sc)
+            _level2.append(sc)
+    # resolve callee -> candidate item (path from functions), level1 then level2
+    for _dist, _group in ((1, _level1), (2, _level2)):
+        for callee in _group:
+            resolved = _resolve_function_names(functions, callee)
+            if not resolved:
+                continue
+            qn = resolved[0]
+            for entry in functions.get(qn, []):
+                if isinstance(entry.get("path"), str):
+                    _extended.append({"function": callee, "path": entry["path"],
+                                     "line": getattr(entry.get("node"), "lineno", 1) or 1,
+                                     "_distance": _dist})
+                    break
+            if len(_extended) >= 8:
                 break
         if len(_extended) >= 8:
             break
     # cap total at 8
     _extended = _extended[:8]
+    _dist_map = {it.get("function"): it.get("_distance", 0) for it in _extended if isinstance(it, dict)}
     # log candidate count
     import sys as _sys
     if len(_extended) > 4:
@@ -666,6 +683,7 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
                 entries = [entry for entry in functions.get(name, []) if entry.get("path") == path]
                 if len(entries) == 1 and name not in _excl:
                     entries[0]["_target_depth"] = depth
+                    entries[0]["_target_distance"] = _dist_map.get(name, 0)
                     return name, "", entries[0]
         # Fallback: resolve by line containment, deepest frame first.
         if isinstance(line, int) and fallback is None:
@@ -678,6 +696,7 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
         # Record depth in entry for logging (non-destructive copy)
         entry = dict(entry)
         entry.setdefault("_target_depth", _depth)
+        entry.setdefault("_target_distance", _dist_map.get(qname, 0))
         return qname, "", entry
     # Last resort: scan failing text for a unique repository function name.
     text = " ".join(
@@ -768,8 +787,12 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
         if isinstance(module_path, str) and module_path:
             matching = [entry for entry in entries if entry.get("path") == module_path]
             if len(matching) == 1 and name not in _excl:
+                matching[0] = dict(matching[0])
+                matching[0]["_target_distance"] = _dist_map.get(name, 0)
                 return name, "", matching[0]
         if len(entries) == 1 and name not in _excl:
+            entries[0] = dict(entries[0])
+            entries[0]["_target_distance"] = _dist_map.get(name, 0)
             return name, "", entries[0]
         if name not in ambiguous:
             ambiguous.append(name)
@@ -8165,10 +8188,10 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         elif "verified by run" not in summary and strategy is None:
             gate = "strategy"
         import sys as _sys
-        _depth = None
+        _dist = None
         if isinstance(tgt, dict):
-            _depth = tgt.get("_target_depth", tgt.get("depth"))
-        _sys.stderr.write("CANDIDATE %d: target=%s frame_level=%s strategy=%s rejected_by=%s\n" % (_attempt + 1, tname, _depth, strategy, gate))
+            _dist = tgt.get("distance", tgt.get("_target_distance", tgt.get("_target_depth", tgt.get("depth"))))
+        _sys.stderr.write("CANDIDATE %d: target=%s distance=%s strategy=%s rejected_by=%s\n" % (_attempt + 1, tname, _dist, strategy, gate))
         if tname:
             tried.add(tname)
         # if no target found, stop
@@ -8393,7 +8416,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         return result
     target["_qname"] = name
     target["constants"] = _module_constants(target["data"]["tree"])
-    result["target"] = {"function": name, "path": target["path"], "line": target["node"].lineno, "depth": target.get("_target_depth")}
+    result["target"] = {"function": name, "path": target["path"], "line": target["node"].lineno, "depth": target.get("_target_depth"), "distance": target.get("_target_distance")}
     # Record a real failing example from a run when none is available.
     if (test_failure_context is not None and not test_failure_context.get("example")
             and test_command is not None and work is not None):
@@ -9215,7 +9238,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     target = htarget
                     result["target"] = {"function": name, "path": target["path"],
                                        "line": target["node"].lineno,
-                                       "depth": target.get("_target_depth")}
+                                       "depth": target.get("_target_depth"),
+                                       "distance": target.get("_target_distance")}
                     result["evidence"]["helper_target"] = hname
                     break
             reasons.append(gr_info.get("reason", ""))
