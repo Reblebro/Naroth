@@ -7845,8 +7845,24 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             emit({"round": 1, "tool": "native_planner", "path": None, "status": "unsupported",
                   "reason": reason[:300]})
         return result
+    target["_qname"] = name
     target["constants"] = _module_constants(target["data"]["tree"])
     result["target"] = {"function": name, "path": target["path"], "line": target["node"].lineno, "depth": target.get("_target_depth")}
+    # Record a real failing example from a run when none is available.
+    if (test_failure_context is not None and not test_failure_context.get("example")
+            and test_command is not None and work is not None):
+        rec_example, rec_info = _record_failing_example(
+            work, target, test_failure_context, test_command, timeout=15,
+        )
+        if rec_example is not None:
+            test_failure_context["example"] = rec_example
+            # make example's function name match the target's bare name for _try_failure_default
+            test_failure_context["example"]["function"] = name
+            # store qualified name for resolution
+            test_failure_context["example"]["_qname"] = name
+        else:
+            if isinstance(test_failure_context, dict):
+                test_failure_context.setdefault("_record_reason", rec_info.get("reason"))
     result["attempts"] = 1
     default_edit, default_info = _try_default_value(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
@@ -8411,3 +8427,143 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         emit({"round": 1, "tool": "native_planner", "path": edit["path"], "status": "planned",
               "reason": strategy or "native plan"})
     return result
+
+
+def _record_failing_example(work, target, failure_context, test_command, timeout=15):
+    """Run the failing test with a recorder on the target and return an example dict.
+
+    Returns (example, reason). example is None when the target was never entered.
+    """
+    import os
+    info = {"strategy": "record-example", "reason": ""}
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    test_id = failure_context.get("test_id")
+    if not isinstance(test_id, str) or not test_id:
+        info["reason"] = "no failing test id"
+        return None, info
+    if not isinstance(target, dict) or not target.get("path"):
+        info["reason"] = "no target"
+        return None, info
+    qname = None
+    # derive qualified name from target evidence
+    # target has node; find matching function name in functions? We pass via target['function']? not stored.
+    # Use the recorded function name from result? native_planner stores name separately.
+    # This helper expects qname passed via target.get('_qname') or failure_context.
+    qname = target.get("_qname")
+    if not isinstance(qname, str):
+        # fall back: search functions by node line
+        qname = None
+    if qname is None:
+        info["reason"] = "no target qualified name"
+        return None, info
+    # build command
+    cmd = list(test_command) if isinstance(test_command, (list, tuple)) else []
+    if not cmd:
+        cmd = [sys.executable, "-B", "-m", "unittest", "-q"]
+    # ensure test id is the selector
+    cmd = [str(x) for x in cmd if str(x) not in ("",)]
+    # remove trailing -q? keep; append test_id
+    if test_id not in cmd:
+        cmd = cmd + [test_id]
+    # write recorder script
+    import tempfile
+    script = (
+        "import sys, json, os, importlib.util, unittest\n"
+        "work = sys.argv[1]\n"
+        "relpath = sys.argv[2]\n"
+        "qname = sys.argv[3]\n"
+        "testid = sys.argv[4]\n"
+        "sys.path.insert(0, work)\n"
+        "modname = os.path.splitext(os.path.basename(relpath))[0]\n"
+        "full = os.path.join(work, relpath)\n"
+        "spec = importlib.util.spec_from_file_location(modname, full)\n"
+        "mod = importlib.util.module_from_spec(spec)\n"
+        "sys.modules[modname] = mod\n"
+        "spec.loader.exec_module(mod)\n"
+        "parts = qname.split('.')\n"
+        "parent = mod\n"
+        "for p in parts[:-1]:\n"
+        "    parent = getattr(parent, p)\n"
+        "attr = parts[-1]\n"
+        "orig = getattr(parent, attr)\n"
+        "recorded = {'called': False}\n"
+        "def wrapper(*a, **k):\n"
+        "    recorded['called'] = True\n"
+        "    recorded['args_repr'] = repr(a)\n"
+        "    recorded['kwargs_repr'] = repr(k)\n"
+        "    try:\n"
+        "        r = orig(*a, **k)\n"
+        "        recorded['return_repr'] = repr(r)\n"
+        "        recorded['raised'] = None\n"
+        "        return r\n"
+        "    except BaseException as e:\n"
+        "        recorded['raised'] = type(e).__name__\n"
+        "        recorded['raised_msg'] = str(e)\n"
+        "        raise\n"
+        "setattr(parent, attr, wrapper)\n"
+        "loader = unittest.TestLoader()\n"
+        "suite = loader.loadTestsFromName(testid)\n"
+        "runner = unittest.TextTestRunner(verbosity=0)\n"
+        "runner.run(suite)\n"
+        "print('RECORD_JSON:' + json.dumps(recorded))\n"
+    )
+    fd, script_path = tempfile.mkstemp(suffix=".py", prefix="rec-")
+    os.close(fd)
+    with open(script_path, "w", encoding="utf-8") as f:
+        f.write(script)
+    env = os.environ.copy()
+    env.setdefault("PYTHONPATH", work)
+    try:
+        completed = subprocess.run(
+            [sys.executable, "-B", script_path, work, target["path"], qname, test_id],
+            capture_output=True, text=True, timeout=timeout, env=env, cwd=work,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        try:
+            os.unlink(script_path)
+        except OSError:
+            pass
+        info["reason"] = "record run timed out"
+        return None, info
+    try:
+        os.unlink(script_path)
+    except OSError:
+        pass
+    recorded = None
+    for line in (completed.stdout or "").splitlines():
+        if line.startswith("RECORD_JSON:"):
+            try:
+                recorded = json.loads(line[len("RECORD_JSON:"):])
+            except json.JSONDecodeError:
+                recorded = None
+            break
+    if not isinstance(recorded, dict) or not recorded.get("called"):
+        info["reason"] = "target was never entered during the run"
+        return None, info
+    # build example
+    import ast as _ast
+    args = None
+    try:
+        args = _ast.literal_eval(recorded.get("args_repr", "()"))
+        if not isinstance(args, tuple):
+            args = (args,)
+        args = list(args)
+    except (ValueError, SyntaxError):
+        args = []
+    example = {
+        "function": qname.split(".")[-1],
+        "args": args,
+        "source": f"recorded:{target['path']}",
+    }
+    if recorded.get("raised"):
+        example["raised"] = recorded["raised"]
+        example["exception"] = recorded["raised"]
+    else:
+        example["expected_repr"] = recorded.get("return_repr")
+    example["module_path"] = target["path"]
+    # also store qualified name for resolution
+    example["_qname"] = qname
+    info["reason"] = "recorded"
+    return example, info
