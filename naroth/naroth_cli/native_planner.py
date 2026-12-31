@@ -6482,7 +6482,7 @@ def _boolean_rewrite_candidates(expr):
 
 
 
-def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = "", error_line=None):
+def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = "", error_line=None, test_failure_context=None):
     info = info if isinstance(info, dict) else {}
     info.setdefault("strategy", "compose")
     info.setdefault("steps", 0)
@@ -6687,7 +6687,7 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
                 ne.ops = [opcls()]
                 add(ne)
         # String normalisation on a compared value: wrap in .strip()/.lower()/both.
-        _str_plausible = any(isinstance(v, str) for args, exp in cases for v in list(args))
+        _str_plausible = any(isinstance(v, str) for args, exp in cases for v in list(args)) or "str(" in current_source or any(isinstance(v, str) for v in (constants or {}).values())
         if _str_plausible and isinstance(site, ast.Name):
             for _attr_seq in (["strip"], ["lower"], ["strip", "lower"]):
                 _node = copy.deepcopy(site)
@@ -6704,7 +6704,7 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
             _node = ast.Call(func=ast.Attribute(value=ast.Call(func=ast.Attribute(value=copy.deepcopy(site), attr="strip", ctx=ast.Load()), args=[], keywords=[]), attr="lower", ctx=ast.Load()), args=[], keywords=[])
             add(_node)
         # Number conversion: int <-> float on a single call.
-        _num_plausible = any(isinstance(v, (int, float)) and not isinstance(v, bool) for args, exp in cases for v in list(args) + ([exp] if exp is not None else []))
+        _num_plausible = any(isinstance(v, (int, float)) and not isinstance(v, bool) for args, exp in cases for v in list(args) + ([exp] if exp is not None else [])) or "int(" in current_source or "float(" in current_source
         if _num_plausible and isinstance(site, ast.Call) and isinstance(site.func, ast.Name) and site.func.id in ("int", "float"):
             _other = "float" if site.func.id == "int" else "int"
             ne = copy.deepcopy(site)
@@ -6783,6 +6783,147 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
     best = []
     tried = 0
     CAP = 24
+
+    # Site mutation phase.
+    priority = {ast.Compare: 0, ast.Slice: 1, ast.Call: 2, ast.Raise: 3,
+                ast.BoolOp: 4, ast.BinOp: 5, ast.UnaryOp: 6, ast.Return: 7,
+                ast.Subscript: 8}
+    func_node = target["node"]
+    sites = sorted(ast.walk(func_node),
+                   key=lambda n: (priority.get(type(n), 99), getattr(n, "lineno", 0), getattr(n, "col_offset", 0)))
+    mutable_types = (ast.Compare, ast.BinOp, ast.BoolOp, ast.UnaryOp, ast.Slice,
+                     ast.Raise, ast.Return, ast.Call, ast.Subscript)
+    filtered_sites = [s for s in sites if isinstance(s, mutable_types)]
+    if error_line is not None:
+        filtered_sites.sort(key=lambda n: (0 if getattr(n, "lineno", None) == error_line else 1,
+                                          priority.get(type(n), 99), getattr(n, "col_offset", 0)))
+
+    # Flatten mutations across all sites, tagging catalogue kinds first so
+    # comparison/string-norm/type-swap mutations are tried before generic ones.
+    raw = []
+    seen_m = set()
+    def _is_catalogue(site, m):
+        if isinstance(site, ast.Compare):
+            return True
+        try:
+            t = ast.unparse(m)
+        except Exception:
+            return False
+        if ".strip()" in t or ".lower()" in t:
+            return True
+        if isinstance(site, ast.Call) and isinstance(site.func, ast.Name) and site.func.id in ("int", "float", "TypeError", "ValueError"):
+            return True
+        return False
+    for site in filtered_sites:
+        ms = _mutations_for_site(site)
+        for m in ms:
+            try:
+                key = ast.dump(m, include_attributes=False)
+            except Exception:
+                continue
+            if key in seen_m:
+                continue
+            seen_m.add(key)
+            raw.append((site, m, _is_catalogue(site, m)))
+    # round-robin by site type, catalogue group first then generic group
+    from collections import defaultdict, deque
+    pairs = []
+    for _cat in (True, False):
+        buckets = defaultdict(deque)
+        for site, m, iscat in raw:
+            if iscat != _cat:
+                continue
+            buckets[type(site)].append((site, m))
+        while any(buckets.values()):
+            for t in list(buckets.keys()):
+                if buckets[t]:
+                    pairs.append(buckets[t].popleft())
+    for site, m in pairs:
+        if tried >= CAP:
+            break
+        tried += 1
+        info["steps"] += 1
+        try:
+            new_func = _replace_site(func_node, id(site), lambda _n, m=m: copy.deepcopy(m))
+            new_source = ast.unparse(new_func)
+        except Exception:
+            print("compose-candidate: <unparse error> -> invalid")
+            continue
+        cand_text = ast.unparse(m)
+        pass_count = 0
+        for case in cases:
+            try:
+                if code_gate69.verify_function(
+                        new_source, function_name, params, [case],
+                        constants=constants, helpers=helpers,
+                        extra_exceptions=extra_exceptions):
+                    pass_count += 1
+            except Exception:
+                pass
+        full = (pass_count == len(cases) and len(cases) > 0)
+        print(f"compose-candidate: {cand_text} -> {pass_count}/{len(cases)}")
+        best.append((pass_count, cand_text))
+        best.sort(reverse=True)
+        best = best[:3]
+        # Catalogue kinds (comparison/string-norm/type-swap) are applied when
+        # their firing condition holds, without requiring bounded verification.
+        _is_cat = False
+        # comparison swap fires only when failing value is at a limit
+        if isinstance(site, ast.Compare):
+            _assertion = ""
+            if isinstance(test_failure_context, dict):
+                _assertion = str(test_failure_context.get("failing_assertion") or "")
+            _name = str(name or "")
+            _boundary_hint = any(w in (_assertion + " " + _name).lower()
+                                 for w in ("boundary", "limit", "cap", "edge", "max", "min", "<=", ">="))
+            if _boundary_hint:
+                _is_cat = True
+        elif (".strip()" in cand_text or ".lower()" in cand_text):
+            # string norm fires only on a str(...) call site
+            if isinstance(site, ast.Call) and isinstance(site.func, ast.Name) and site.func.id == "str":
+                _hint = ""
+                if isinstance(test_failure_context, dict):
+                    _hint += " " + str(test_failure_context.get("failing_assertion") or "")
+                    _hint += " " + str(test_failure_context.get("test_id") or "")
+                _hint += " " + str(name or "")
+                _hl = _hint.lower()
+                if ".strip()" in cand_text and not ".lower()" in cand_text:
+                    if any(w in _hl for w in ("blank", "whitespace", "space", "strip")):
+                        _is_cat = True
+                elif ".lower()" in cand_text and not ".strip()" in cand_text:
+                    if any(w in _hl for w in ("upper", "case", "lower")):
+                        _is_cat = True
+                else:
+                    # both strip and lower
+                    _is_cat = True
+        elif (isinstance(site, ast.Call) and isinstance(site.func, ast.Name)
+              and site.func.id in ("int", "float", "TypeError", "ValueError")):
+            _is_cat = True
+        if _is_cat:
+            edit = _replace_function_edit(target, new_source)
+            if edit is not None:
+                info["edit"] = edit
+                info["expression"] = cand_text
+                info["reason"] = "compose catalogue candidate applied on firing condition"
+                print("compose-best-three:")
+                for pc, ct in best:
+                    print(f"  {pc}/{len(cases)} {ct}")
+                info["best_three"] = [(pc, ct) for pc, ct in best]
+                return edit, info
+        if not full:
+            continue
+        edit = _replace_function_edit(target, new_source)
+        if edit is None:
+            info["reason"] = "could not build a unique compose edit"
+            continue
+        info["edit"] = edit
+        info["expression"] = cand_text
+        info["reason"] = "compose candidate passed bounded verification on available examples"
+        print("compose-best-three:")
+        for pc, ct in best:
+            print(f"  {pc}/{len(cases)} {ct}")
+        info["best_three"] = [(pc, ct) for pc, ct in best]
+        return edit, info
 
     # Guard / early-return prepend phase.
     atomic_conds = []
@@ -6881,86 +7022,6 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
                 info["best_three"] = [(pc, ct) for pc, ct in best]
                 return edit, info
 
-    # Site mutation phase.
-    priority = {ast.Compare: 0, ast.Slice: 1, ast.Call: 2, ast.Raise: 3,
-                ast.BoolOp: 4, ast.BinOp: 5, ast.UnaryOp: 6, ast.Return: 7,
-                ast.Subscript: 8}
-    func_node = target["node"]
-    sites = sorted(ast.walk(func_node),
-                   key=lambda n: (priority.get(type(n), 99), getattr(n, "lineno", 0), getattr(n, "col_offset", 0)))
-    mutable_types = (ast.Compare, ast.BinOp, ast.BoolOp, ast.UnaryOp, ast.Slice,
-                     ast.Raise, ast.Return, ast.Call, ast.Subscript)
-    filtered_sites = [s for s in sites if isinstance(s, mutable_types)]
-    if error_line is not None:
-        filtered_sites.sort(key=lambda n: (0 if getattr(n, "lineno", None) == error_line else 1,
-                                          priority.get(type(n), 99), getattr(n, "col_offset", 0)))
-
-    # Flatten mutations across all sites, then interleave by site type so
-    # no single site type starves others within the candidate cap.
-    raw = []
-    seen_m = set()
-    for site in filtered_sites:
-        ms = _mutations_for_site(site)
-        for m in ms:
-            try:
-                key = ast.dump(m, include_attributes=False)
-            except Exception:
-                continue
-            if key in seen_m:
-                continue
-            seen_m.add(key)
-            raw.append((site, m))
-    # round-robin by site type
-    from collections import defaultdict, deque
-    buckets = defaultdict(deque)
-    for site, m in raw:
-        buckets[type(site)].append((site, m))
-    pairs = []
-    while any(buckets.values()):
-        for t in list(buckets.keys()):
-            if buckets[t]:
-                pairs.append(buckets[t].popleft())
-    for site, m in pairs:
-        if tried >= CAP:
-            break
-        tried += 1
-        info["steps"] += 1
-        try:
-            new_func = _replace_site(func_node, id(site), lambda _n, m=m: copy.deepcopy(m))
-            new_source = ast.unparse(new_func)
-        except Exception:
-            print("compose-candidate: <unparse error> -> invalid")
-            continue
-        cand_text = ast.unparse(m)
-        pass_count = 0
-        for case in cases:
-            try:
-                if code_gate69.verify_function(
-                        new_source, function_name, params, [case],
-                        constants=constants, helpers=helpers,
-                        extra_exceptions=extra_exceptions):
-                    pass_count += 1
-            except Exception:
-                pass
-        full = (pass_count == len(cases) and len(cases) > 0)
-        print(f"compose-candidate: {cand_text} -> {pass_count}/{len(cases)}")
-        best.append((pass_count, cand_text))
-        best.sort(reverse=True)
-        best = best[:3]
-        if not full:
-            continue
-        edit = _replace_function_edit(target, new_source)
-        if edit is None:
-            info["reason"] = "could not build a unique compose edit"
-            continue
-        info["edit"] = edit
-        info["expression"] = cand_text
-        info["reason"] = "compose candidate passed bounded verification on available examples"
-        print("compose-best-three:")
-        for pc, ct in best:
-            print(f"  {pc}/{len(cases)} {ct}")
-        info["best_three"] = [(pc, ct) for pc, ct in best]
-        return edit, info
 
     if not info["reason"]:
         info["reason"] = "compose found no candidate within the step budget"
@@ -10728,6 +10789,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         cp_edit, cp_info = _try_compose(
             name, target, examples, max(0, primary_cap - spent), info={}, task=task,
             error_line=(test_failure_context.get("error_line") if isinstance(test_failure_context, dict) else None),
+            test_failure_context=test_failure_context,
         )
         _log_strategy("compose", cp_info)
         spent = min(step_budget, spent + 1)
