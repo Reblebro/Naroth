@@ -204,7 +204,7 @@ def _files_text(report: dict) -> str:
     changed_raw = report.get("changed_files")
     changed = []
     if isinstance(changed_raw, (list, tuple)):
-        changed = [str(item) for item in changed_raw if str(item).strip()]
+        changed = [str(item) for item in changed_raw if str(item)]
     if not changed:
         return "no files"
     shown = ", ".join(changed[:3])
@@ -530,7 +530,7 @@ def _show_target(session, report: dict, raw_text: str) -> tuple[str | None, Path
                 safe = False
                 break
         if not safe:
-            continue
+            pass
         try:
             resolved = current.resolve(strict=True)
             if not resolved.is_relative_to(root) or not resolved.is_file():

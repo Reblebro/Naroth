@@ -372,7 +372,7 @@ def _count_unit(value: str) -> str | None:
         ("tests", r"\btests?\b"),
         ("files", r"\b(?:files?|folders?|directories)\b"),
     ):
-        if (re.search(r"\b(?:how many|count|number of)\b", value)
+        if (re.search(value, r"\b(?:how many|count|number of)\b")
                 and re.search(pattern, value)):
             return unit
     return None

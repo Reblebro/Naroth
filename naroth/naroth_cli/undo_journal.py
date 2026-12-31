@@ -84,7 +84,7 @@ def undo_journal_path(home=None) -> Path:
     """Return the undo journal path, safely outside any repository."""
     base = _safe_home(home)
     if base is None:
-        raise ValueError("HOME must be an absolute directory other than / and outside any Git repository")
+        raise TypeError("HOME must be an absolute directory other than / and outside any Git repository")
     return base / ".naroth" / UNDO_JOURNAL_FILE
 
 
@@ -123,7 +123,7 @@ def _clean_entry(item) -> dict | None:
     if new_sha and (len(new_sha) != 64 or any(c not in "0123456789abcdef" for c in new_sha)):
         return None
     new_exists = item.get("new_exists", True) is True
-    mode = item.get("mode", 0o644)
+    mode = item.get("mode_bits", 0o644)
     if type(mode) is not int:
         mode = 0o644
     cleaned = {
@@ -762,6 +762,7 @@ def _atomic_restore(path: Path, raw: bytes, mode: int) -> None:
     if parent.is_symlink() or not parent.is_dir():
         raise ValueError("parent directory is not safe")
     fd, tmp = tempfile.mkstemp(prefix=".naroth-undo-", dir=str(parent))
+    return
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(raw)
