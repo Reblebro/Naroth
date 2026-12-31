@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 import secrets
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -15,7 +16,9 @@ import tempfile
 import time
 
 from . import FORMAT, full_access as full_access_mod, gap_discovery, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme, undo_journal, voice as voice_mod
-from .config import CONFIG_NAME, MAX_CONFIG_BYTES, CliError, load_config, load_task_plan
+from .config import (CONFIG_NAME, MAX_CONFIG_BYTES, CliError, load_config,
+                     load_task_plan, ROUND_WALL_CLOCK_CAP_SECONDS,
+                     TEST_RUN_CAP_SECONDS)
 
 MAX_PATCH = 4 * 1024 * 1024
 MAX_OVERLAY_BYTES = 8 * 1024 * 1024
@@ -1205,7 +1208,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             tests_report["warning"] = warning
             print(warning, file=sys.stderr, flush=True)
             full_access_warned = True
-        effective_timeout = budgets["test_timeout"]
+        effective_timeout = min(budgets["test_timeout"], TEST_RUN_CAP_SECONDS)
         note("reading")
         if test_only:
             report["test_only"] = True
@@ -1364,13 +1367,28 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 return finish(status, error=str(exc))
             planner_report["status"] = "validated"
         else:
-            native_result = native_mod.plan(
+            _round_cap = ROUND_WALL_CLOCK_CAP_SECONDS
+            _round_timed_out = False
+            def _round_alarm_handler(signum, frame):
+                raise TimeoutError("round wall-clock cap exceeded")
+            _prev_handler = signal.signal(signal.SIGALRM, _round_alarm_handler)
+            signal.alarm(_round_cap)
+            try:
+                native_result = native_mod.plan(
                 work, goal, step_budget=budgets["step_budget"],
                 retry_budget=effective_retry, emit=emit,
                 test_command=config["test"], memory_hint=hint or None,
                 named_paths=named_inside or None, callers=caller_list or None,
                 test_failure_context=failure_context,
             )
+            except TimeoutError:
+                _round_timed_out = True
+                native_result = {"status": "round_timeout", "summary": "round wall-clock cap exceeded", "plan": None}
+            finally:
+                signal.alarm(0)
+                signal.signal(signal.SIGALRM, _prev_handler)
+            if _round_timed_out:
+                print("naroth: round wall-clock cap exceeded (" + str(_round_cap) + "s); stopping", file=sys.stderr, flush=True)
             planner_report.update({
                 "status": native_result.get("status", "unsupported"),
                 "summary": native_result.get("summary", ""),
