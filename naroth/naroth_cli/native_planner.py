@@ -4124,92 +4124,159 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
             # map back to full params (including self for methods)
             if _is_method:
                 omitted_indices = [i + 1 for i in omitted_indices]
-            candidates = {}
+            cand_lists = {}
             ok = True
             constants = target.get("constants") or {}
-            # neighbour/contract example values
             neighbour_vals = {}
             if isinstance(failure_context, dict):
                 for ne in (failure_context.get("neighbour_examples") or []):
                     if isinstance(ne, dict) and isinstance(ne.get("args"), list):
                         for idx, v in enumerate(ne["args"]):
-                            if idx in omitted_indices and idx not in neighbour_vals:
-                                neighbour_vals[idx] = v
+                            if idx in omitted_indices:
+                                neighbour_vals.setdefault(idx, []).append(v)
+            # in-scope names for expression validation
+            scope_names = set(params)
+            tree = target["data"].get("tree")
+            if tree is not None:
+                for stmt in getattr(tree, "body", []):
+                    if isinstance(stmt, ast.Assign):
+                        for t in stmt.targets:
+                            if isinstance(t, ast.Name):
+                                scope_names.add(t.id)
+                            elif isinstance(t, ast.Tuple):
+                                for e in t.elts:
+                                    if isinstance(e, ast.Name):
+                                        scope_names.add(e.id)
+                    elif isinstance(stmt, ast.Import):
+                        for a in stmt.names:
+                            scope_names.add(a.asname or a.name.split(".")[0])
+                    elif isinstance(stmt, ast.ImportFrom):
+                        for a in stmt.names:
+                            scope_names.add(a.asname or a.name)
+                    elif isinstance(stmt, (ast.FunctionDef, ast.ClassDef)):
+                        scope_names.add(stmt.name)
+            # function-local assignments inside the target
+            func_node = target["node"]
+            for node in ast.walk(func_node):
+                if isinstance(node, ast.Assign):
+                    for t in node.targets:
+                        if isinstance(t, ast.Name):
+                            scope_names.add(t.id)
+                        elif isinstance(t, ast.Tuple):
+                            for e in t.elts:
+                                if isinstance(e, ast.Name):
+                                    scope_names.add(e.id)
+            scope_names |= set(__builtins__ if isinstance(__builtins__, dict) else dir(__builtins__))
             for idx in omitted_indices:
                 pname = params[idx]
-                val = None
-                found = False
-                if idx in neighbour_vals:
-                    val = neighbour_vals[idx]
-                    found = True
-                elif pname in constants:
-                    val = constants[pname]
-                    found = True
-                else:
-                    # None only if body checks it
-                    body_src = _function_source(target)
-                    if (pname + " is None") in body_src or (pname + " is not None") in body_src:
-                        val = None
-                        found = True
-                if not found:
+                cands = []
+                for v in neighbour_vals.get(idx, []):
+                    cands.append(v)
+                if pname in constants:
+                    cands.append(constants[pname])
+                body_src = _function_source(target)
+                if (pname + " is None") in body_src or (pname + " is not None") in body_src:
+                    cands.append(None)
+                expr = _slice_default_expr(target["node"], pname)
+                if expr is not None and _expr_in_scope(expr, scope_names):
+                    cands.append(("__EXPR__", expr))
+                # Only enumerate in-scope names for single-omitted-param cases (avoid product explosion).
+                if len(omitted_indices) == 1:
+                    _builtin_set = set(__builtins__ if isinstance(__builtins__, dict) else dir(__builtins__))
+                    for nm in sorted(scope_names - _builtin_set):
+                        if nm == pname:
+                            continue
+                        if _expr_in_scope(nm, scope_names):
+                            cands.append(("__EXPR__", nm))
+                        le = "len(" + nm + ")"
+                        if _expr_in_scope(le, scope_names):
+                            cands.append(("__EXPR__", le))
+                        # attribute access on params
+                        for attr in ("length", "size", "count", "value"):
+                            ae = nm + "." + attr
+                            if _expr_in_scope(ae, scope_names):
+                                cands.append(("__EXPR__", ae))
+                seen = set()
+                uniq = []
+                for c in cands:
+                    key = repr(c)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    uniq.append(c)
+                if not uniq:
                     ok = False
                     break
-                candidates[idx] = val
+                cand_lists[idx] = uniq
             if not ok:
                 info["reason"] = "no known default value for omitted parameter"
                 return None, info
-            # build new function source with defaults added
+
+            import itertools
+            omitted_list = omitted_indices
+            product_iters = [cand_lists[i] for i in omitted_list]
             text = target["data"]["text"]
             raw_data = target["data"]["raw"]
             func_node = target["node"]
-            # collect arg nodes in order
+            params_local = params
             arg_nodes = list(func_node.args.args) + list(func_node.args.kwonlyargs)
-            # map param index to arg node
-            edits = []
-            for idx in omitted_indices:
-                if idx >= len(arg_nodes):
-                    ok = False
-                    break
-                anode = arg_nodes[idx]
-                start, end = _byte_offsets(text, anode)
-                pname = params[idx]
-                val = candidates[idx]
-                new_token = pname + "=" + repr(val)
-                edits.append((start, end, new_token))
-            if not ok:
-                info["reason"] = "could not locate omitted parameter node"
-                return None, info
-            # apply edits from end to start
-            raw_func_start, raw_func_end = _byte_offsets(text, func_node)
-            raw_func = raw_data[raw_func_start:raw_func_end].decode("utf-8")
-            # work on a mutable byte array of the function slice
-            func_bytes = bytearray(raw_func.encode("utf-8"))
-            # adjust offsets relative to func slice
-            rel_edits = []
-            for start, end, new_token in edits:
-                rel_edits.append((start - raw_func_start, end - raw_func_start, new_token))
-            rel_edits.sort(reverse=True)
-            for rs, re_, nt in rel_edits:
-                func_bytes[rs:re_] = nt.encode("utf-8")
-            new_func = func_bytes.decode("utf-8")
-            try:
-                ast.parse(new_func)
-            except (SyntaxError, ValueError, RecursionError):
-                info["reason"] = "add-default edit produced invalid Python"
-                return None, info
-            _changed = _identity_changed(target, new_func)
-            if _changed is not None:
-                info["reason"] = "edit changed the target identity: " + _changed
-                return None, info
-            edit = _replace_function_edit(target, new_func)
-            if edit is None:
-                info["reason"] = "could not build a unique add-default edit"
+
+            def _build_edit(choice):
+                valmap = dict(zip(omitted_list, choice))
+                func_start, func_end = _byte_offsets(text, func_node)
+                raw_func = raw_data[func_start:func_end].decode("utf-8")
+                lines = raw_func.splitlines(keepends=True)
+                new_sig = lines[0]
+                for idx in omitted_list:
+                    pname = params_local[idx]
+                    val = valmap[idx]
+                    if isinstance(val, tuple) and val and val[0] == "__EXPR__":
+                        default_str = val[1]
+                    else:
+                        default_str = repr(val)
+                    import re as _re
+                    new_sig = _re.sub(r"\b" + _re.escape(pname) + r"\b(?!\s*=)", pname + "=" + default_str, new_sig, count=1)
+                lines[0] = new_sig
+                new_func = "".join(lines)
+                try:
+                    ast.parse(new_func)
+                except (SyntaxError, ValueError, RecursionError):
+                    return None
+                if _identity_changed(target, new_func) is not None:
+                    return None
+                edit_obj = _replace_function_edit(target, new_func)
+                if edit_obj is None:
+                    return None
+                return edit_obj, new_func, valmap
+
+            can_verify = (work is not None and test_command is not None
+                          and isinstance(failure_context, dict)
+                          and failure_context.get("test_id"))
+
+            best_edit = None
+            best_reason_valmap = None
+            for combo in itertools.product(*product_iters):
+                res = _build_edit(list(combo))
+                if res is None:
+                    continue
+                edit_obj, new_func, valmap = res
+                if can_verify:
+                    passed, _ = _verify_edit_by_run(work, edit_obj, test_command, failure_context.get("test_id"), 15)
+                    if not passed:
+                        continue
+                best_edit = edit_obj
+                best_reason_valmap = valmap
+                break
+
+            if best_edit is None:
+                info["reason"] = "no in-scope expression or constant turned the test green"
                 return None, info
             info["steps"] = 1
-            info["parameter"] = params[omitted_indices[0]]
-            info["default_value"] = repr(candidates[omitted_indices[0]])
-            info["reason"] = "added missing default for " + ", ".join(params[i] for i in omitted_indices)
-            return edit, info
+            info["parameter"] = params[omitted_list[0]]
+            v0 = best_reason_valmap[omitted_list[0]]
+            info["default_value"] = v0[1] if (isinstance(v0, tuple) and v0 and v0[0] == "__EXPR__") else repr(v0)
+            info["reason"] = "added missing default for " + ", ".join(params[i] for i in omitted_list)
+            return best_edit, info
         bad_value, _bv_src = _bad_value_from_test_line(failure_context, name)
         _raw_args = raw.get("args") if isinstance(raw, dict) else None
         _expected = raw.get("expected") if isinstance(raw, dict) else None
@@ -10162,6 +10229,62 @@ def _try_kwarg_literal_repair(name: str, target: dict, task: str, failure_contex
     cand, edit, new_text = passing[pi]
     info["reason"] = "changed produced value piece to " + new_text
     return edit, info
+
+
+def _expr_in_scope(expr: str, scope_names: set) -> bool:
+    """Return True if all names referenced in expr are in scope_names."""
+    try:
+        node = ast.parse(expr, mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    for n in ast.walk(node):
+        if isinstance(n, ast.Name):
+            if n.id not in scope_names:
+                return False
+    return True
+
+
+def _slice_default_expr(func_node, param_name: str):
+    """Heuristic: default for a range/slice/comparison bound. Returns an expression string or None."""
+    if not isinstance(func_node, ast.AST):
+        return None
+    # range(lower, upper)
+    for node in ast.walk(func_node):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "range":
+            args = node.args
+            if len(args) >= 1 and isinstance(args[0], ast.Name) and args[0].id == param_name:
+                return "0"
+            if len(args) >= 2 and isinstance(args[1], ast.Name) and args[1].id == param_name:
+                return "len(a)"
+    # comparison bounds: only If guards (not while extension conditions)
+    lower = False
+    upper = False
+    for node in ast.walk(func_node):
+        if isinstance(node, ast.If):
+            test = node.test
+            if isinstance(test, ast.Compare) and len(test.ops) == 1 and len(test.comparators) == 1:
+                left = test.left
+                right = test.comparators[0]
+                op = test.ops[0]
+                if isinstance(right, ast.Name) and right.id == param_name:
+                    if isinstance(op, (ast.Lt, ast.LtE)):
+                        lower = True
+                    if isinstance(op, (ast.Gt, ast.GtE)):
+                        upper = True
+                if isinstance(left, ast.Name) and left.id == param_name:
+                    if isinstance(op, (ast.Lt, ast.LtE)):
+                        upper = True
+                    if isinstance(op, (ast.Gt, ast.GtE)):
+                        lower = True
+    if lower and not upper:
+        return "0"
+    if upper and not lower:
+        if param_name.startswith("b"):
+            return "len(b)"
+        return "len(a)"
+    if lower and upper:
+        return "0"
+    return None
 
 
 def _bad_value_from_test_line(failure_context: dict, target_name: str):
