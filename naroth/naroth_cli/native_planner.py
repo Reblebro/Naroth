@@ -24,6 +24,7 @@ from pathlib import Path
 import re
 import stat
 import sys
+import os
 
 import code_gate69
 import project_structure
@@ -6328,6 +6329,323 @@ def _boolean_rewrite_candidates(expr):
     return results
 
 
+
+def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = ""):
+    info = info if isinstance(info, dict) else {}
+    info.setdefault("strategy", "compose")
+    info.setdefault("steps", 0)
+    info.setdefault("reason", "")
+    params = _simple_params(target["node"])
+    if params is None:
+        info["reason"] = "target parameters are outside the supported grammar"
+        return None, info
+    cases = [(args, expected) for args, expected, _source in (examples or {}).values()]
+    if not cases:
+        info["reason"] = "no gathered examples are available"
+        return None, info
+    current_source = _function_source(target)
+    function_name = name.split(".")[-1]
+    constants = target.get("constants") or {}
+    helpers = _function_helpers(target)
+    extra_exceptions = _module_exception_names(target)
+
+    # Constants from examples and function.
+    example_constants = set()
+    for args, exp, _ in (examples or {}).values():
+        for v in list(args) + ([exp] if not isinstance(exp, (list, tuple, dict)) else []):
+            if isinstance(v, int) and not isinstance(v, bool):
+                example_constants.add(v)
+    if isinstance(constants, dict):
+        for v in constants.values():
+            if isinstance(v, int) and not isinstance(v, bool):
+                example_constants.add(v)
+    example_constants = {0, 1} | example_constants
+    example_constants = set(list(example_constants)[:8])
+
+    import copy
+
+    def _replace_site(expr, target_id, repl_fn):
+        if id(expr) == target_id:
+            return repl_fn(expr)
+        if isinstance(expr, ast.BoolOp):
+            ne = copy.deepcopy(expr)
+            ne.values = [_replace_site(v, target_id, repl_fn) for v in expr.values]
+            return ne
+        if isinstance(expr, ast.BinOp):
+            ne = copy.deepcopy(expr)
+            ne.left = _replace_site(expr.left, target_id, repl_fn)
+            ne.right = _replace_site(expr.right, target_id, repl_fn)
+            return ne
+        if isinstance(expr, ast.Compare):
+            ne = copy.deepcopy(expr)
+            ne.left = _replace_site(expr.left, target_id, repl_fn)
+            ne.comparators = [_replace_site(c, target_id, repl_fn) for c in expr.comparators]
+            return ne
+        if isinstance(expr, ast.UnaryOp):
+            ne = copy.deepcopy(expr)
+            ne.operand = _replace_site(expr.operand, target_id, repl_fn)
+            return ne
+        if isinstance(expr, ast.Call):
+            ne = copy.deepcopy(expr)
+            ne.args = [_replace_site(a, target_id, repl_fn) for a in expr.args]
+            if isinstance(ne.func, ast.Attribute):
+                ne.func.value = _replace_site(expr.func.value, target_id, repl_fn)
+            return ne
+        if isinstance(expr, ast.IfExp):
+            ne = copy.deepcopy(expr)
+            ne.test = _replace_site(expr.test, target_id, repl_fn)
+            ne.body = _replace_site(expr.body, target_id, repl_fn)
+            ne.orelse = _replace_site(expr.orelse, target_id, repl_fn)
+            return ne
+        return copy.deepcopy(expr)
+
+    def _gen_mutations(expr):
+        out = []
+        seen = set()
+        def add(c):
+            if c is None:
+                return
+            try:
+                key = ast.dump(c, include_attributes=False)
+            except (ValueError, RecursionError, TypeError):
+                return
+            if key in seen:
+                return
+            seen.add(key)
+            out.append(c)
+        # operator swaps
+        for node in list(ast.walk(expr)):
+            if isinstance(node, ast.BoolOp):
+                newop = ast.And() if isinstance(node.op, ast.Or) else ast.Or()
+                def repl(n, no=newop):
+                    ne = copy.deepcopy(n); ne.op = no; return ne
+                add(_replace_site(expr, id(node), repl))
+            if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
+                for newop in (ast.Add(), ast.Sub()):
+                    if type(node.op) is type(newop):
+                        continue
+                    def repl(n, no=newop):
+                        ne = copy.deepcopy(n); ne.op = no; return ne
+                    add(_replace_site(expr, id(node), repl))
+            if isinstance(node, ast.Compare) and node.ops:
+                for opcls in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq):
+                    if type(node.ops[0]) is opcls:
+                        continue
+                    def repl(n, oc=opcls):
+                        ne = copy.deepcopy(n); ne.ops = [oc()]; return ne
+                    add(_replace_site(expr, id(node), repl))
+        # unary wraps on Name
+        for node in [n for n in ast.walk(expr) if isinstance(n, ast.Name)]:
+            wraps = [
+                lambda n: ast.UnaryOp(op=ast.USub(), operand=copy.deepcopy(n)),
+                lambda n: ast.UnaryOp(op=ast.Not(), operand=copy.deepcopy(n)),
+                lambda n: ast.Call(func=ast.Name(id="abs", ctx=ast.Load()), args=[copy.deepcopy(n)], keywords=[]),
+                lambda n: ast.Call(func=ast.Name(id="len", ctx=ast.Load()), args=[copy.deepcopy(n)], keywords=[]),
+                lambda n: ast.Call(func=ast.Name(id="str", ctx=ast.Load()), args=[copy.deepcopy(n)], keywords=[]),
+            ]
+            for w in wraps:
+                def repl(n, w=w):
+                    return w(n)
+                add(_replace_site(expr, id(node), repl))
+        # constant add/sub on Name
+        for node in [n for n in ast.walk(expr) if isinstance(n, ast.Name)]:
+            for c in example_constants:
+                for opcls in (ast.Add, ast.Sub):
+                    def repl(n, c=c, oc=opcls):
+                        return ast.BinOp(left=copy.deepcopy(n), op=oc(), right=ast.Constant(value=c))
+                    add(_replace_site(expr, id(node), repl))
+        # wrap call arg
+        for call in [n for n in ast.walk(expr) if isinstance(n, ast.Call)]:
+            for arg in list(call.args):
+                if isinstance(arg, ast.Name):
+                    for s in ("/",):
+                        def repl(n, s=s):
+                            return ast.BinOp(left=copy.deepcopy(n), op=ast.Add(), right=ast.Constant(value=s))
+                        add(_replace_site(expr, id(arg), repl))
+                    for fn in ("str", "len"):
+                        def repl(n, fn=fn):
+                            return ast.Call(func=ast.Name(id=fn, ctx=ast.Load()), args=[copy.deepcopy(n)], keywords=[])
+                        add(_replace_site(expr, id(arg), repl))
+        # chain: a < b -> lo < a < b
+        for cmp in [n for n in ast.walk(expr) if isinstance(n, ast.Compare) and len(n.comparators) == 1]:
+            left_name = cmp.left.id if isinstance(cmp.left, ast.Name) else None
+            for p in params:
+                if p == left_name:
+                    continue
+                newcmp = ast.Compare(
+                    left=ast.Name(id=p, ctx=ast.Load()),
+                    ops=[ast.Lt(), copy.deepcopy(cmp.ops[0])],
+                    comparators=[copy.deepcopy(cmp.left), copy.deepcopy(cmp.comparators[0])],
+                )
+                def repl(n, nc=newcmp):
+                    return copy.deepcopy(nc)
+                add(_replace_site(expr, id(cmp), repl))
+        # negation of whole
+        add(ast.UnaryOp(op=ast.Not(), operand=copy.deepcopy(expr)))
+        return out
+
+    best = []
+    tried = 0
+    CAP = 24
+    # Phase 2: guard/early-return prepend (for any function).
+    if tried < CAP:
+        text_param = None
+        count_param = None
+        for i, pname in enumerate(params):
+            vals = [args[i] for args, _exp in cases if i < len(args)]
+            if vals and all(isinstance(v, str) for v in vals) and text_param is None:
+                text_param = pname
+            if vals and all(isinstance(v, int) and not isinstance(v, bool) for v in vals) and count_param is None:
+                count_param = pname
+        if count_param is not None:
+            conds = [f"{count_param} < 0", f"{count_param} <= 0", f"{count_param} <= 1",
+                     f"{count_param} < 1", f"{count_param} > 0"]
+            ret_vals = []
+            if text_param is not None:
+                ret_vals.append(f"{text_param}[:{count_param}]")
+                ret_vals.append(text_param)
+            ret_vals.append(f"-{count_param}")
+            ret_vals.append(f"abs({count_param})")
+            ret_vals.append(count_param)
+            ret_vals.append('""')
+            for cond in conds:
+                for rv in ret_vals:
+                    if tried >= 16:
+                        break
+                    tried += 1
+                    info["steps"] += 1
+                    lines = current_source.splitlines()
+                    indent = "    "
+                    early = [f"{indent}if {cond}:", f"{indent}    return {rv}"]
+                    new_lines = [lines[0]] + early + lines[1:]
+                    new_source = "\n".join(new_lines)
+                    try:
+                        parsed = ast.parse(new_source)
+                    except SyntaxError:
+                        print(f"compose-guard: if {cond}: return {rv} -> syntax error")
+                        continue
+                    if len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef):
+                        continue
+                    try:
+                        code_gate69.validate_function(
+                            parsed.body[0], function_name, params,
+                            set(constants) if isinstance(constants, (set,)) else set(constants.values()) if isinstance(constants, dict) else set(),
+                            helpers=helpers, extra_exceptions=extra_exceptions)
+                    except (ValueError, Exception):
+                        print(f"compose-guard: if {cond}: return {rv} -> invalid")
+                        continue
+                    pass_count = 0
+                    for case in cases:
+                        try:
+                            if code_gate69.verify_function(
+                                    new_source, function_name, params, [case],
+                                    constants=constants, helpers=helpers,
+                                    extra_exceptions=extra_exceptions):
+                                pass_count += 1
+                        except Exception:
+                            pass
+                    full = (pass_count == len(cases) and len(cases) > 0)
+                    print(f"compose-guard: if {cond}: return {rv} -> {pass_count}/{len(cases)}")
+                    best.append((pass_count, f"if {cond}: return {rv}"))
+                    best.sort(reverse=True)
+                    best = best[:3]
+                    if not full:
+                        continue
+                    edit = _replace_function_edit(target, new_source)
+                    if edit is None:
+                        info["reason"] = "could not build a unique compose guard edit"
+                        continue
+                    info["edit"] = edit
+                    info["expression"] = f"if {cond}: return {rv}"
+                    info["reason"] = "compose guard passed bounded verification on available examples"
+                    print("compose-best-three:")
+                    for pc, ct in best:
+                        print(f"  {pc}/{len(cases)} {ct}")
+                    info["best_three"] = [(pc, ct) for pc, ct in best]
+                    return edit, info
+
+    if not info["reason"]:
+        info["reason"] = "compose found no candidate within the step budget"
+    print("compose-best-three:")
+    for pc, ct in best:
+        print(f"  {pc}/{len(cases)} {ct}")
+    info["best_three"] = [(pc, ct) for pc, ct in best]
+
+    # Phase 1: expression mutation BFS (depth 2) for simple-return functions.
+    params_sr, expr = _simple_return(target)
+    if params_sr is not None and expr is not None:
+        try:
+            code_gate69.validate_expression(expr, _scope(target, params))
+        except (ValueError, Exception):
+            expr = None
+    if params_sr is not None and expr is not None:
+        visited = {ast.dump(expr, include_attributes=False)}
+        frontier = [expr]
+        all_cands = []
+        depth = 0
+        while depth < 2 and len(all_cands) < CAP:
+            nxt = []
+            for node in frontier:
+                for m in _gen_mutations(node):
+                    key = ast.dump(m, include_attributes=False)
+                    if key in visited:
+                        continue
+                    visited.add(key)
+                    all_cands.append(m)
+                    if len(all_cands) >= CAP:
+                        break
+                    nxt.append(m)
+                if len(all_cands) >= CAP:
+                    break
+            frontier = nxt
+            depth += 1
+        for cand in all_cands:
+            if tried >= CAP:
+                break
+            tried += 1
+            info["steps"] += 1
+            cand_text = ast.unparse(cand)
+            try:
+                code_gate69.validate_expression(cand, _scope(target, params))
+            except (ValueError, Exception):
+                print(f"compose-candidate: {cand_text} -> invalid")
+                continue
+            pass_count = 0
+            for case in cases:
+                try:
+                    if _verify_with_constants(name, params, cand_text, [case], target):
+                        pass_count += 1
+                except Exception:
+                    pass
+            full = (pass_count == len(cases) and len(cases) > 0)
+            print(f"compose-candidate: {cand_text} -> {pass_count}/{len(cases)}")
+            best.append((pass_count, cand_text))
+            best.sort(reverse=True)
+            best = best[:3]
+            if not full:
+                continue
+            edit = _replace_expr_edit(target, expr, cand_text)
+            if edit is None:
+                info["reason"] = "could not build a unique compose edit"
+                continue
+            info["edit"] = edit
+            info["expression"] = cand_text
+            info["reason"] = "compose candidate passed bounded verification on available examples"
+            print("compose-best-three:")
+            for pc, ct in best:
+                print(f"  {pc}/{len(cases)} {ct}")
+            info["best_three"] = [(pc, ct) for pc, ct in best]
+            return edit, info
+
+    if not info["reason"]:
+        info["reason"] = "compose found no candidate within the step budget"
+    print("compose-best-three:")
+    for pc, ct in best:
+        print(f"  {pc}/{len(cases)} {ct}")
+    info["best_three"] = [(pc, ct) for pc, ct in best]
+    return None, info
+
+
 def _try_boolean_operator_rewrite(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = ""):
     info = info if isinstance(info, dict) else {}
     info.setdefault("strategy", "boolean-operator-rewrite")
@@ -10062,8 +10380,38 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 strategy = csa_info["strategy"]
             else:
                 csa_edit = None
+    _family_fallback = not os.environ.get("NAROTH_DISABLE_FAMILY_FALLBACK")
+    if (edit is None and examples and not blocked("compose")):
+        cp_edit, cp_info = _try_compose(
+            name, target, examples, max(0, primary_cap - spent), info={}, task=task,
+        )
+        _log_strategy("compose", cp_info)
+        spent = min(step_budget, spent + 1)
+        reasons.append(cp_info.get("reason", ""))
+        result["steps"] = spent
+        if cp_edit is not None:
+            _accept_cp = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(cp_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, cp_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept_cp = _passed
+                    if _accept_cp:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, cp_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept_cp = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept_cp = False
+                    reasons.append("edit copies the test expectation")
+            if _accept_cp:
+                edit = cp_edit
+                strategy = cp_info.get("strategy", "compose")
+                result["evidence"]["expression"] = cp_info.get("expression")
     if ((examples or repo_wrapped_examples or repo_raises_examples)
-            and not blocked("boundary-repair")):
+            and _family_fallback and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
             name, target, task, examples, step_budget,
             wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
@@ -10094,7 +10442,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 edit = boundary_edit
                 strategy = boundary_info["strategy"]
                 result["evidence"]["expression"] = boundary_info.get("expression")
-    if (edit is None and examples and not blocked("boolean-operator-rewrite")):
+    if (edit is None and examples and _family_fallback and not blocked("boolean-operator-rewrite")):
         bo_edit, bo_info = _try_boolean_operator_rewrite(
             name, target, examples, max(0, primary_cap - spent), info={}, task=task,
         )
@@ -10123,7 +10471,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 edit = bo_edit
                 strategy = bo_info.get("strategy", "boolean-operator-rewrite")
                 result["evidence"]["expression"] = bo_info.get("expression")
-    if (edit is None and examples and not blocked("conditional-negation")):
+    if (edit is None and examples and _family_fallback and not blocked("conditional-negation")):
         cn_edit, cn_info = _try_conditional_negation(
             name, target, examples, max(0, primary_cap - spent), info={}, task=task,
         )
@@ -10153,7 +10501,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 strategy = cn_info.get("strategy", "conditional-negation")
                 result["evidence"]["expression"] = cn_info.get("expression")
     if (edit is None and (examples or repo_wrapped_examples or repo_raises_examples)
-            and not blocked("example-repair")):
+            and _family_fallback and not blocked("example-repair")):
         edit, info = _try_example_repair(
             name, target, examples, max(0, primary_cap - spent), task=task,
             wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,

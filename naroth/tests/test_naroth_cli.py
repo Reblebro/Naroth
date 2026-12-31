@@ -6426,6 +6426,33 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         )
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
+    def test_compose_arithmetic_operator_swap(self):
+        calc = (
+            "def dec(x):\n"
+            "    return x + 1\n"
+        )
+        test_code = (
+            "import unittest\n"
+            "from calc import dec\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_dec(self):\n"
+            "        self.assertEqual(dec(5), 4)\n"
+            "        self.assertEqual(dec(0), -1)\n"
+            "        self.assertEqual(dec(3), 2)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test_code, name="compose-arithmetic-operator-swap-repo")
+        report = self.run_task_direct(repo, "One test fails. Fix the code.")
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
+        expected = (
+            "def dec(x):\n"
+            "    return x - 1\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
     def test_shipped_cli_uses_only_stdlib_and_naroth_code(self):
         package_dir = NAROTH_DIR / "naroth_cli"
         stdlib = set(sys.stdlib_module_names) | {"__future__"}
