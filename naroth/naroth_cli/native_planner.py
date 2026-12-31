@@ -8840,6 +8840,16 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     emit({"round": 1, "tool": "native_planner", "path": edit["path"],
                           "status": "planned", "reason": "add-guard"})
                 return result
+        if edit is None and info.get("reason") and info["reason"] != "target function has no simple division or modulo divisor to guard":
+            detail = info["reason"]
+            result["summary"] = (
+                "Naroth native planner cannot plan this task yet: " + detail +
+                ". Use --task-file PLAN.json for an explicit edit plan."
+            )
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": target["path"],
+                      "status": "unsupported", "reason": detail[:300]})
+            return result
         if (info["reason"] == "target function has no simple division or modulo divisor to guard" and
                 _BRANCH_INTENT.search(task) and not blocked("missing-branch")):
             branch_edit, branch_info = _try_missing_branch(
@@ -8933,6 +8943,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
+        return result
     return_edit, return_info = _try_explicit_return(name, target, task, examples, step_budget)
     if return_info.get("applicable"):
         if blocked("explicit-return"):
@@ -8969,6 +8980,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
+        return result
     edit = None
     strategy = None
     spent = branch_failure_steps

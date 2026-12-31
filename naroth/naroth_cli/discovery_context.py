@@ -1055,9 +1055,17 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
     if example is None:
         expectation = meta.get("exception_expectation")
         if isinstance(expectation, dict):
-            # The test declares an expected exception. Whether or not the call
-            # raised, the missing raise is the bug to repair; send to planner.
-            refusal_reason = None
+            if not expectation.get("raised", True):
+                # Expected exception was not raised and there is no guard to
+                # adjust; the planner has no supported raise/exception edit.
+                refusal_reason = (
+                    "test expects %s to be raised; "
+                    "no supported raise/exception edit strategy" % expectation.get("exception", "an exception")
+                )
+            else:
+                # The test declares an expected exception. Whether or not the call
+                # raised, the missing raise is the bug to repair; send to planner.
+                refusal_reason = None
         elif meta.get("non_literal_assertion") or assertion_calls:
             unresolved = meta.get("unresolved_expectation")
             if unresolved and not has_traceback:
@@ -1072,7 +1080,7 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                     "could not find a target frame in the failing test traceback; "
                     "refusing to guess an oracle"
                 )
-            elif not has_traceback:
+            elif ((meta.get("non_literal_assertion") and not unresolved) or not has_traceback):
                 refusal_reason = (
                     "failing assertion does not expose a direct literal expected value; "
                     "expected value is computed, aggregated, or indirect; refusing to guess an oracle"
@@ -1092,7 +1100,7 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
         pkt["expected_exception"] = meta.get("exception_expectation")
         # Extract a bad value from the failing test line (literal, variable, or helper).
         try:
-            from naroth_cli import native_planner as _np
+            from . import native_planner as _np
             _target_name = target_frame.get("function") if isinstance(target_frame, dict) else None
             _bv, _bsrc = _np._bad_value_from_test_line(
                 {"failing_assertion": failing_assertion, "error_line": error_line}, _target_name or "")
