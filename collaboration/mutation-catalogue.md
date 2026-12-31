@@ -149,3 +149,24 @@ On a line with a comparison, try **Boundary comparison operator swap** first; if
 2. **Evidence:** failing test line and expected literal; recorded call arguments showing the collection length; signature parameter and body `len` usage; AST assignment or `Return` constant.
 3. **When not met:** Skip the conditional; do not rewrite an empty-string return or another constant with no plural clue or available count.
 4. **Examples:** Fires on `s2_repo_format__arguments_body` because the test expects `"takes 1 argument:"` for one argument and the line assigns `noun = "arguments"`. Quiet on `s1_session_resume_repo_number_token` because the line is `return ""`, the expected value is `None`, and there is no plural clue or count.
+
+## Return recorder spec
+
+1. **What to record:** For each wrapped call of the target, record the call index, the target name, the return value as a bounded `repr` string, and the return value's type name (use the class `__qualname__` when available, otherwise `type(value).__name__`). Keep the recorded values beside the recorded arguments so a return can be paired with the call that produced it. A return record is data, not an expected value.
+2. **How:** Wrap the target so the wrapper calls the original function, stores `repr(result)` and the result type in the return list when the call returns normally, and then returns the original result unchanged. If the original raises, record no return for that call and let the exception propagate unchanged. The test harness must still catch the test's own failure outside the wrapper; the wrapper must not swallow exceptions or alter the return value.
+3. **Bounds and non-serialisable values:** Stop recording returns after 20 returns per test run, and stop the wrapped test after 20 seconds wall-clock time, keeping any returns already recorded. For a value whose `repr` raises, record `<unrepresentable: TYPE>` with the type name and continue. For a value whose `repr` is longer than 500 characters, store the first 500 characters plus `...` and still record the type. Never let recording failure change the test outcome.
+4. **Gate distinction:** Classify every literal in a candidate diff against two separate sets: expected literals from the failing test's assertion or exception are **forbidden**, and observed return literals from the recorder are **allowed**. Check a diff literal against both sets. If it matches an expected literal, reject it even when it also matches an observed return. If it matches an observed return and no expected literal, allow it. If it matches neither, treat it as unexplained and reject it unless the edit adds no literal at all.
+5. **Traps:**
+   - **Generator or coroutine returns:** record the generator or coroutine object's type and repr as returned; do not iterate, await, or consume it, because doing so changes execution and can raise inside the wrapper.
+   - **Return that is the failing value itself:** store the return before returning the same object unchanged; do not copy, mutate, or replace it, and do not record the wrapper's own return again as a recursive call.
+   - **Return of a large object:** cap the stored repr at 500 characters and keep only the type name beyond the cap; do not serialise the full object, walk large containers, or trigger expensive `__repr__` work.
+
+## Tightened conditions for kinds 3 and 7
+
+### Kind 3 — String normalization call
+- **Testable rule:** Select only the outermost string expression on the line: skip a `Name` or `Attribute` whose parent AST node is a `Call` to `str`, `repr`, or another string-conversion call, and apply `.strip()` or `.lower()` to the outermost `Call`, `Name`, or `Attribute` instead. For `any(str(item) for item in changed)`, the inner `item` has parent `Call(str)`, so it is skipped; the outer `str(item)` is selected and becomes `str(item).strip()`. Fire `.strip()` only for whitespace-only input or whitespace-only difference from expected; fire `.lower()` only for uppercase input with lowercase expected value or lookup.
+- **Evidence it reads:** AST parent map of the failing line; test line and expected value; recorded call arguments; target body lookup.
+
+### Kind 7 — Null check to truthiness check
+- **Testable rule:** Fire only when the variable in `Compare(Name, Is, None)` is assigned in the same function from a string expression, a `.strip()` or `.lower()` call, or is annotated `str`, and the failing test or recorded argument is a blank string with expected value `None`. Do not fire for a tuple, list, dict, or variable assigned from a helper that returns a pair or optional tuple. Thus `if pair is None:` is skipped because `pair` is a tuple or a `_clean_pair` result, while `module_text = module.strip()` followed by `module_text is None` is eligible.
+- **Evidence it reads:** AST assignments and annotations in the target function; AST parent and `Compare` shape; test line and expected `None`; recorded call arguments; target body.
