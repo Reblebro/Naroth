@@ -4261,6 +4261,9 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
                     continue
                 edit_obj, new_func, valmap = res
                 if can_verify:
+                    if _edit_copies_test_expectation(edit_obj, _collect_forbidden_literals(work)):
+                        info["reason"] = "edit copies the test expectation"
+                        continue
                     passed, _ = _verify_edit_by_run(work, edit_obj, test_command, failure_context.get("test_id"), 15)
                     if not passed:
                         continue
@@ -8683,9 +8686,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             _accept = True
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
-                _passed, _ = _verify_edit_by_run(work, default_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
-                _accept = _passed
+                if not _edit_copies_test_expectation(default_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, default_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
             if _accept:
                 edit = default_edit
                 strategy = default_info["strategy"]
@@ -8705,9 +8712,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             _accept = True
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
-                _passed, _ = _verify_edit_by_run(work, kl_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
-                _accept = _passed
+                if not _edit_copies_test_expectation(kl_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, kl_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
             if _accept:
                 edit = kl_edit
                 strategy = kl_info["strategy"]
@@ -8730,9 +8741,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             _accept = True
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
-                _passed, _ = _verify_edit_by_run(work, nr_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
-                _accept = _passed
+                if not _edit_copies_test_expectation(nr_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, nr_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
             if _accept:
                 edit = nr_edit
                 strategy = nr_info["strategy"]
@@ -8748,9 +8763,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             _accept = True
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
-                _passed, _ = _verify_edit_by_run(work, guard_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
-                _accept = _passed
+                if not _edit_copies_test_expectation(guard_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, guard_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
             if _accept:
                 edit = guard_edit
                 strategy = guard_info["strategy"]
@@ -8769,9 +8788,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             _accept = True
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
-                _passed, _ = _verify_edit_by_run(work, empty_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
-                _accept = _passed
+                if not _edit_copies_test_expectation(empty_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, empty_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
             if _accept:
                 edit = empty_edit
                 strategy = empty_info["strategy"]
@@ -8824,9 +8847,13 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             _accept = True
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
-                _passed, _ = _verify_edit_by_run(work, boundary_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
-                _accept = _passed
+                if not _edit_copies_test_expectation(boundary_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, boundary_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
             if _accept:
                 edit = boundary_edit
                 strategy = boundary_info["strategy"]
@@ -9341,6 +9368,9 @@ def _try_guarded_raise(name: str, target: dict, failure_context: dict | None,
         edit = _replace_function_edit(target, cand_src)
         if edit is None:
             continue
+        if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+            info["reason"] = "edit copies the test expectation"
+            continue
         passed, output = _verify_edit_by_run(work, edit, test_command, test_id, timeout=15)
         if passed:
             info["steps"] = 1
@@ -9429,6 +9459,8 @@ def _try_condition_synthesis(name: str, target: dict, task: str,
             continue
         edit = _replace_function_edit(target, new_src)
         if edit is None:
+            continue
+        if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
             continue
         passed, _ = _verify_edit_by_run(work, edit, test_command, test_id, 15)
         if passed:
@@ -9678,6 +9710,8 @@ def _try_widen_guard(name: str, target: dict, task: str,
         edit = _replace_function_edit(target, cand_src)
         if edit is None:
             continue
+        if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+            continue
         passed, _ = _verify_edit_by_run(work, edit, test_command, test_id, 15)
         if passed:
             # check still rejects original: already verified by test file passing
@@ -9852,6 +9886,9 @@ def _try_no_return_repair(name: str, target: dict, task: str, failure_context, b
             test_id = None
             if isinstance(failure_context, dict):
                 test_id = failure_context.get("test_id")
+            if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+                info["reason"] = "edit copies the test expectation"
+                continue
             passed, _out = _verify_edit_by_run(work, edit, test_command, test_id, timeout=15)
             if passed:
                 info["reason"] = "verified by run"
@@ -10215,6 +10252,9 @@ def _try_kwarg_literal_repair(name: str, target: dict, task: str, failure_contex
             if edit is None:
                 continue
             if work is not None and test_command is not None and test_id:
+                if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+                    info["reason"] = "edit copies the test expectation"
+                    continue
                 passed, _out = _verify_edit_by_run(work, edit, test_command, test_id, timeout=15)
                 if passed:
                     passing[pi] = (cand, edit, new_text)
@@ -10231,15 +10271,81 @@ def _try_kwarg_literal_repair(name: str, target: dict, task: str, failure_contex
     return edit, info
 
 
+def _collect_forbidden_literals(work) -> set:
+    """Collect string literals from the expected side of test assertions in work."""
+    forbidden = set()
+    if work is None:
+        return forbidden
+    try:
+        root = Path(work)
+    except Exception:
+        return forbidden
+    try:
+        for path in root.rglob("*.py"):
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            # assertEqual(x, <expected>)  -> expected side
+            for m in re.finditer(r'assertEqual\s*\([^,]+,\s*(.+?)\)\s*$', text, re.MULTILINE):
+                expr = m.group(1)
+                for sm in re.finditer(r"(?:'([^'\\\\]*(?:\\\\.[^'\\\\]*)*)'|\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\")", expr):
+                    val = sm.group(1) if sm.group(1) is not None else sm.group(2)
+                    if val is not None:
+                        forbidden.add(val)
+                        # inner quoted strings
+                        for _iv in re.findall(r"'([^']*)'", val) + re.findall(r'"([^"]*)"', val):
+                            if _iv:
+                                forbidden.add(_iv)
+                                forbidden.add(iv)
+            # assertRaisesRegex(Exc, <pattern>)
+            for m in re.finditer(r'assertRaisesRegex\s*\([^,]+,\s*(.+?)\)\s*$', text, re.MULTILINE):
+                expr = m.group(1)
+                for sm in re.finditer(r"(?:'([^'\\\\]*(?:\\\\.[^'\\\\]*)*)'|\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\")", expr):
+                    val = sm.group(1) if sm.group(1) is not None else sm.group(2)
+                    if val is not None:
+                        forbidden.add(val)
+            # assertEqual with a message arg containing expected text: also grab any assertEqual second arg strings (already above)
+    except Exception:
+        pass
+    # remove empty
+    forbidden.discard("")
+    return forbidden
+
+
+def _edit_copies_test_expectation(edit, forbidden) -> bool:
+    """Return True if the edit's added code embeds a forbidden test-expectation literal."""
+    if not isinstance(edit, dict) or not forbidden:
+        return False
+    new = edit.get("new") or ""
+    old = edit.get("old") or ""
+    # added code = new minus old (approx): check new contains forbidden while old did not
+    for val in forbidden:
+        if not val:
+            continue
+        if val in new and val not in old:
+            return True
+        # also check quoted form
+        if ("'" + val + "'") in new and ("'" + val + "'") not in old:
+            return True
+        if ('"' + val + '"') in new and ('"' + val + '"') not in old:
+            return True
+    return False
+
+
+_BUILTIN_NAMES = set(dir(__builtins__)) if not isinstance(__builtins__, dict) else set(__builtins__.keys())
+
+
 def _expr_in_scope(expr: str, scope_names: set) -> bool:
-    """Return True if all names referenced in expr are in scope_names."""
+    """Return True if all names referenced in expr are in scope_names or builtins."""
     try:
         node = ast.parse(expr, mode="eval")
     except (SyntaxError, ValueError, RecursionError):
         return False
+    allowed = set(scope_names) | _BUILTIN_NAMES
     for n in ast.walk(node):
         if isinstance(n, ast.Name):
-            if n.id not in scope_names:
+            if n.id not in allowed:
                 return False
     return True
 
