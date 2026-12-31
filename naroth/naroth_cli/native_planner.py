@@ -6171,6 +6171,345 @@ def _boundary_candidates(expr: ast.AST, params: list[str], *, comparison_first: 
         yield from comparison_candidates()
 
 
+def _boolean_rewrite_candidates(expr):
+    """Yield AST expressions with one boolean operator rewritten.
+
+    Rewrites: or<->and, drop not, add not, and negation of the whole expression.
+    """
+    import copy
+    results = []
+    seen = set()
+
+    def add(cand):
+        if cand is None:
+            return
+        key = ast.dump(cand, include_attributes=False)
+        if key in seen:
+            return
+        seen.add(key)
+        results.append(cand)
+
+    # 1. Swap BoolOp operators.
+    for node in list(ast.walk(expr)):
+        if isinstance(node, ast.BoolOp):
+            new_op = ast.And() if isinstance(node.op, ast.Or) else ast.Or()
+            # rebuild by replacing op in a copy
+            pass
+    # We need structural replacement; do via recursive transform.
+    def swap_op(e, target_id):
+        if isinstance(e, ast.BoolOp):
+            if id(e) == target_id:
+                ne = copy.deepcopy(e)
+                ne.op = ast.And() if isinstance(e.op, ast.Or) else ast.Or()
+                return ne
+            ne = copy.deepcopy(e)
+            ne.values = [swap_op(v, target_id) for v in e.values]
+            return ne
+        if isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.Not):
+            ne = copy.deepcopy(e)
+            ne.operand = swap_op(e.operand, target_id)
+            return ne
+        if isinstance(e, ast.Compare):
+            ne = copy.deepcopy(e)
+            ne.left = swap_op(e.left, target_id)
+            ne.comparators = [swap_op(c, target_id) for c in e.comparators]
+            return ne
+        if isinstance(e, ast.BinOp):
+            ne = copy.deepcopy(e)
+            ne.left = swap_op(e.left, target_id)
+            ne.right = swap_op(e.right, target_id)
+            return ne
+        if isinstance(e, ast.Call):
+            ne = copy.deepcopy(e)
+            ne.args = [swap_op(a, target_id) for a in e.args]
+            if isinstance(ne.func, ast.Attribute):
+                ne.func.value = swap_op(ne.func.value, target_id)
+            return ne
+        if isinstance(e, ast.IfExp):
+            ne = copy.deepcopy(e)
+            ne.test = swap_op(e.test, target_id)
+            ne.body = swap_op(e.body, target_id)
+            ne.orelse = swap_op(e.orelse, target_id)
+            return ne
+        return copy.deepcopy(e)
+
+    boolops = [n for n in ast.walk(expr) if isinstance(n, ast.BoolOp)]
+    for bo in boolops:
+        add(swap_op(expr, id(bo)))
+
+    # 2. Drop a Not.
+    def drop_not(e, target_id):
+        if isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.Not):
+            if id(e) == target_id:
+                return copy.deepcopy(e.operand)
+            ne = copy.deepcopy(e)
+            ne.operand = drop_not(e.operand, target_id)
+            return ne
+        if isinstance(e, ast.BoolOp):
+            ne = copy.deepcopy(e)
+            ne.values = [drop_not(v, target_id) for v in e.values]
+            return ne
+        if isinstance(e, ast.Compare):
+            ne = copy.deepcopy(e)
+            ne.left = drop_not(e.left, target_id)
+            ne.comparators = [drop_not(c, target_id) for c in e.comparators]
+            return ne
+        if isinstance(e, ast.BinOp):
+            ne = copy.deepcopy(e)
+            ne.left = drop_not(e.left, target_id)
+            ne.right = drop_not(e.right, target_id)
+            return ne
+        if isinstance(e, ast.Call):
+            ne = copy.deepcopy(e)
+            ne.args = [drop_not(a, target_id) for a in e.args]
+            if isinstance(ne.func, ast.Attribute):
+                ne.func.value = drop_not(ne.func.value, target_id)
+            return ne
+        if isinstance(e, ast.IfExp):
+            ne = copy.deepcopy(e)
+            ne.test = drop_not(e.test, target_id)
+            ne.body = drop_not(e.body, target_id)
+            ne.orelse = drop_not(e.orelse, target_id)
+            return ne
+        return copy.deepcopy(e)
+
+    nots = [n for n in ast.walk(expr) if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not)]
+    for nt in nots:
+        add(drop_not(expr, id(nt)))
+
+    # 3. Add Not around the whole expression.
+    add(ast.UnaryOp(op=ast.Not(), operand=copy.deepcopy(expr)))
+
+    # 4. Add Not around each comparison leaf.
+    def add_not_at(e, target_id):
+        if isinstance(e, ast.Compare):
+            if id(e) == target_id:
+                return ast.UnaryOp(op=ast.Not(), operand=copy.deepcopy(e))
+            ne = copy.deepcopy(e)
+            ne.left = add_not_at(e.left, target_id)
+            ne.comparators = [add_not_at(c, target_id) for c in e.comparators]
+            return ne
+        if isinstance(e, ast.BoolOp):
+            ne = copy.deepcopy(e)
+            ne.values = [add_not_at(v, target_id) for v in e.values]
+            return ne
+        if isinstance(e, ast.BinOp):
+            ne = copy.deepcopy(e)
+            ne.left = add_not_at(e.left, target_id)
+            ne.right = add_not_at(e.right, target_id)
+            return ne
+        if isinstance(e, ast.Call):
+            ne = copy.deepcopy(e)
+            ne.args = [add_not_at(a, target_id) for a in e.args]
+            if isinstance(ne.func, ast.Attribute):
+                ne.func.value = add_not_at(ne.func.value, target_id)
+            return ne
+        if isinstance(e, ast.UnaryOp):
+            ne = copy.deepcopy(e)
+            ne.operand = add_not_at(e.operand, target_id)
+            return ne
+        if isinstance(e, ast.IfExp):
+            ne = copy.deepcopy(e)
+            ne.test = add_not_at(e.test, target_id)
+            ne.body = add_not_at(e.body, target_id)
+            ne.orelse = add_not_at(e.orelse, target_id)
+            return ne
+        return copy.deepcopy(e)
+
+    compares = [n for n in ast.walk(expr) if isinstance(n, ast.Compare)]
+    for c in compares:
+        add(add_not_at(expr, id(c)))
+
+    # 5. Negation of each candidate already produced (try rewritten predicate and its negation).
+    base_list = list(results)
+    for c in base_list:
+        add(ast.UnaryOp(op=ast.Not(), operand=copy.deepcopy(c)))
+
+    return results
+
+
+def _try_boolean_operator_rewrite(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = ""):
+    info = info if isinstance(info, dict) else {}
+    info.setdefault("strategy", "boolean-operator-rewrite")
+    info.setdefault("steps", 0)
+    info.setdefault("reason", "")
+    params, expr = _simple_return(target)
+    if params is None:
+        if not examples:
+            info["reason"] = "target is not a simple single-return function"
+            return None, info
+        info["reason"] = "target is not a simple single-return function"
+        return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available"
+        return None, info
+    cases = [(args, expected) for args, expected, _source in examples.values()]
+    if len(cases) < 1:
+        info["reason"] = "need at least one gathered example"
+        return None, info
+    try:
+        code_gate69.validate_expression(expr, _scope(target, params))
+    except (ValueError, Exception):
+        info["reason"] = "target expression is outside the bounded grammar"
+        return None, info
+
+    CAP = 12
+    tried = 0
+    best = []
+    candidates = _boolean_rewrite_candidates(expr)
+    for cand in candidates:
+        if tried >= CAP:
+            info["reason"] = "candidate cap reached"
+            break
+        if info["steps"] >= budget and budget > 0:
+            info["reason"] = "planner step budget exhausted"
+            return None, info
+        info["steps"] += 1
+        tried += 1
+        cand_text = ast.unparse(cand)
+        try:
+            code_gate69.validate_expression(cand, _scope(target, params))
+        except (ValueError, Exception):
+            print(f"bool-op-candidate: {cand_text} -> invalid")
+            continue
+        pass_count = 0
+        for case in cases:
+            try:
+                if _verify_with_constants(name, params, cand_text, [case], target):
+                    pass_count += 1
+            except Exception:
+                pass
+        full = (pass_count == len(cases) and len(cases) > 0)
+        print(f"bool-op-candidate: {cand_text} -> {pass_count}/{len(cases)}")
+        best.append((pass_count, cand_text))
+        best.sort(reverse=True)
+        best = best[:3]
+        if not full:
+            continue
+        edit = _replace_expr_edit(target, expr, cand_text)
+        if edit is None:
+            info["reason"] = "could not build a unique boolean-operator edit"
+            continue
+        info["edit"] = edit
+        info["expression"] = cand_text
+        info["reason"] = "boolean operator rewrite passed bounded verification on available examples"
+        print("boolean-best-three:")
+        for pc, ct in best:
+            print(f"  {pc}/{len(cases)} {ct}")
+        info["best_three"] = [(pc, ct) for pc, ct in best]
+        return edit, info
+    if not info["reason"]:
+        info["reason"] = "no boolean operator rewrite matched the available examples within the step budget"
+    print("boolean-best-three:")
+    for pc, ct in best:
+        print(f"  {pc}/{len(cases)} {ct}")
+    info["best_three"] = [(pc, ct) for pc, ct in best]
+    return None, info
+
+
+def _try_conditional_negation(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = ""):
+    info = info if isinstance(info, dict) else {}
+    info.setdefault("strategy", "conditional-negation")
+    info.setdefault("steps", 0)
+    info.setdefault("reason", "")
+    params, expr = _simple_return(target)
+    if params is None:
+        info["reason"] = "target is not a simple single-return function"
+        return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available"
+        return None, info
+    cases = [(args, expected) for args, expected, _source in examples.values()]
+    # Determine the parameter that carries negative inputs with positive expecteds.
+    neg_param = None
+    for i, pname in enumerate(params):
+        vals = [args[i] for args, _exp in cases if i < len(args)]
+        exps = [_exp for args, _exp in cases if i < len(args)]
+        if (vals and all(isinstance(v, int) and not isinstance(v, bool) for v in vals)
+                and any(v < 0 for v in vals)
+                and all(isinstance(e, int) and not isinstance(e, bool) and e >= 0 for e in exps)):
+            neg_param = pname
+            break
+    if neg_param is None:
+        info["reason"] = "no parameter has negative inputs with non-negative expected values"
+        return None, info
+
+    current_source = _function_source(target)
+    function_name = name.split(".")[-1]
+    # Candidate early returns.
+    cands = []
+    for cond in (f"{neg_param} < 0", f"{neg_param} > 0"):
+        for rv in (f"-{neg_param}", f"abs({neg_param})"):
+            cands.append((cond, rv))
+    # cap 12
+    tried = 0
+    best = []
+    for cond, rv in cands:
+        if tried >= 12:
+            break
+        if budget > 0 and info["steps"] >= budget:
+            info["reason"] = "planner step budget exhausted"
+            return None, info
+        info["steps"] += 1
+        tried += 1
+        lines = current_source.splitlines()
+        indent = "    "
+        early = [f"{indent}if {cond}:", f"{indent}    return {rv}"]
+        new_lines = [lines[0]] + early + lines[1:]
+        new_source = "\n".join(new_lines)
+        try:
+            parsed = ast.parse(new_source)
+        except SyntaxError:
+            print(f"cond-neg-candidate: if {cond}: return {rv} -> syntax error")
+            continue
+        if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)):
+            continue
+        try:
+            code_gate69.validate_function(
+                parsed.body[0], function_name, params, set(target.get("constants") or {}),
+                helpers=_function_helpers(target), extra_exceptions=_module_exception_names(target))
+        except (ValueError, Exception):
+            print(f"cond-neg-candidate: if {cond}: return {rv} -> invalid")
+            continue
+        # score
+        pass_count = 0
+        for case in cases:
+            try:
+                if code_gate69.verify_function(
+                        new_source, function_name, params, [case],
+                        constants=target.get("constants") or {},
+                        helpers=_function_helpers(target),
+                        extra_exceptions=_module_exception_names(target)):
+                    pass_count += 1
+            except Exception:
+                pass
+        full = (pass_count == len(cases) and len(cases) > 0)
+        print(f"cond-neg-candidate: if {cond}: return {rv} -> {pass_count}/{len(cases)}")
+        best.append((pass_count, f"if {cond}: return {rv}"))
+        best.sort(reverse=True)
+        best = best[:3]
+        if not full:
+            continue
+        edit = _replace_function_edit(target, new_source)
+        if edit is None:
+            info["reason"] = "could not build a unique conditional-negation edit"
+            continue
+        info["edit"] = edit
+        info["expression"] = f"if {cond}: return {rv}"
+        info["reason"] = "conditional negation passed bounded verification on available examples"
+        print("cond-neg-best-three:")
+        for pc, ct in best:
+            print(f"  {pc}/{len(cases)} {ct}")
+        info["best_three"] = [(pc, ct) for pc, ct in best]
+        return edit, info
+    if not info["reason"]:
+        info["reason"] = "no conditional negation candidate matched the available examples within the step budget"
+    print("cond-neg-best-three:")
+    for pc, ct in best:
+        print(f"  {pc}/{len(cases)} {ct}")
+    info["best_three"] = [(pc, ct) for pc, ct in best]
+    return None, info
+
 def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
                          budget: int, *, wrapped_examples: dict | None = None,
                          raise_examples: dict | None = None,
@@ -9755,6 +10094,64 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 edit = boundary_edit
                 strategy = boundary_info["strategy"]
                 result["evidence"]["expression"] = boundary_info.get("expression")
+    if (edit is None and examples and not blocked("boolean-operator-rewrite")):
+        bo_edit, bo_info = _try_boolean_operator_rewrite(
+            name, target, examples, max(0, primary_cap - spent), info={}, task=task,
+        )
+        _log_strategy("boolean-operator-rewrite", bo_info)
+        spent = min(step_budget, spent + bo_info.get("steps", 0))
+        reasons.append(bo_info.get("reason", ""))
+        result["steps"] = spent
+        if bo_edit is not None:
+            _accept_bo = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(bo_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, bo_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept_bo = _passed
+                    if _accept_bo:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, bo_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept_bo = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept_bo = False
+                    reasons.append("edit copies the test expectation")
+            if _accept_bo:
+                edit = bo_edit
+                strategy = bo_info.get("strategy", "boolean-operator-rewrite")
+                result["evidence"]["expression"] = bo_info.get("expression")
+    if (edit is None and examples and not blocked("conditional-negation")):
+        cn_edit, cn_info = _try_conditional_negation(
+            name, target, examples, max(0, primary_cap - spent), info={}, task=task,
+        )
+        _log_strategy("conditional-negation", cn_info)
+        spent = min(step_budget, spent + cn_info.get("steps", 0))
+        reasons.append(cn_info.get("reason", ""))
+        result["steps"] = spent
+        if cn_edit is not None:
+            _accept_cn = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(cn_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, cn_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept_cn = _passed
+                    if _accept_cn:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, cn_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept_cn = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept_cn = False
+                    reasons.append("edit copies the test expectation")
+            if _accept_cn:
+                edit = cn_edit
+                strategy = cn_info.get("strategy", "conditional-negation")
+                result["evidence"]["expression"] = cn_info.get("expression")
     if (edit is None and (examples or repo_wrapped_examples or repo_raises_examples)
             and not blocked("example-repair")):
         edit, info = _try_example_repair(

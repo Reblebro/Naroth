@@ -6367,6 +6367,65 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
 
 
 
+    def test_boolean_operator_rewrite_range(self):
+        calc = (
+            "def in_range(x, lo, hi):\n"
+            "    return lo <= x or x <= hi\n"
+        )
+        test_code = (
+            "import unittest\n"
+            "from calc import in_range\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_range(self):\n"
+            "        self.assertTrue(in_range(5, 0, 10))\n"
+            "        self.assertFalse(in_range(-1, 0, 10))\n"
+            "        self.assertFalse(in_range(11, 0, 10))\n"
+            "        self.assertTrue(in_range(0, 0, 10))\n"
+            "        self.assertTrue(in_range(10, 0, 10))\n"
+        )
+        repo = self.make_repo(calc=calc, test=test_code, name="bool-op-range-repo")
+        report = self.run_task_direct(repo, "One test fails. Fix the code.")
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
+        expected = (
+            "def in_range(x, lo, hi):\n"
+            "    return lo <= x and x <= hi\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_conditional_negation_abs(self):
+        calc = (
+            "def abs_val(x):\n"
+            "    return x\n"
+        )
+        test_code = (
+            "import unittest\n"
+            "from calc import abs_val\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_av(self):\n"
+            "        self.assertEqual(abs_val(0), 0)\n"
+            "        self.assertEqual(abs_val(5), 5)\n"
+            "        self.assertEqual(abs_val(-3), 3)\n"
+            "        self.assertEqual(abs_val(-1), 1)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test_code, name="cond-neg-abs-repo")
+        report = self.run_task_direct(repo, "One test fails. Fix the code.")
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
+        expected = (
+            "def abs_val(x):\n"
+            "    if x < 0:\n"
+            "        return -x\n"
+            "    return x\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
     def test_shipped_cli_uses_only_stdlib_and_naroth_code(self):
         package_dir = NAROTH_DIR / "naroth_cli"
         stdlib = set(sys.stdlib_module_names) | {"__future__"}
