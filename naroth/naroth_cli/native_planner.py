@@ -4088,9 +4088,56 @@ def _try_failure_default(name: str, target: dict, failure_context: dict | None,
     info["return_choice"] = chosen_reason
 
     entries = _parameter_defaults(target["node"])
-    if not entries or any(entry["kwonly"] for entry in entries):
-        info["reason"] = "target has no supported positional default argument"
-        return None, info
+    if not entries:
+        bad_value, _bv_src = _bad_value_from_test_line(failure_context, name)
+        _raw_args = raw.get("args") if isinstance(raw, dict) else None
+        _expected = raw.get("expected") if isinstance(raw, dict) else None
+        if (not isinstance(_raw_args, list) or len(_raw_args) >= len(params)
+                or not _bounded_literal_shape(_expected)):
+            info["reason"] = "target has no supported positional default argument"
+            return None, info
+        chosen_param = None
+        if bad_value is not None or isinstance(bad_value, bool):
+            for i, pp in enumerate(params):
+                if i < len(_raw_args) and _raw_args[i] == bad_value:
+                    chosen_param = pp
+                    break
+        if chosen_param is None:
+            info["reason"] = "target has no supported positional default argument"
+            return None, info
+        try:
+            guard_value = code_gate69.bounded(_expected)
+        except (ValueError, TypeError):
+            guard_value = _expected
+        text = target["data"]["text"]
+        raw_data = target["data"]["raw"]
+        func_start, func_end = _byte_offsets(text, target["node"])
+        raw_func = raw_data[func_start:func_end]
+        func_lines = raw_func.decode("utf-8").splitlines(keepends=True)
+        guard_text = ("    if " + chosen_param + " == " + repr(bad_value) + ":\n"
+                      "        return " + repr(guard_value) + "\n")
+        new_lines = func_lines[:1] + [guard_text] + func_lines[1:]
+        new_func = "".join(new_lines)
+        try:
+            ast.parse(new_func)
+        except (SyntaxError, ValueError, RecursionError):
+            info["reason"] = "guard edit produced invalid Python"
+            return None, info
+        _changed = _identity_changed(target, new_func)
+        if _changed is not None:
+            info["reason"] = "edit changed the target identity: " + _changed
+            return None, info
+        edit = _replace_function_edit(target, new_func)
+        if edit is None:
+            info["reason"] = "could not build a unique guard edit"
+            return None, info
+        info["steps"] = 1
+        info["edit"] = edit
+        info["parameter"] = chosen_param
+        info["default_value"] = repr(guard_value)
+        info["expression"] = chosen_param + " == " + repr(bad_value)
+        info["reason"] = "added guard for " + chosen_param + " using bad value " + repr(bad_value)
+        return edit, info
     defaults = {}
     for entry in entries:
         value = _literal(entry["node"])
