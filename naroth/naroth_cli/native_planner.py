@@ -558,9 +558,40 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
     """Pick one target from traceback frames or the failing test call, including methods and nested functions."""
     if not isinstance(failure_context, dict):
         return None, "no failing test context", None
-    # Build extended candidate list: recorded stack frames first, then callees
-    # of those frames (one level deep), capped at 8 total.
-    _raw = failure_context.get("target_candidates") or []
+    # Build candidate list from ALL source frames in the traceback (deepest
+    # first), then target_frame/deepest_target_frame, then one level of callees.
+    _frames = failure_context.get("frames") or []
+    _raw = []
+    _seen_raw = set()
+    for frame in reversed(_frames):
+        if not isinstance(frame, dict):
+            continue
+        if frame.get("test"):
+            continue
+        if not frame.get("path"):
+            continue
+        key = (frame.get("function"), frame.get("path"))
+        if key in _seen_raw:
+            continue
+        _seen_raw.add(key)
+        _raw.append({"function": frame.get("function"), "path": frame.get("path"), "line": frame.get("line")})
+    # Fall back to target_candidates (subset) if no frames contributed.
+    for item in (failure_context.get("target_candidates") or []):
+        if not isinstance(item, dict):
+            continue
+        key = (item.get("function"), item.get("path"))
+        if key in _seen_raw:
+            continue
+        _seen_raw.add(key)
+        _raw.append(dict(item))
+    # Then target_frame / deepest_target_frame.
+    for tf_key in ("deepest_target_frame", "target_frame"):
+        tf = failure_context.get(tf_key)
+        if isinstance(tf, dict) and tf.get("path"):
+            key = (tf.get("function"), tf.get("path"))
+            if key not in _seen_raw:
+                _seen_raw.add(key)
+                _raw.append({"function": tf.get("function"), "path": tf.get("path"), "line": tf.get("line", 1)})
     _extended = list(_raw)
     _seen = {c.get("function") for c in _raw if isinstance(c, dict)}
     # determine which callees ran (appear in method/assertion calls)
@@ -8134,7 +8165,10 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         elif "verified by run" not in summary and strategy is None:
             gate = "strategy"
         import sys as _sys
-        _sys.stderr.write("CANDIDATE %d: target=%s strategy=%s rejected_by=%s\n" % (_attempt + 1, tname, strategy, gate))
+        _depth = None
+        if isinstance(tgt, dict):
+            _depth = tgt.get("_target_depth", tgt.get("depth"))
+        _sys.stderr.write("CANDIDATE %d: target=%s frame_level=%s strategy=%s rejected_by=%s\n" % (_attempt + 1, tname, _depth, strategy, gate))
         if tname:
             tried.add(tname)
         # if no target found, stop
