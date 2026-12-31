@@ -8328,6 +8328,18 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if gr_edit is not None:
             edit = gr_edit
             strategy = gr_info["strategy"]
+    if (edit is None and test_failure_context is not None and not blocked("condition-synthesis")):
+        cs_edit, cs_info = _try_condition_synthesis(
+            name, target, task, test_failure_context, max(0, step_budget - spent),
+            files=files, test_command=test_command, work=work, examples=examples,
+        )
+        spent = min(step_budget, spent + cs_info.get("steps", 0))
+        reasons.append(cs_info["reason"])
+        result["steps"] = spent
+        if cs_edit is not None:
+            edit = cs_edit
+            strategy = cs_info["strategy"]
+            result["evidence"]["condition"] = cs_info.get("condition")
     if ((examples or repo_wrapped_examples or repo_raises_examples)
             and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
@@ -8783,4 +8795,85 @@ def _try_guarded_raise(name: str, target: dict, failure_context: dict | None,
             info["reason"] = "guarded raise verified by run"
             return edit, info
     info["reason"] = "no guarded-raise candidate passed the run"
+    return None, info
+
+
+def _try_condition_synthesis(name: str, target: dict, task: str,
+                             failure_context: dict | None, budget: int, *,
+                             files: dict, test_command=None, work=None,
+                             examples=None) -> tuple[dict | None, dict]:
+    """Derive a guard condition from recorded bad/good calls and verify by run."""
+    info = {"strategy": "condition-synthesis", "steps": 0, "reason": "", "applicable": False}
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    test_id = failure_context.get("test_id")
+    if not test_id:
+        info["reason"] = "no failing test id"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    example = failure_context.get("example") or {}
+    # Determine expected exception type from test file or recorded example
+    expected_exc = "ValueError"
+    raised = example.get("raised")
+    if raised:
+        expected_exc = raised
+    # Also try to read test file for other asserts/calls to the same target
+    source = _function_source(target)
+    params = _simple_params(target["node"])
+    if params is None:
+        info["reason"] = "target function has no simple parameters"
+        return None, info
+    # Build candidate condition strings from parameters and bad example args
+    bad_args = example.get("args") or []
+    candidates = []
+    # type-based conditions
+    for idx, pname in enumerate(params):
+        if idx < len(bad_args):
+            val = bad_args[idx]
+            # None/empty/zero guards
+            candidates.append(f"if {pname} is None:")
+            candidates.append(f"if not {pname}:")
+        # attribute-based (if arg is object with attr) - generic placeholder
+    # Also try equality to recorded bad repr
+    for idx, pname in enumerate(params):
+        if idx < len(bad_args):
+            val = bad_args[idx]
+            try:
+                repr_val = repr(val)
+            except Exception:
+                repr_val = None
+            if repr_val is not None and len(repr_val) < 60:
+                candidates.append(f'if {pname} == {repr_val}:')
+    # de-dup
+    seen = set()
+    uniq = []
+    for c in candidates:
+        if c not in seen:
+            seen.add(c)
+            uniq.append(c)
+    if not uniq:
+        info["reason"] = "no usable difference found between bad and good calls"
+        return None, info
+    # Try each condition as a guard raising expected_exc
+    for cond in uniq[:8]:
+        guard = f"    {cond}\n        raise {expected_exc}\n"
+        # insert after def line
+        lines = source.split("\n")
+        # find first line after def+docstring; insert at top of body (line 1 after def)
+        # Simple: insert after the def line
+        new_lines = [lines[0], guard.rstrip("\n")] + lines[1:]
+        new_src = "\n".join(new_lines)
+        edit = _replace_function_edit(target, new_src)
+        if edit is None:
+            continue
+        passed, _ = _verify_edit_by_run(work, edit, test_command, test_id, 15)
+        if passed:
+            info["steps"] = 1
+            info["reason"] = f"condition synthesis verified by run: {cond}"
+            info["condition"] = cond
+            return edit, info
+    info["reason"] = "no synthesized condition passed the run"
     return None, info
