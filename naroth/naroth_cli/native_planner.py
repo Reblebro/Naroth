@@ -9937,6 +9937,20 @@ def _clean_callers(callers) -> list[str]:
     return clean
 
 
+def task_names_target_function(work, task: str, *, named_paths=None) -> bool:
+    """Return True when the task explicitly names a repository function."""
+    if named_paths:
+        return True
+    if not isinstance(task, str):
+        return False
+    try:
+        files, functions, _scan_info = _scan(work)
+    except (OSError, ValueError, SyntaxError, UnicodeError):
+        return False
+    name, reason, target = _find_target(functions, task)
+    return name is not None and target is not None
+
+
 def task_requires_failure_discovery(work, task: str, *, named_paths=None) -> bool:
     """Return True for unnamed free-text defect tasks that need failing-test discovery."""
     if named_paths:

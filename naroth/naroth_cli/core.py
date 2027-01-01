@@ -1073,6 +1073,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "warning": None,
         "baseline": {"status": "not_run"},
         "after": {"status": "not_run"},
+        "baseline_test": {"ran": False, "status": "not_run"},
     }
     planner_report = {
         "kind": ("test-run" if test_only else (
@@ -1258,9 +1259,14 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
 
         pre_baseline = None
         failure_context = None
-        if (plan is None and selection["name"] != "skipped"
-                and native_mod.task_requires_failure_discovery(
-                    work, goal, named_paths=named_inside or None)):
+        _runs_baseline = (
+            plan is None and selection["name"] != "skipped"
+            and (native_mod.task_requires_failure_discovery(
+                    work, goal, named_paths=named_inside or None)
+                 or native_mod.task_names_target_function(
+                    work, goal, named_paths=named_inside or None))
+        )
+        if _runs_baseline:
             if not full_access_warned:
                 warning = (
                     runner_mod.docker_warning(selection["docker"]["image_id"], config["test"])
@@ -1293,6 +1299,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 work, run_dir, selection, config["test"], effective_timeout, "baseline", run_id
             )
             tests_report["baseline"] = pre_baseline
+            tests_report["baseline_test"] = {"ran": True, "status": pre_baseline.get("status")}
             if pre_baseline["status"] in ("timeout", "runner_error"):
                 planner_report["status"] = "not_started"
                 patches["changes"] = b""

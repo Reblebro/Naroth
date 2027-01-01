@@ -1340,9 +1340,9 @@ def verify_statement_replace(source, name, line, col, new_statement, params=None
         scope = set(params) | set(globals_) | set(SAFE_GLOBALS) | assigned
         # Find the exact statement starting at (line, col).
         target_stmt = None
-        for stmt in f.body:
-            if getattr(stmt, "lineno", None) == line and getattr(stmt, "col_offset", None) == col:
-                target_stmt = stmt
+        for _node in ast.walk(f):
+            if isinstance(_node, ast.stmt) and getattr(_node, "lineno", None) == line and getattr(_node, "col_offset", None) == col:
+                target_stmt = _node
                 break
         if target_stmt is None: return False
         if not hasattr(target_stmt, "end_lineno") or not hasattr(target_stmt, "end_col_offset"):
