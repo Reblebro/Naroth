@@ -8461,7 +8461,10 @@ def _apply_line_edits(text: str, replacements: dict, insertions: dict) -> str:
 
 def _try_add_docstrings(files: dict, task: str, named_paths=None) -> tuple[list[dict] | None, dict]:
     info = {"strategy": "add-docstrings", "steps": 0, "reason": "", "applicable": False}
-    # No keyword gate.
+    low = (task or "").lower()
+    if not any(w in low for w in ("docstring", "doc string", "documentation", "docs")):
+        info["reason"] = "task does not ask for docstrings"
+        return None, info
     target = None
     if named_paths:
         for item in named_paths:
@@ -10929,6 +10932,36 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if _accept:
                 edit = sp_edit
                 strategy = sp_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("falsy-guard-tightening")):
+        fg_edit, fg_info = _try_falsy_guard_tightening(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("fg", fg_info)
+        reasons.append(fg_info["reason"])
+        if fg_edit is not None:
+            spent = min(step_budget, spent + fg_info.get("steps", 0))
+            result["steps"] = spent
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(fg_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, fg_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, fg_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
+            if _accept:
+                edit = fg_edit
+                strategy = fg_info["strategy"]
     if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
@@ -13763,3 +13796,237 @@ def _try_singular_plural_noun(name: str, target: dict, task: str, failure_contex
             return {"path": target["path"], "old": old_func, "new": new_func}, info
     info["reason"] = "no singular/plural assignment candidate verified"
     return None, info
+
+
+def _is_blank_literal(node) -> bool:
+    if isinstance(node, ast.Constant):
+        v = node.value
+        if isinstance(v, str):
+            return v.strip() == ""
+        if isinstance(v, (list, tuple, set, frozenset, dict)):
+            return len(v) == 0
+    return False
+
+
+def _text_has_blank(text: str) -> bool:
+    if not isinstance(text, str):
+        return False
+    # quoted blank strings
+    for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', text):
+        if m.group(1).strip() == "":
+            return True
+    for m in re.finditer(r"'((?:[^'\\]|\\.)*)'", text):
+        if m.group(1).strip() == "":
+            return True
+    if "[]" in text or "()" in text or "{}" in text:
+        return True
+    return False
+
+
+def _collect_assigns(stmts):
+    out = []
+    for st in stmts or []:
+        if isinstance(st, ast.Assign):
+            out.append(st)
+        for attr in ("body", "orelse", "finalbody", "handlers"):
+            sub = getattr(st, attr, None)
+            if isinstance(sub, list):
+                out.extend(_collect_assigns(sub))
+    return out
+
+
+def _is_none_test(expr) -> bool:
+    # Returns True if expr is a comparison (or BoolOp of comparisons) testing only against None.
+    if isinstance(expr, ast.BoolOp) and isinstance(expr.op, (ast.Or, ast.And)):
+        return all(_is_none_test(v) for v in expr.values)
+    if isinstance(expr, ast.Compare) and len(expr.ops) == 1:
+        op = expr.ops[0]
+        if type(op) not in (ast.Is, ast.IsNot, ast.Eq, ast.NotEq):
+            return False
+        if not isinstance(expr.comparators[0], ast.Constant):
+            return False
+        if expr.comparators[0].value is not None:
+            return False
+        if not isinstance(expr.left, ast.Name):
+            return False
+        return True
+    # leading not: not (x is None)
+    if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
+        return _is_none_test(expr.operand)
+    return False
+
+
+def _none_test_names(expr) -> set:
+    names = set()
+    if isinstance(expr, ast.BoolOp):
+        for v in expr.values:
+            names |= _none_test_names(v)
+        return names
+    if isinstance(expr, ast.Compare) and isinstance(expr.left, ast.Name):
+        names.add(expr.left.id)
+        return names
+    if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
+        return _none_test_names(expr.operand)
+    return names
+
+
+def _to_falsy(expr) -> str:
+    # Convert a None-testing expression to its falsy form.
+    if isinstance(expr, ast.BoolOp):
+        op = "or" if isinstance(expr.op, ast.Or) else "and"
+        return " " + op + " ".join("") if False else " " + op + " ".join(_to_falsy(v).strip() for v in expr.values)
+    if isinstance(expr, ast.Compare) and isinstance(expr.left, ast.Name):
+        op = expr.ops[0]
+        # None rejection -> not name ; None acceptance -> name
+        if type(op) in (ast.Is, ast.Eq):
+            return "not " + expr.left.id
+        if type(op) in (ast.IsNot, ast.NotEq):
+            return expr.left.id
+    if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
+        # not (x is None) -> x
+        inner = _to_falsy(expr.operand)
+        # if inner is 'not x', strip the not
+        if inner.startswith("not "):
+            return inner[4:]
+        return inner
+    return ast.unparse(expr) if hasattr(ast, "unparse") else ""
+
+
+def _try_falsy_guard_tightening(name: str, target: dict, task: str, failure_context, budget: int, *, test_command=None, work=None):
+    info = {"strategy": "falsy-guard-tightening", "steps": 0, "reason": ""}
+    node = target["node"]
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else None
+    texts = []
+    fa = failure_context.get("failing_assertion")
+    if isinstance(fa, str):
+        texts.append(fa)
+    el = failure_context.get("error_line")
+    if isinstance(el, str):
+        texts.append(el)
+    # 1. Find blank-carrying param positions.
+    blank_params = set()
+    for txt in texts:
+        for line in txt.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                tree = ast.parse(line)
+            except Exception:
+                try:
+                    tree = ast.parse(line, mode="eval")
+                except Exception:
+                    continue
+            for cnode in ast.walk(tree):
+                if not isinstance(cnode, ast.Call):
+                    continue
+                call_name = cnode.func.attr if isinstance(cnode.func, ast.Attribute) else (cnode.func.id if isinstance(cnode.func, ast.Name) else None)
+                if bare is not None and call_name != bare:
+                    continue
+                for idx, arg in enumerate(cnode.args):
+                    if _is_blank_literal(arg) and idx < len(node.args.args):
+                        blank_params.add(node.args.args[idx].arg)
+                for kw in cnode.keywords:
+                    if kw.arg is not None and _is_blank_literal(kw.value):
+                        blank_params.add(kw.arg)
+    blank_present = any(_text_has_blank(t) for t in texts)
+    if not blank_params and blank_present:
+        blank_params = {a.arg for a in node.args.args}
+    if not blank_params:
+        info["reason"] = "no blank value in the failing test"
+        return None, info
+    # 2. Derived names for blank params.
+    connected = set(blank_params)
+    for stmt in _collect_assigns(getattr(node, "body", []) or []):
+        if not (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name)):
+            continue
+        rhs_names = {n.id for n in ast.walk(stmt.value) if isinstance(n, ast.Name)}
+        if rhs_names & blank_params:
+            connected.add(stmt.targets[0].id)
+    # 3. Find None-testing guards.
+    guards = []
+    def _collect_ifs(stmts):
+        for st in stmts or []:
+            if isinstance(st, ast.If):
+                if _is_none_test(st.test):
+                    guards.append(st)
+                _collect_ifs(st.body)
+                _collect_ifs(st.orelse)
+                _collect_ifs(getattr(st, "finalbody", None))
+            for attr in ("body", "orelse", "finalbody", "handlers"):
+                sub = getattr(st, attr, None)
+                if isinstance(sub, list):
+                    _collect_ifs(sub)
+    _collect_ifs(getattr(node, "body", []) or [])
+    if not guards:
+        info["reason"] = "no None-testing guard in the target function"
+        return None, info
+    guard_names_all = set()
+    for g in guards:
+        guard_names_all |= _none_test_names(g.test)
+    if not (guard_names_all & connected):
+        info["reason"] = "blank value does not match a name in the guard"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # 4. Build edits.
+    params_list = [arg.arg for arg in node.args.args]
+    constants = target.get("constants") or {}
+    source_text = _function_source(target)
+    fn_name = name.split(".")[-1]
+    import code_gate69 as _cg
+    # Validate each guard replacement via verify_statement_replace.
+    edits = []
+    for g in guards:
+        gnames = _none_test_names(g.test)
+        if not (gnames & connected):
+            continue
+        # build falsy condition
+        falsy_cond = _to_falsy(g.test).strip()
+        # original if statement source
+        start, end = _byte_offsets(target["data"]["text"], g)
+        raw = target["data"]["raw"]
+        old_stmt = raw[start:end].decode("utf-8")
+        if not old_stmt:
+            continue
+        # new if statement: replace condition text in old_stmt
+        # Replace the test expression span within old_stmt.
+        # Find test expr text in old_stmt.
+        test_src = ast.unparse(g.test) if hasattr(ast, "unparse") else ""
+        # (source span not needed; condition replaced by string substitution)
+        # map to old_stmt offsets (old_stmt corresponds to source slice [func_start..]?)
+        # Instead, do string replacement on old_stmt for the condition.
+        new_stmt = old_stmt
+        for nm in gnames:
+            new_stmt = re.sub(r'\b' + re.escape(nm) + r'\s+is\s+None\b', 'not ' + nm, new_stmt)
+            new_stmt = re.sub(r'\b' + re.escape(nm) + r'\s*==\s*None\b', 'not ' + nm, new_stmt)
+            new_stmt = re.sub(r'\b' + re.escape(nm) + r'\s+is\s+not\s+None\b', nm, new_stmt)
+            new_stmt = re.sub(r'\b' + re.escape(nm) + r'\s*!=\s*None\b', nm, new_stmt)
+        if new_stmt == old_stmt:
+            continue
+        # validate this if replacement via verify_statement_replace
+        rel_line = g.lineno - node.lineno + 1
+        try:
+            ok = _cg.verify_statement_replace(
+                source_text, fn_name, rel_line, g.col_offset,
+                new_stmt.strip() if False else new_stmt.lstrip() if False else new_stmt,
+                params=params_list, cases=[], constants=constants,
+                helpers=_function_helpers(target), extra_exceptions=_module_exception_names(target),
+            )
+        except Exception:
+            ok = False
+        if not ok:
+            info["reason"] = "falsy guard tightening candidate not verified"
+            return None, info
+        if old_stmt and target["data"]["text"].count(old_stmt) == 1:
+            edits.append({"path": target["path"], "old": old_stmt, "new": new_stmt})
+    if not edits:
+        info["reason"] = "no falsy guard tightening candidate verified"
+        return None, info
+    info["steps"] = 1
+    info["reason"] = "falsy guard tightening"
+    return edits[0], info
