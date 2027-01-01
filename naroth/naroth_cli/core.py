@@ -958,6 +958,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         discovery_context.reset_probe_cache()
     except Exception:
         pass
+    try:
+        native_mod.reset_scan_cache()
+    except Exception:
+        pass
     target = resolve_repo(repo)
     config = load_config(target, allow_implicit=allow_implicit_config)
     if test_only and task_file is not None:
@@ -1421,6 +1425,12 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 plan_deadline=budgets.get("plan_deadline", 45),
             )
                 if timing:
+                    try:
+                        _st = native_mod._STRATEGY_TIMING
+                        for _n, (_tot, _hits) in sorted(_st.items(), key=lambda kv: -kv[1][0]):
+                            print("strategy %s %.1fs hits %d" % (_n, _tot, _hits), file=sys.stderr, flush=True)
+                    except Exception:
+                        pass
                     print("timing attempt 1 plan %.3fs" % (time.monotonic() - _t0), file=sys.stderr, flush=True)
             except TimeoutError:
                 _round_timed_out = True

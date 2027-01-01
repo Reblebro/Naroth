@@ -272,6 +272,9 @@ _ATTEMPT_STATE = {"budget": 40, "counter": 0, "groups": {"order": 0, "guard": 0,
 _PLAN_DEADLINE = 45
 _PLAN_START = 0.0
 _PLAN_ACTIVE = False
+_SCAN_CACHE = {}
+_STRATEGY_TIMING = {}
+_STRATEGY_LAST = 0.0
 
 
 def _attempt_group(name):
@@ -284,16 +287,24 @@ def _attempt_group(name):
 
 
 def _log_strategy(name, info):
-    global _ATTEMPT_STATE
+    global _ATTEMPT_STATE, _STRATEGY_TIMING, _STRATEGY_LAST
     try:
         info = info or {}
         applicable = info.get("applicable")
         reason = info.get("reason", "")
+        import time as _ts
+        now = _ts.monotonic()
+        elapsed = (now - _STRATEGY_LAST) if _STRATEGY_LAST > 0 else 0.0
+        _STRATEGY_LAST = now
+        agg = _STRATEGY_TIMING.setdefault(name, [0.0, 0])
+        agg[0] += elapsed
+        agg[1] += 1
         print(
             "strategy-tried: name=%s applicable=%s reason=%s"
             % (name, applicable, reason),
             file=sys.stderr,
         )
+
         st = _ATTEMPT_STATE
         st["counter"] = st.get("counter", 0) + 1
         grp = _attempt_group(name)
@@ -480,8 +491,21 @@ def _tree_definitions(tree) -> list[tuple[str, int]]:
     return rows
 
 
+def reset_scan_cache():
+    """Clear the per-run scan cache."""
+    global _SCAN_CACHE
+    _SCAN_CACHE = {}
+
+
 def _scan(work) -> tuple[dict, dict, dict]:
     """Read tracked Python files and build a top-level function index with skip metadata."""
+    # Cache per run: the file set does not change during a run, so scan once.
+    try:
+        _key = str(work)
+    except Exception:
+        _key = repr(work)
+    if _key in _SCAN_CACHE:
+        return _SCAN_CACHE[_key]
     raw = repo.git(work, "ls-files", "-z", "--", "*.py")
     paths = sorted(part for part in raw.decode("utf-8", "replace").split("\0") if part)
     files = {}
@@ -555,7 +579,12 @@ def _scan(work) -> tuple[dict, dict, dict]:
         scan_info["cap_skipped_truncated"] = len(cap_skipped) - 50
     if len(skipped) > 50:
         scan_info["skipped_truncated"] = len(skipped) - 50
-    return files, functions, scan_info
+    result = (files, functions, scan_info)
+    try:
+        _SCAN_CACHE[_key] = result
+    except Exception:
+        pass
+    return result
 
 
 def _scan_summary_note(evidence: dict) -> str:
@@ -11159,7 +11188,9 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
          test_failure_context=None, attempt_budget: int = 40,
          plan_deadline: int = 45) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
-    global _ATTEMPT_STATE, _PLAN_DEADLINE, _PLAN_START, _PLAN_ACTIVE
+    global _ATTEMPT_STATE, _PLAN_DEADLINE, _PLAN_START, _PLAN_ACTIVE, _STRATEGY_TIMING, _STRATEGY_LAST
+    _STRATEGY_TIMING = {}
+    _STRATEGY_LAST = 0.0
     _ATTEMPT_STATE = {"budget": attempt_budget if isinstance(attempt_budget, int) and attempt_budget > 0 else 40,
                       "counter": 0, "groups": {"order": 0, "guard": 0, "compose": 0}, "cap_hit": False}
     import time as _time_mod
@@ -11168,6 +11199,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     _PLAN_DEADLINE = _plan_deadline
     import time as _time_mod2
     _PLAN_START = _time_mod2.monotonic()
+    _STRATEGY_LAST = _PLAN_START
     _PLAN_ACTIVE = True
     tried = set()
     result = None
