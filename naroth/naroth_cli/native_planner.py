@@ -568,7 +568,7 @@ def _qualified_entries(functions: dict, task: str) -> list[tuple[str, dict]]:
     return matches
 
 
-def _find_target(functions: dict, task: str) -> tuple[str | None, str, dict | None]:
+def _find_target(functions: dict, task: str, named_paths=None) -> tuple[str | None, str, dict | None]:
     """Match an explicit code reference to a repository function, not a bare English word."""
     qualified = _qualified_entries(functions, task)
     if len(qualified) == 1:
@@ -621,6 +621,29 @@ def _find_target(functions: dict, task: str) -> tuple[str | None, str, dict | No
                 return matches[0], "", entry
             if len(matches) > 1:
                 return None, "task matches more than one repository function: " + ", ".join(sorted(matches)), None
+        # Fallback: a fix task may name a file path plus a function name instead of
+        # a dotted module.function reference. Resolve the function from the named
+        # files when exactly one named function is mentioned in the task.
+        if named_paths:
+            allowed = {str(item) for item in named_paths}
+            candidates = [
+                (name, entry) for name, entries in functions.items()
+                for entry in entries
+                if entry.get("path") in allowed
+            ]
+            mentioned = []
+            for name, entry in candidates:
+                if re.search(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])", task):
+                    mentioned.append((name, entry))
+            unique_names = {n for n, _ in mentioned}
+            if len(unique_names) == 1:
+                name = next(iter(unique_names))
+                # find the single entry
+                for n, entry in mentioned:
+                    if n == name:
+                        if len(functions[name]) != 1:
+                            break
+                        return name, "", functions[name][0]
         return None, "could not match an explicit function reference in the task to a top-level Python function in the repository", None
     if len(explicit) != 1:
         return None, "task matches more than one repository function: " + ", ".join(sorted(explicit)), None
@@ -8886,8 +8909,10 @@ def _try_ordinary_edits(files: dict, functions: dict, task: str, named_paths=Non
         _log_strategy(strategy, info)
         if not info.get("applicable"):
             continue
+        # A strategy that is applicable but produces no edit must not block the
+        # function-targeted planning path; skip it and try the next strategy.
         if edits is None:
-            return {"status": "unsupported", "strategy": strategy, "info": info}
+            continue
         if budget <= 0:
             return {"status": "unsupported", "strategy": strategy,
                     "info": {"reason": "planner step budget exhausted", "steps": 0}}
@@ -9990,7 +10015,7 @@ def task_names_target_function(work, task: str, *, named_paths=None) -> bool:
         files, functions, _scan_info = _scan(work)
     except (OSError, ValueError, SyntaxError, UnicodeError):
         return False
-    name, reason, target = _find_target(functions, task)
+    name, reason, target = _find_target(functions, task, named_paths=named_paths)
     return name is not None and target is not None
 
 
@@ -10019,7 +10044,7 @@ def task_requires_failure_discovery(work, task: str, *, named_paths=None) -> boo
         return False
     if _try_ordinary_edits(files, functions, task, named_paths=named_paths, budget=8) is not None:
         return False
-    name, reason, target = _find_target(functions, task)
+    name, reason, target = _find_target(functions, task, named_paths=named_paths)
     if name is not None and target is not None:
         return False
     if reason and "could not match an explicit function reference" not in reason:
@@ -10282,7 +10307,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     if _excluded:
         name, reason, target = None, "excluded", None
     else:
-        name, reason, target = _find_target(functions, task)
+        name, reason, target = _find_target(functions, task, named_paths=named_paths)
     if name is None or target is None:
         if test_failure_context is not None:
             name, reason, target = _find_target_from_failure(functions, test_failure_context, excluded=_excluded)
