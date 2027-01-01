@@ -12,6 +12,7 @@ honestly for everything else. Use --task-file for explicit edit plans.
 from __future__ import annotations
 
 _TIMING = False
+_TEST_BUDGET = 20
 _TIMING_TOTALS = {"resolve": 0.0, "plan": 0.0, "edit": 0.0, "verify": 0.0}
 
 import ast
@@ -13239,13 +13240,19 @@ def _record_failing_example(work, target, failure_context, test_command, timeout
     return example, info
 
 
-def _verify_edit_by_run(work, edit, test_command, test_id, timeout=15):
+def _verify_edit_by_run(work, edit, test_command, test_id, timeout=None):
     """Apply edit to a disposable copy and run the failing test. Return (passed, output)."""
     import shutil, tempfile, os
+    if timeout is None:
+        timeout = _TEST_BUDGET
     temp_root = Path(tempfile.mkdtemp(prefix="naroth-verify-"))
     copy = temp_root / "repo"
     try:
+        import time as _t_ct
+        _ct0 = _t_ct.monotonic()
         shutil.copytree(work, copy, symlinks=True)
+        if _TIMING:
+            print("step copytree %.3fs" % (_t_ct.monotonic() - _ct0), file=sys.stderr, flush=True)
         # reset the target file to HEAD so a previous edit cannot stack
         try:
             subprocess.run(
@@ -13282,14 +13289,20 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=15):
         env["PYTHONPATH"] = os.pathsep.join(
             [str(copy / "naroth"), str(copy), env.get("PYTHONPATH", "")]
         ).rstrip(os.pathsep)
+        import time as _t_verify
+        _vstart = _t_verify.monotonic()
         completed = subprocess.run(
             cmd, capture_output=True, text=True, timeout=timeout, env=env, cwd=str(copy),
         )
+        if _TIMING:
+            print("step run-pinned-test %.3fs" % (_t_verify.monotonic() - _vstart), file=sys.stderr, flush=True)
         output = (completed.stdout or "") + (completed.stderr or "")
         # pass if returncode 0 and no FAILED/ERROR in output
         passed = completed.returncode == 0 and "FAILED" not in output and "ERROR" not in output and "FAIL:" not in output
         return passed, output
-    except (subprocess.TimeoutExpired, OSError, Exception) as exc:
+    except subprocess.TimeoutExpired as exc:
+        return False, "test budget exceeded (%d s)" % _TEST_BUDGET
+    except (OSError, Exception) as exc:
         return False, str(exc)
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
