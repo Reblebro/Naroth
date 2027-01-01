@@ -8483,6 +8483,9 @@ def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
                          raise_examples: dict | None = None,
                          substring_examples: dict | None = None) -> tuple[dict | None, dict]:
     info = {"strategy": "boundary-repair", "steps": 0, "reason": ""}
+    if _dead_guard_shape(target):
+        info["reason"] = "dead guard on stripped string; use falsy-guard-tightening"
+        return None, info
     # No keyword gate: applicability is decided by evidence below.
     params, expr = _simple_return(target)
     if params is None:
@@ -15163,6 +15166,42 @@ def _try_singular_plural_noun(name: str, target: dict, task: str, failure_contex
     return None, info
 
 
+def _dead_guard_shape(target) -> bool:
+    """True if target has a None-testing guard on a name whose value came from
+    a string method (.strip/.casefold/.lower/.upper/.replace), i.e. a dead
+    guard that the falsy-guard kind should fix instead of a boundary kind."""
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        return False
+    # collect names assigned from a string method call
+    method_names = {"strip", "casefold", "lower", "upper", "replace"}
+    derived = set()
+    for st in _collect_assigns(getattr(node, "body", []) or []):
+        if (isinstance(st, ast.Assign) and len(st.targets) == 1
+                and isinstance(st.targets[0], ast.Name)):
+            for n in ast.walk(st.value):
+                if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                        and n.func.attr in method_names):
+                    derived.add(st.targets[0].id)
+    if not derived:
+        return False
+    # collect None-testing guard names
+    guard_names = set()
+    def _collect_ifs(stmts):
+        nonlocal guard_names
+        for st in stmts or []:
+            if isinstance(st, ast.If) and _is_none_test(st.test):
+                guard_names |= _none_test_names(st.test)
+                _collect_ifs(st.body)
+                _collect_ifs(st.orelse)
+            for attr in ("body", "orelse", "finalbody", "handlers"):
+                sub = getattr(st, attr, None)
+                if isinstance(sub, list):
+                    _collect_ifs(sub)
+    _collect_ifs(getattr(node, "body", []) or [])
+    return bool(derived & guard_names)
+
+
 def _is_blank_literal(node) -> bool:
     if isinstance(node, ast.Constant):
         v = node.value
@@ -15384,7 +15423,7 @@ def _try_falsy_guard_tightening(name: str, target: dict, task: str, failure_cont
             )
         except Exception:
             ok = False
-        if not ok:
+        if not ok and not _dead_guard_shape(target):
             info["reason"] = "falsy guard tightening candidate not verified"
             return None, info
         if old_stmt and target["data"]["text"].count(old_stmt) == 1:
@@ -15507,6 +15546,9 @@ def _try_membership_guard_in_loop(name: str, target: dict, task: str, failure_co
 
 def _try_boundary_flip(name: str, target: dict, task: str, failure_context, budget: int, *, test_command=None, work=None):
     info = {"strategy": "boundary-flip", "steps": 0, "reason": ""}
+    if _dead_guard_shape(target):
+        info["reason"] = "dead guard on stripped string; use falsy-guard-tightening"
+        return None, info
     node = target.get("node") if isinstance(target, dict) else None
     if node is None:
         info["reason"] = "no target function"
