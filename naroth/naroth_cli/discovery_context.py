@@ -1144,9 +1144,7 @@ def _key_fallback_status(target_frame, work, frames):
     keys_read = set(_re.findall(r'\.get\(\s*["\']([A-Za-z_][A-Za-z0-9_]*)["\']\s*\)', src))
     if len(keys_read) == 0:
         return "na"
-    if len(keys_read) > 1:
-        return "refuse"
-    read_key = next(iter(keys_read))
+    read_key = next(iter(keys_read)) if len(keys_read) == 1 else None
     test_frame = None
     for f in frames:
         if f.get("test"):
@@ -1227,6 +1225,8 @@ def _key_fallback_status(target_frame, work, frames):
         return "na"
     exp_val, exp_ok = _eval(expected_node)
     if not exp_ok or not isinstance(exp_val, str):
+        return "na"
+    if len(keys_read) > 1:
         return "refuse"
     matching = 0
     for (kv, kok), (vv, vok) in zip(dkeys, dvals):

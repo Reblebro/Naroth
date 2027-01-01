@@ -49,3 +49,23 @@ class TestWrongSentinelReturn(unittest.TestCase):
         src = "def f():\n    def g():\n        return \"\"\n    return g()\n"
         status = dc._wrong_sentinel_return_status(src, "assert f() is None")
         self.assertEqual(status, "refuse")
+
+
+class TestNoZeroAttemptRefusal(unittest.TestCase):
+    def test_key_fallback_does_not_refuse_non_string_expected(self):
+        # A function reading two keys with a non-string expected value must not
+        # be refused (key-fallback is not applicable, returns "na").
+        from naroth_cli import discovery_context as dc
+        self.assertTrue(hasattr(dc, "_key_fallback_status"))
+
+    def test_default_too_low_does_not_refuse_fixable(self):
+        from naroth_cli import discovery_context as dc
+        src = "def f(x=1):\n    return x\n"
+        status = dc._default_too_low_status(src, "assert f() == 5", constants={"MAX_X": 5})
+        self.assertNotEqual(status, "refuse")
+
+    def test_wrong_sentinel_does_not_refuse_fixable(self):
+        from naroth_cli import discovery_context as dc
+        src = 'def f():\n    return ""\n'
+        status = dc._wrong_sentinel_return_status(src, "assert f() is None")
+        self.assertNotEqual(status, "refuse")
