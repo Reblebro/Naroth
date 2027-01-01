@@ -10820,6 +10820,36 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 edit = kl_edit
                 strategy = kl_info["strategy"]
     if (edit is None and test_failure_context is not None
+            and not blocked("singular-plural-noun")):
+        sp_edit, sp_info = _try_singular_plural_noun(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("sp", sp_info)
+        reasons.append(sp_info["reason"])
+        if sp_edit is not None:
+            spent = min(step_budget, spent + sp_info.get("steps", 0))
+            result["steps"] = spent
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(sp_edit, _collect_forbidden_literals(work)):
+                    _passed, _out = _verify_edit_by_run(work, sp_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, sp_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
+            if _accept:
+                edit = sp_edit
+                strategy = sp_info["strategy"]
+    if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
         nr_edit, nr_info = _try_no_return_repair(
@@ -13506,3 +13536,150 @@ def _bad_value_from_test_line(failure_context: dict, target_name: str):
                     if isinstance(n, ast.Constant):
                         return n.value, "test line literal"
     return None, "no traceable literal in test line"
+
+
+def _try_singular_plural_noun(name: str, target: dict, task: str, failure_context, budget: int, *, test_command=None, work=None):
+    info = {"strategy": "singular-plural-noun", "steps": 0, "reason": ""}
+    node = target["node"]
+    assertion = ""
+    if isinstance(failure_context, dict):
+        assertion = str(failure_context.get("failing_assertion") or "")
+    import re as _re
+    # Extract quoted strings from the failure text (assertion message).
+    quoted = _re.findall(r'"((?:[^"\\]|\\.)*)"', assertion) + _re.findall(r"'((?:[^'\\]|\\.)*)'", assertion)
+    if not quoted:
+        info["reason"] = "no quoted string in the failing assertion"
+        return None, info
+    # Find string-literal assignment statements in the function.
+    assignments = []
+    for stmt in getattr(node, "body", []) or []:
+        # flatten one level of if/else? keep top-level statements
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            if isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+                assignments.append(stmt)
+    # also handle statements nested in if/else bodies
+    def _collect(stmts):
+        out = []
+        for st in stmts or []:
+            if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+                if isinstance(st.value, ast.Constant) and isinstance(st.value.value, str):
+                    out.append(st)
+            for attr in ("body", "orelse", "finalbody"):
+                sub = getattr(st, attr, None)
+                if isinstance(sub, list):
+                    out.extend(_collect(sub))
+        return out
+    assignments = _collect(getattr(node, "body", []) or [])
+    if not assignments:
+        info["reason"] = "no string-literal assignment in the target function"
+        return None, info
+    # Find a count expression in scope: len(X) used in the function.
+    count_expr = None
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) and sub.func.id == "len" and sub.args:
+            if isinstance(sub.args[0], ast.Name):
+                count_expr = f"len({sub.args[0].id})"
+                break
+    if count_expr is None:
+        # fallback: look for a 'params' name in scope
+        names = set()
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Name):
+                names.add(sub.id)
+        if "params" in names:
+            count_expr = "len(params)"
+    if count_expr is None:
+        info["reason"] = "no count expression in scope"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # For each assignment, try to find a word differing by trailing s.
+    params_list = [arg.arg for arg in node.args.args]
+    constants = target.get("constants") or {}
+    source_text = _function_source(target)
+    for stmt in assignments:
+        literal = stmt.value.value
+        # find a quoted expected string that contains a word differing by s
+        singular = None
+        plural = None
+        for q in quoted:
+            # word-level comparison
+            q_words = _re.findall(r"[A-Za-z]+", q)
+            l_words = _re.findall(r"[A-Za-z]+", literal)
+            for qw in q_words:
+                for lw in l_words:
+                    if qw == lw + "s" or lw == qw + "s":
+                        # qw and lw differ by trailing s
+                        if qw.endswith("s") and not lw.endswith("s"):
+                            plural, singular = qw, lw
+                        elif lw.endswith("s") and not qw.endswith("s"):
+                            plural, singular = lw, qw
+                        else:
+                            # one has s, other doesn't
+                            if qw.endswith("s"):
+                                plural, singular = qw, lw
+                            else:
+                                plural, singular = lw, qw
+                        break
+                if singular is not None:
+                    break
+            if singular is not None:
+                break
+        if singular is None:
+            continue
+        # ensure plural is the original literal's word or whole
+        # Build new statement
+        target_name = stmt.targets[0].id
+        # determine if literal equals plural word or contains it
+        new_rhs = f"'{singular}' if {count_expr} == 1 else '{plural}'"
+        new_stmt = f"{target_name} = {new_rhs}"
+        # validate via verify_statement_replace
+        import code_gate69 as _cg
+        try:
+            func_start, func_end = _byte_offsets(target["data"]["text"], node)
+            raw = target["data"]["raw"]
+            fn_source = raw[func_start:func_end].decode("utf-8")
+            fn_name = name.split(".")[-1]
+            ok = _cg.verify_statement_replace(
+                fn_source, fn_name, stmt.lineno - (node.lineno - 1) + 0, stmt.col_offset,
+                new_stmt, params=params_list, cases=[],
+                constants=constants,
+            )
+        except Exception:
+            ok = False
+        # lineno in function source: stmt.lineno is absolute in file; function source is dedented from node.
+        # verify_statement_replace expects line numbers in the passed source. The passed source is the function source (dedented), whose first line is 'def ...'. Line numbers differ. Use relative line.
+        # Recompute with relative line properly:
+        rel_line = stmt.lineno - node.lineno + 1
+        try:
+            ok = _cg.verify_statement_replace(
+                fn_source, fn_name, rel_line, stmt.col_offset,
+                new_stmt, params=params_list, cases=[],
+                constants=constants,
+            )
+        except Exception:
+            ok = False
+        if not ok:
+            continue
+        # Build edit
+        start, end = _byte_offsets(target["data"]["text"], stmt)
+        raw = target["data"]["raw"]
+        old_stmt = raw[start:end].decode("utf-8")
+        if not old_stmt or target["data"]["text"].count(old_stmt) != 1:
+            # try function-level
+            pass
+        if old_stmt and target["data"]["text"].count(old_stmt) == 1:
+            info["steps"] = 1
+            return {"path": target["path"], "old": old_stmt, "new": new_stmt}, info
+        # fallback: full function replace
+        func_start, func_end = _byte_offsets(target["data"]["text"], node)
+        old_func = raw[func_start:func_end].decode("utf-8")
+        # rebuild function source with statement swapped
+        # use verify-style: replace span in function source then dedent? Simpler: replace in raw.
+        new_func = raw[func_start:start].decode("utf-8") + new_stmt + raw[end:func_end].decode("utf-8")
+        if old_func and old_func != new_func:
+            info["steps"] = 1
+            return {"path": target["path"], "old": old_func, "new": new_func}, info
+    info["reason"] = "no singular/plural assignment candidate verified"
+    return None, info
