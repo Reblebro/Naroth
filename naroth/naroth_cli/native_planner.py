@@ -17431,6 +17431,7 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
     all_keys = set()
     all_attrs = set()
     key_siblings = {}
+    attr_siblings = {}
     if work:
         # scan the whole repo (not just naroth/) so keys/attrs defined in
         # hidden rows, tests or any module are available to the pools
@@ -17450,6 +17451,15 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                 t = ast.parse(src)
             except SyntaxError:
                 continue
+            # class-level attr co-occurrence
+            for _cls in ast.walk(t):
+                if isinstance(_cls, ast.ClassDef):
+                    _cas = set()
+                    for _n in ast.walk(_cls):
+                        if isinstance(_n, ast.Attribute):
+                            _cas.add(_n.attr)
+                    for _a in _cas:
+                        attr_siblings.setdefault(_a, set()).update(_c for _c in _cas if _c != _a)
             for n in ast.walk(t):
                 if isinstance(n, ast.Name):
                     all_names.add(n.id)
@@ -17469,6 +17479,14 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                         key_siblings.setdefault(_kk, set()).update(_dk for _dk in _dict_keys if _dk != _kk)
         # also mine the target's own module for keys/attrs/strings
         if mod_tree is not None:
+            for _cls in ast.walk(mod_tree):
+                if isinstance(_cls, ast.ClassDef):
+                    _cas = set()
+                    for _n in ast.walk(_cls):
+                        if isinstance(_n, ast.Attribute):
+                            _cas.add(_n.attr)
+                    for _a in _cas:
+                        attr_siblings.setdefault(_a, set()).update(_c for _c in _cas if _c != _a)
             for n in ast.walk(mod_tree):
                 if isinstance(n, ast.Attribute):
                     all_attrs.add(n.attr)
@@ -17618,8 +17636,13 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                 if not new_attr.isidentifier():
                     continue
                 new_func = old_func[:attr_start] + new_attr + old_func[end:]
-                _w = 0 if (isinstance(new_attr, str) and new_attr.isidentifier()) else 1
-                _w = _w * 1000 + (len(new_attr) if isinstance(new_attr, str) else 0)
+                if isinstance(new_attr, str) and new_attr in attr_siblings.get(n.attr, ()):
+                    _w = 0
+                elif isinstance(new_attr, str) and new_attr.isidentifier():
+                    _w = 1
+                else:
+                    _w = 2
+                _w = _w * 100000 + (len(new_attr) if isinstance(new_attr, str) else 0)
                 _add(new_func, f"attr {n.attr}->{new_attr}", n.lineno, 0, _w)
 
     # 6. missing return: add return None or sibling expr
