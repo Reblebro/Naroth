@@ -11067,6 +11067,36 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 edit = mg_edit
                 strategy = mg_info["strategy"]
     if (edit is None and test_failure_context is not None
+            and not blocked("skip-blank")):
+        sb_edit, sb_info = _try_skip_blank(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("sb", sb_info)
+        reasons.append(sb_info["reason"])
+        if sb_edit is not None:
+            spent = min(step_budget, spent + sb_info.get("steps", 0))
+            result["steps"] = spent
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(sb_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, sb_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, sb_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
+            if _accept:
+                edit = sb_edit
+                strategy = sb_info["strategy"]
+    if (edit is None and test_failure_context is not None
             and not blocked("boundary-flip")):
         bf_edit, bf_info = _try_boundary_flip(
             name, target, task, test_failure_context, 16,
@@ -14415,4 +14445,176 @@ def _try_boundary_flip(name: str, target: dict, task: str, failure_context, budg
         info["reason"] = "boundary flip"
         return edit, info
     info["reason"] = "no boundary flip candidate verified"
+    return None, info
+
+
+def _try_skip_blank(name: str, target: dict, task: str, failure_context, budget: int, *, test_command=None, work=None):
+    info = {"strategy": "skip-blank", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # Determine form from failure text.
+    texts = []
+    for k in ("failing_assertion", "error_line", "error"):
+        v = failure_context.get(k)
+        if isinstance(v, str):
+            texts.append(v)
+    joined = "\n".join(texts)
+    none_form = "None" in joined
+    params_list = [a.arg for a in node.args.args]
+    constants = (target.get("constants") if isinstance(target, dict) else None) or {}
+    source_text = _function_source(target)
+    fn_name = name.split(".")[-1] if isinstance(name, str) else None
+    helpers = _function_helpers(target)
+    extra_exceptions = _module_exception_names(target)
+    import code_gate69 as _cg
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(target["data"]["text"], node)
+    fn_source = raw[func_start:func_end].decode("utf-8")
+    # Collect loops.
+    loops = []
+    def _collect_loops(stmts):
+        for st in stmts or []:
+            if isinstance(st, (ast.For, ast.While)):
+                loops.append(st)
+                _collect_loops(getattr(st, "body", []))
+                _collect_loops(getattr(st, "orelse", []))
+            for attr in ("body", "orelse", "finalbody", "handlers"):
+                sub = getattr(st, attr, None)
+                if isinstance(sub, list) and not isinstance(st, (ast.For, ast.While)):
+                    _collect_loops(sub)
+    _collect_loops(getattr(node, "body", []) or [])
+    # Accumulators.
+    accumulators = set()
+    for st in getattr(node, "body", []) or []:
+        if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+            try:
+                if isinstance(st.value, ast.List) and len(st.value.elts) == 0:
+                    accumulators.add(st.targets[0].id)
+                if isinstance(st.value, ast.Call) and isinstance(st.value.func, ast.Name) and st.value.func.id == "list" and len(st.value.args) == 0:
+                    accumulators.add(st.targets[0].id)
+            except Exception:
+                pass
+    parent = {}
+    def _walk_parent(n, p=None):
+        parent[id(n)] = p
+        for c in ast.iter_child_nodes(n):
+            _walk_parent(c, n)
+    _walk_parent(node)
+
+    def _enclosing_stmt(n):
+        cur = n
+        while cur is not None and not isinstance(cur, ast.stmt):
+            cur = parent.get(id(cur))
+        return cur
+
+    # Candidate 1: append guard.
+    append_candidates = []
+    for lp in loops:
+        loop_var = None
+        if isinstance(lp, ast.For) and isinstance(lp.target, ast.Name):
+            loop_var = lp.target.id
+        for st in getattr(lp, "body", []) or []:
+            # st might be the append expr or an if containing it; find append calls
+            for sub in ast.walk(st):
+                if not isinstance(sub, ast.Call):
+                    continue
+                if not (isinstance(sub.func, ast.Attribute) and sub.func.attr in ("append", "extend")):
+                    continue
+                if not (isinstance(sub.func.value, ast.Name)):
+                    continue
+                acc_name = sub.func.value.id
+                if (not accumulators) or (acc_name not in accumulators):
+                    continue
+                # argument must be a plain name from the loop
+                args = list(sub.args) + [kw.value for kw in sub.keywords if kw.value is not None]
+                item_name = None
+                for a in args:
+                    if isinstance(a, ast.Name):
+                        item_name = a.id
+                        break
+                if item_name is None:
+                    continue
+                if loop_var is not None and item_name != loop_var:
+                    # allow if item_name is loop var anyway; otherwise skip
+                    pass
+                append_candidates.append((lp, st, sub, acc_name, item_name))
+    # Dedup by id of append call
+    seen = set()
+    uniq = []
+    for c in append_candidates:
+        if id(c[2]) in seen:
+            continue
+        seen.add(id(c[2]))
+        uniq.append(c)
+    append_candidates = uniq
+
+    tried = 0
+    for (lp, st, call_node, acc_name, item_name) in append_candidates:
+        if tried >= 2:
+            break
+        if none_form:
+            guard_cond = f"if {item_name} is not None:"
+        else:
+            guard_cond = f"if {item_name} and {item_name}.strip():"
+        # Build new statement: guard wrapping the original statement st.
+        try:
+            old_stmt_text = None
+            s_start, s_end = _byte_offsets(target["data"]["text"], st)
+            old_stmt_text = raw[s_start:s_end].decode("utf-8")
+        except Exception:
+            old_stmt_text = ast.unparse(st)
+        if not old_stmt_text:
+            continue
+        # indent body: outer indentation comes from the statement's column.
+        outer_indent = " " * st.col_offset
+        body_indent = outer_indent + "    "
+        lines = old_stmt_text.split("\n")
+        indented_body = "\n".join(body_indent + ln.strip() if ln.strip() else ln for ln in lines)
+        new_stmt = guard_cond + "\n" + body_indent + old_stmt_text.lstrip()
+        enclosing = st
+        rel_line = enclosing.lineno - node.lineno + 1
+        tried += 1
+        ok = False
+        try:
+            ok = _cg.verify_statement_replace(
+                fn_source, fn_name, rel_line, enclosing.col_offset,
+                new_stmt, params=params_list, cases=[], constants=constants,
+                helpers=helpers, extra_exceptions=extra_exceptions,
+            )
+        except Exception:
+            ok = False
+        if not ok:
+            continue
+        # build edit
+        s_start2, s_end2 = _byte_offsets(target["data"]["text"], enclosing)
+        old_stmt2 = raw[s_start2:s_end2].decode("utf-8")
+        if old_stmt2 and target["data"]["text"].count(old_stmt2) == 1:
+            edit = {"path": target["path"], "old": old_stmt2, "new": new_stmt}
+        else:
+            new_func = raw[func_start:s_start2].decode("utf-8") + new_stmt + raw[s_end2:func_end].decode("utf-8")
+            old_func = raw[func_start:func_end].decode("utf-8")
+            if old_func and old_func != new_func:
+                edit = {"path": target["path"], "old": old_func, "new": new_func}
+            else:
+                continue
+        if work is not None and test_command is not None and isinstance(failure_context, dict) and failure_context.get("test_id"):
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            if not passed:
+                continue
+            _good = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
+            reg_ok, _ = _regression_ok(work, edit, target, _good, test_command)
+            if not reg_ok:
+                continue
+        info["steps"] = 1
+        info["reason"] = "skip blank"
+        return edit, info
+    info["reason"] = "no skip-blank candidate verified"
     return None, info
