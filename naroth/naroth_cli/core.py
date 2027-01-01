@@ -931,7 +931,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
              root: bool = False, apply_patch: bool = False,
              allow_implicit_config: bool = False, emit=None,
              test_only: bool = False, progress=None, memory_hint=None,
-             confirmed: bool = False, callers=None) -> dict:
+             confirmed: bool = False, callers=None, timing: bool = False) -> dict:
     """Run one coding task in a working copy of the target repository.
 
     Default mode writes only inside the target repo's .git/naroth-runs folder.
@@ -950,6 +950,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
     except (ValueError, TypeError):
         raise CliError("level must be one of: " + ", ".join(levels.LEVEL_NAMES))
     budgets = levels.resolve_budgets(spec.name, test_timeout=test_timeout, rounds=rounds)
+    try:
+        native_mod._TIMING = bool(timing)
+    except Exception:
+        pass
     target = resolve_repo(repo)
     config = load_config(target, allow_implicit=allow_implicit_config)
     if test_only and task_file is not None:
@@ -1328,9 +1332,12 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 patches["after"] = patches["before"]
                 return finish("refused", error="configured tests passed; nothing needs to change", exit_code=EXIT_FAILED)
             if pre_baseline["status"] == "failed":
+                _t0 = time.monotonic() if timing else None
                 failure_context = gap_discovery.parse_failing_test_context(
                     str(pre_baseline.get("output") or ""), work,
                 )
+                if timing:
+                    print("timing attempt 1 resolve %.3fs" % (time.monotonic() - _t0), file=sys.stderr, flush=True)
                 if failure_context is None:
                     reason = (
                         "failing test output could not be parsed into a test id, frames, "
@@ -1390,6 +1397,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             _prev_handler = signal.signal(signal.SIGALRM, _round_alarm_handler)
             signal.alarm(_round_cap)
             try:
+                _t0 = time.monotonic() if timing else None
                 native_result = native_mod.plan(
                 work, goal, step_budget=budgets["step_budget"],
                 retry_budget=effective_retry, emit=emit,
@@ -1398,6 +1406,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 test_failure_context=failure_context,
                 attempt_budget=budgets.get("attempt_budget", 40),
             )
+                if timing:
+                    print("timing attempt 1 plan %.3fs" % (time.monotonic() - _t0), file=sys.stderr, flush=True)
             except TimeoutError:
                 _round_timed_out = True
                 native_result = {"status": "round_timeout", "summary": "round wall-clock cap exceeded", "plan": None}
@@ -1557,10 +1567,13 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             return finish("tests_not_run", error=None)
 
         note("running tests")
+        _t0 = time.monotonic() if timing else None
         after = _run_phase_tests(
             work, run_dir, selection, config["test"], effective_timeout, "after", run_id
         )
         tests_report["after"] = after
+        if timing:
+            print("timing attempt 1 verify %.3fs" % (time.monotonic() - _t0), file=sys.stderr, flush=True)
         if runner_mod.is_verified_evidence(after):
             status, error = runner_mod.PASS_VERIFIED, None
         elif after.get("status") in runner_mod.PASS_STATUSES:
@@ -1609,6 +1622,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         # and never counts as self-development evidence. Only passed_verified
         # evidence may do those things.
         if status in runner_mod.PASS_STATUSES and apply_patch and report["apply"]["status"] == "pending":
+            _edit_t0 = time.monotonic() if timing else None
             if not changed_files or not patches["changes"]:
                 report["apply"].update(
                     status="not_applied", evidence=status,
@@ -1633,6 +1647,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                     apply_started = True
                     repo_mod.git(target, "apply", "--check", str(patch_path))
                     repo_mod.git(target, "apply", str(patch_path))
+                    if timing:
+                        print("timing attempt 1 edit %.3fs" % (time.monotonic() - _edit_t0), file=sys.stderr, flush=True)
                 except (ValueError, OSError) as exc:
                     if undo_turn_id is not None and undo_turn_id != previous_turn_id:
                         undo_journal.remove_turn(undo_turn_id)

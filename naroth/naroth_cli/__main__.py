@@ -160,6 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
     output.add_argument("--color", action="store_true",
                         help="force ANSI color output; animation still needs a TTY and level MAX")
     run.add_argument("--json", action="store_true", help="print only the JSON report to stdout")
+    run.add_argument("--timing", action="store_true", help="print per-stage timing lines to stderr")
 
     chat_parser = sub.add_parser("chat", help="start the interactive Omnivareth chat (same as no subcommand)")
     _add_chat_options(chat_parser, "chat_sub_")
@@ -772,6 +773,7 @@ def main(argv=None) -> int:
             root=args.root,
             apply_patch=args.apply_patch,
             emit=_emit,
+            timing=args.timing,
         )
 
     try:

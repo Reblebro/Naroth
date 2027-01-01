@@ -11,6 +11,9 @@ honestly for everything else. Use --task-file for explicit edit plans.
 """
 from __future__ import annotations
 
+_TIMING = False
+_TIMING_TOTALS = {"resolve": 0.0, "plan": 0.0, "edit": 0.0, "verify": 0.0}
+
 import ast
 import builtins
 import json
