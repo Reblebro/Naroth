@@ -6510,6 +6510,120 @@ def _try_slice_off_by_one(name: str, target: dict, task: str, failure_context=No
     info["reason"] = "removed [:-1] slice from for loop"
     return edit, info
 
+def _try_pass_to_continue(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *,
+                         test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "pass-to-continue", "steps": 0, "reason": ""}
+    node = target["node"]
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end].decode("utf-8")
+    parent = {}
+    def _walk(n, p=None):
+        parent[id(n)] = p
+        for c in ast.iter_child_nodes(n):
+            _walk(c, n)
+    _walk(node)
+    def in_loop(n):
+        cur = n
+        while cur is not None:
+            p = parent.get(id(cur))
+            if isinstance(p, (ast.For, ast.While)):
+                return True
+            if isinstance(p, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return False
+            cur = p
+        return False
+    def in_except_else_finally(n):
+        cur = n
+        while cur is not None:
+            p = parent.get(id(cur))
+            if isinstance(p, ast.ExceptHandler):
+                return True
+            if isinstance(p, ast.Try):
+                # check if n is in orelse or finalbody of that try
+                if n in getattr(p, "orelse", []) or n in getattr(p, "finalbody", []):
+                    return True
+            if isinstance(p, (ast.If, ast.For, ast.While, ast.With)):
+                # check if n is in the orelse of an if/for/while
+                if isinstance(p, ast.If) and n in getattr(p, "orelse", []):
+                    return True
+                if isinstance(p, (ast.For, ast.While)) and n in getattr(p, "orelse", []):
+                    return True
+            cur = p
+        return False
+    candidates = []
+    for n in ast.walk(node):
+        if not isinstance(n, ast.If):
+            continue
+        if not (len(n.body) == 1 and isinstance(n.body[0], ast.Pass)):
+            continue
+        if in_except_else_finally(n):
+            continue
+        if not in_loop(n):
+            continue
+        # refuse if test wants the guarded value included
+        if isinstance(failure_context, dict):
+            fa = str(failure_context.get("failing_assertion") or "")
+            if "Second list contains" in fa or "additional elements" in fa and "First" not in fa:
+                # actual shorter -> test wants inclusion -> refuse
+                pass
+        candidates.append(n)
+    if not candidates:
+        info["reason"] = "no pass-to-continue candidate"
+        return None, info
+    if len(candidates) > 1:
+        info["reason"] = "more than one pass-to-continue candidate"
+        return None, info
+    target_if = candidates[0]
+    pass_node = target_if.body[0]
+    # refuse if test wants guarded value included: check failure_context
+    if isinstance(failure_context, dict):
+        fa = str(failure_context.get("failing_assertion") or "")
+        # if actual is shorter than expected, the test wants inclusion
+        if "Second list contains" in fa:
+            info["reason"] = "test wants the guarded value included"
+            return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    ps, pe = _byte_offsets(text, pass_node)
+    new_func = raw_func[: (ps - func_start)] + "continue" + raw_func[(pe - func_start):]
+    try:
+        parsed = ast.parse(new_func)
+    except (UnicodeError, SyntaxError, ValueError, RecursionError):
+        info["reason"] = "pass-to-continue edit produced invalid Python"
+        return None, info
+    _bare_name = name.split(".")[-1] if isinstance(name, str) else name
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+            parsed.body[0].name != _bare_name):
+        info["reason"] = "pass-to-continue edit changed the named function shape"
+        return None, info
+    _changed_field = _identity_changed(target, new_func)
+    if _changed_field is not None:
+        info["reason"] = "edit changed the target identity: " + _changed_field
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build a unique pass-to-continue edit"
+        return None, info
+    # record the enclosing loop, the condition and the changed line
+    _loop_node = None
+    _cur = target_if
+    while _cur is not None:
+        _p = parent.get(id(_cur))
+        if isinstance(_p, (ast.For, ast.While)):
+            _loop_node = _p
+            break
+        _cur = _p
+    info["loop"] = type(_loop_node).__name__ if _loop_node is not None else None
+    info["loop_line"] = getattr(_loop_node, "lineno", None)
+    info["condition"] = ast.unparse(target_if.test)
+    info["changed_line"] = getattr(pass_node, "lineno", None)
+    info["steps"] = 1
+    info["reason"] = "changed pass to continue"
+    return edit, info
+
 def _rename_ambiguous(files: dict, old: str) -> bool:
     for data in files.values():
         tree = data["tree"]
@@ -11421,6 +11535,35 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if emit:
                 emit({"round": 1, "tool": "native_planner", "path": slice_edit["path"],
                       "status": "planned", "reason": "slice-off-by-one"})
+            return result
+    ptc_edit, ptc_info = _try_pass_to_continue(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("pass-to-continue", ptc_info)
+    if ptc_edit is not None and not blocked("pass-to-continue"):
+        if ptc_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with pass-to-continue."
+                ),
+                "plan": {"goal": task, "edits": [ptc_edit]},
+                "strategy": "pass-to-continue",
+                "steps": ptc_info.get("steps", 0),
+                "attempts": 1,
+            })
+            result["evidence"].update({
+                "steps_scanned": len(files),
+                "loop": ptc_info.get("loop"),
+                "loop_line": ptc_info.get("loop_line"),
+                "condition": ptc_info.get("condition"),
+                "changed_line": ptc_info.get("changed_line"),
+            })
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": ptc_edit["path"],
+                      "status": "planned", "reason": "pass-to-continue"})
             return result
     exception_edit, exception_info = _try_exception_type(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
