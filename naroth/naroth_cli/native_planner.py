@@ -842,7 +842,89 @@ def _callees_of_function(functions: dict, qname: str) -> list[str]:
     return result
 
 
-def _find_target_from_failure(functions: dict, failure_context: dict | None, excluded: set | None = None) -> tuple[str | None, str, dict | None]:
+def _test_file_path_from_context(failure_context: dict | None) -> str | None:
+    if not isinstance(failure_context, dict):
+        return None
+    for frame in (failure_context.get("frames") or []):
+        if isinstance(frame, dict) and frame.get("test") and isinstance(frame.get("path"), str):
+            return frame["path"]
+    tid = failure_context.get("test_id")
+    if isinstance(tid, str) and tid:
+        parts = tid.split(".")
+        # tests.test_foo.TestBar.test_baz -> tests/test_foo.py
+        if len(parts) >= 2 and parts[0] in ("tests", "test"):
+            return parts[0] + "/" + parts[1] + ".py"
+        if len(parts) >= 1:
+            return parts[0].replace(".", "/") + ".py"
+    tf = failure_context.get("target_frame") or failure_context.get("deepest_target_frame")
+    if isinstance(tf, dict) and isinstance(tf.get("path"), str):
+        # derive test path by replacing module dir with tests dir is unreliable; skip
+        pass
+    return None
+
+
+def _import_candidate_paths(work, test_path, func_name) -> tuple[list[str], list[str], bool]:
+    """Return (candidate module paths, matched import descriptions, wildcard flag).
+
+    Reads the failing test module's imports and returns the module paths that
+    could define func_name, following the test's own imports. Never picks by
+    file or scan order.
+    """
+    candidate_paths: list[str] = []
+    matched: list[str] = []
+    wildcard = False
+    if not work or not test_path or not func_name:
+        return candidate_paths, matched, wildcard
+    try:
+        from pathlib import Path
+        import ast as _ast
+        from naroth_cli import discovery_context as _dc
+        wp = Path(work)
+        tp = Path(test_path)
+        if not tp.is_absolute():
+            tp = (wp / tp).resolve() if (wp / tp).exists() else tp
+        if not tp.exists():
+            # try under work
+            cand = wp / test_path
+            if cand.exists():
+                tp = cand
+        if not tp.exists():
+            return candidate_paths, matched, wildcard
+        tree = _ast.parse(tp.read_text(encoding="utf-8"))
+        imports = _dc._test_import_map(tp, wp)
+        # wildcard detection
+        for node in _ast.walk(tree):
+            if isinstance(node, _ast.ImportFrom):
+                for alias in node.names:
+                    if alias.name == "*":
+                        wildcard = True
+        # direct imports: bound name == func_name
+        for bound, modpath in imports.items():
+            if bound == func_name and isinstance(modpath, str):
+                if modpath not in candidate_paths:
+                    candidate_paths.append(modpath)
+                matched.append(f"from-import {bound} -> {modpath}")
+        # indirect imports: bound is a module and test uses bound.func_name
+        try:
+            source_text = tp.read_text(encoding="utf-8")
+        except OSError:
+            source_text = ""
+        for bound, modpath in imports.items():
+            if bound == func_name:
+                continue
+            if not isinstance(modpath, str):
+                continue
+            # check attribute use in source
+            if (bound + "." + func_name) in source_text:
+                if modpath not in candidate_paths:
+                    candidate_paths.append(modpath)
+                matched.append(f"attribute {bound}.{func_name} -> {modpath}")
+        return candidate_paths, matched, wildcard
+    except Exception:
+        return candidate_paths, matched, wildcard
+
+
+def _find_target_from_failure(functions: dict, failure_context: dict | None, excluded: set | None = None, work=None) -> tuple[str | None, str, dict | None]:
     """Pick one target from traceback frames or the failing test call, including methods and nested functions."""
     if not isinstance(failure_context, dict):
         return None, "no failing test context", None
@@ -1085,15 +1167,36 @@ def _find_target_from_failure(functions: dict, failure_context: dict | None, exc
         name = names[0]
         entries = functions[name]
         module_path = item.get("module_path")
+        import_paths = []
+        import_matched = []
+        import_wildcard = False
+        if not (isinstance(module_path, str) and module_path) and work is not None:
+            tp = _test_file_path_from_context(failure_context)
+            import_paths, import_matched, import_wildcard = _import_candidate_paths(work, tp, name)
+            if import_wildcard:
+                detail = ("function %s is defined more than once and the failing test import "
+                          "does not name one path; wildcard import present: %s"
+                          % (name, ", ".join(import_matched) if import_matched else "from ... import *"))
+                return None, detail, None
+            if len(import_paths) == 1:
+                module_path = import_paths[0]
+            elif len(import_paths) > 1:
+                detail = ("function %s is defined more than once and the failing test import "
+                          "does not name one path; matched imports: %s"
+                          % (name, ", ".join(import_matched)))
+                return None, detail, None
         if isinstance(module_path, str) and module_path:
             matching = [entry for entry in entries if entry.get("path") == module_path]
             if len(matching) == 1 and name not in _excl:
                 matching[0] = dict(matching[0])
                 matching[0]["_target_distance"] = _dist_map.get(name, 0)
+                matching[0]["_import_path"] = module_path
                 return name, "", matching[0]
         if len(entries) == 1 and name not in _excl:
             entries[0] = dict(entries[0])
             entries[0]["_target_distance"] = _dist_map.get(name, 0)
+            if isinstance(module_path, str) and module_path:
+                entries[0]["_import_path"] = module_path
             return name, "", entries[0]
         if name not in ambiguous:
             ambiguous.append(name)
@@ -10387,7 +10490,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         name, reason, target = _find_target(functions, task, named_paths=named_paths)
     if name is None or target is None:
         if test_failure_context is not None:
-            name, reason, target = _find_target_from_failure(functions, test_failure_context, excluded=_excluded)
+            name, reason, target = _find_target_from_failure(functions, test_failure_context, excluded=_excluded, work=work)
     if name is None or target is None:
         result["summary"] = "Naroth native planner cannot plan this task yet: " + reason + ". Use --task-file PLAN.json for an explicit edit plan."
         if emit:
@@ -10396,7 +10499,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         return result
     target["_qname"] = name
     target["constants"] = _module_constants(target["data"]["tree"])
-    result["target"] = {"function": name, "path": target["path"], "line": target["node"].lineno, "depth": target.get("_target_depth"), "distance": target.get("_target_distance")}
+    result["target"] = {"function": name, "path": target["path"], "line": target["node"].lineno, "depth": target.get("_target_depth"), "distance": target.get("_target_distance"), "import_path": target.get("_import_path")}
     # Record a real failing example from a run when none is available.
     if (test_failure_context is not None and not test_failure_context.get("example")
             and test_command is not None and work is not None):
@@ -11601,7 +11704,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     result["target"] = {"function": name, "path": target["path"],
                                        "line": target["node"].lineno,
                                        "depth": target.get("_target_depth"),
-                                       "distance": target.get("_target_distance")}
+                                       "distance": target.get("_target_distance"),
+                                       "import_path": target.get("_import_path")}
                     result["evidence"]["helper_target"] = hname
                     break
             reasons.append(gr_info.get("reason", ""))
