@@ -11073,6 +11073,30 @@ def _weak_patch_reason(old: str, new: str) -> str | None:
             return "changed boolean operator " + o_op + " to " + n_op
         if n_n < o_n:
             return "dropped a condition clause"
+    # Guard inversion: refuse patches that flip a membership test
+    # (``in`` <-> ``not in``) or invert a comparison by adding/removing
+    # ``not``, unless the expected value cannot be produced otherwise.
+    def _membership_ops(tree):
+        ops = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Compare):
+                for o in node.ops:
+                    if isinstance(o, ast.In):
+                        ops.add("in")
+                    elif isinstance(o, ast.NotIn):
+                        ops.add("not in")
+        return ops
+    old_mem = _membership_ops(old_tree)
+    new_mem = _membership_ops(new_tree)
+    if "in" in old_mem and "not in" in new_mem and "not in" not in old_mem:
+        return "flipped membership test (in to not in)"
+    if "not in" in old_mem and "in" in new_mem and "in" not in old_mem:
+        return "flipped membership test (not in to in)"
+    # inverted comparison by adding/removing not
+    old_not = old.count(" not ")
+    new_not = new.count(" not ")
+    if old_not != new_not and ("<" in old or ">" in old or "<=" in old or ">=" in old or "==" in old):
+        return "inverted comparison by adding or removing not"
     return None
 
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
@@ -12221,6 +12245,26 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if _accept:
                 edit = bf_edit
                 strategy = bf_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("dict-key-alignment")):
+        dka_edit, dka_info = _try_dict_key_alignment(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("dka", dka_info)
+        reasons.append(dka_info["reason"])
+        if dka_edit is not None:
+            spent = min(step_budget, spent + dka_info.get("steps", 0))
+            result["steps"] = spent
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                _passed, _ = _verify_edit_by_run(work, dka_edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _accept = _passed
+            if _accept:
+                edit = dka_edit
+                strategy = dka_info["strategy"]
     if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
@@ -15966,3 +16010,129 @@ def _try_skip_blank(name: str, target: dict, task: str, failure_context, budget:
 
     info["reason"] = "no skip-blank candidate verified"
     return None, info
+
+
+def _try_dict_key_alignment(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "dict-key-alignment", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # collect .get("str", default) keys in the resolved function
+    read_keys = []
+    for n in ast.walk(node):
+        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr == "get" and len(n.args) >= 1
+                and isinstance(n.args[0], ast.Constant)
+                and isinstance(n.args[0].value, str)):
+            read_keys.append(n.args[0].value)
+    read_set = set(read_keys)
+    # collect supplied keys from the test's dict literals
+    supplied_set = set()
+    test_id = failure_context.get("test_id")
+    if isinstance(test_id, str) and work is not None:
+        if "::" in test_id:
+            parts = test_id.split("::")
+            rel = parts[0]
+        else:
+            toks = test_id.split(".")
+            mod_only = []
+            for t in toks:
+                if t.startswith("Test"):
+                    break
+                mod_only.append(t)
+                if t.startswith("test_"):
+                    break
+            rel = "/".join(mod_only) + ".py"
+        test_path = Path(work) / rel
+        try:
+            src = test_path.read_text(encoding="utf-8")
+            tree = ast.parse(src)
+        except Exception:
+            tree = None
+        if tree is not None:
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Dict):
+                    for k in n.keys:
+                        if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                            supplied_set.add(k.value)
+    supplied_only = supplied_set - read_set
+    read_only = read_set - supplied_set
+    # aligned pairs: one key contains the other (substring)
+    aligned = []
+    for r in read_only:
+        for s in supplied_only:
+            if r != s and (r in s or s in r):
+                aligned.append((r, s))
+    if len(aligned) != 1:
+        info["reason"] = "need exactly one aligned key pair, found " + str(len(aligned))
+        return None, info
+    r_key, s_key = aligned[0]
+    # refuse if both keys appear in the test
+    if r_key in supplied_set and s_key in supplied_set:
+        info["reason"] = "both keys appear in the test"
+        return None, info
+    if len(aligned) > 1:
+        info["reason"] = "more than one aligned key pair"
+        return None, info
+    # locate the .get call with r_key
+    target_get_node = None
+    for n in ast.walk(node):
+        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr == "get" and len(n.args) >= 1
+                and isinstance(n.args[0], ast.Constant)
+                and n.args[0].value == r_key):
+            target_get_node = n
+            break
+    if target_get_node is None:
+        info["reason"] = "could not locate the get call"
+        return None, info
+    raw = target["data"]["raw"]
+    text = target["data"]["text"]
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end]
+    old_key_repr = repr(r_key)
+    idx = raw_func.find(old_key_repr.encode("utf-8"))
+    if idx == -1:
+        old_key_repr = '"' + r_key + '"'
+        idx = raw_func.find(old_key_repr.encode("utf-8"))
+    if idx == -1:
+        old_key_repr = "'" + r_key + "'"
+        idx = raw_func.find(old_key_repr.encode("utf-8"))
+    if idx == -1:
+        info["reason"] = "could not locate key string in function source"
+        return None, info
+    if raw_func.count(old_key_repr.encode("utf-8")) != 1:
+        info["reason"] = "key string not unique in function"
+        return None, info
+    new_key_repr = old_key_repr[0] + s_key + old_key_repr[-1]
+    new_func = (raw_func[:idx].decode("utf-8") + new_key_repr
+                + raw_func[idx + len(old_key_repr):].decode("utf-8"))
+    try:
+        parsed = ast.parse(new_func)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "edit produced invalid Python"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+            or parsed.body[0].name != bare):
+        info["reason"] = "edit changed function shape"
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build edit"
+        return None, info
+    if work is not None and test_command is not None and failure_context.get("test_id"):
+        passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+        if not passed:
+            info["reason"] = "edit did not pass the test"
+            return None, info
+    info["steps"] = 1
+    info["reason"] = "aligned key " + r_key + " to " + s_key
+    return edit, info
