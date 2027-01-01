@@ -17435,7 +17435,11 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
         # hidden rows, tests or any module are available to the pools
         work_root = Path(work)
         for pyf in work_root.rglob("*.py"):
-            if ".git" in pyf.parts:
+            try:
+                _rel = pyf.relative_to(work_root)
+            except ValueError:
+                _rel = pyf
+            if ".git" in _rel.parts:
                 continue
             try:
                 src = pyf.read_text(encoding="utf-8", errors="replace")
@@ -17664,8 +17668,39 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
     if priority_line is None:
         priority_line = func.end_lineno or 0
     candidates.sort(key=lambda item: (abs((item[2] or 0) - priority_line), item[3]))
+    full_candidates = list(candidates)
     # Cap to 60
     candidates = candidates[:60]
+    # reach diagnostic
+    import os as _os_reach
+    if _os_reach.environ.get("NAROTH_REACH") == "1":
+        try:
+            from pathlib import Path as _P_reach
+            import json as _json_reach
+            _hint = _os_reach.environ.get("NAROTH_REACH_CORRECT", "")
+            _idx = -1
+            if _hint:
+                for i, c in enumerate(full_candidates):
+                    if _hint in c[1]:
+                        _idx = i
+                        break
+            _dump = {
+                "row": _os_reach.environ.get("NAROTH_REACH_ROW", "unknown"),
+                "total_generated": len(full_candidates),
+                "cap": 60,
+                "capped_count": len(candidates),
+                "correct_hint": _hint,
+                "correct_index_in_full": _idx,
+                "correct_in_capped": 0 <= _idx < 60,
+                "all_keys_count": len(all_keys),
+                "bar_in_all_keys": "bar" in all_keys,
+                "foo_in_all_keys": "foo" in all_keys,
+                "candidates": [{"index": i, "desc": c[1]} for i, c in enumerate(full_candidates)],
+            }
+            _P_reach("/tmp/scratchpad").mkdir(parents=True, exist_ok=True)
+            (_P_reach("/tmp/scratchpad") / ("reach_" + _os_reach.environ.get("NAROTH_REACH_ROW", "unknown") + ".json")).write_text(_json_reach.dumps(_dump, indent=1))
+        except Exception:
+            pass
     if not candidates:
         info["reason"] = "no candidates generated"
         return None, info

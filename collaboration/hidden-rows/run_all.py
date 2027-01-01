@@ -24,6 +24,18 @@ ROWS = [
 ]
 MUTATION_FAMILIES = {"token-mutation", "structure-mutation"}
 
+REACH_HINTS = {
+    "hidden_missing_return": "x + 1",
+    "hidden_wrong_key": "foo->bar",
+    "hidden_wrong_attr": "foo->bar",
+}
+
+CORRECT_EDITS = {
+    "hidden_missing_return": "insert 'return x + 1' after the 'pass' in the cond branch",
+    "hidden_wrong_key": "change subscript key \"foo\" to \"bar\" (key foo->bar)",
+    "hidden_wrong_attr": "change attribute \"foo\" to \"bar\" (attr foo->bar)",
+}
+
 def classify(strategy, all_after):
     if not all_after:
         return "refused"
@@ -32,7 +44,9 @@ def classify(strategy, all_after):
     return "library kind"
 
 def main():
-    repo = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT
+    report_reach = "--report-reach" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--report-reach"]
+    repo = Path(args[0]) if args else ROOT
     rows_out = []
     for name, tf in ROWS:
         test_path = "collaboration/hidden-rows/" + tf
@@ -46,8 +60,13 @@ def main():
         env["NAROTH_PYTHON"] = "python3"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["PYTHONPATH"] = str(repo / "naroth")
+        if report_reach:
+            env["NAROTH_REACH"] = "1"
         out_path = Path("/tmp/scratchpad") / (name + "_runall.txt")
         out_path.parent.mkdir(parents=True, exist_ok=True)
+        if report_reach:
+            env["NAROTH_REACH_ROW"] = name
+            env["NAROTH_REACH_CORRECT"] = REACH_HINTS.get(name, "")
         with open(out_path, "w") as f:
             subprocess.run(
                 [str(NAROTH), "run", "--repo", str(repo), "--task", "Fix rows_repo." + name if name.startswith("hidden_t_") else "Fix repo." + name,
@@ -95,6 +114,37 @@ def main():
     print()
     print("counts:", dict(c))
     print("hidden-fix number:", c.get("hidden fix", 0), "of", len(rows_out))
+    if report_reach:
+        print()
+        print("=== REACH REPORT (refused rows) ===")
+        for r in rows_out:
+            if r["cls"] != "refused":
+                continue
+            name = r["name"]
+            reach_path = Path("/tmp/scratchpad") / ("reach_" + name + ".json")
+            print()
+            print("row:", name)
+            print("  correct edit:", CORRECT_EDITS.get(name, "?"))
+            if not reach_path.exists():
+                print("  reach data: not available")
+                continue
+            rd = json.loads(reach_path.read_text())
+            idx = rd.get("correct_index_in_full", -1)
+            if idx is None or idx < 0:
+                print("  in pool: no")
+                print("  total generated:", rd.get("total_generated"), "cap:", rd.get("cap"))
+                print("  stopped by: candidate not generated (not in pool)")
+            else:
+                print("  in pool: yes")
+                print("  index:", idx, "of", rd.get("total_generated"), "(0-based); rank:", idx + 1)
+                print("  in capped set (tried):", rd.get("correct_in_capped"))
+                if rd.get("correct_in_capped"):
+                    print("  tried: yes")
+                else:
+                    print("  tried: no")
+                    print("  stopped by: candidate cap (index", idx, ">= cap", rd.get("cap") + ")")
+            # also report if any filter stopped: check candidates count
+            print("  total generated:", rd.get("total_generated"), "capped to:", rd.get("capped_count"))
 
 if __name__ == "__main__":
     main()
