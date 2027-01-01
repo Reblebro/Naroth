@@ -1382,8 +1382,27 @@ def _add_example(store: dict, args, expected, source: str, params: list[str],
         clean_expected = code_gate69.bounded(expected)
     except ValueError:
         return
-    for existing_args, existing_expected, _existing_source in store.values():
-        if existing_args == clean_args and existing_expected != clean_expected:
+    # When examples disagree, keep the ones that match the target function's
+    # real signature and drop the ones from other call sites or other
+    # signatures. A disagreement is only a hard conflict when both sides carry
+    # a concrete expected value; an example with an unknown (None) expected
+    # value (e.g. an observed call) is dropped in favour of a concrete one.
+    conflicting_keys = [
+        key for key, (existing_args, existing_expected, _existing_source) in store.items()
+        if existing_args == clean_args and existing_expected != clean_expected
+    ]
+    for key in conflicting_keys:
+        existing_expected = store[key][1]
+        existing_unknown = existing_expected is None
+        new_unknown = clean_expected is None
+        if existing_unknown != new_unknown:
+            # Drop the side with the unknown expected value.
+            if existing_unknown:
+                del store[key]
+            else:
+                return
+        else:
+            # Both unknown or both concrete and differing: hard conflict.
             if issues is not None:
                 message = (
                     f"conflicting examples for arguments {clean_args!r}: "
@@ -10353,18 +10372,31 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     for source_store in (task_examples, repo_examples):
         for args, expected, source in source_store.values():
             conflict = False
-            for existing_args, existing_expected, _existing_source in examples.values():
+            drop_existing_keys = []
+            for ekey, (existing_args, existing_expected, _existing_source) in list(examples.items()):
                 if existing_args == args and existing_expected != expected:
-                    message = (
-                        f"conflicting examples for arguments {args!r}: "
-                        f"{existing_expected!r} and {expected!r}"
-                    )
-                    if message not in issues:
-                        issues.append(message)
-                    conflict = True
-                    break
+                    existing_unknown = existing_expected is None
+                    new_unknown = expected is None
+                    if existing_unknown != new_unknown:
+                        # Drop the side with the unknown expected value.
+                        if existing_unknown:
+                            drop_existing_keys.append(ekey)
+                        else:
+                            conflict = True
+                            break
+                    else:
+                        message = (
+                            f"conflicting examples for arguments {args!r}: "
+                            f"{existing_expected!r} and {expected!r}"
+                        )
+                        if message not in issues:
+                            issues.append(message)
+                        conflict = True
+                        break
             if conflict:
                 continue
+            for ekey in drop_existing_keys:
+                del examples[ekey]
             key = (repr(args), repr(expected))
             if key in examples:
                 continue
@@ -10411,18 +10443,30 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         _add_example(examples, tuple(_oargs), None, "observed_call", params, issues)
     for args, expected, source in failure_examples.values():
         conflict = False
-        for existing_args, existing_expected, _existing_source in examples.values():
+        drop_existing_keys = []
+        for ekey, (existing_args, existing_expected, _existing_source) in list(examples.items()):
             if existing_args == args and existing_expected != expected:
-                message = (
-                    f"conflicting examples for arguments {args!r}: "
-                    f"{existing_expected!r} and {expected!r}"
-                )
-                if message not in issues:
-                    issues.append(message)
-                conflict = True
-                break
+                existing_unknown = existing_expected is None
+                new_unknown = expected is None
+                if existing_unknown != new_unknown:
+                    if existing_unknown:
+                        drop_existing_keys.append(ekey)
+                    else:
+                        conflict = True
+                        break
+                else:
+                    message = (
+                        f"conflicting examples for arguments {args!r}: "
+                        f"{existing_expected!r} and {expected!r}"
+                    )
+                    if message not in issues:
+                        issues.append(message)
+                    conflict = True
+                    break
         if conflict:
             continue
+        for ekey in drop_existing_keys:
+            del examples[ekey]
         key = (repr(args), repr(expected))
         if key not in examples and len(examples) < MAX_EXAMPLES:
             examples[key] = (args, expected, source)
