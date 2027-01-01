@@ -1073,6 +1073,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "warning": None,
         "baseline": {"status": "not_run"},
         "after": {"status": "not_run"},
+        "applied_test": {"status": "not_run"},
         "baseline_test": {"ran": False, "status": "not_run"},
     }
     planner_report = {
@@ -1648,6 +1649,24 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                         "An applied patch is a code change, not proof that tests passed"
                     ),
                 )
+                # Run the pinned test in the target repo after apply, and record
+                # it as applied_test next to tests.baseline and tests.after.
+                try:
+                    applied_result = runner_mod.run_test_command(
+                        argv=list(config["test"]), work=target, run_dir=run_dir,
+                        selection=selection, timeout=effective_timeout,
+                        phase="applied", run_id=run_id,
+                        require_test_evidence=False,
+                    )
+                except (OSError, ValueError, subprocess.SubprocessError, UnicodeError, KeyError, TypeError) as exc:
+                    applied_result = {
+                        "phase": "applied", "status": "runner_error",
+                        "reason": str(exc)[:500], "output": "",
+                    }
+                tests_report["applied_test"] = applied_result
+                if applied_result.get("status") not in runner_mod.PASS_STATUSES:
+                    status = "tests_failed"
+                    error = "applied repository test failed: " + str(applied_result.get("status"))
         if report["apply"]["requested"] and report["apply"].get("status") == "pending":
             report["apply"].update(
                 status="not_applied", evidence=status,
