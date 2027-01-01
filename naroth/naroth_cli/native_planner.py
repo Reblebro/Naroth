@@ -2120,6 +2120,80 @@ def _function_helpers(target: dict) -> dict:
         if (isinstance(item, ast.FunctionDef) and item is not target_node and
                 item.name != target_node.name and counts.get(item.name) == 1):
             helpers[item.name] = item
+    # Repo-local helper modules imported by the target module.
+    target_path = target.get("path") or target.get("data", {}).get("path")
+    if target_path:
+        base = None
+        if os.path.exists(os.path.join(os.getcwd(), target_path)):
+            base = os.getcwd()
+        else:
+            cur = os.getcwd()
+            while cur and cur != os.path.dirname(cur):
+                if os.path.exists(os.path.join(cur, target_path)):
+                    base = cur
+                    break
+                cur = os.path.dirname(cur)
+        if base is None:
+            base = os.getcwd()
+        base_dir = os.path.dirname(os.path.join(base, target_path))
+        if base_dir:
+            imported = set()
+            for node in getattr(tree, "body", []):
+                if isinstance(node, ast.ImportFrom) and node.level and node.module is None:
+                    for alias in node.names:
+                        imported.add(alias.name)
+                elif isinstance(node, ast.ImportFrom) and node.level and node.module:
+                    # from .levels import get_level  -> levels module
+                    imported.add(node.module.split('.')[-1] if '.' in node.module else node.module)
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        # only relative-ish repo modules: keep last segment
+                        pass
+            for modname in imported:
+                modpath = os.path.join(base_dir, modname + ".py")
+                if not os.path.exists(modpath):
+                    continue
+                try:
+                    src = open(modpath, encoding="utf-8").read()
+                    modtree = ast.parse(src)
+                except Exception:
+                    continue
+                mod_helpers = {}
+                mod_globals = set()
+                mod_exceptions = []
+                for item in modtree.body:
+                    if isinstance(item, ast.FunctionDef):
+                        mod_helpers[item.name] = item
+                    elif isinstance(item, ast.Assign):
+                        for t in item.targets:
+                            if isinstance(t, ast.Name):
+                                mod_globals.add(t.id)
+                    elif isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                        mod_globals.add(item.target.id)
+                    elif isinstance(item, ast.Import):
+                        for alias in item.names:
+                            mod_globals.add(alias.asname or alias.name.split('.')[-1])
+                    elif isinstance(item, ast.ImportFrom):
+                        for alias in item.names:
+                            nm = alias.asname or alias.name
+                            mod_globals.add(nm)
+                            if nm.endswith(("Error", "Exception")) and nm not in mod_exceptions:
+                                mod_exceptions.append(nm)
+                for item in modtree.body:
+                    if isinstance(item, ast.ClassDef):
+                        if item.name.endswith(("Error", "Exception")):
+                            mod_exceptions.append(item.name)
+                # also collect module-level names referenced as exception classes
+                for name in mod_globals:
+                    if name.endswith(("Error", "Exception")):
+                        if name not in mod_exceptions:
+                            mod_exceptions.append(name)
+                if mod_helpers:
+                    helpers[modname] = mod_helpers
+                    for fn_name, fn_node in mod_helpers.items():
+                        fn_node._repo_globals = mod_globals
+                        fn_node._repo_exceptions = tuple(mod_exceptions)
+                        helpers[modname + "." + fn_name] = fn_node
     return helpers
 
 

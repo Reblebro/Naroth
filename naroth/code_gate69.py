@@ -489,6 +489,13 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             raise ValueError('unsupported call')
         if type(f) is ast.Attribute:
             attr=f.attr
+            if (attr == 'format'):
+                check(f.value)
+                for n in args: check(n)
+                for kw in node.keywords:
+                    if kw.arg is None: raise ValueError('unsupported format call')
+                    check(kw.value)
+                return
             if (isinstance(f.value,ast.Name) and f.value.id=='unicodedata'
                     and attr in _UNICODE_CALLS and len(args)==1):
                 value=args[0]
@@ -711,6 +718,10 @@ def _validate_expression(node,scope,functions,state):
                 if n is not None:check(n)
         else:check(node.slice)
         return
+    if (t is ast.Attribute and isinstance(node.ctx, ast.Load) and isinstance(node.value, ast.Name)
+            and node.value.id in scope and not node.attr.startswith('_')):
+        check(node.value)
+        return
     if t is ast.Attribute and isinstance(node.ctx,ast.Load) and node.attr=='parts':
         check(node.value);return
     if t is ast.Attribute and isinstance(node.ctx,ast.Load) and isinstance(node.value,ast.Name) and node.value.id=='ast' and node.attr in _AST_ATTRS:
@@ -756,6 +767,14 @@ def _validate_expression(node,scope,functions,state):
         for n in node.args:
             _validate_expression(n, scope, functions, state)
         return
+    if t is ast.Call and isinstance(node.func, ast.Attribute) and node.func.attr == 'format':
+        f = node.func
+        check(f.value)
+        for n in node.args: check(n)
+        for kw in node.keywords:
+            if kw.arg is None: raise ValueError('unsupported format call')
+            check(kw.value)
+        return
     if t is ast.Call and not node.keywords:
         f=node.func
         if type(f) is ast.Name:
@@ -794,6 +813,32 @@ def _validate_expression(node,scope,functions,state):
                 return
         if type(f) is ast.Attribute:
             attr=f.attr; args=node.args
+            # Repo-local helper call: module.helper(...) where module is a repo scan entry.
+            if isinstance(f.value, ast.Name) and not attr.startswith('_') and node.keywords == []:
+                module_name = f.value.id
+                helper = None
+                dotted = module_name + '.' + attr
+                if isinstance(functions, dict):
+                    if dotted in functions and isinstance(functions[dotted], ast.FunctionDef):
+                        helper = functions[dotted]
+                    elif (module_name in functions and isinstance(functions[module_name], dict)
+                          and attr in functions[module_name]
+                          and isinstance(functions[module_name][attr], ast.FunctionDef)):
+                        helper = functions[module_name][attr]
+                if helper is not None:
+                    if len(args) != len(helper.args.args):
+                        raise ValueError('helper arity')
+                    for n in args:
+                        _validate_expression(n, scope, functions, state)
+                    _validate_repo_helper(dotted, helper, functions, state.get("globals_scope", set()), state)
+                    return
+            if (attr == 'format'):
+                check(f.value)
+                for n in args: check(n)
+                for kw in node.keywords:
+                    if kw.arg is None: raise ValueError('unsupported format call')
+                    check(kw.value)
+                return
             if (isinstance(f.value,ast.Name) and f.value.id=='unicodedata'
                     and attr in _UNICODE_CALLS and len(args)==1):
                 check(args[0]);return
@@ -895,6 +940,33 @@ def _validate_helper(name,functions,globals_scope,state):
         raise ValueError('unsupported helper structure')
     state['stack']=state['stack'][:-1]
     state['validated'].add(name)
+
+def _validate_repo_helper(name, helper, functions, globals_scope, state):
+    if name in state.get('validated', set()):
+        return
+    if name in state.get('stack', ()):
+        raise ValueError('recursive or deep helper')
+    if len(state.get('stack', ())) >= 2:
+        raise ValueError('helper depth cap')
+    if not isinstance(helper, ast.FunctionDef):
+        raise ValueError('unsupported helper shape')
+    if isinstance(functions, dict):
+        functions[name] = helper
+    repo_globals = getattr(helper, '_repo_globals', None)
+    if repo_globals is None:
+        repo_globals = globals_scope
+    repo_exceptions = getattr(helper, '_repo_exceptions', ())
+    saved_exceptions = state.get('exceptions', _SAFE_EXCEPTIONS)
+    state['exceptions'] = _allowed_exceptions(repo_exceptions)
+    state['stack'] = state.get('stack', ()) + (name,)
+    params = [arg.arg for arg in helper.args.args]
+    ok = _validate_function(helper, name.split('.')[-1], params, set(repo_globals), functions, state)
+    state['stack'] = state['stack'][:-1]
+    state['exceptions'] = saved_exceptions
+    if not ok:
+        raise ValueError('unsupported helper structure')
+    state['validated'].add(name)
+
 
 def _docstring_body(body):
     if (body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant)
