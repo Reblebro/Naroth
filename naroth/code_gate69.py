@@ -891,7 +891,8 @@ def _validate_helper(name,functions,globals_scope,state):
     if not isinstance(helper,ast.FunctionDef): raise ValueError('unsupported helper shape')
     state['stack']=state['stack']+(name,)
     params=[arg.arg for arg in helper.args.args]
-    _validate_function(helper,name,params,globals_scope,functions,state)
+    if not _validate_function(helper,name,params,globals_scope,functions,state):
+        raise ValueError('unsupported helper structure')
     state['stack']=state['stack'][:-1]
     state['validated'].add(name)
 
