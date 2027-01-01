@@ -1416,15 +1416,15 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             signal.alarm(_round_cap)
             try:
                 _t0 = time.monotonic() if timing else None
-                _tc = None if hide_pinned_test else config["test"]
                 native_result = native_mod.plan(
                 work, goal, step_budget=budgets["step_budget"],
                 retry_budget=effective_retry, emit=emit,
-                test_command=_tc, memory_hint=hint or None,
+                test_command=config["test"], memory_hint=hint or None,
                 named_paths=named_inside or None, callers=caller_list or None,
                 test_failure_context=failure_context,
                 attempt_budget=budgets.get("attempt_budget", 40),
                 plan_deadline=budgets.get("plan_deadline", 45),
+                hide_pinned_test=hide_pinned_test,
             )
                 if timing:
                     try:

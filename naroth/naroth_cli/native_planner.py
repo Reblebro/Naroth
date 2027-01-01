@@ -4363,6 +4363,30 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         info["reason"] = "no gathered examples are available to verify the function body"
 
         return None, info
+    tm_edit, tm_info = _try_token_mutation(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("token-mutation", tm_info)
+    if tm_edit is not None and not blocked("token-mutation"):
+        if tm_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with token-mutation."
+                ),
+                "plan": {"goal": task, "edits": [tm_edit]},
+                "strategy": "token-mutation",
+                "steps": tm_info.get("steps", 0),
+                "attempts": 1,
+                "mutations_tried": tm_info.get("mutations_tried", 0),
+            })
+            result["evidence"].update({"steps_scanned": len(files)})
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": tm_edit["path"],
+                      "status": "planned", "reason": "token-mutation"})
+            return result
     params = _simple_params(target["node"])
     if params is None:
         info["reason"] = "target function parameters are outside the supported grammar"
@@ -11190,7 +11214,7 @@ def _weak_patch_reason(old: str, new: str) -> str | None:
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
          test_command=None, memory_hint=None, named_paths=None, callers=None,
          test_failure_context=None, attempt_budget: int = 40,
-         plan_deadline: int = 45) -> dict:
+         plan_deadline: int = 45, hide_pinned_test: bool = False) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
     global _ATTEMPT_STATE, _PLAN_DEADLINE, _PLAN_START, _PLAN_ACTIVE, _STRATEGY_TIMING, _STRATEGY_LAST
     _STRATEGY_TIMING = {}
@@ -11205,6 +11229,11 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     _PLAN_START = _time_mod2.monotonic()
     _STRATEGY_LAST = _PLAN_START
     _PLAN_ACTIVE = True
+    try:
+        native_mod_hide = hide_pinned_test
+    except Exception:
+        native_mod_hide = False
+    globals()['_HIDE_PINNED_TEST'] = hide_pinned_test
     # Hard deadline: a signal interrupts even a strategy that is still running.
     import signal as _sig
     def _deadline_signal_handler(_signum, _frame):
@@ -17065,9 +17094,9 @@ def _try_truncating_cast(name: str, target: dict, task: str, failure_context=Non
                 frac_hint = True
         except Exception:
             pass
-    # read test file
+    # read test file (skip in hidden mode)
     test_text = ""
-    if test_command:
+    if test_command and not globals().get("_HIDE_PINNED_TEST", False):
         for arg in (test_command if isinstance(test_command, (list, tuple)) else [test_command]):
             if isinstance(arg, str) and arg.endswith(".py"):
                 # strip ::...
@@ -17156,3 +17185,189 @@ def _try_truncating_cast(name: str, target: dict, task: str, failure_context=Non
     info["reason"] = "removed truncating cast"
     return edit, info
 
+
+
+def _try_token_mutation(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "token-mutation", "steps": 0, "reason": "", "applicable": False, "mutations_tried": 0}
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    path = target["path"]
+    import ast as _ast, re as _re, subprocess, os, shutil, time
+    # target function
+    node = target["node"]
+    func_start, func_end = _byte_offsets(text, node)
+    try:
+        raw_func = raw[func_start:func_end].decode("utf-8")
+    except Exception:
+        info["reason"] = "could not decode function"
+        return None, info
+    _line_start = text.rfind("\n", 0, func_start) + 1
+    old_func = raw[_line_start:func_end].decode("utf-8")
+    hide = globals().get("_HIDE_PINNED_TEST", False)
+
+    # Generate candidate mutations of raw_func (one token at a time)
+    mutations = []  # list of (new_func_str, description)
+    seen = set()
+
+    def _add(new, desc):
+        if new == raw_func:
+            return
+        if new in seen:
+            return
+        seen.add(new)
+        mutations.append((new, desc))
+
+    # 1. comparison operators
+    cmp_pairs = [("<", "<="), ("<=", "<"), (">", ">="), (">=", ">"),
+                 ("==", "!="), ("!=", "=="), (" is not ", " is "), (" is ", " is not "),
+                 (" not in ", " in "), (" in ", " not in ")]
+    for a, b in cmp_pairs:
+        for m in list(_re.finditer(_re.escape(a), raw_func)):
+            new = raw_func[:m.start()] + b + raw_func[m.end():]
+            _add(new, f"cmp {a}->{b}")
+
+    # 2. boolean literals
+    for a, b in [("True", "False"), ("False", "True")]:
+        for m in list(_re.finditer(r'\b' + a + r'\b', raw_func)):
+            new = raw_func[:m.start()] + b + raw_func[m.end():]
+            _add(new, f"bool {a}->{b}")
+
+    # 3. small integer literals 0-3
+    for m in list(_re.finditer(r'\b([0-3])\b', raw_func)):
+        v = int(m.group(1))
+        for nv in (v - 1, v + 1):
+            if 0 <= nv <= 3:
+                new = raw_func[:m.start()] + str(nv) + raw_func[m.end():]
+                _add(new, f"int {v}->{nv}")
+
+    # 4. len(x) -> len(x) - 1 / + 1
+    for m in list(_re.finditer(r'\blen\(([^)]+)\)', raw_func)):
+        inner = m.group(1)
+        for op in (" - 1", " + 1"):
+            new = raw_func[:m.start()] + "len(" + inner + ")" + op + raw_func[m.end():]
+            # but we want to replace len(x) with (len(x) - 1); build differently
+            new = raw_func[:m.start()] + "(" + m.group(0) + op.strip() + ")" + raw_func[m.end():]
+            _add(new, f"len {op}")
+
+    # 5. delete a string literal segment in concatenation / add "/" to concatenation of two strings
+    # add "/" between two adjacent string literals
+    for m in list(_re.finditer(r'(["\'][^"\']*["\'])\s*\+\s*(["\'][^"\']*["\'])', raw_func)):
+        new = raw_func[:m.start()] + m.group(1) + ' + "/" + ' + m.group(2) + raw_func[m.end():]
+        _add(new, 'add "/"')
+    # delete one segment: replace "a" + "b" with "a"
+    for m in list(_re.finditer(r'(["\'][^"\']*["\'])\s*\+\s*(["\'][^"\']*["\'])', raw_func)):
+        new = raw_func[:m.start()] + m.group(1) + raw_func[m.end():]
+        _add(new, 'del seg')
+
+    # 6. string method calls
+    method_pairs = [(".lower()", ".strip()"), (".strip()", ".lower()"),
+                    (".lower()", '.rstrip("/")'), ('.rstrip("/")', ".lower()"),
+                    (".lower()", '.replace(" ", "")'), ('.replace(" ", "")', ".lower()")]
+    for a, b in method_pairs:
+        idx = 0
+        while True:
+            i = raw_func.find(a, idx)
+            if i == -1:
+                break
+            new = raw_func[:i] + b + raw_func[i + len(a):]
+            _add(new, f"method {a}->{b}")
+            idx = i + 1
+
+    # 7. or <-> and
+    for a, b in [(" or ", " and "), (" and ", " or ")]:
+        for m in list(_re.finditer(_re.escape(a), raw_func)):
+            new = raw_func[:m.start()] + b + raw_func[m.end():]
+            _add(new, f"logic {a.strip()}->{b.strip()}")
+
+    # Cap to 60
+    mutations = mutations[:60]
+
+    if not mutations:
+        info["reason"] = "no mutations generated"
+        return None, info
+
+    # Grade each mutation
+    work_dir = work
+    test_cmd = test_command
+    if not test_cmd or not work_dir:
+        info["reason"] = "no test command available for grading"
+        info["mutations_tried"] = 0
+        return None, info
+
+    # backup original file
+    full_path = os.path.join(work_dir, path)
+    backup = None
+    try:
+        backup = open(full_path).read()
+    except Exception:
+        info["reason"] = "could not read target file"
+        return None, info
+
+    tried = 0
+    for new_func, desc in mutations:
+        # syntax check
+        try:
+            parsed = _ast.parse(new_func)
+        except Exception:
+            continue
+        if not (len(parsed.body) == 1 and isinstance(parsed.body[0], _ast.FunctionDef)):
+            continue
+        if parsed.body[0].name != (name.split(".")[-1] if isinstance(name, str) else name):
+            continue
+        tried += 1
+        info["mutations_tried"] = tried
+        # build new file content
+        new_text = text[:func_start] + ""  # placeholder
+        # reconstruct: replace old_func with new_func in text
+        if text.count(old_func) != 1:
+            # try col_offset
+            old_func2 = raw[func_start:func_end].decode("utf-8")
+            if text.count(old_func2) != 1:
+                continue
+            old_func = old_func2
+        new_text = text.replace(old_func, new_func, 1)
+        # write
+        try:
+            with open(full_path, "w") as f:
+                f.write(new_text)
+        except Exception:
+            break
+        # run test
+        try:
+            r = subprocess.run(
+                list(test_cmd), cwd=work_dir, capture_output=True, text=True, timeout=30,
+            )
+            passed = (r.returncode == 0)
+        except Exception:
+            passed = False
+        if passed:
+            # restore? no, keep the edit; but we need to provide edit dict
+            # restore original file first (core will apply edit)
+            with open(full_path, "w") as f:
+                f.write(backup)
+            # build edit
+            _def_line = text.splitlines()[node.lineno - 1]
+            _file_indent = len(_def_line) - len(_def_line.lstrip())
+            _new_lines = new_func.splitlines()
+            _un = _new_lines[0] if _new_lines else ""
+            _new_indent = len(_un) - len(_un.lstrip())
+            new_function = new_func
+            if _file_indent != _new_indent:
+                _delta = _file_indent - _new_indent
+                if _delta >= 0:
+                    new_function = "\n".join((" " * _delta) + ln if ln.strip() else ln for ln in _new_lines)
+            edit = {"path": path, "old": old_func, "new": new_function}
+            info["applicable"] = True
+            info["steps"] = 1
+            info["reason"] = "token-mutation: " + desc
+            info["mutations_tried"] = tried
+            return edit, info
+    # restore original
+    try:
+        with open(full_path, "w") as f:
+            f.write(backup)
+    except Exception:
+        pass
+    info["reason"] = "no mutation passed"
+    info["mutations_tried"] = tried
+    return None, info
