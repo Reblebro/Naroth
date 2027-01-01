@@ -17430,6 +17430,7 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
     all_names = set()
     all_keys = set()
     all_attrs = set()
+    key_siblings = {}
     if work:
         # scan the whole repo (not just naroth/) so keys/attrs defined in
         # hidden rows, tests or any module are available to the pools
@@ -17459,9 +17460,13 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                     if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
                         all_keys.add(sl.value)
                 if isinstance(n, ast.Dict):
+                    _dict_keys = []
                     for k in n.keys:
                         if isinstance(k, ast.Constant) and isinstance(k.value, str):
                             all_keys.add(k.value)
+                            _dict_keys.append(k.value)
+                    for _kk in _dict_keys:
+                        key_siblings.setdefault(_kk, set()).update(_dk for _dk in _dict_keys if _dk != _kk)
         # also mine the target's own module for keys/attrs/strings
         if mod_tree is not None:
             for n in ast.walk(mod_tree):
@@ -17472,9 +17477,13 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                     if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
                         all_keys.add(sl.value)
                 if isinstance(n, ast.Dict):
+                    _dict_keys = []
                     for k in n.keys:
                         if isinstance(k, ast.Constant) and isinstance(k.value, str):
                             all_keys.add(k.value)
+                            _dict_keys.append(k.value)
+                    for _kk in _dict_keys:
+                        key_siblings.setdefault(_kk, set()).update(_dk for _dk in _dict_keys if _dk != _kk)
                 if isinstance(n, ast.Constant) and isinstance(n.value, str):
                     all_keys.add(n.value)
 
@@ -17587,8 +17596,13 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                     if new_key == orig_key:
                         continue
                     new_func = old_func[:start] + repr(new_key) + old_func[end:]
-                    _w = 0 if (isinstance(new_key, str) and new_key.isidentifier()) else 1
-                    _w = _w * 1000 + (len(new_key) if isinstance(new_key, str) else 0)
+                    if isinstance(new_key, str) and new_key in key_siblings.get(orig_key, ()):
+                        _w = 0
+                    elif isinstance(new_key, str) and new_key.isidentifier():
+                        _w = 1
+                    else:
+                        _w = 2
+                    _w = _w * 100000 + (len(new_key) if isinstance(new_key, str) else 0)
                     _add(new_func, f"key {orig_key}->{new_key}", n.lineno, 0, _w)
 
     # 5. attribute swap
