@@ -1284,6 +1284,104 @@ def verify_function(source,name,params,cases,constants=None,helpers=None,stringi
         return True
     except (GuardRaised,_BreakLoop,SyntaxError,ValueError,TypeError,KeyError,ArithmeticError,IndexError,RecursionError): return False
 
+def _statement_replace_validate_stmt(stmt, scope, functions, state):
+    """Validate one statement of the three kinds allowed by verify_statement_replace."""
+    if isinstance(stmt, ast.Return) and stmt.value is not None:
+        _validate_expression(stmt.value, scope, functions, state)
+        return True
+    if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+        _validate_expression(stmt.value, scope, functions, state)
+        return True
+    if isinstance(stmt, ast.If) and not stmt.orelse and len(stmt.body) == 1:
+        _validate_expression(stmt.test, scope, functions, state)
+        return _statement_replace_validate_stmt(stmt.body[0], scope, functions, state)
+    return False
+
+
+def _offset_in_source(source, lineno, col_offset):
+    lines = source.split("\n")
+    idx = 0
+    for i in range(lineno - 1):
+        idx += len(lines[i]) + 1
+    idx += col_offset
+    return idx
+
+
+def verify_statement_replace(source, name, line, col, new_statement, params=None, cases=None,
+                            constants=None, helpers=None, extra_exceptions=()):
+    if not isinstance(source, str) or len(source) > 8192: return False
+    if not isinstance(new_statement, str) or not new_statement.strip(): return False
+    if cases is None: cases = []
+    if params is None: params = None
+    try:
+        if type(cases) not in (list, tuple): return False
+        globals_ = dict(constants or {})
+        for value in globals_.values(): bounded(value)
+        tree = ast.parse(source)
+        if sum(1 for _ in ast.walk(tree)) > MAX_NODES * 2 or len(tree.body) != 1: return False
+        compile(tree, "<proposal>", "exec", dont_inherit=True)
+        f = tree.body[0]
+        if type(f) is not ast.FunctionDef or f.name != name: return False
+        if params is None:
+            params = [arg.arg for arg in f.args.args]
+        helpers = dict(helpers or {})
+        if name in helpers: helpers.pop(name, None)
+        allowed_exceptions = _allowed_exceptions(extra_exceptions)
+        assigned = set()
+        for _st in ast.walk(f):
+            if isinstance(_st, ast.Assign):
+                for _t in _st.targets:
+                    if isinstance(_t, ast.Name):
+                        assigned.add(_t.id)
+            elif isinstance(_st, ast.AugAssign) and isinstance(_st.target, ast.Name):
+                assigned.add(_st.target.id)
+            elif isinstance(_st, ast.For) and isinstance(_st.target, ast.Name):
+                assigned.add(_st.target.id)
+        scope = set(params) | set(globals_) | set(SAFE_GLOBALS) | assigned
+        # Find the exact statement starting at (line, col).
+        target_stmt = None
+        for stmt in f.body:
+            if getattr(stmt, "lineno", None) == line and getattr(stmt, "col_offset", None) == col:
+                target_stmt = stmt
+                break
+        if target_stmt is None: return False
+        if not hasattr(target_stmt, "end_lineno") or not hasattr(target_stmt, "end_col_offset"):
+            return False
+        # Validate new_statement is a single statement of an allowed kind.
+        new_tree = ast.parse(new_statement)
+        if len(new_tree.body) != 1: return False
+        new_stmt = new_tree.body[0]
+        state = {"nodes": 0, "validated": set(), "stack": (), "globals_scope": set(scope),
+                 "exceptions": allowed_exceptions}
+        if not _statement_replace_validate_stmt(new_stmt, scope, None, state):
+            return False
+        # Rebuild with only that statement swapped.
+        start = _offset_in_source(source, target_stmt.lineno, target_stmt.col_offset)
+        end = _offset_in_source(source, target_stmt.end_lineno, target_stmt.end_col_offset)
+        if not (0 <= start < end <= len(source)): return False
+        new_source = source[:start] + new_statement + source[end:]
+        # Parse swapped source; statement count must be unchanged.
+        new_tree2 = ast.parse(new_source)
+        if sum(1 for _ in ast.walk(new_tree2)) > MAX_NODES * 2 or len(new_tree2.body) != 1: return False
+        compile(new_tree2, "<proposal>", "exec", dont_inherit=True)
+        new_f = new_tree2.body[0]
+        if type(new_f) is not ast.FunctionDef or new_f.name != name: return False
+        if len(new_f.body) != len(f.body): return False
+        # Full gate validation of the swapped function.
+        validate_function(new_f, name, params, set(globals_), globals_, helpers, extra_exceptions)
+        # Run cases.
+        for values, expected in cases:
+            if type(values) not in (list, tuple) or len(values) != len(params): return False
+            for v in values: bounded(v)
+            bounded(expected)
+            value = evaluate_function(new_f, values, globals_, [MAX_FUEL], helpers, 0, (name,))
+            if not exact(value, expected): return False
+        return True
+    except (GuardRaised, _BreakLoop, SyntaxError, ValueError, TypeError, KeyError,
+            ArithmeticError, IndexError, RecursionError):
+        return False
+
+
 LISTS=[[],[0],[1,-2,3],[2,2,-1,0],[-5,-4,7,8],[9,-3,1,2,-8]]
 SPECS=[
  ('add',('x','y'),[((a,b),a+b) for a,b in [(0,0),(1,4),(-2,3),(8,-9),(-4,-7)]]),
