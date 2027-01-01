@@ -1296,6 +1296,9 @@ def _statement_replace_validate_stmt(stmt, scope, functions, state):
     if isinstance(stmt, ast.If) and not stmt.orelse and len(stmt.body) == 1:
         _validate_expression(stmt.test, scope, functions, state)
         return _statement_replace_validate_stmt(stmt.body[0], scope, functions, state)
+    if isinstance(stmt, ast.Expr):
+        _validate_expression(stmt.value, scope, functions, state)
+        return True
     return False
 
 

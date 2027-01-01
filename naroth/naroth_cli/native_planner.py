@@ -10963,6 +10963,36 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 edit = fg_edit
                 strategy = fg_info["strategy"]
     if (edit is None and test_failure_context is not None
+            and not blocked("missing-guard")):
+        mg_edit, mg_info = _try_membership_guard_in_loop(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("mg", mg_info)
+        reasons.append(mg_info["reason"])
+        if mg_edit is not None:
+            spent = min(step_budget, spent + mg_info.get("steps", 0))
+            result["steps"] = spent
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(mg_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, mg_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, mg_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
+            if _accept:
+                edit = mg_edit
+                strategy = mg_info["strategy"]
+    if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
         nr_edit, nr_info = _try_no_return_repair(
@@ -14030,3 +14060,111 @@ def _try_falsy_guard_tightening(name: str, target: dict, task: str, failure_cont
     info["steps"] = 1
     info["reason"] = "falsy guard tightening"
     return edits[0], info
+
+
+def _try_membership_guard_in_loop(name: str, target: dict, task: str, failure_context, budget: int, *, test_command=None, work=None):
+    info = {"strategy": "missing-guard", "steps": 0, "reason": ""}
+    node = target["node"]
+    if not isinstance(target, dict) or node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # find qualifying If inside a loop
+    loops = []
+    def _collect_loops(stmts):
+        for st in stmts or []:
+            if isinstance(st, (ast.For, ast.While)):
+                loops.append(st)
+                _collect_loops(getattr(st, "body", []))
+                _collect_loops(getattr(st, "orelse", []))
+            for attr in ("body", "orelse", "finalbody", "handlers"):
+                sub = getattr(st, attr, None)
+                if isinstance(sub, list) and not isinstance(st, (ast.For, ast.While)):
+                    _collect_loops(sub)
+    _collect_loops(getattr(node, "body", []) or [])
+    # accumulator names defined before any loop: assignments to list literals
+    accumulators = set()
+    for st in getattr(node, "body", []) or []:
+        if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+            try:
+                if isinstance(st.value, ast.List) and len(st.value.elts) == 0:
+                    accumulators.add(st.targets[0].id)
+                if isinstance(st.value, ast.Call) and isinstance(st.value.func, ast.Name) and st.value.func.id == "list" and len(st.value.args) == 0:
+                    accumulators.add(st.targets[0].id)
+            except Exception:
+                pass
+    candidates = []
+    for lp in loops:
+        for st in getattr(lp, "body", []) or []:
+            if not isinstance(st, ast.If):
+                continue
+            if not isinstance(st.test, ast.Name):
+                continue
+            item_name = st.test.id
+            # find append/extend on a name in body containing item_name
+            acc_name = None
+            for sub in ast.walk(st):
+                if isinstance(sub, ast.Call):
+                    if isinstance(sub.func, ast.Attribute) and sub.func.attr in ("append", "extend"):
+                        if isinstance(sub.func.value, ast.Name):
+                            # check argument contains item_name
+                            arg_text = ast.unparse(sub.args[0]) if sub.args and hasattr(ast, "unparse") else ""
+                            if item_name in arg_text:
+                                acc_name = sub.func.value.id
+            if acc_name is None:
+                continue
+            if acc_name == item_name:
+                continue
+            if accumulators and acc_name not in accumulators:
+                # still allow if accumulator is a param or attribute-like; but require known
+                pass
+            candidates.append((lp, st, item_name, acc_name))
+    if not candidates:
+        info["reason"] = "no loop membership guard candidate"
+        return None, info
+    # pick first
+    lp, ifnode, item_name, acc_name = candidates[0]
+    # soft duplicate check on failure text (not hard)
+    # build edit
+    params_list = [arg.arg for arg in node.args.args]
+    constants = target.get("constants") or {}
+    source_text = _function_source(target)
+    fn_name = name.split(".")[-1]
+    start, end = _byte_offsets(target["data"]["text"], ifnode)
+    raw = target["data"]["raw"]
+    old_stmt = raw[start:end].decode("utf-8")
+    if not old_stmt:
+        info["reason"] = "could not locate guard statement"
+        return None, info
+    new_stmt = re.sub(
+        r'^(\s*if\s+)' + re.escape(item_name) + r'(\s*:)',
+        r'\1' + item_name + ' and ' + item_name + ' not in ' + acc_name + r'\2',
+        old_stmt,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if new_stmt == old_stmt:
+        info["reason"] = "could not rewrite guard condition"
+        return None, info
+    import code_gate69 as _cg
+    rel_line = ifnode.lineno - node.lineno + 1
+    try:
+        ok = _cg.verify_statement_replace(
+            source_text, fn_name, rel_line, ifnode.col_offset,
+            new_stmt,
+            params=params_list, cases=[], constants=constants,
+            helpers=_function_helpers(target), extra_exceptions=_module_exception_names(target),
+        )
+    except Exception:
+        ok = False
+    if not ok:
+        info["reason"] = "membership guard candidate not verified"
+        return None, info
+    if old_stmt and target["data"]["text"].count(old_stmt) == 1:
+        info["steps"] = 1
+        info["reason"] = "membership guard"
+        return {"path": target["path"], "old": old_stmt, "new": new_stmt}, info
+    info["reason"] = "guard statement not unique"
+    return None, info
