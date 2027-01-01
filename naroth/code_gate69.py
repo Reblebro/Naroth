@@ -29,6 +29,18 @@ CMP_OPS=tuple(CMP)+(ast.In,ast.NotIn,ast.Is,ast.IsNot)
 FUN={'sum':sum,'sorted':sorted,'bool':bool,'len':len,'abs':abs,'min':min,'max':max,'all':all,'any':any}
 UNARY={ast.UAdd:operator.pos,ast.USub:operator.neg,ast.Not:operator.not_}
 import ast as _ast_mod
+def _path_join(left,right):
+    """Join a path with one segment, and refuse every other division."""
+    if type(left) is not PurePosixPath or type(right) not in (str,PurePosixPath):
+        raise ValueError('unsupported division')
+    if type(right) is str and ('\x00' in right or len(right)>MAX_TEXT):
+        raise ValueError('path segment bound')
+    try:
+        return left/right
+    except (TypeError,ValueError,OSError) as error:
+        raise ValueError('path join failed') from error
+
+
 SAFE_GLOBALS={'int':int,'str':str,'bool':bool,'list':list,'tuple':tuple,'type':type,
               'PurePosixPath':PurePosixPath,'frozenset':frozenset,'ast':_ast_mod,
               're':_re_mod,'unicodedata':unicodedata,'os':_os_mod}
@@ -257,6 +269,8 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
         if node.id in SAFE_GLOBALS: return SAFE_GLOBALS[node.id]
         raise ValueError('unknown name')
     if t is ast.Constant: return bounded(node.value)
+    if t is ast.BinOp and type(node.op) is ast.Div:
+        return bounded(_path_join(ev(node.left),ev(node.right)))
     if t is ast.BinOp and (type(node.op) in BIN or type(node.op) in (ast.LShift,ast.RShift)):
         a,b=ev(node.left),ev(node.right)
         if type(a) is str and type(b) is str and type(node.op) is ast.Add:
@@ -656,6 +670,8 @@ def _validate_expression(node,scope,functions,state):
         if not isinstance(node.ctx,ast.Load): raise ValueError('unsupported name context')
         return
     if t is ast.Constant: bounded(node.value);return
+    if t is ast.BinOp and type(node.op) is ast.Div:
+        check(node.left);check(node.right);return
     if t is ast.BinOp and (type(node.op) in BIN or type(node.op) in (ast.LShift,ast.RShift)):
         check(node.left);check(node.right);return
     if t is ast.UnaryOp and type(node.op) in UNARY:
@@ -798,6 +814,8 @@ def _validate_expression(node,scope,functions,state):
                 for n in args:check(n)
                 return
             if attr=='is_absolute' and not args:
+                check(f.value);return
+            if attr=='as_posix' and not args:
                 check(f.value);return
             if attr in ('items','values') and not args:
                 check(f.value);return
@@ -1044,6 +1062,8 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
         raise ValueError('unsupported assignment')
 
     def apply_binop(op,left,right):
+        if type(op) is ast.Div:
+            return bounded(_path_join(left,right))
         if type(left) is str and type(right) is str and type(op) is ast.Add:
             return bounded(left+right)
         if type(op) is ast.Add and type(left) in (list,tuple) and type(right) is type(left):
@@ -1200,6 +1220,7 @@ def verify_function(source,name,params,cases,constants=None,helpers=None,stringi
         helpers=dict(helpers or {})
         if name in helpers: helpers.pop(name,None)
         allowed_exceptions=_allowed_exceptions(extra_exceptions)
+        validate_function(f,name,params,set(globals_),globals_,helpers,extra_exceptions)
         for values,expected in cases:
             if type(values) not in (list,tuple) or len(values)!=len(params): return False
             for v in values: bounded(v)

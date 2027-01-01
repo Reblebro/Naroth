@@ -35,6 +35,9 @@ from . import repo
 
 MODULES = ("project_structure", "code_gate69", "synthesis65")
 MAX_SCAN_FILES = 400
+# The planner only needs a parsed tree per file, so it reads larger files than
+# the general 256 KiB repo limit. Anything above this cap is still skipped.
+PLANNER_MAX_FILE = 2 * 1024 * 1024
 MAX_EXAMPLES = 24
 MAX_CHAIN_STEPS = 4
 _UNSET = object()
@@ -155,6 +158,100 @@ _DEFAULT_VALUE_TOKEN = r"'(?:[^'\\\n]|\\.)*'|\"(?:[^\"\\\n]|\\.)*\"|-?\d+|True|F
 _CMP_OPS = (ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 _ARITH_OPS = (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod)
 
+
+def _plural_forms(word: str):
+    """Return the other simple-English number forms of one lowercase word.
+
+    Only simple forms are handled: a trailing "s", or "ies" and "y".
+    A caller uses this to try the other number of a noun constant.
+    """
+    out = []
+    if not isinstance(word, str):
+        return out
+    if not word.isalpha() or not word.islower() or len(word) < 3:
+        return out
+    if word.endswith("ies") and len(word) > 4:
+        out.append(word[:-3] + "y")
+    elif word.endswith("y") and len(word) > 2:
+        out.append(word[:-1] + "ies")
+    if word.endswith("s"):
+        out.append(word[:-1])
+    else:
+        out.append(word + "s")
+    return out
+
+
+def _plural_firing(text: str) -> bool:
+    """Say if the failure shows two strings that differ by one noun's number.
+
+    The strings come from the quoted parts of the failure text, so this covers a
+    compared pair and a containment check. One string may sit inside the other.
+    The words must match except for one noun, which must be the other number of
+    the same noun.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return False
+
+    def _core(word):
+        return word.strip('.,;:!?\\"()[]')
+
+    def _match(short_words, long_words):
+        n = len(short_words)
+        if n == 0 or len(long_words) < n:
+            return False
+        for start_at in range(len(long_words) - n + 1):
+            window = long_words[start_at:start_at + n]
+            diff = [(a, b) for a, b in zip(short_words, window) if a != b]
+            if len(diff) != 1:
+                continue
+            a, b = diff[0]
+            ca, cb = _core(a), _core(b)
+            if len(ca) < 3 or len(cb) < 3:
+                continue
+            if a.replace(ca, "", 1) != b.replace(cb, "", 1):
+                continue
+            if cb in _plural_forms(ca) or ca in _plural_forms(cb):
+                return True
+        return False
+
+    quoted = re.findall(r"'([^']*)'|\"([^\"]*)\"", text)
+    parts = [a if a else b for a, b in quoted]
+    parts = [p for p in parts if p and p.strip()]
+    for i in range(len(parts)):
+        for j in range(i + 1, len(parts)):
+            wa = parts[i].split()
+            wb = parts[j].split()
+            if len(wa) <= len(wb):
+                if _match(wa, wb):
+                    return True
+            elif _match(wb, wa):
+                return True
+    return False
+
+
+def _order_pair_firing(text: str) -> bool:
+    """Say if the failure shows two strings with the same words in two orders.
+
+    A caller uses this to try a stable sort on a joined sequence. The strings
+    come from the quoted parts of the failure text. Each string must hold at
+    least two words, the words must match, and the order must differ.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return False
+    quoted = re.findall(r"'([^']*)'|\"([^\"]*)\"", text)
+    parts = [a if a else b for a, b in quoted]
+    parts = [p.strip() for p in parts if p and p.strip()]
+    for i in range(len(parts)):
+        wa = parts[i].split()
+        if len(wa) < 2:
+            continue
+        for j in range(i + 1, len(parts)):
+            wb = parts[j].split()
+            if len(wb) != len(wa) or wb == wa:
+                continue
+            if sorted(wa) == sorted(wb):
+                return True
+    return False
 
 
 def _log_strategy(name, info):
@@ -279,14 +376,14 @@ def _read_planner_source(file_path: Path, norm: str) -> tuple[dict | None, str |
             return None, "not a regular file"
         if info.st_size == 0:
             return None, "empty"
-        if info.st_size > repo.MAX_FILE:
-            return None, f"oversized (> {repo.MAX_FILE} bytes)"
+        if info.st_size > PLANNER_MAX_FILE:
+            return None, f"oversized (> {PLANNER_MAX_FILE} bytes)"
         with file_path.open("rb") as stream:
-            raw_bytes = stream.read(repo.MAX_FILE + 1)
+            raw_bytes = stream.read(PLANNER_MAX_FILE + 1)
     except OSError as exc:
         return None, "unreadable: " + (exc.strerror or type(exc).__name__)
-    if len(raw_bytes) > repo.MAX_FILE:
-        return None, f"oversized (> {repo.MAX_FILE} bytes)"
+    if len(raw_bytes) > PLANNER_MAX_FILE:
+        return None, f"oversized (> {PLANNER_MAX_FILE} bytes)"
     if not raw_bytes:
         return None, "empty"
     if b"\0" in raw_bytes:
@@ -309,8 +406,27 @@ def _read_planner_source(file_path: Path, norm: str) -> tuple[dict | None, str |
     if inventory.get("status") != "ok":
         if inventory.get("status") == "syntax_error":
             return None, "syntax error: " + str(inventory.get("message") or "invalid syntax")
-        return None, "unsupported syntax: " + str(inventory.get("message") or inventory.get("status"))
+        message = str(inventory.get("message") or inventory.get("status"))
+        if "limit" not in message.lower():
+            return None, "unsupported syntax: " + message
+        # A large file can exceed the static inventory limits. The module still
+        # parses, so keep it and list its functions from the tree below.
+        inventory = {"status": "partial", "message": message}
     return {"raw": raw_bytes, "text": text, "tree": tree, "inventory": inventory}, None
+
+
+def _tree_definitions(tree) -> list[tuple[str, int]]:
+    """List functions with owner-qualified names straight from a parsed tree."""
+    rows = []
+    pending = [(tree.body, [])]
+    while pending:
+        nodes, owners = pending.pop()
+        for node in nodes:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                rows.append((".".join(owners + [node.name]), node.lineno))
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                pending.append((node.body, owners + [node.name]))
+    return rows
 
 
 def _scan(work) -> tuple[dict, dict, dict]:
@@ -350,14 +466,22 @@ def _scan(work) -> tuple[dict, dict, dict]:
             continue
         files[norm] = data
     functions = {}
+    partial_inventory = []
     for path, data in files.items():
-        if data["tree"] is None or data["inventory"].get("status") != "ok":
+        if data["tree"] is None:
             continue
-        # Use project_structure's real inventory rows to identify top-level functions.
-        real = []
-        for item in data["inventory"].get("definitions", []):
-            if item.get("kind") in ("function", "async_function"):
-                real.append((str(item.get("name", "")), int(item.get("line", 0))))
+        status = data["inventory"].get("status")
+        if status == "ok":
+            # Use project_structure's real inventory rows to identify functions.
+            real = []
+            for item in data["inventory"].get("definitions", []):
+                if item.get("kind") in ("function", "async_function"):
+                    real.append((str(item.get("name", "")), int(item.get("line", 0))))
+        elif status == "partial":
+            real = _tree_definitions(data["tree"])
+            partial_inventory.append({"path": path, "reason": str(data["inventory"].get("message") or "")})
+        else:
+            continue
         for node in ast.walk(data["tree"]):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
@@ -366,6 +490,8 @@ def _scan(work) -> tuple[dict, dict, dict]:
                     functions.setdefault(qname, []).append({"path": path, "node": node, "data": data})
                     break
     scan_info = {
+        "partial_inventory_count": len(partial_inventory),
+        "partial_inventory_files": partial_inventory[:50],
         "limit": MAX_SCAN_FILES,
         "tracked_python_files": len(paths),
         "limit_hit": bool(cap_skipped),
@@ -6522,7 +6648,7 @@ def _boolean_rewrite_candidates(expr):
 
 
 
-def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = "", error_line=None, test_failure_context=None):
+def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dict, *, task: str = "", error_line=None, test_failure_context=None, work=None, test_command=None):
     info = info if isinstance(info, dict) else {}
     info.setdefault("strategy", "compose")
     info.setdefault("steps", 0)
@@ -6532,8 +6658,14 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
         info["reason"] = "target parameters are outside the supported grammar"
         return None, info
     cases = [(args, expected) for args, expected, _source in (examples or {}).values()]
-    import sys as _dbg
-    _dbg.stderr.write("DEBUG _try_compose examples=%d cases=%d\n" % (len(examples or {}), len(cases)))
+    # An order fix needs one expected string whose words are in sorted order.
+    _order_hint = False
+    for _args, _expected in cases:
+        if isinstance(_expected, str):
+            _words = _expected.split()
+            if len(_words) >= 2 and _words == sorted(_words):
+                _order_hint = True
+                break
     if not cases:
         info["reason"] = "no gathered examples are available"
         return None, info
@@ -6815,6 +6947,20 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
                 ne = copy.deepcopy(site)
                 ne.args[0] = ast.Constant(value=key)
                 add(ne)
+        # Plural constant: one lowercase noun word moved to its other number.
+        if isinstance(site, ast.Constant) and isinstance(site.value, str):
+            for _alt in _plural_forms(site.value):
+                add(ast.Constant(value=_alt))
+        # Order fix: sort the sequence a join walks, so equal words come out
+        # in one fixed order.
+        if (isinstance(site, ast.Call) and isinstance(site.func, ast.Attribute)
+                and site.func.attr == "join" and len(site.args) == 1
+                and not site.keywords
+                and isinstance(site.args[0], (ast.Name, ast.Call, ast.Attribute))):
+            add(ast.Call(func=copy.deepcopy(site.func),
+                         args=[ast.Call(func=ast.Name(id="sorted", ctx=ast.Load()),
+                                        args=[copy.deepcopy(site.args[0])], keywords=[])],
+                         keywords=[]))
         if isinstance(site, ast.Call):
             for arg in list(site.args):
                 if isinstance(arg, ast.Name):
@@ -6829,12 +6975,12 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
     # Site mutation phase.
     priority = {ast.Compare: 0, ast.Slice: 1, ast.Call: 2, ast.Raise: 3,
                 ast.BoolOp: 4, ast.BinOp: 5, ast.UnaryOp: 6, ast.Return: 7,
-                ast.Subscript: 8}
+                ast.Subscript: 8, ast.Constant: 9}
     func_node = target["node"]
     sites = sorted(ast.walk(func_node),
                    key=lambda n: (priority.get(type(n), 99), getattr(n, "lineno", 0), getattr(n, "col_offset", 0)))
     mutable_types = (ast.Compare, ast.BinOp, ast.BoolOp, ast.UnaryOp, ast.Slice,
-                     ast.Raise, ast.Return, ast.Call, ast.Subscript)
+                     ast.Raise, ast.Return, ast.Call, ast.Subscript, ast.Constant)
     filtered_sites = [s for s in sites if isinstance(s, mutable_types)]
     if error_line is not None:
         filtered_sites.sort(key=lambda n: (0 if getattr(n, "lineno", None) == error_line else 1,
@@ -6853,6 +6999,10 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
             return False
         if ".strip()" in t or ".lower()" in t:
             return True
+        if "sorted(" in t:
+            return True
+        if isinstance(m, ast.Constant) and isinstance(site, ast.Constant):
+            return True
         if isinstance(site, ast.Call) and isinstance(site.func, ast.Name) and site.func.id in ("int", "float", "TypeError", "ValueError"):
             return True
         return False
@@ -6867,6 +7017,13 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
                 continue
             seen_m.add(key)
             raw.append((site, m, _is_catalogue(site, m)))
+    # An order fix is cheap to check, so try it before the other mutations.
+    def _order_key(item):
+        try:
+            return 0 if "sorted(" in ast.unparse(item[1]) else 1
+        except Exception:
+            return 1
+    raw.sort(key=_order_key)
     # round-robin by site type, catalogue group first then generic group
     from collections import defaultdict, deque
     pairs = []
@@ -6910,8 +7067,31 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
         # Catalogue kinds (comparison/string-norm/type-swap) are applied when
         # their firing condition holds, without requiring bounded verification.
         _is_cat = False
+        _assertion_all = ""
+        if isinstance(test_failure_context, dict):
+            _assertion_all = str(test_failure_context.get("failing_assertion") or "")
+        # An order fix fires only when one expected string is in sorted order.
+        # The checked run decides it, so a wrong sort is never applied.
+        if "sorted(" in cand_text and (_order_hint or _order_pair_firing(_assertion_all)):
+            _order_edit = _replace_function_edit(target, new_source)
+            _order_tid = ""
+            if isinstance(test_failure_context, dict):
+                _order_tid = str(test_failure_context.get("test_id") or "")
+            if _order_edit is not None and work is not None and test_command:
+                _order_ok, _ = _verify_edit_by_run(work, _order_edit, test_command, _order_tid, 15)
+                info["order_run_checked"] = bool(_order_ok)
+                if _order_ok:
+                    info["edit"] = _order_edit
+                    info["expression"] = cand_text
+                    info["reason"] = "order fix passed the configured test run"
+                    print("compose-best-three:")
+                    for pc, ct in best:
+                        print(f"  {pc}/{len(cases)} {ct}")
+                    info["best_three"] = [(pc, ct) for pc, ct in best]
+                    return _order_edit, info
+            continue
         # comparison swap fires only when failing value is at a limit
-        if isinstance(site, ast.Compare):
+        elif isinstance(site, ast.Compare):
             _assertion = ""
             if isinstance(test_failure_context, dict):
                 _assertion = str(test_failure_context.get("failing_assertion") or "")
@@ -6941,6 +7121,14 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
         elif (isinstance(site, ast.Call) and isinstance(site.func, ast.Name)
               and site.func.id in ("int", "float", "TypeError", "ValueError")):
             _is_cat = True
+        elif isinstance(site, ast.Constant) and isinstance(site.value, str) and isinstance(m, ast.Constant):
+            # plural constant fires only when the two compared strings differ
+            # by one noun's number, and this candidate is that other number.
+            _assertion = ""
+            if isinstance(test_failure_context, dict):
+                _assertion = str(test_failure_context.get("failing_assertion") or "")
+            if _plural_firing(_assertion) and str(m.value) in _plural_forms(site.value):
+                _is_cat = True
         if _is_cat:
             edit = _replace_function_edit(target, new_source)
             if edit is not None:
@@ -10848,6 +11036,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             name, target, examples, max(0, primary_cap - spent), info={}, task=task,
             error_line=(test_failure_context.get("error_line") if isinstance(test_failure_context, dict) else None),
             test_failure_context=test_failure_context,
+            work=work, test_command=test_command,
         )
         _log_strategy("compose", cp_info)
         spent = min(step_budget, spent + 1)
