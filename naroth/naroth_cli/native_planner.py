@@ -13171,6 +13171,28 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if tm_accept and tm_edit is not None:
             edit = tm_edit
             strategy = "token-mutation"
+    # structure-mutation fallback: runs after token-mutation
+    if (edit is None and not blocked("structure-mutation")
+            and work is not None and test_command is not None
+            and isinstance(test_failure_context, dict)
+            and test_failure_context.get("test_id")):
+        sm_edit, sm_info = _try_structure_mutation(
+            name, target, task, test_failure_context, budget=max(1, step_budget - spent),
+            test_command=test_command, work=work,
+        )
+        _log_strategy("structure-mutation", sm_info)
+        spent = min(step_budget, spent + sm_info.get("steps", 0))
+        result["steps"] = spent
+        result["mutations_tried"] = sm_info.get("mutations_tried", 0)
+        result["candidates_tried"] = sm_info.get("candidates_tried", 0)
+        sm_accept = sm_edit is not None
+        if sm_accept:
+            _passed, _ = _verify_edit_by_run(work, sm_edit, test_command,
+                                             test_failure_context.get("test_id"), 15)
+            sm_accept = _passed
+        if sm_accept and sm_edit is not None:
+            edit = sm_edit
+            strategy = "structure-mutation"
     if edit is None:
         detail = "; ".join(reason for reason in reasons if reason)
         result["summary"] = (
@@ -17367,4 +17389,313 @@ def _try_token_mutation(name: str, target: dict, task: str, failure_context=None
         pass
     info["reason"] = "no mutation passed"
     info["mutations_tried"] = tried
+    return None, info
+
+def _try_structure_mutation(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "structure-mutation", "steps": 0, "reason": "", "applicable": False, "candidates_tried": 0, "mutations_tried": 0}
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    node = target["node"]
+    path = target["path"]
+    func_start, func_end = _byte_offsets(text, node)
+    _line_start = text.rfind("\n", 0, func_start) + 1
+    old_func = raw[_line_start:func_end].decode("utf-8")
+    try:
+        ftree = ast.parse(old_func)
+    except SyntaxError:
+        info["reason"] = "could not parse function"
+        return None, info
+    if not ftree.body or not isinstance(ftree.body[0], (ast.FunctionDef, ast.AsyncFunctionDef)):
+        info["reason"] = "not a function"
+        return None, info
+    func = ftree.body[0]
+    func_name = func.name
+
+    # module-level functions in this file (for helper swap)
+    try:
+        mod_tree = ast.parse(text)
+    except SyntaxError:
+        mod_tree = None
+    all_funcs = {}
+    if mod_tree is not None:
+        for n in mod_tree.body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                all_funcs[n.name] = len(n.args.args) + len(n.args.kwonlyargs)
+
+    # Collect repo-wide pools (naroth source only, not tests)
+    all_names = set()
+    all_keys = set()
+    all_attrs = set()
+    if work:
+        naroth_dir = Path(work) / "naroth"
+        if naroth_dir.exists():
+            for pyf in naroth_dir.rglob("*.py"):
+                try:
+                    src = pyf.read_text(encoding="utf-8", errors="replace")
+                except Exception:
+                    continue
+                try:
+                    t = ast.parse(src)
+                except SyntaxError:
+                    continue
+                for n in ast.walk(t):
+                    if isinstance(n, ast.Name):
+                        all_names.add(n.id)
+                    if isinstance(n, ast.Attribute):
+                        all_attrs.add(n.attr)
+                    if isinstance(n, ast.Subscript):
+                        sl = n.slice
+                        if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
+                            all_keys.add(sl.value)
+                    if isinstance(n, ast.Dict):
+                        for k in n.keys:
+                            if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                                all_keys.add(k.value)
+
+    # locals in function
+    locals_set = set()
+    for arg in getattr(func.args, "posonlyargs", []) + func.args.args + func.args.kwonlyargs:
+        locals_set.add(arg.arg)
+    for n in ast.walk(func):
+        if isinstance(n, ast.Assign):
+            for tgt in n.targets:
+                if isinstance(tgt, ast.Name):
+                    locals_set.add(tgt.id)
+        if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
+            locals_set.add(n.target.id)
+        if isinstance(n, (ast.For, ast.AsyncFor)) and isinstance(n.target, ast.Name):
+            locals_set.add(n.target.id)
+        if isinstance(n, ast.With):
+            for item in n.items:
+                if isinstance(item.optional_vars, ast.Name):
+                    locals_set.add(item.optional_vars.id)
+    # module-level names
+    if mod_tree is not None:
+        for n in mod_tree.body:
+            if isinstance(n, ast.Assign):
+                for tgt in n.targets:
+                    if isinstance(tgt, ast.Name):
+                        all_names.add(tgt.id)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                all_names.add(n.name)
+
+    name_pool = sorted(locals_set | set(all_funcs.keys()) | all_names)
+
+    def off(n):
+        return _byte_offsets(old_func, n)
+
+    candidates = []
+    seen_funcs = set()
+
+    def _add(new_func, desc, line=0, prio=1):
+        if new_func == old_func:
+            return
+        if new_func in seen_funcs:
+            return
+        try:
+            parsed = ast.parse(new_func)
+        except SyntaxError:
+            return
+        if not (len(parsed.body) == 1 and isinstance(parsed.body[0], (ast.FunctionDef, ast.AsyncFunctionDef))):
+            return
+        if parsed.body[0].name != func_name:
+            return
+        seen_funcs.add(new_func)
+        candidates.append((new_func, desc, line, prio))
+
+    # 1. variable name swap (prefer locals and parameters, then module names)
+    local_first = sorted(locals_set)
+    for n in ast.walk(func):
+        if isinstance(n, ast.Name):
+            start, end = off(n)
+            orig = old_func[start:end]
+            if not orig.isidentifier():
+                continue
+            ordered_pool = [r for r in local_first if r != orig] + [r for r in name_pool if r != orig and r not in locals_set]
+            for repl in ordered_pool:
+                new_func = old_func[:start] + repl + old_func[end:]
+                _add(new_func, f"var {orig}->{repl}", n.lineno, 1)
+
+    # 2. argument order swap
+    for n in ast.walk(func):
+        if isinstance(n, ast.Call) and len(n.args) >= 2:
+            arg_offsets = [off(a) for a in n.args]
+            args_text = [old_func[off(n.args[k])[0]:off(n.args[k])[1]] for k in range(len(n.args))]
+            for i in range(len(n.args)):
+                for j in range(i + 1, len(n.args)):
+                    nt = list(args_text)
+                    nt[i], nt[j] = nt[j], nt[i]
+                    first = arg_offsets[0][0]
+                    last = arg_offsets[-1][1]
+                    new_args_str = ", ".join(nt)
+                    new_func = old_func[:first] + new_args_str + old_func[last:]
+                    _add(new_func, f"swap args {i},{j}", n.lineno, 0)
+
+    # 3. container swap
+    for n in ast.walk(func):
+        if isinstance(n, ast.Set):
+            start, end = off(n)
+            orig = old_func[start:end]
+            new_func = old_func[:start] + "[" + orig[1:-1] + "]" + old_func[end:]
+            _add(new_func, "set->list", n.lineno, 0)
+        if isinstance(n, ast.List):
+            start, end = off(n)
+            orig = old_func[start:end]
+            # only swap if elements look like a set candidate (any); generate set
+            new_func = old_func[:start] + "{" + orig[1:-1] + "}" + old_func[end:]
+            _add(new_func, "list->set", n.lineno, 0)
+        if isinstance(n, ast.Tuple):
+            start, end = off(n)
+            orig = old_func[start:end]
+            new_func = old_func[:start] + "[" + orig[1:-1] + "]" + old_func[end:]
+            _add(new_func, "tuple->list", n.lineno, 0)
+
+    # 4. key name swap
+    for n in ast.walk(func):
+        if isinstance(n, ast.Subscript):
+            sl = n.slice
+            if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
+                start, end = off(sl)
+                orig_key = sl.value
+                for new_key in all_keys:
+                    if new_key == orig_key:
+                        continue
+                    new_func = old_func[:start] + repr(new_key) + old_func[end:]
+                    _add(new_func, f"key {orig_key}->{new_key}", n.lineno, 0)
+
+    # 5. attribute swap
+    for n in ast.walk(func):
+        if isinstance(n, ast.Attribute):
+            start, end = off(n)
+            attr_start = end - len(n.attr)
+            if old_func[attr_start:end] != n.attr:
+                continue
+            for new_attr in all_attrs:
+                if new_attr == n.attr:
+                    continue
+                if not new_attr.isidentifier():
+                    continue
+                new_func = old_func[:attr_start] + new_attr + old_func[end:]
+                _add(new_func, f"attr {n.attr}->{new_attr}", n.lineno, 0)
+
+    # 6. missing return: add return None or sibling expr
+    for n in ast.walk(func):
+        if isinstance(n, ast.If):
+            for branch in (n.body, n.orelse):
+                if not branch:
+                    continue
+                last = branch[-1]
+                if isinstance(last, ast.Return):
+                    continue
+                bstart, bend = off(last)
+                # return None
+                insert_pos = bend
+                indent = " " * last.col_offset
+                new_func = old_func[:insert_pos] + "\n" + indent + "return None" + old_func[insert_pos:]
+                _add(new_func, "add return None", last.lineno, 0)
+                # sibling expr
+                ret_exprs = []
+                for br in (n.body, n.orelse):
+                    for stmt in br:
+                        if isinstance(stmt, ast.Return) and stmt.value is not None:
+                            s, e = off(stmt.value)
+                            ret_exprs.append(old_func[s:e])
+                for expr in ret_exprs:
+                    new_func = old_func[:insert_pos] + "\n" + indent + "return " + expr + old_func[insert_pos:]
+                    _add(new_func, "add return sibling", last.lineno, 0)
+    # also top-level: if function body doesn't end with return, add return None
+    if func.body and not isinstance(func.body[-1], ast.Return):
+        last = func.body[-1]
+        bstart, bend = off(last)
+        indent = ""
+        new_func = old_func[:bend] + "\n" + indent + "return None" + old_func[bend:]
+        _add(new_func, "add return None (top)", last.lineno, 0)
+
+    # 7. call to local helper: change callee to another helper with same arity
+    for n in ast.walk(func):
+        if isinstance(n, ast.Call):
+            callee_name = None
+            if isinstance(n.func, ast.Name):
+                callee_name = n.func.id
+            if callee_name is None or callee_name not in all_funcs:
+                continue
+            arity = len(n.args) + len(n.keywords)
+            start, end = off(n.func)
+            for other, other_arity in all_funcs.items():
+                if other == callee_name:
+                    continue
+                if other_arity != arity:
+                    continue
+                new_func = old_func[:start] + other + old_func[end:]
+                _add(new_func, f"callee {callee_name}->{other}", n.lineno, 0)
+
+    # Order candidates by closeness to the failing test line.
+    # Candidates inside the function the traceback names go first (they all are).
+    priority_line = None
+    if isinstance(failure_context, dict):
+        try:
+            for fr in failure_context.get("frames") or []:
+                if fr.get("path") == path and isinstance(fr.get("line"), int):
+                    priority_line = fr["line"]
+                    break
+        except Exception:
+            priority_line = None
+    if priority_line is None:
+        priority_line = func.end_lineno or 0
+    candidates.sort(key=lambda item: (abs((item[2] or 0) - priority_line), item[3]))
+    # Cap to 60
+    candidates = candidates[:60]
+    if not candidates:
+        info["reason"] = "no candidates generated"
+        return None, info
+
+    if not test_command or not work:
+        info["reason"] = "no test command available for grading"
+        info["candidates_tried"] = 0
+        return None, info
+
+    full_path = os.path.join(work, path)
+    try:
+        backup = open(full_path).read()
+    except Exception:
+        info["reason"] = "could not read target file"
+        return None, info
+
+    tried = 0
+    for new_func, desc, _line, _prio in candidates:
+        tried += 1
+        info["candidates_tried"] = tried
+        info["mutations_tried"] = tried
+        new_text = text.replace(old_func, new_func, 1)
+        if new_text == text:
+            continue
+        try:
+            with open(full_path, "w") as f:
+                f.write(new_text)
+        except Exception:
+            break
+        try:
+            r = subprocess.run(list(test_command), cwd=work, capture_output=True, text=True, timeout=30)
+            passed = (r.returncode == 0)
+        except Exception:
+            passed = False
+        if passed:
+            with open(full_path, "w") as f:
+                f.write(backup)
+            edit = {"path": path, "old": old_func, "new": new_func}
+            info["applicable"] = True
+            info["steps"] = 1
+            info["reason"] = "structure-mutation: " + desc
+            info["mutations_tried"] = tried
+            info["candidates_tried"] = tried
+            return edit, info
+    try:
+        with open(full_path, "w") as f:
+            f.write(backup)
+    except Exception:
+        pass
+    info["reason"] = "no mutation passed"
+    info["mutations_tried"] = tried
+    info["candidates_tried"] = tried
+    info["applicable"] = False
     return None, info

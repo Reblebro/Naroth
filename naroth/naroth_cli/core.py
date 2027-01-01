@@ -1449,6 +1449,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 "steps": native_result.get("steps", 0),
                 "attempts": native_result.get("attempts", 0),
                 "mutations_tried": native_result.get("mutations_tried"),
+                "candidates_tried": native_result.get("candidates_tried"),
             "probes": discovery_context.probe_count(),
                 "step_budget": budgets["step_budget"],
                 "step_cap": native_result.get(
