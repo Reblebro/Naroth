@@ -7335,8 +7335,10 @@ def _try_compose(name: str, target: dict, examples: dict, budget: int, info: dic
                     if any(w in _hl for w in ("upper", "case", "lower")):
                         _is_cat = True
                 else:
-                    # both strip and lower
-                    _is_cat = True
+                    # both strip and lower: only fire when the task or assertion
+                    # mentions case or whitespace handling.
+                    if any(w in _hl for w in ("blank", "whitespace", "space", "strip", "upper", "case", "lower")):
+                        _is_cat = True
         elif (isinstance(site, ast.Call) and isinstance(site.func, ast.Name)
               and site.func.id in ("int", "float", "TypeError", "ValueError")):
             _is_cat = True
@@ -12057,9 +12059,13 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=15):
             # run the specific test directly instead.
             cmd = [sys.executable, "-B", "-m", "unittest", "-q"]
         # Prefer the specific test id (which carries its module path) so we
-        # run exactly that test against the edited copy.
+        # run exactly that test against the edited copy. Match the test runner
+        # used by the configured command (pytest vs unittest).
         if test_id:
-            cmd = [sys.executable, "-B", "-m", "unittest", "-q", str(test_id)]
+            if "pytest" in [str(x) for x in (test_command or [])]:
+                cmd = [sys.executable, "-B", "-m", "pytest", "-q", str(test_id)]
+            else:
+                cmd = [sys.executable, "-B", "-m", "unittest", "-q", str(test_id)]
         env = os.environ.copy()
         # Force the edited copy onto PYTHONPATH (override, do not inherit stale paths).
         env["PYTHONPATH"] = os.pathsep.join(
