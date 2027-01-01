@@ -266,7 +266,7 @@ def _attempt_group(name):
     n = str(name or "").lower()
     if "compose" in n or n in ("cp",):
         return "compose"
-    if n in ("fg", "mg", "guard", "empty", "conditional-negation", "cn", "boolean-operator-rewrite", "bo"):
+    if n in ("fg", "mg", "guard", "empty", "conditional-negation", "cn", "boolean-operator-rewrite", "bo", "ns", "narrow-slice-bound"):
         return "guard"
     return "order"
 
@@ -12250,6 +12250,36 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 result["evidence"]["unread_param_value"] = up_info.get("value")
                 result["evidence"]["unread_param_guard"] = up_info.get("guard")
     if (edit is None and test_failure_context is not None
+            and not blocked("narrow-slice-bound")):
+        ns_edit, ns_info = _try_narrow_slice_bound(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("ns", ns_info)
+        reasons.append(ns_info["reason"])
+        if ns_edit is not None:
+            spent = min(step_budget, spent + ns_info.get("steps", 0))
+            result["steps"] = spent
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(ns_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, ns_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, ns_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
+            if _accept:
+                edit = ns_edit
+                strategy = ns_info["strategy"]
+    if (edit is None and test_failure_context is not None
             and not blocked("missing-guard")):
         mg_edit, mg_info = _try_membership_guard_in_loop(
             name, target, task, test_failure_context, 16,
@@ -15639,6 +15669,193 @@ def _try_unread_param_guard(name: str, target: dict, task: str, failure_context,
     info["param"] = param
     info["value"] = value
     info["guard"] = guard_line.strip()
+    return edit, info
+
+
+def _try_narrow_slice_bound(name: str, target: dict, task: str, failure_context, budget: int, *, test_command=None, work=None):
+    info = {"strategy": "narrow-slice-bound", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "narrow slice bound needs a resolved function"
+        return None, info
+    raw = target["data"]["raw"]
+    text = target["data"]["text"]
+    # Find comprehension slices with an integer-literal bound.
+    candidates = []
+    for comp in ast.walk(node):
+        gens = getattr(comp, "generators", None)
+        if not gens:
+            continue
+        if not isinstance(comp, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+            continue
+        for gen in gens:
+            for sub in ast.walk(gen.iter):
+                if not isinstance(sub, ast.Subscript):
+                    continue
+                sl = sub.slice
+                if not isinstance(sl, ast.Slice):
+                    continue
+                bound_kind = None
+                bound_val = None
+                if sl.upper is not None and sl.lower is None and sl.step is None:
+                    if isinstance(sl.upper, ast.Constant) and isinstance(sl.upper.value, int) and not isinstance(sl.upper.value, bool):
+                        bound_kind = "upper"
+                        bound_val = sl.upper.value
+                elif sl.lower is not None and sl.upper is None and sl.step is None:
+                    if isinstance(sl.lower, ast.Constant) and isinstance(sl.lower.value, int) and not isinstance(sl.lower.value, bool):
+                        bound_kind = "lower"
+                        bound_val = sl.lower.value
+                if bound_kind is None:
+                    continue
+                # compared name: container in `x in NAME`
+                compared = None
+                for n in ast.walk(comp):
+                    if isinstance(n, ast.Compare) and len(n.ops) == 1 and isinstance(n.ops[0], (ast.In, ast.NotIn)):
+                        if isinstance(n.comparators[0], ast.Name):
+                            compared = n.comparators[0].id
+                            break
+                        if isinstance(n.comparators[0], ast.Attribute):
+                            compared = ast.unparse(n.comparators[0])
+                            break
+                if compared is None:
+                    continue
+                candidates.append((comp, sub, bound_kind, bound_val, compared))
+    if not candidates:
+        info["reason"] = "narrow slice bound found no integer-literal slice"
+        return None, info
+    if len(candidates) > 1:
+        info["reason"] = "narrow slice bound found more than one slice"
+        return None, info
+    comp, sub, bound_kind, bound_val, compared = candidates[0]
+    # Resolve compared name to a real container by importing target module.
+    rel = target["path"]
+    if rel.startswith("naroth/"):
+        rel = rel[len("naroth/"):]
+    if rel.endswith(".py"):
+        rel = rel[:-3]
+    mod_name = rel.replace("/", ".").replace("\\", ".")
+    module = None
+    try:
+        import importlib
+        import sys as _sys
+        if work is not None:
+            for _p in (str(work),):
+                if _p not in _sys.path:
+                    _sys.path.insert(0, _p)
+        # also add naroth subdir if present
+        try:
+            from pathlib import Path as _P
+            _nd = _P(work) / "naroth" if work is not None else None
+            if _nd is not None and _nd.is_dir() and str(_nd) not in _sys.path:
+                _sys.path.insert(0, str(_nd))
+        except Exception:
+            pass
+        module = importlib.import_module(mod_name)
+    except Exception:
+        module = None
+    container = None
+    try:
+        obj = module
+        ok = True
+        for seg in compared.split("."):
+            if hasattr(obj, seg):
+                obj = getattr(obj, seg)
+            else:
+                ok = False
+                break
+        if ok:
+            container = obj
+    except Exception:
+        container = None
+    if not (container is not None and hasattr(container, "__contains__")):
+        info["reason"] = "narrow slice bound compared name is not a container"
+        return None, info
+    # Get failing test input from assertion.
+    assertion = ""
+    if isinstance(failure_context, dict):
+        assertion = str(failure_context.get("failing_assertion") or "")
+    import re as _re
+    m = _re.search(r'"([^"]*)"|\'([^\']*)\'', assertion)
+    test_input = None
+    if m:
+        test_input = m.group(1) if m.group(1) is not None else m.group(2)
+    if test_input is None:
+        info["reason"] = "narrow slice bound needs a string test input"
+        return None, info
+    # Trace the function to capture the base sequence value.
+    func_name = target.get("name") if isinstance(target, dict) else None
+    if not func_name:
+        func_name = getattr(node, "name", None)
+    base_name = sub.value.id if isinstance(sub.value, ast.Name) else None
+    captured = {"val": None}
+    if base_name and module is not None and func_name:
+        fn = getattr(module, func_name, None)
+        if fn is not None:
+            import sys as _sys
+            def line_tracer(frame, event, arg):
+                if event == "line":
+                    locs = frame.f_locals
+                    if base_name in locs:
+                        captured["val"] = locs[base_name]
+                return line_tracer
+            def tracer(frame, event, arg):
+                if event == "call" and frame.f_code.co_name == func_name:
+                    return line_tracer
+                return tracer
+            _sys.settrace(tracer)
+            try:
+                fn(test_input)
+            except Exception:
+                pass
+            finally:
+                _sys.settrace(None)
+    seq = captured["val"]
+    if not isinstance(seq, (list, tuple)):
+        info["reason"] = "narrow slice bound could not capture the sequence"
+        return None, info
+    # Find first left-out element.
+    n = len(seq)
+    if bound_kind == "upper":
+        k = bound_val
+        if k < 0:
+            k = n + k
+        if k >= n:
+            left_out = None
+        else:
+            left_out = seq[k] if k < n else None
+    else:
+        k = bound_val
+        if k < 0:
+            k = n + k
+        if k <= 0:
+            left_out = None
+        else:
+            left_out = seq[0]
+    if left_out is None:
+        info["reason"] = "narrow slice bound has no left-out element"
+        return None, info
+    if left_out not in container:
+        info["reason"] = "narrow slice bound left-out element is not a member"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # Build edit: change the bound to -1 (upper) or 1 (lower).
+    start, end = _byte_offsets(text, node)
+    old_func = raw[start:end].decode("utf-8")
+    old_slice_src = ast.unparse(sub)
+    if bound_kind == "upper":
+        new_slice_src = "%s[:-1]" % base_name
+    else:
+        new_slice_src = "%s[1:]" % base_name
+    if old_func.count(old_slice_src) != 1:
+        info["reason"] = "narrow slice bound could not build edit"
+        return None, info
+    new_func = old_func.replace(old_slice_src, new_slice_src, 1)
+    # verify by running test if possible
+    edit = {"path": target["path"], "old": old_func, "new": new_func}
+    info["steps"] = 1
+    info["reason"] = "narrow slice bound"
     return edit, info
 
 
