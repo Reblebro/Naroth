@@ -17688,7 +17688,7 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
     candidates.sort(key=lambda item: (abs((item[2] or 0) - priority_line), item[3], item[4]))
     full_candidates = list(candidates)
     # Cap to 60
-    candidates = candidates[:60]
+    candidates = candidates[:150]
     # reach diagnostic
     import os as _os_reach
     if _os_reach.environ.get("NAROTH_REACH") == "1":
@@ -17705,11 +17705,11 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
             _dump = {
                 "row": _os_reach.environ.get("NAROTH_REACH_ROW", "unknown"),
                 "total_generated": len(full_candidates),
-                "cap": 60,
+                "cap": 150,
                 "capped_count": len(candidates),
                 "correct_hint": _hint,
                 "correct_index_in_full": _idx,
-                "correct_in_capped": 0 <= _idx < 60,
+                "correct_in_capped": 0 <= _idx < 150,
                 "all_keys_count": len(all_keys),
                 "bar_in_all_keys": "bar" in all_keys,
                 "foo_in_all_keys": "foo" in all_keys,

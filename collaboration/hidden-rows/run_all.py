@@ -142,7 +142,7 @@ def main():
                     print("  tried: yes")
                 else:
                     print("  tried: no")
-                    print("  stopped by: candidate cap (index", idx, ">= cap", rd.get("cap") + ")")
+                    print("  stopped by: candidate cap (index", idx, ">= cap", rd.get("cap"), ")")
             # also report if any filter stopped: check candidates count
             print("  total generated:", rd.get("total_generated"), "capped to:", rd.get("capped_count"))
 
