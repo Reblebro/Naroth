@@ -254,7 +254,25 @@ def _order_pair_firing(text: str) -> bool:
     return False
 
 
+class AttemptCapReached(Exception):
+    """Raised when the per-run attempt cap is reached."""
+    pass
+
+
+_ATTEMPT_STATE = {"budget": 40, "counter": 0, "groups": {"order": 0, "guard": 0, "compose": 0}, "cap_hit": False}
+
+
+def _attempt_group(name):
+    n = str(name or "").lower()
+    if "compose" in n or n in ("cp",):
+        return "compose"
+    if n in ("fg", "mg", "guard", "empty", "conditional-negation", "cn", "boolean-operator-rewrite", "bo"):
+        return "guard"
+    return "order"
+
+
 def _log_strategy(name, info):
+    global _ATTEMPT_STATE
     try:
         info = info or {}
         applicable = info.get("applicable")
@@ -264,6 +282,21 @@ def _log_strategy(name, info):
             % (name, applicable, reason),
             file=sys.stderr,
         )
+        st = _ATTEMPT_STATE
+        st["counter"] = st.get("counter", 0) + 1
+        grp = _attempt_group(name)
+        st["groups"][grp] = st["groups"].get(grp, 0) + 1
+        budget = st.get("budget", 40)
+        if st["counter"] % 10 == 0:
+            print(
+                "progress: %d/%d attempts" % (st["counter"], budget),
+                file=sys.stderr,
+            )
+        if st["counter"] >= budget:
+            st["cap_hit"] = True
+            raise AttemptCapReached()
+    except AttemptCapReached:
+        raise
     except (OSError, ValueError, TypeError, RuntimeError):
         pass
 
@@ -11104,18 +11137,37 @@ def _weak_patch_reason(old: str, new: str) -> str | None:
 
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
          test_command=None, memory_hint=None, named_paths=None, callers=None,
-         test_failure_context=None) -> dict:
+         test_failure_context=None, attempt_budget: int = 40) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
+    global _ATTEMPT_STATE
+    _ATTEMPT_STATE = {"budget": attempt_budget if isinstance(attempt_budget, int) and attempt_budget > 0 else 40,
+                      "counter": 0, "groups": {"order": 0, "guard": 0, "compose": 0}, "cap_hit": False}
     tried = set()
     result = None
     first_result = None
     for _attempt in range(12):
-        result = _plan_impl(
-            work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
-            test_command=test_command, memory_hint=memory_hint, named_paths=named_paths,
-            callers=callers, test_failure_context=test_failure_context,
-            excluded_targets=tried,
-        )
+        try:
+            result = _plan_impl(
+                work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
+                test_command=test_command, memory_hint=memory_hint, named_paths=named_paths,
+                callers=callers, test_failure_context=test_failure_context,
+                excluded_targets=tried,
+            )
+        except AttemptCapReached:
+            st = _ATTEMPT_STATE
+            n = st["counter"]
+            cap = st["budget"]
+            g = st["groups"]
+            result = {
+                "status": "no_candidate",
+                "strategy": None,
+                "summary": "attempt cap reached (%d of %d): %d order kinds, %d guard kinds, %d compose grammar shapes"
+                % (n, cap, g.get("order", 0), g.get("guard", 0), g.get("compose", 0)),
+                "plan": None,
+                "target": None,
+                "attempts": n,
+            }
+            break
         if not isinstance(result, dict):
             break
         if first_result is None:
@@ -11170,7 +11222,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             break
     if not isinstance(result, dict):
         result = {"status": "unsupported", "summary": "no plan", "plan": None}
-    if (not isinstance(result, dict) or (result.get("status") not in ("planned", "refused"))) and first_result is not None:
+    if (not isinstance(result, dict) or (result.get("status") not in ("planned", "refused", "no_candidate"))) and first_result is not None:
         result = first_result
     if isinstance(result, dict) and isinstance(result.get("plan"), dict):
         result["plan"]["callers"] = list(result.get("callers") or [])

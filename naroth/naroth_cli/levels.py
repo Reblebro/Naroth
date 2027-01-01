@@ -26,14 +26,15 @@ class LevelSpec:
     timeout_cap: int
     effects: str
     animation: bool
+    attempt_budget: int = 40
 
 
 LEVEL_SPECS = {
-    "Simple": LevelSpec("Simple", 4, 4, 0, 30, 60, "quiet", False),
-    "Smart": LevelSpec("Smart", 8, 8, 1, 120, 180, "quiet", False),
-    "Super": LevelSpec("Super", 16, 20, 2, 180, 300, "accent", False),
-    "Ultra": LevelSpec("Ultra", 24, 40, 3, 300, 600, "strong", False),
-    "MAX": LevelSpec("MAX", MAX_EDITS, 80, 5, 480, MAX_TIMEOUT, "full", True),
+    "Simple": LevelSpec("Simple", 4, 4, 0, 30, 60, "quiet", False, 20),
+    "Smart": LevelSpec("Smart", 8, 8, 1, 120, 180, "quiet", False, 40),
+    "Super": LevelSpec("Super", 16, 20, 2, 180, 300, "accent", False, 60),
+    "Ultra": LevelSpec("Ultra", 24, 40, 3, 300, 600, "strong", False, 80),
+    "MAX": LevelSpec("MAX", MAX_EDITS, 80, 5, 480, MAX_TIMEOUT, "full", True, 120),
 }
 
 _SCOPE_NOTE = (
@@ -76,6 +77,7 @@ def resolve_budgets(name: str, *, test_timeout=None, rounds=None) -> dict:
     return {
         "level": spec.name,
         "edit_budget": spec.edit_budget,
+        "attempt_budget": spec.attempt_budget,
         "step_budget": round_count,
         "step_cap": spec.round_budget,
         "round_budget": round_count,

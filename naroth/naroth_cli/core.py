@@ -1396,6 +1396,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 test_command=config["test"], memory_hint=hint or None,
                 named_paths=named_inside or None, callers=caller_list or None,
                 test_failure_context=failure_context,
+                attempt_budget=budgets.get("attempt_budget", 40),
             )
             except TimeoutError:
                 _round_timed_out = True
@@ -1426,6 +1427,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             })
             active_plan = native_result.get("plan")
             if active_plan is None:
+                if native_result.get("status") == "no_candidate":
+                    return finish("no_candidate", error=native_result.get("summary") or "attempt cap reached")
                 if named_inside:
                     raise TaskPathRefused(
                         voice_mod.task_path_mismatch_reply(spec.name, named_inside, None),
