@@ -151,6 +151,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--apply-patch", action="store_true",
         help="after the tests report a pass (verified or unverified), apply changes.patch to the original checkout; no commit or push; an applied patch is not proof tests passed",
     )
+    run.add_argument(
+        "--hide-pinned-test", action="store_true", dest="hide_pinned_test",
+        help="hide the pinned test file from the planner; planner sees only failing test output text",
+    )
     run.add_argument("--test-timeout", type=int, default=None,
                       help="test timeout in seconds; default and cap depend on --level (MAX cap 900)")
     run.add_argument("--rounds", type=int, default=None,
@@ -766,6 +770,7 @@ def main(argv=None) -> int:
             task_file=args.task_file,
             task=args.task,
             allow_tests=args.allow_tests,
+            hide_pinned_test=getattr(args, "hide_pinned_test", False),
             test_timeout=args.test_timeout,
             rounds=args.rounds,
             level=args.level,

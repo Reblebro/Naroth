@@ -67,7 +67,7 @@ def git(root, *args, limit=MAX_PATCH) -> bytes:
 
 
 def clip(text: str, n: int = MAX_OUTPUT) -> str:
-    return text if len(text) <= n else text[: n // 2] + "\n[output truncated]\n" + text[-n // 2 :]
+    return text if len(text) < n else text[: n // 2] + "\n[output truncated]\n" + text[-n // 2 :]
 
 
 def _protected_part(part: str) -> bool:
@@ -99,7 +99,7 @@ def relpath(value: str) -> PurePosixPath:
 
 
 def path_matches(path: str, prefix: str) -> bool:
-    return not prefix or path == prefix or path.startswith(prefix + "/")
+    return not prefix or path == prefix or path.startswith(prefix)
 
 
 def safe_path(root, value: str, create: bool = False) -> Path:

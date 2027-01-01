@@ -931,7 +931,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
              root: bool = False, apply_patch: bool = False,
              allow_implicit_config: bool = False, emit=None,
              test_only: bool = False, progress=None, memory_hint=None,
-             confirmed: bool = False, callers=None, timing: bool = False) -> dict:
+             confirmed: bool = False, callers=None, timing: bool = False,
+             hide_pinned_test: bool = False) -> dict:
     """Run one coding task in a working copy of the target repository.
 
     Default mode writes only inside the target repo's .git/naroth-runs folder.
@@ -1415,10 +1416,11 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             signal.alarm(_round_cap)
             try:
                 _t0 = time.monotonic() if timing else None
+                _tc = None if hide_pinned_test else config["test"]
                 native_result = native_mod.plan(
                 work, goal, step_budget=budgets["step_budget"],
                 retry_budget=effective_retry, emit=emit,
-                test_command=config["test"], memory_hint=hint or None,
+                test_command=_tc, memory_hint=hint or None,
                 named_paths=named_inside or None, callers=caller_list or None,
                 test_failure_context=failure_context,
                 attempt_budget=budgets.get("attempt_budget", 40),
@@ -1696,7 +1698,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 # Run the pinned test in the target repo after apply, and record
                 # it as applied_test next to tests.baseline and tests.after.
                 try:
-                    applied_result = runner_mod.run_test_command(
+                    if hide_pinned_test:
+                        applied_result = {"phase": "applied", "status": "hidden", "reason": "pinned test hidden", "output": ""}
+                    else:
+                        applied_result = runner_mod.run_test_command(
                         argv=list(config["test"]), work=target, run_dir=run_dir,
                         selection=selection, timeout=effective_timeout,
                         phase="applied", run_id=run_id,
