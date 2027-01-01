@@ -14925,5 +14925,79 @@ def _try_skip_blank(name: str, target: dict, task: str, failure_context, budget:
         info["reason"] = "skip blank"
         return edit, info
 
+    # Candidate: any()/all() predicate over an iterable, where a blank entry
+    # wrongly counts as true. Tighten `str(x)` to `str(x).strip()` inside the
+    # predicate. Apply only when the failure shows blank/whitespace entries.
+    _texts = []
+    if isinstance(failure_context, dict):
+        for _k in ("failing_assertion", "error_line", "error", "test_id"):
+            _v = failure_context.get(_k)
+            if isinstance(_v, str):
+                _texts.append(_v)
+    _joined = "\n".join(_texts)
+    _blank_ok = ("blank" in _joined.lower() or "whitespace" in _joined.lower()
+                 or "   " in _joined)
+    if _blank_ok:
+        _stmts = [x for x in ast.walk(node) if isinstance(x, (ast.Assign, ast.Return, ast.If, ast.Expr, ast.AugAssign))]
+        for st in _stmts:
+            try:
+                s_start, s_end = _byte_offsets(target["data"]["text"], st)
+                old_stmt_text = raw[s_start:s_end].decode("utf-8")
+            except Exception:
+                old_stmt_text = ast.unparse(st)
+            if not old_stmt_text or "any(" not in old_stmt_text and "all(" not in old_stmt_text:
+                continue
+            # Find any/all call with a generator/comprehension whose elt uses str().
+            found_var = None
+            found_fn = None
+            for sub in ast.walk(st):
+                if not isinstance(sub, ast.Call) or not isinstance(sub.func, ast.Name) or sub.func.id not in ("any", "all"):
+                    continue
+                if not sub.args or not isinstance(sub.args[0], (ast.GeneratorExp, ast.ListComp)):
+                    continue
+                gen = sub.args[0].generators[0] if sub.args[0].generators else None
+                if gen is None:
+                    continue
+                elt = sub.args[0].elt
+                # elt should be str(x) or contain str(x)
+                if isinstance(elt, ast.Call) and isinstance(elt.func, ast.Name) and elt.func.id == "str" and elt.args and isinstance(elt.args[0], ast.Name):
+                    found_var = elt.args[0].id
+                    found_fn = sub.func.id
+                    break
+                # also handle elt being a name wrapped: str(x) inside a larger expr is rare; skip
+            if found_var is None:
+                continue
+            # Replace str(var) -> str(var).strip() within the statement text.
+            import re as _re
+            new_stmt = old_stmt_text.replace("str(" + found_var + ")", "str(" + found_var + ").strip()", 1)
+            # But only if the str call is inside any/all; verify by checking the any/all present.
+            if new_stmt == old_stmt_text:
+                continue
+            if "any(" not in new_stmt and "all(" not in new_stmt:
+                continue
+            # verify by run
+            s_start2, s_end2 = _byte_offsets(target["data"]["text"], st)
+            old_stmt2 = raw[s_start2:s_end2].decode("utf-8")
+            if old_stmt2 and target["data"]["text"].count(old_stmt2) == 1:
+                edit = {"path": target["path"], "old": old_stmt2, "new": new_stmt}
+            else:
+                new_func = raw[func_start:s_start2].decode("utf-8") + new_stmt + raw[s_end2:func_end].decode("utf-8")
+                old_func = raw[func_start:func_end].decode("utf-8")
+                if old_func and old_func != new_func:
+                    edit = {"path": target["path"], "old": old_func, "new": new_func}
+                else:
+                    continue
+            if work is not None and test_command is not None and isinstance(failure_context, dict) and failure_context.get("test_id"):
+                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                if not passed:
+                    continue
+                _good = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
+                reg_ok, _ = _regression_ok(work, edit, target, _good, test_command)
+                if not reg_ok:
+                    continue
+            info["steps"] = 1
+            info["reason"] = "skip blank"
+            return edit, info
+
     info["reason"] = "no skip-blank candidate verified"
     return None, info
