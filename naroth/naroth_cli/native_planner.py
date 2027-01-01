@@ -11067,6 +11067,36 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 edit = mg_edit
                 strategy = mg_info["strategy"]
     if (edit is None and test_failure_context is not None
+            and not blocked("boundary-flip")):
+        bf_edit, bf_info = _try_boundary_flip(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("bf", bf_info)
+        reasons.append(bf_info["reason"])
+        if bf_edit is not None:
+            spent = min(step_budget, spent + bf_info.get("steps", 0))
+            result["steps"] = spent
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(bf_edit, _collect_forbidden_literals(work)):
+                    _passed, _ = _verify_edit_by_run(work, bf_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, bf_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
+            if _accept:
+                edit = bf_edit
+                strategy = bf_info["strategy"]
+    if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
         nr_edit, nr_info = _try_no_return_repair(
@@ -14241,4 +14271,148 @@ def _try_membership_guard_in_loop(name: str, target: dict, task: str, failure_co
         info["reason"] = "membership guard"
         return {"path": target["path"], "old": old_stmt, "new": new_stmt}, info
     info["reason"] = "guard statement not unique"
+    return None, info
+
+
+def _try_boundary_flip(name: str, target: dict, task: str, failure_context, budget: int, *, test_command=None, work=None):
+    info = {"strategy": "boundary-flip", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # Do not touch the single-return path.
+    _returns = []
+    def _collect_ret(stmts):
+        for st in stmts or []:
+            if isinstance(st, ast.Return):
+                _returns.append(st)
+            for attr in ("body", "orelse", "finalbody", "handlers"):
+                sub = getattr(st, attr, None)
+                if isinstance(sub, list):
+                    _collect_ret(sub)
+    _collect_ret(getattr(node, "body", []) or [])
+    if len(_returns) <= 1:
+        info["reason"] = "single-return function; handled by boundary-repair"
+        return None, info
+    params_list = [a.arg for a in node.args.args]
+    constants = (target.get("constants") if isinstance(target, dict) else None) or {}
+    source_text = _function_source(target)
+    fn_name = name.split(".")[-1] if isinstance(name, str) else None
+    helpers = _function_helpers(target)
+    extra_exceptions = _module_exception_names(target)
+    import code_gate69 as _cg
+    # parent map
+    parent = {}
+    def _walk_parent(n, p=None):
+        parent[id(n)] = p
+        for c in ast.iter_child_nodes(n):
+            _walk_parent(c, n)
+    _walk_parent(node)
+    compares = []
+    for n in ast.walk(node):
+        if isinstance(n, ast.Compare) and len(n.ops) == 1 and isinstance(n.ops[0], (ast.Gt, ast.Lt, ast.GtE, ast.LtE)):
+            compares.append(n)
+    compares.sort(key=lambda c: (getattr(c, "lineno", 0), getattr(c, "col_offset", 0)))
+    if not compares:
+        info["reason"] = "no comparison to flip in the target function"
+        return None, info
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(target["data"]["text"], node)
+    fn_source = raw[func_start:func_end].decode("utf-8")
+    tried = 0
+    for cmp_node in compares:
+        if tried >= 2:
+            break
+        op = cmp_node.ops[0]
+        if isinstance(op, ast.Gt):
+            new_op = ast.GtE()
+            orig_op_text = ">"
+            new_op_text = ">="
+        elif isinstance(op, ast.GtE):
+            new_op = ast.Gt()
+            orig_op_text = ">="
+            new_op_text = ">"
+        elif isinstance(op, ast.Lt):
+            new_op = ast.LtE()
+            orig_op_text = "<"
+            new_op_text = "<="
+        else:
+            new_op = ast.Lt()
+            orig_op_text = "<="
+            new_op_text = "<"
+        # enclosing statement
+        cur = cmp_node
+        stmt = None
+        while cur is not None and not isinstance(cur, ast.stmt):
+            cur = parent.get(id(cur))
+        stmt = cur
+        if stmt is None or not isinstance(stmt, ast.stmt):
+            continue
+        try:
+            orig_cmp_text = ast.unparse(cmp_node)
+        except Exception:
+            continue
+        flipped_cmp = ast.Compare(left=cmp_node.left, ops=[new_op], comparators=cmp_node.comparators)
+        try:
+            flipped_cmp_text = ast.unparse(flipped_cmp)
+        except Exception:
+            continue
+        if orig_cmp_text not in old_stmt if False else False:
+            pass
+        try:
+            s_start, s_end = _byte_offsets(target["data"]["text"], stmt)
+            old_stmt = raw[s_start:s_end].decode("utf-8")
+        except Exception:
+            old_stmt = ast.unparse(stmt)
+        if not old_stmt:
+            continue
+        if orig_cmp_text not in old_stmt:
+            continue
+        new_stmt = old_stmt.replace(orig_cmp_text, flipped_cmp_text, 1)
+        if new_stmt == old_stmt:
+            continue
+        rel_line = stmt.lineno - node.lineno + 1
+        tried += 1
+        ok = False
+        try:
+            ok = _cg.verify_statement_replace(
+                fn_source, fn_name, rel_line, stmt.col_offset,
+                new_stmt, params=params_list, cases=[], constants=constants,
+                helpers=helpers, extra_exceptions=extra_exceptions,
+            )
+        except Exception:
+            ok = False
+        if not ok:
+            continue
+        s_start2, s_end2 = _byte_offsets(target["data"]["text"], stmt)
+        raw2 = target["data"]["raw"]
+        old_stmt2 = raw2[s_start2:s_end2].decode("utf-8")
+        if old_stmt2 and target["data"]["text"].count(old_stmt2) == 1:
+            edit = {"path": target["path"], "old": old_stmt2, "new": new_stmt}
+        else:
+            new_func = raw2[func_start:s_start2].decode("utf-8") + new_stmt + raw2[s_end2:func_end].decode("utf-8")
+            old_func = raw2[func_start:func_end].decode("utf-8")
+            if old_func and old_func != new_func:
+                edit = {"path": target["path"], "old": old_func, "new": new_func}
+            else:
+                continue
+        # verify by run if possible
+        if work is not None and test_command is not None and isinstance(failure_context, dict) and failure_context.get("test_id"):
+            passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            if not passed:
+                continue
+            _good = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
+            reg_ok, _ = _regression_ok(work, edit, target, _good, test_command)
+            if not reg_ok:
+                continue
+        info["steps"] = 1
+        info["reason"] = "boundary flip"
+        return edit, info
+    info["reason"] = "no boundary flip candidate verified"
     return None, info
