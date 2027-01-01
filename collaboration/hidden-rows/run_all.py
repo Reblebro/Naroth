@@ -56,11 +56,16 @@ def main():
             )
         # parse JSON
         text = out_path.read_text(errors="replace")
-        start = text.find("{")
+        lines = text.splitlines()
+        start_idx = None
+        for i, ln in enumerate(lines):
+            if ln.strip().startswith("{"):
+                start_idx = i
+                break
         data = {}
-        if start >= 0:
+        if start_idx is not None:
             try:
-                data = json.loads(text[start:])
+                data = json.loads("\n".join(lines[start_idx:]))
             except Exception:
                 data = {}
         p = data.get("planner", {})

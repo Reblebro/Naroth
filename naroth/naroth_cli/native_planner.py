@@ -11158,7 +11158,11 @@ def _weak_patch_reason(old: str, new: str) -> str | None:
             break
         n_op, n_n = new_sigs[i]
         if o_op != n_op:
-            return "changed boolean operator " + o_op + " to " + n_op
+            # allow and<->or flips (boolean-operator repair); only refuse other op changes
+            if {o_op, n_op} == {"and", "or"}:
+                pass
+            else:
+                return "changed boolean operator " + o_op + " to " + n_op
         if n_n < o_n:
             return "dropped a condition clause"
     # Guard inversion: refuse patches that flip a membership test
