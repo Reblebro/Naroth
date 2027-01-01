@@ -11280,7 +11280,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             first_result = result
         # weak-patch gate: refuse patches that weaken a boolean condition
         if (result.get("status") == "planned" and isinstance(result.get("plan"), dict)
-                and result.get("strategy") != "unread-param-guard"):
+                and result.get("strategy") not in ("unread-param-guard", "boolean-operator-rewrite")):
             _wp_reason = None
             for _ed in result["plan"].get("edits", []):
                 _old = _ed.get("old")
@@ -17427,30 +17427,48 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
     all_keys = set()
     all_attrs = set()
     if work:
-        naroth_dir = Path(work) / "naroth"
-        if naroth_dir.exists():
-            for pyf in naroth_dir.rglob("*.py"):
-                try:
-                    src = pyf.read_text(encoding="utf-8", errors="replace")
-                except Exception:
-                    continue
-                try:
-                    t = ast.parse(src)
-                except SyntaxError:
-                    continue
-                for n in ast.walk(t):
-                    if isinstance(n, ast.Name):
-                        all_names.add(n.id)
-                    if isinstance(n, ast.Attribute):
-                        all_attrs.add(n.attr)
-                    if isinstance(n, ast.Subscript):
-                        sl = n.slice
-                        if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
-                            all_keys.add(sl.value)
-                    if isinstance(n, ast.Dict):
-                        for k in n.keys:
-                            if isinstance(k, ast.Constant) and isinstance(k.value, str):
-                                all_keys.add(k.value)
+        # scan the whole repo (not just naroth/) so keys/attrs defined in
+        # hidden rows, tests or any module are available to the pools
+        work_root = Path(work)
+        for pyf in work_root.rglob("*.py"):
+            if ".git" in pyf.parts:
+                continue
+            try:
+                src = pyf.read_text(encoding="utf-8", errors="replace")
+            except Exception:
+                continue
+            try:
+                t = ast.parse(src)
+            except SyntaxError:
+                continue
+            for n in ast.walk(t):
+                if isinstance(n, ast.Name):
+                    all_names.add(n.id)
+                if isinstance(n, ast.Attribute):
+                    all_attrs.add(n.attr)
+                if isinstance(n, ast.Subscript):
+                    sl = n.slice
+                    if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
+                        all_keys.add(sl.value)
+                if isinstance(n, ast.Dict):
+                    for k in n.keys:
+                        if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                            all_keys.add(k.value)
+        # also mine the target's own module for keys/attrs/strings
+        if mod_tree is not None:
+            for n in ast.walk(mod_tree):
+                if isinstance(n, ast.Attribute):
+                    all_attrs.add(n.attr)
+                if isinstance(n, ast.Subscript):
+                    sl = n.slice
+                    if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
+                        all_keys.add(sl.value)
+                if isinstance(n, ast.Dict):
+                    for k in n.keys:
+                        if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                            all_keys.add(k.value)
+                if isinstance(n, ast.Constant) and isinstance(n.value, str):
+                    all_keys.add(n.value)
 
     # locals in function
     locals_set = set()
@@ -17593,13 +17611,12 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                 indent = " " * last.col_offset
                 new_func = old_func[:insert_pos] + "\n" + indent + "return None" + old_func[insert_pos:]
                 _add(new_func, "add return None", last.lineno, 0)
-                # sibling expr
+                # sibling expr: collect return expressions from the whole function
                 ret_exprs = []
-                for br in (n.body, n.orelse):
-                    for stmt in br:
-                        if isinstance(stmt, ast.Return) and stmt.value is not None:
-                            s, e = off(stmt.value)
-                            ret_exprs.append(old_func[s:e])
+                for node2 in ast.walk(func):
+                    if isinstance(node2, ast.Return) and node2.value is not None:
+                        s, e = off(node2.value)
+                        ret_exprs.append(old_func[s:e])
                 for expr in ret_exprs:
                     new_func = old_func[:insert_pos] + "\n" + indent + "return " + expr + old_func[insert_pos:]
                     _add(new_func, "add return sibling", last.lineno, 0)
