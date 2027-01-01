@@ -682,9 +682,13 @@ def _validate_expression(node,scope,functions,state):
     if t is ast.IfExp:
         for n in (node.test,node.body,node.orelse):check(n)
         return
-    if t is ast.Compare and all(type(op) in CMP_OPS for op in node.ops):
+    if t is ast.Compare and node.ops and all(type(op) in CMP_OPS for op in node.ops):
         check(node.left)
-        for n in node.comparators:check(n)
+        for op in node.ops:
+            if type(op) not in CMP_OPS:
+                raise ValueError('unsupported comparison operator')
+        for n in node.comparators:
+            check(n)
         return
     if t in (ast.List,ast.Tuple,ast.Set):
         if len(node.elts)>MAX_SEQ:raise ValueError('literal bound')
