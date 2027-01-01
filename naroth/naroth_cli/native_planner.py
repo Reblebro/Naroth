@@ -8807,13 +8807,20 @@ def _try_add_test(files: dict, task: str, named_paths=None) -> tuple[list[dict] 
     return [{"path": target, "old": text, "new": new_text}], info
 
 
-def _try_delete_file(files: dict, task: str, named_paths=None) -> tuple[list[dict] | None, dict]:
+def _try_delete_file(files: dict, task: str, named_paths=None, functions=None) -> tuple[list[dict] | None, dict]:
     info = {"strategy": "delete-file", "steps": 0, "reason": "", "applicable": False}
-    delete_re = (
-        r"\b(?:delete|remove)\s+(?:(?:a|an|the)\s+)?(?:file\b|"
-        r"(?:[\w.-]+/)*[\w.-]+\.[A-Za-z0-9_]+\b)"
-    )
-    # No keyword gate.
+    low = (task or "").lower()
+    # Single gate: delete-file may fire only when the task asks for deletion in
+    # plain words and names the file; it must never fire for a fix/repair/change/
+    # add/update task or when the target resolves to a function in that file.
+    delete_words = ("delete", "remove", "drop", "get rid of")
+    repair_words = ("fix", "repair", "change", "add", "update")
+    if not any(w in low for w in delete_words):
+        info["reason"] = "task does not ask for a deletion in plain words"
+        return None, info
+    if any(w in low for w in repair_words):
+        info["reason"] = "task asks to fix/repair/change/add/update, not delete"
+        return None, info
     target = None
     for item in named_paths or []:
         item = str(item)
@@ -8823,17 +8830,53 @@ def _try_delete_file(files: dict, task: str, named_paths=None) -> tuple[list[dic
     if target is None:
         info["reason"] = "task does not name one scanned Python file to delete"
         return None, info
+    # Refuse if the file resolves to a function target.
+    if functions:
+        for entries in functions.values():
+            try:
+                for entry in entries:
+                    if entry.get("path") == target:
+                        info["reason"] = "target resolves to a function in " + target
+                        return None, info
+            except TypeError:
+                if getattr(entries, "get", None) and entries.get("path") == target:
+                    info["reason"] = "target resolves to a function in " + target
+                    return None, info
+    # Refuse if any other scanned file imports this file.
+    base = target.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    importers = []
+    for path, data in files.items():
+        if path == target:
+            continue
+        text = data.get("text", "") if isinstance(data, dict) else str(data)
+        try:
+            import ast as _ast
+            tree = _ast.parse(text)
+        except SyntaxError:
+            continue
+        for node in _ast.walk(tree):
+            if isinstance(node, _ast.Import):
+                for alias in node.names:
+                    if alias.name == base or alias.name.split(".")[0] == base:
+                        importers.append(path)
+            elif isinstance(node, _ast.ImportFrom):
+                mod = node.module or ""
+                if mod == base or mod.split(".")[0] == base or base in (a.name for a in node.names):
+                    importers.append(path)
+    if importers:
+        info["reason"] = "refused: " + target + " is imported by " + ", ".join(sorted(set(importers)))
+        return None, info
     info["applicable"] = True
     info["steps"] = 1
     info["target"] = {"path": target}
     info["reason"] = "delete " + target
-    return [{"path": target, "old": files[target]["text"], "new": "", "delete": True}], info
+    return [{"path": target, "old": files[target]["text"] if isinstance(files[target], dict) else files[target], "new": "", "delete": True}], info
 
 
 def _try_ordinary_edits(files: dict, functions: dict, task: str, named_paths=None,
                         budget: int = 8) -> dict | None:
     checks = (
-        ("delete-file", lambda: _try_delete_file(files, task, named_paths=named_paths)),
+        ("delete-file", lambda: _try_delete_file(files, task, named_paths=named_paths, functions=functions)),
         ("add-docstrings", lambda: _try_add_docstrings(files, task, named_paths=named_paths)),
         ("add-test", lambda: _try_add_test(files, task, named_paths=named_paths)),
         ("change-string-constant", lambda: _try_change_string_constant(files, task, named_paths=named_paths)),
