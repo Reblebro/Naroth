@@ -66,6 +66,35 @@ def hidden_arg_order(x, y):
     "hidden_wrong_attr": '''def hidden_wrong_attr(obj):
     return obj.foo
 ''',
+    "hidden_t_strconcat": '''def hidden_t_strconcat():
+    return "a" + "b"
+''',
+    "hidden_t_bool": '''def hidden_t_bool(x, y):
+    return x and y
+''',
+    "hidden_t_int": '''def hidden_t_int(x):
+    return x + 1
+''',
+    "hidden_t_method": '''def hidden_t_method(s):
+    return s.lower()
+''',
+    "hidden_t_varname": '''def hidden_t_varname(a, b):
+    x = a + 1
+    y = b + 2
+    return x
+''',
+    "hidden_t_argorder": '''def hidden_t_argorder_helper(a, b):
+    return a - b
+
+def hidden_t_argorder(x, y):
+    return hidden_t_argorder_helper(x, y)
+''',
+    "hidden_t_arith": '''def hidden_t_arith(a, b):
+    return a + b
+''',
+    "hidden_t_index": '''def hidden_t_index(items):
+    return items[0]
+''',
 }
 
 
@@ -76,6 +105,14 @@ INJECTED = {
     "hidden_set_to_list": "    return {a, b}  # should be [a, b]",
     "hidden_wrong_key": '    return d["foo"]  # should be d["bar"]',
     "hidden_wrong_attr": "    return obj.foo  # should be obj.bar",
+    "hidden_t_strconcat": '    return "a" + "b"  # should be "a" + "/" + "b"',
+    "hidden_t_bool": "    return x and y  # should be x or y",
+    "hidden_t_int": "    return x + 1  # should be x + 2",
+    "hidden_t_method": "    return s.lower()  # should be s.strip()",
+    "hidden_t_varname": "    return x  # should be return y",
+    "hidden_t_argorder": "    return hidden_t_argorder_helper(x, y)  # should be helper(y, x)",
+    "hidden_t_arith": "    return a + b  # should be a - b",
+    "hidden_t_index": "    return items[0]  # should be items[1]",
 }
 
 def main():
