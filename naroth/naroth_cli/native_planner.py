@@ -17513,7 +17513,7 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
     candidates = []
     seen_funcs = set()
 
-    def _add(new_func, desc, line=0, prio=1):
+    def _add(new_func, desc, line=0, prio=1, weight=0):
         if new_func == old_func:
             return
         if new_func in seen_funcs:
@@ -17527,7 +17527,7 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
         if parsed.body[0].name != func_name:
             return
         seen_funcs.add(new_func)
-        candidates.append((new_func, desc, line, prio))
+        candidates.append((new_func, desc, line, prio, weight))
 
     # 1. variable name swap (prefer locals and parameters, then module names)
     local_first = sorted(locals_set)
@@ -17587,7 +17587,9 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                     if new_key == orig_key:
                         continue
                     new_func = old_func[:start] + repr(new_key) + old_func[end:]
-                    _add(new_func, f"key {orig_key}->{new_key}", n.lineno, 0)
+                    _w = 0 if (isinstance(new_key, str) and new_key.isidentifier()) else 1
+                    _w = _w * 1000 + (len(new_key) if isinstance(new_key, str) else 0)
+                    _add(new_func, f"key {orig_key}->{new_key}", n.lineno, 0, _w)
 
     # 5. attribute swap
     for n in ast.walk(func):
@@ -17602,7 +17604,9 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                 if not new_attr.isidentifier():
                     continue
                 new_func = old_func[:attr_start] + new_attr + old_func[end:]
-                _add(new_func, f"attr {n.attr}->{new_attr}", n.lineno, 0)
+                _w = 0 if (isinstance(new_attr, str) and new_attr.isidentifier()) else 1
+                _w = _w * 1000 + (len(new_attr) if isinstance(new_attr, str) else 0)
+                _add(new_func, f"attr {n.attr}->{new_attr}", n.lineno, 0, _w)
 
     # 6. missing return: add return None or sibling expr
     for n in ast.walk(func):
@@ -17667,7 +17671,7 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
             priority_line = None
     if priority_line is None:
         priority_line = func.end_lineno or 0
-    candidates.sort(key=lambda item: (abs((item[2] or 0) - priority_line), item[3]))
+    candidates.sort(key=lambda item: (abs((item[2] or 0) - priority_line), item[3], item[4]))
     full_candidates = list(candidates)
     # Cap to 60
     candidates = candidates[:60]
@@ -17718,7 +17722,7 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
         return None, info
 
     tried = 0
-    for new_func, desc, _line, _prio in candidates:
+    for new_func, desc, _line, _prio, _w in candidates:
         tried += 1
         info["candidates_tried"] = tried
         info["mutations_tried"] = tried
