@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 
-from . import FORMAT, full_access as full_access_mod, gap_discovery, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme, undo_journal, voice as voice_mod
+from . import FORMAT, discovery_context, full_access as full_access_mod, gap_discovery, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme, undo_journal, voice as voice_mod
 from .config import (CONFIG_NAME, MAX_CONFIG_BYTES, CliError, load_config,
                      load_task_plan, ROUND_WALL_CLOCK_CAP_SECONDS,
                      TEST_RUN_CAP_SECONDS)
@@ -954,6 +954,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         native_mod._TIMING = bool(timing)
     except Exception:
         pass
+    try:
+        discovery_context.reset_probe_cache()
+    except Exception:
+        pass
     target = resolve_repo(repo)
     config = load_config(target, allow_implicit=allow_implicit_config)
     if test_only and task_file is not None:
@@ -1272,13 +1276,22 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
 
         pre_baseline = None
         failure_context = None
-        _runs_baseline = (
-            plan is None and selection["name"] != "skipped"
-            and (native_mod.task_requires_failure_discovery(
-                    work, goal, named_paths=named_inside or None)
-                 or native_mod.task_names_target_function(
-                    work, goal, named_paths=named_inside or None))
-        )
+        try:
+            native_mod._PLAN_DEADLINE = budgets.get("plan_deadline", 45)
+            native_mod._PLAN_START = __import__("time").monotonic()
+            native_mod._PLAN_ACTIVE = True
+        except Exception:
+            pass
+        try:
+            _runs_baseline = (
+                plan is None and selection["name"] != "skipped"
+                and (native_mod.task_requires_failure_discovery(
+                        work, goal, named_paths=named_inside or None)
+                     or native_mod.task_names_target_function(
+                        work, goal, named_paths=named_inside or None))
+            )
+        except native_mod.PlanDeadlineReached:
+            _runs_baseline = False
         if _runs_baseline:
             if not full_access_warned:
                 warning = (
@@ -1405,6 +1418,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 named_paths=named_inside or None, callers=caller_list or None,
                 test_failure_context=failure_context,
                 attempt_budget=budgets.get("attempt_budget", 40),
+                plan_deadline=budgets.get("plan_deadline", 45),
             )
                 if timing:
                     print("timing attempt 1 plan %.3fs" % (time.monotonic() - _t0), file=sys.stderr, flush=True)
@@ -1422,6 +1436,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 "strategy": native_result.get("strategy"),
                 "steps": native_result.get("steps", 0),
                 "attempts": native_result.get("attempts", 0),
+            "probes": discovery_context.probe_count(),
                 "step_budget": budgets["step_budget"],
                 "step_cap": native_result.get(
                     "step_cap", native_mod.plan_step_cap(budgets["step_budget"])

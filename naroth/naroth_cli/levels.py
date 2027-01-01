@@ -27,14 +27,15 @@ class LevelSpec:
     effects: str
     animation: bool
     attempt_budget: int = 40
+    plan_deadline: int = 45
 
 
 LEVEL_SPECS = {
-    "Simple": LevelSpec("Simple", 4, 4, 0, 30, 60, "quiet", False, 20),
-    "Smart": LevelSpec("Smart", 8, 8, 1, 120, 180, "quiet", False, 40),
-    "Super": LevelSpec("Super", 16, 20, 2, 180, 300, "accent", False, 60),
-    "Ultra": LevelSpec("Ultra", 24, 40, 3, 300, 600, "strong", False, 80),
-    "MAX": LevelSpec("MAX", MAX_EDITS, 80, 5, 480, MAX_TIMEOUT, "full", True, 120),
+    "Simple": LevelSpec("Simple", 4, 4, 0, 30, 60, "quiet", False, 20, 30),
+    "Smart": LevelSpec("Smart", 8, 8, 1, 120, 180, "quiet", False, 40, 45),
+    "Super": LevelSpec("Super", 16, 20, 2, 180, 300, "accent", False, 60, 60),
+    "Ultra": LevelSpec("Ultra", 24, 40, 3, 300, 600, "strong", False, 80, 75),
+    "MAX": LevelSpec("MAX", MAX_EDITS, 80, 5, 480, MAX_TIMEOUT, "full", True, 120, 90),
 }
 
 _SCOPE_NOTE = (
@@ -78,6 +79,7 @@ def resolve_budgets(name: str, *, test_timeout=None, rounds=None) -> dict:
         "level": spec.name,
         "edit_budget": spec.edit_budget,
         "attempt_budget": spec.attempt_budget,
+        "plan_deadline": spec.plan_deadline,
         "step_budget": round_count,
         "step_cap": spec.round_budget,
         "round_budget": round_count,

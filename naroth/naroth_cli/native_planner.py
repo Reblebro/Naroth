@@ -262,7 +262,15 @@ class AttemptCapReached(Exception):
     pass
 
 
+class PlanDeadlineReached(Exception):
+    """Raised when the plan-stage deadline is reached."""
+    pass
+
+
 _ATTEMPT_STATE = {"budget": 40, "counter": 0, "groups": {"order": 0, "guard": 0, "compose": 0}, "cap_hit": False}
+_PLAN_DEADLINE = 45
+_PLAN_START = 0.0
+_PLAN_ACTIVE = False
 
 
 def _attempt_group(name):
@@ -289,6 +297,12 @@ def _log_strategy(name, info):
         st["counter"] = st.get("counter", 0) + 1
         grp = _attempt_group(name)
         st["groups"][grp] = st["groups"].get(grp, 0) + 1
+        # deadline check
+        global _PLAN_DEADLINE, _PLAN_START
+        import time as _td
+        _dbg_elapsed = _td.monotonic() - _PLAN_START
+        if _PLAN_ACTIVE and _PLAN_DEADLINE > 0 and _dbg_elapsed >= _PLAN_DEADLINE:
+            raise PlanDeadlineReached()
         budget = st.get("budget", 40)
         if st["counter"] % 10 == 0:
             print(
@@ -11141,15 +11155,37 @@ def _weak_patch_reason(old: str, new: str) -> str | None:
 
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
          test_command=None, memory_hint=None, named_paths=None, callers=None,
-         test_failure_context=None, attempt_budget: int = 40) -> dict:
+         test_failure_context=None, attempt_budget: int = 40,
+         plan_deadline: int = 45) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
-    global _ATTEMPT_STATE
+    global _ATTEMPT_STATE, _PLAN_DEADLINE, _PLAN_START, _PLAN_ACTIVE
     _ATTEMPT_STATE = {"budget": attempt_budget if isinstance(attempt_budget, int) and attempt_budget > 0 else 40,
                       "counter": 0, "groups": {"order": 0, "guard": 0, "compose": 0}, "cap_hit": False}
+    import time as _time_mod
+    _plan_start = _time_mod.monotonic()
+    _plan_deadline = plan_deadline if isinstance(plan_deadline, int) and plan_deadline > 0 else 45
+    _PLAN_DEADLINE = _plan_deadline
+    import time as _time_mod2
+    _PLAN_START = _time_mod2.monotonic()
+    _PLAN_ACTIVE = True
     tried = set()
     result = None
     first_result = None
     for _attempt in range(12):
+        if _time_mod.monotonic() - _plan_start >= _plan_deadline:
+            st = _ATTEMPT_STATE
+            n = st["counter"]
+            g = st["groups"]
+            result = {
+                "status": "no_candidate",
+                "strategy": None,
+                "summary": "plan deadline reached (%d s): %d order kinds, %d guard kinds, %d compose grammar shapes"
+                % (_plan_deadline, g.get("order", 0), g.get("guard", 0), g.get("compose", 0)),
+                "plan": None,
+                "target": None,
+                "attempts": n,
+            }
+            break
         try:
             result = _plan_impl(
                 work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
@@ -11171,6 +11207,22 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
                 "target": None,
                 "attempts": n,
             }
+            _PLAN_ACTIVE = False
+            break
+        except PlanDeadlineReached:
+            st = _ATTEMPT_STATE
+            n = st["counter"]
+            g = st["groups"]
+            result = {
+                "status": "no_candidate",
+                "strategy": None,
+                "summary": "plan deadline reached (%d s): %d order kinds, %d guard kinds, %d compose grammar shapes"
+                % (_PLAN_DEADLINE, g.get("order", 0), g.get("guard", 0), g.get("compose", 0)),
+                "plan": None,
+                "target": None,
+                "attempts": n,
+            }
+            _PLAN_ACTIVE = False
             break
         if not isinstance(result, dict):
             break
@@ -14434,7 +14486,8 @@ def _contract_examples(work, target, failure_context):
     import os, ast as _ast, sys as _sys
     result = []
     if not isinstance(target, dict) or not target.get("node"):
-        return result
+        _PLAN_ACTIVE = False
+    return result
     node = target["node"]
     doc = _ast.get_docstring(node) or ""
     # If the target is a method with no docstring, fall back to the enclosing

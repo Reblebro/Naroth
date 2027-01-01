@@ -28,6 +28,20 @@ _ASSERT_NAMES = {
 }
 
 
+_RESOLVE_CACHE = {}
+_PROBE_COUNT = 0
+
+
+def reset_probe_cache():
+    global _RESOLVE_CACHE, _PROBE_COUNT
+    _RESOLVE_CACHE = {}
+    _PROBE_COUNT = 0
+
+
+def probe_count():
+    return _PROBE_COUNT
+
+
 def _is_test_path(path: str) -> bool:
     parts = path.replace("\\", "/").split("/")
     base = parts[-1]
@@ -484,6 +498,8 @@ def _call_example(node, path: str, line: int, env=None, call_map=None):
 
 
 def _log_resolve(module, candidate, found):
+    global _PROBE_COUNT
+    _PROBE_COUNT += 1
     try:
         print(
             "resolve-import: module=%s candidate=%s found=%s"
@@ -502,7 +518,7 @@ def _module_file_candidates(base: Path, parts: list) -> list:
     return [path.with_suffix(".py"), path / "__init__.py"]
 
 
-def _resolve_import_module(module, level, test_path, work) -> "str | None":
+def _resolve_import_module_uncached(module, level, test_path, work) -> "str | None":
     """Resolve an import module to a repo-relative file path, or None."""
     work = Path(work).resolve()
     test_path = Path(test_path).resolve()
@@ -553,6 +569,17 @@ def _resolve_import_module(module, level, test_path, work) -> "str | None":
                 except (ValueError, OSError):
                     return None
     return None
+
+
+def _resolve_import_module(module, level, test_path, work) -> "str | None":
+    global _PROBE_COUNT
+    key = (module, level, str(Path(test_path)), str(Path(work)))
+    if key in _RESOLVE_CACHE:
+        return _RESOLVE_CACHE[key]
+    # count probes: count _log_resolve calls by wrapping? Instead, increment per invocation of uncached.
+    result = _resolve_import_module_uncached(module, level, test_path, work)
+    _RESOLVE_CACHE[key] = result
+    return result
 
 
 def _test_import_map(test_path: Path, work: Path) -> dict:
