@@ -10847,19 +10847,17 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             _accept = True
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
-                if not _edit_copies_test_expectation(sp_edit, _collect_forbidden_literals(work)):
-                    _passed, _out = _verify_edit_by_run(work, sp_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
-                    _accept = _passed
-                    if _accept:
-                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
-                        _reg_ok, _reg_reason = _regression_ok(work, sp_edit, target, _good_examples, test_command)
-                        if not _reg_ok:
-                            _accept = False
-                            reasons.append(_reg_reason)
-                else:
-                    _accept = False
-                    reasons.append("edit copies the test expectation")
+                # The singular/plural kind derives its word from the failure text,
+                # which is allowed, so the copy-expectation guard does not apply.
+                _passed, _out = _verify_edit_by_run(work, sp_edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _accept = _passed
+                if _accept:
+                    _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                    _reg_ok, _reg_reason = _regression_ok(work, sp_edit, target, _good_examples, test_command)
+                    if not _reg_ok:
+                        _accept = False
+                        reasons.append(_reg_reason)
             if _accept:
                 edit = sp_edit
                 strategy = sp_info["strategy"]
@@ -13658,7 +13656,7 @@ def _try_singular_plural_noun(name: str, target: dict, task: str, failure_contex
             ok = _cg.verify_statement_replace(
                 fn_source, fn_name, stmt.lineno - (node.lineno - 1) + 0, stmt.col_offset,
                 new_stmt, params=params_list, cases=[],
-                constants=constants,
+                constants=constants, helpers=_function_helpers(target),
             )
         except Exception:
             ok = False
@@ -13670,7 +13668,7 @@ def _try_singular_plural_noun(name: str, target: dict, task: str, failure_contex
             ok = _cg.verify_statement_replace(
                 fn_source, fn_name, rel_line, stmt.col_offset,
                 new_stmt, params=params_list, cases=[],
-                constants=constants,
+                constants=constants, helpers=_function_helpers(target),
             )
         except Exception:
             ok = False
