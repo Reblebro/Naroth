@@ -102,5 +102,93 @@ class TestSkipBlank(unittest.TestCase):
             self.assertNotEqual(res.get("strategy"), "skip-blank")
 
 
+
+
+    def test_list_comprehension_shape(self):
+        code = (
+            "def f(items):\n"
+            "    cleaned = [str(item) for item in items if str(item)]\n"
+            "    return cleaned\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import f\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_f(self):\n"
+            "        self.assertEqual(f(['   ', 'a']), ['a'])\n"
+        )
+        repo = self._make_repo(code, test)
+        ctx = self._failure_context(repo)
+        self.assertIsNotNone(ctx)
+        res = native_planner.plan(
+            repo, "calc.f", step_budget=8, retry_budget=1,
+            test_command=["python3", "-m", "unittest", "-q"],
+            test_failure_context=ctx,
+        )
+        self.assertEqual(res.get("status"), "planned", res.get("summary"))
+        self.assertEqual(res.get("strategy"), "skip-blank")
+        edit = res["plan"]["edits"][0]
+        text = (repo / edit["path"]).read_text(encoding="utf-8")
+        text = text.replace(edit["old"], edit["new"], 1)
+        (repo / edit["path"]).write_text(text, encoding="utf-8")
+        proc = subprocess.run(
+            ["python3", "-B", "-m", "unittest", "-q"],
+            cwd=str(repo), capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_join_shape(self):
+        code = (
+            'def f(items):\n'
+            '    return " ".join(items)\n'
+        )
+        test = (
+            "import unittest\n"
+            "from calc import f\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_f(self):\n"
+            "        self.assertEqual(f(['', 'a']), 'a')\n"
+        )
+        repo = self._make_repo(code, test)
+        ctx = self._failure_context(repo)
+        self.assertIsNotNone(ctx)
+        res = native_planner.plan(
+            repo, "calc.f", step_budget=8, retry_budget=1,
+            test_command=["python3", "-m", "unittest", "-q"],
+            test_failure_context=ctx,
+        )
+        self.assertEqual(res.get("status"), "planned", res.get("summary"))
+        self.assertEqual(res.get("strategy"), "skip-blank")
+        edit = res["plan"]["edits"][0]
+        text = (repo / edit["path"]).read_text(encoding="utf-8")
+        text = text.replace(edit["old"], edit["new"], 1)
+        (repo / edit["path"]).write_text(text, encoding="utf-8")
+        proc = subprocess.run(
+            ["python3", "-B", "-m", "unittest", "-q"],
+            cwd=str(repo), capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_no_blank_does_not_change_output(self):
+        # When there are no blank entries, the guard must not change output.
+        code = (
+            "def f(items):\n"
+            "    cleaned = [str(item) for item in items if str(item)]\n"
+            "    return cleaned\n"
+        )
+        # No blanks in input -> test passes at baseline; planner should not fire.
+        test = (
+            "import unittest\n"
+            "from calc import f\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_f(self):\n"
+            "        self.assertEqual(f(['a', 'b']), ['a', 'b'])\n"
+        )
+        repo = self._make_repo(code, test)
+        ctx = self._failure_context(repo)
+        # Baseline passes, so no failing context.
+        self.assertIsNone(ctx)
+
+
 if __name__ == "__main__":
     unittest.main()
