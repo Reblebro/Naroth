@@ -6434,6 +6434,82 @@ def _try_argument_order(name: str, target: dict, task: str, failure_context=None
     info["reason"] = "aligned argument order to sibling call"
     return edit, info
 
+def _try_slice_off_by_one(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *,
+                         test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "slice-off-by-one", "steps": 0, "reason": ""}
+    node = target["node"]
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end].decode("utf-8")
+    # find for-loops whose iter is a Subscript with slice [:-1]
+    candidates = []
+    for n in ast.walk(node):
+        if not isinstance(n, ast.For):
+            continue
+        it = n.iter
+        if not isinstance(it, ast.Subscript):
+            continue
+        sl = it.slice
+        if not isinstance(sl, ast.Slice):
+            continue
+        if sl.lower is not None or sl.step is not None:
+            continue
+        _upper = sl.upper
+        _is_neg_one = False
+        if isinstance(_upper, ast.Constant) and _upper.value == -1:
+            _is_neg_one = True
+        if (isinstance(_upper, ast.UnaryOp) and isinstance(_upper.op, ast.USub)
+                and isinstance(_upper.operand, ast.Constant) and _upper.operand.value == 1):
+            _is_neg_one = True
+        if not _is_neg_one:
+            continue
+        candidates.append(n)
+    if not candidates:
+        info["reason"] = "no [:-1] slice in a for loop"
+        return None, info
+    if len(candidates) > 1:
+        info["reason"] = "more than one [:-1] candidate"
+        return None, info
+    loop = candidates[0]
+    # refuse if failing test indicates the result already has the last element
+    if isinstance(failure_context, dict):
+        fa = str(failure_context.get("failing_assertion") or "")
+        if "First list contains" in fa or "First list has" in fa:
+            info["reason"] = "loop result already contains the last element"
+            return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # build edit: remove [:-1] from the iter
+    it = loop.iter
+    val = it.value
+    vs, ve = _byte_offsets(text, val)
+    is_, ie = _byte_offsets(text, it)
+    new_iter_text = raw[vs:ve].decode("utf-8")
+    new_func = raw_func[: (is_ - func_start)] + new_iter_text + raw_func[(ie - func_start):]
+    try:
+        parsed = ast.parse(new_func)
+    except (UnicodeError, SyntaxError, ValueError, RecursionError):
+        info["reason"] = "slice removal produced invalid Python"
+        return None, info
+    _bare_name = name.split(".")[-1] if isinstance(name, str) else name
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+            parsed.body[0].name != _bare_name):
+        info["reason"] = "slice removal changed the named function shape"
+        return None, info
+    _changed_field = _identity_changed(target, new_func)
+    if _changed_field is not None:
+        info["reason"] = "edit changed the target identity: " + _changed_field
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build a unique slice edit"
+        return None, info
+    info["steps"] = 1
+    info["reason"] = "removed [:-1] slice from for loop"
+    return edit, info
+
 def _rename_ambiguous(files: dict, old: str) -> bool:
     for data in files.values():
         tree = data["tree"]
@@ -11320,6 +11396,31 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if emit:
                 emit({"round": 1, "tool": "native_planner", "path": argorder_edit["path"],
                       "status": "planned", "reason": "argument-order"})
+            return result
+    slice_edit, slice_info = _try_slice_off_by_one(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("slice-off-by-one", slice_info)
+    if slice_edit is not None and not blocked("slice-off-by-one"):
+        if slice_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with slice-off-by-one."
+                ),
+                "plan": {"goal": task, "edits": [slice_edit]},
+                "strategy": "slice-off-by-one",
+                "steps": slice_info.get("steps", 0),
+                "attempts": 1,
+            })
+            result["evidence"].update({
+                "steps_scanned": len(files),
+            })
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": slice_edit["path"],
+                      "status": "planned", "reason": "slice-off-by-one"})
             return result
     exception_edit, exception_info = _try_exception_type(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
