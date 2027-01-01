@@ -287,3 +287,35 @@ class Workspace:
             self.root, "diff", "--binary", "--no-ext-diff", "--no-textconv", "HEAD", "--",
             limit=MAX_PATCH,
         )
+
+
+def hidden_arg_order_helper(a, b):
+    return a - b
+
+
+def hidden_arg_order(x, y):
+    return hidden_arg_order_helper(x, y)
+
+
+def hidden_wrong_var(a, b):
+    x = a + 1
+    y = b + 2
+    return x
+
+
+def hidden_missing_return(cond, x):
+    if cond:
+        pass
+    return x
+
+
+def hidden_set_to_list(a, b):
+    return {a, b}
+
+
+def hidden_wrong_key(d):
+    return d["foo"]
+
+
+def hidden_wrong_attr(obj):
+    return obj.foo

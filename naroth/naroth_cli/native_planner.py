@@ -4363,30 +4363,6 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         info["reason"] = "no gathered examples are available to verify the function body"
 
         return None, info
-    tm_edit, tm_info = _try_token_mutation(
-        name, target, task, test_failure_context, budget=step_budget,
-        test_command=test_command, work=work,
-    )
-    _log_strategy("token-mutation", tm_info)
-    if tm_edit is not None and not blocked("token-mutation"):
-        if tm_edit is not None:
-            result.update({
-                "status": "planned",
-                "summary": (
-                    f"Naroth native planner matched function {name} in {target['path']} "
-                    "with token-mutation."
-                ),
-                "plan": {"goal": task, "edits": [tm_edit]},
-                "strategy": "token-mutation",
-                "steps": tm_info.get("steps", 0),
-                "attempts": 1,
-                "mutations_tried": tm_info.get("mutations_tried", 0),
-            })
-            result["evidence"].update({"steps_scanned": len(files)})
-            if emit:
-                emit({"round": 1, "tool": "native_planner", "path": tm_edit["path"],
-                      "status": "planned", "reason": "token-mutation"})
-            return result
     params = _simple_params(target["node"])
     if params is None:
         info["reason"] = "target function parameters are outside the supported grammar"
@@ -13174,6 +13150,27 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 break
         if fallback_log:
             result["evidence"]["fallback_passes"] = fallback_log
+    # token-mutation fallback: runs after all kinds fail/refuse
+    if (edit is None and not blocked("token-mutation")
+            and work is not None and test_command is not None
+            and isinstance(test_failure_context, dict)
+            and test_failure_context.get("test_id")):
+        tm_edit, tm_info = _try_token_mutation(
+            name, target, task, test_failure_context, budget=max(1, step_budget - spent),
+            test_command=test_command, work=work,
+        )
+        _log_strategy("token-mutation", tm_info)
+        spent = min(step_budget, spent + tm_info.get("steps", 0))
+        result["steps"] = spent
+        result["mutations_tried"] = tm_info.get("mutations_tried", 0)
+        tm_accept = tm_edit is not None
+        if tm_accept:
+            _passed, _ = _verify_edit_by_run(work, tm_edit, test_command,
+                                             test_failure_context.get("test_id"), 15)
+            tm_accept = _passed
+        if tm_accept and tm_edit is not None:
+            edit = tm_edit
+            strategy = "token-mutation"
     if edit is None:
         detail = "; ".join(reason for reason in reasons if reason)
         result["summary"] = (

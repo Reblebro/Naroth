@@ -1378,7 +1378,7 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                         "failing assertion does not expose a direct literal expected value; "
                         "expected value is computed, aggregated, or indirect; refusing to guess an oracle"
                     )
-                elif (not meta.get("expected_constant", True) or not has_traceback):
+                elif (not meta.get("expected_constant", True) and not has_traceback):
                     # Rule: refuse only when the expected value cannot be read as a
                     # constant at all (a call, an attribute on a computed object, a
                     # comprehension, or a name that is not a literal assignment). A
