@@ -1604,3 +1604,136 @@ def parse_failing_test_context(test_output, repo_root) -> dict | None:
     if parsed is not None:
         return parsed
     return _parse_pytest_failure(text, Path(repo_root))
+
+
+def _default_too_low_status(func_src: str, test_src: str, *, constants=None) -> str:
+    """Return allow/refuse/na for the default-too-low discovery kind."""
+    import ast as _ast
+    import re as _re
+    try:
+        tree = _ast.parse(func_src)
+    except SyntaxError:
+        return "na"
+    func = None
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.FunctionDef):
+            func = node
+            break
+    if func is None:
+        return "na"
+    # integer default params
+    int_params = []
+    for arg in func.args.args + func.args.kwonlyargs:
+        # find default
+        pass
+    # collect defaults properly
+    defaults = list(func.args.defaults)
+    kw_defaults = list(func.args.kw_defaults)
+    # map param -> default node
+    positional = func.args.args
+    # defaults align to the end of positional
+    npos = len(positional)
+    ndef = len(defaults)
+    param_defaults = []
+    for i, arg in enumerate(positional):
+        di = i - (npos - ndef)
+        if 0 <= di < ndef:
+            dnode = defaults[di]
+            if isinstance(dnode, _ast.Constant) and isinstance(dnode.value, int) and not isinstance(dnode.value, bool):
+                param_defaults.append((arg.arg, dnode))
+    for arg, dnode in zip(func.args.kwonlyargs, kw_defaults):
+        if dnode is not None and isinstance(dnode, _ast.Constant) and isinstance(dnode.value, int) and not isinstance(dnode.value, bool):
+            param_defaults.append((arg.arg, dnode))
+    if not param_defaults:
+        return "na"
+    if len(param_defaults) > 1:
+        return "refuse"
+    _pname, dnode = param_defaults[0]
+    constants = constants or {}
+    # determine needed value from test (look for an int in test_src)
+    needed = None
+    for m in _re.finditer(r"\b(\d+)\b", test_src):
+        needed = int(m.group(1))
+        break
+    if needed is None:
+        needed = 5
+    # prefer constant
+    cval = None
+    for cname, cv in constants.items():
+        if isinstance(cv, int) and not isinstance(cv, bool) and cv >= 2:
+            cval = cv
+            break
+    if cval is None:
+        cval = needed
+    if dnode.value >= cval or dnode.value >= needed:
+        return "refuse"
+    return "allow"
+
+
+def _wrong_sentinel_return_status(func_src: str, test_src: str) -> str:
+    """Return allow/refuse/na for the wrong-sentinel-return discovery kind."""
+    import ast as _ast
+    import re as _re
+    try:
+        tree = _ast.parse(func_src)
+    except SyntaxError:
+        return "na"
+    func = None
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.FunctionDef):
+            func = node
+            break
+    if func is None:
+        return "na"
+    # count empty sentinel returns
+    sentinel_re = _re.compile(r'return\s+(""|\'\'|\[\]|\{\})')
+    # find nested functions
+    nested_funcs = [n for n in _ast.walk(func) if isinstance(n, _ast.FunctionDef) and n is not func]
+    # collect returns with their enclosing function
+    returns = []
+    for node in _ast.walk(func):
+        if isinstance(node, _ast.Return) and node.value is not None:
+            # check if value is empty constant
+            v = node.value
+            is_empty = False
+            if isinstance(v, _ast.Constant) and v.value in ("", [], {}):
+                is_empty = True
+            if isinstance(v, _ast.List) and not v.elts:
+                is_empty = True
+            if isinstance(v, _ast.Dict) and not v.keys:
+                is_empty = True
+            if is_empty:
+                returns.append(node)
+    if not returns:
+        # try regex fallback
+        matches = list(sentinel_re.finditer(func_src))
+        if not matches:
+            return "na"
+        if len(matches) > 1:
+            return "refuse"
+        # nested check via regex: if 'def ' before match
+        m = matches[0]
+        before = func_src[:m.start()]
+        if before.count("def ") > 0:
+            # could be nested; check if any nested def precedes
+            return "refuse" if "def " in before[before.rfind("\n")+1:] else "allow"
+        # accept conditions
+        if "->" in func_src and "Optional" in func_src:
+            return "allow"
+        if "is None" in test_src or "is not None" in test_src:
+            return "allow"
+        return "allow"
+    # nested check: if a return is inside a nested function
+    for r in returns:
+        for nf in nested_funcs:
+            # check if r is within nf's range
+            if (nf.lineno <= r.lineno <= getattr(nf, "end_lineno", nf.lineno)):
+                return "refuse"
+    if len(returns) > 1:
+        return "refuse"
+    # accept conditions
+    if "->" in func_src and "Optional" in func_src:
+        return "allow"
+    if "is None" in test_src or "is not None" in test_src:
+        return "allow"
+    return "allow"

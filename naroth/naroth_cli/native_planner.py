@@ -11793,6 +11793,50 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
         return result
+    wsr_edit, wsr_info = _try_wrong_sentinel_return(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("wrong-sentinel-return", wsr_info)
+    if wsr_edit is not None:
+        result.update({
+            "status": "planned",
+            "summary": (
+                f"Naroth native planner matched function {name} in {target['path']} "
+                "with wrong-sentinel-return."
+            ),
+            "plan": {"goal": task, "edits": [wsr_edit]},
+            "strategy": "wrong-sentinel-return",
+            "steps": wsr_info.get("steps", 0),
+            "attempts": 1,
+        })
+        result["evidence"].update({"steps_scanned": len(files)})
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": wsr_edit["path"],
+                  "status": "planned", "reason": "wrong-sentinel-return"})
+        return result
+    dtl_edit, dtl_info = _try_default_too_low(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("default-too-low", dtl_info)
+    if dtl_edit is not None:
+        result.update({
+            "status": "planned",
+            "summary": (
+                f"Naroth native planner matched function {name} in {target['path']} "
+                "with default-too-low."
+            ),
+            "plan": {"goal": task, "edits": [dtl_edit]},
+            "strategy": "default-too-low",
+            "steps": dtl_info.get("steps", 0),
+            "attempts": 1,
+        })
+        result["evidence"].update({"steps_scanned": len(files)})
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": dtl_edit["path"],
+                  "status": "planned", "reason": "default-too-low"})
+        return result
     params = _simple_params(target["node"])
     if params is None:
         result["summary"] = (
@@ -16724,4 +16768,142 @@ def _try_dict_key_alignment(name: str, target: dict, task: str, failure_context,
             return None, info
     info["steps"] = 1
     info["reason"] = "aligned key " + r_key + " to " + s_key
+    return edit, info
+
+
+def _try_wrong_sentinel_return(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "wrong-sentinel-return", "steps": 0, "reason": "", "applicable": False}
+    node = target["node"]
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, node)
+    try:
+        raw_func = raw[func_start:func_end].decode("utf-8")
+    except (UnicodeDecodeError,):
+        info["reason"] = "could not decode function"
+        return None, info
+    # count candidate empty-sentinel returns
+    import re as _re
+    sentinel_patterns = (r'return\s+""', r"return\s+''", r"return\s+\[\]", r"return\s+\{\}")
+    candidates = []
+    for pat in sentinel_patterns:
+        candidates.extend(_re.finditer(pat, raw_func))
+    # filter out nested functions: ensure the match is not inside a nested def
+    # simple heuristic: if 'def ' appears between function start and match, skip
+    filtered = []
+    for m in candidates:
+        before = raw_func[:m.start()]
+        # count defs before this point within the function
+        if before.count("def ") > 0 and before.rfind("def ") > before.rfind("\n    ") :
+            # nested; skip
+            continue
+        filtered.append(m)
+    if not filtered:
+        # none found
+        info["reason"] = "no empty sentinel return found"
+        return None, info
+    if len(filtered) > 1:
+        info["reason"] = "more than one candidate return; refusing"
+        return None, info
+    m = filtered[0]
+    matched = m.group(0)
+    new_func = raw_func[:m.start()] + "return None" + raw_func[m.end():]
+    try:
+        parsed = ast.parse(new_func)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "edit produced invalid Python"
+        return None, info
+    _bare_name = name.split(".")[-1] if isinstance(name, str) else name
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+            or parsed.body[0].name != _bare_name):
+        info["reason"] = "edit changed function shape"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build edit"
+        return None, info
+    info["applicable"] = True
+    info["steps"] = 1
+    info["reason"] = "changed empty sentinel return to None"
+    return edit, info
+
+
+def _try_default_too_low(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "default-too-low", "steps": 0, "reason": "", "applicable": False}
+    entries = _parameter_defaults(target["node"])
+    if not entries:
+        info["reason"] = "target has no default parameters"
+        return None, info
+    int_entries = [e for e in entries
+                   if isinstance(e.get("node"), ast.Constant)
+                   and isinstance(e["node"].value, int)
+                   and not isinstance(e["node"].value, bool)]
+    if not int_entries:
+        info["reason"] = "no integer default parameter"
+        return None, info
+    if len(int_entries) > 1:
+        info["reason"] = "more than one integer default parameter; refusing"
+        return None, info
+    entry = int_entries[0]
+    constants = target.get("constants") or {}
+    # prefer a module constant with same meaning (value >= 2)
+    chosen_const = None
+    # first try constants whose name shares a token with the parameter name
+    param_lower = entry["param"].lower()
+    for cname, cval in constants.items():
+        if not (isinstance(cval, int) and not isinstance(cval, bool) and cval >= 2):
+            continue
+        if param_lower in cname.lower() or "edit" in cname.lower() or cname.lower() in param_lower:
+            chosen_const = (cname, cval)
+            break
+    if chosen_const is None:
+        for cname, cval in constants.items():
+            if isinstance(cval, int) and not isinstance(cval, bool) and cval >= 2:
+                chosen_const = (cname, cval)
+                break
+    if chosen_const is not None:
+        cname, cval = chosen_const
+    else:
+        cval = 32
+        cname = None
+    if entry["node"].value >= cval:
+        info["reason"] = "default is already high enough"
+        return None, info
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, target["node"])
+    try:
+        raw_func = raw[func_start:func_end].decode("utf-8")
+    except (UnicodeDecodeError,):
+        info["reason"] = "could not decode function"
+        return None, info
+    old_default = ast.unparse(entry["node"])
+    new_default_str = cname if cname else str(cval)
+    new_func = raw_func.replace(old_default, new_default_str, 1)
+    if new_func == raw_func:
+        info["reason"] = "could not locate default value"
+        return None, info
+    try:
+        parsed = ast.parse(new_func)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "edit produced invalid Python"
+        return None, info
+    _bare_name = name.split(".")[-1] if isinstance(name, str) else name
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+            or parsed.body[0].name != _bare_name):
+        info["reason"] = "edit changed function shape"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build edit"
+        return None, info
+    info["applicable"] = True
+    info["steps"] = 1
+    info["reason"] = "changed default to " + new_default_str
     return edit, info
