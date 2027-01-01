@@ -1239,6 +1239,14 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 status = "tests_failed"
                 reason = after.get("reason")
                 error = "configured tests ended with status failed"
+                if planner_report.get("status") in ("planned", "applied", "validated"):
+                    report["probe_mismatch"] = {
+                        "probe": "pass",
+                        "pinned_test": "fail",
+                        "planner_status": planner_report.get("status"),
+                        "strategy": planner_report.get("strategy"),
+                        "failing_test": (after.get("reason") or "pinned test"),
+                    }
                 if reason:
                     error += ": " + str(reason)
                 if full_access:
@@ -1564,6 +1572,15 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             status = "tests_failed"
             reason = after.get("reason")
             error = "configured tests ended with status failed"
+            # Record a probe/pinned-test mismatch when the planner claimed a pass.
+            if planner_report.get("status") in ("planned", "applied", "validated"):
+                report["probe_mismatch"] = {
+                    "probe": "pass",
+                    "pinned_test": "fail",
+                    "planner_status": planner_report.get("status"),
+                    "strategy": planner_report.get("strategy"),
+                    "failing_test": (after.get("reason") or "pinned test"),
+                }
             if reason:
                 error += ": " + str(reason)
             if full_access:

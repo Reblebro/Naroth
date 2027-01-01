@@ -11509,7 +11509,12 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     _accept_cp = False
                     reasons.append(_gate_reason)
                 else:
-                    edit = cp_edit
+                    _triv_ok, _triv_reason = _gate_trivial_diff(cp_edit, work)
+                    if not _triv_ok:
+                        _accept_cp = False
+                        reasons.append(_triv_reason)
+                    else:
+                        edit = cp_edit
                     strategy = cp_info.get("strategy", "compose")
                     result["evidence"]["expression"] = cp_info.get("expression")
     if ((examples or repo_wrapped_examples or repo_raises_examples)
@@ -13583,6 +13588,58 @@ def _gate_literal_provenance(edit, work, test_failure_context) -> tuple[bool, st
         rej = [l for l in literals if l.get("verdict") == literal_provenance.VERDICT_UNEXPLAINED]
         lit = rej[0]["literal"] if rej else "?"
         return False, f"gate rejected: unexplained literal={lit}"
+    return True, ""
+
+
+def _trivial_diff_text(old_text: str, new_text: str) -> bool:
+    """Return True if the diff only changes quote characters, comments, or blanks."""
+    if old_text == new_text:
+        return True
+    import re
+    old_lines = old_text.splitlines()
+    new_lines = new_text.splitlines()
+    # If non-blank, non-comment lines are identical, only blanks/comments/quotes changed.
+    def meaningful(line):
+        s = line.strip()
+        if not s:
+            return None
+        if s.startswith("#"):
+            return None
+        return s
+    old_meaningful = [meaningful(l) for l in old_lines]
+    new_meaningful = [meaningful(l) for l in new_lines]
+    # remove None (blank/comment) entries for comparison of meaningful code
+    old_code = [x for x in old_meaningful if x is not None]
+    new_code = [x for x in new_meaningful if x is not None]
+    if old_code != new_code:
+        # check quote-only: normalize quotes
+        def norm(s):
+            return s.replace('"', "'")
+        if [norm(x) for x in old_code] != [norm(x) for x in new_code]:
+            return False
+    # If we get here, meaningful code is same up to quotes; treat as trivial
+    # but only if there is at least one change
+    if old_text == new_text:
+        return True
+    return True
+
+
+def _gate_trivial_diff(edit, work) -> tuple[bool, str]:
+    """Reject edits whose diff only changes quotes, comments, or blank lines."""
+    if not isinstance(edit, dict):
+        return True, ""
+    if work is None:
+        return True, ""
+    try:
+        path = Path(work) / edit["path"]
+        original_text = path.read_text(encoding="utf-8")
+    except Exception:
+        return True, ""
+    new_text = original_text.replace(edit["old"], edit["new"], 1)
+    if new_text == original_text:
+        return True, ""
+    if _trivial_diff_text(original_text, new_text):
+        return False, "gate rejected: trivial diff (quotes/comments/blanks only)"
     return True, ""
 
 
