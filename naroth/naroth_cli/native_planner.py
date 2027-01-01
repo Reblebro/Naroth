@@ -6300,6 +6300,140 @@ def _try_stray_return(name: str, target: dict, task: str, failure_context=None, 
     info["reason"] = "removed stray bare return"
     return edit, info
 
+def _try_argument_order(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *,
+                       test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "argument-order", "steps": 0, "reason": ""}
+    node = target["node"]
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end].decode("utf-8")
+    # parent map
+    parent = {}
+    def _walk(n, p=None):
+        parent[id(n)] = p
+        for c in ast.iter_child_nodes(n):
+            _walk(c, n)
+    _walk(node)
+    # collect 2-arg calls grouped by enclosing statement
+    def enclosing_stmt(rn):
+        cur = rn
+        while cur is not None:
+            p = parent.get(id(cur))
+            if isinstance(p, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return None
+            if isinstance(p, (ast.stmt,)) and not isinstance(p, (ast.Expr,)):
+                # p itself is a statement containing rn
+                pass
+            for field in ("body", "orelse", "finalbody", "handlers"):
+                pass
+            cur = p
+        return None
+    # simpler: group calls by their nearest statement ancestor
+    stmt_of = {}
+    def _find_stmt(n):
+        cur = n
+        while cur is not None:
+            p = parent.get(id(cur))
+            if p is None:
+                return None
+            if isinstance(p, ast.stmt) and not isinstance(p, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return p
+            cur = p
+        return None
+    all_calls = [c for c in ast.walk(node) if isinstance(c, ast.Call) and len(c.args) == 2 and c.keywords == []]
+    # group by (statement, callee text)
+    groups = {}
+    for c in all_calls:
+        st = _find_stmt(c)
+        key = (id(st), ast.unparse(c.func))
+        groups.setdefault(key, []).append(c)
+    # find candidate mirror pairs
+    candidates = []
+    refuse_reason = None
+    for key, calls in groups.items():
+        if len(calls) > 2:
+            refuse_reason = "statement has more than two calls to the same callee"
+            break
+        if len(calls) < 2:
+            continue
+        # exactly two calls
+        c1, c2 = calls[0], calls[1]
+        # arg counts equal (both 2 by filter)
+        # side effects: neither arg is a Call
+        for c in (c1, c2):
+            for a in c.args:
+                if isinstance(a, ast.Call):
+                    refuse_reason = "an argument is a call with side effects"
+                    break
+            if refuse_reason:
+                break
+        if refuse_reason:
+            break
+        # get arg source texts
+        def arg_text(arg, call):
+            s, e = _byte_offsets(text, arg)
+            return raw[s:e].decode("utf-8") if raw[s:e] else ast.unparse(arg)
+        a0 = arg_text(c1.args[0], c1)
+        a1 = arg_text(c1.args[1], c1)
+        b0 = arg_text(c2.args[0], c2)
+        b1 = arg_text(c2.args[1], c2)
+        # mirror: the two calls share an argument that sits in opposite slots
+        _shared = (a0.strip() == b1.strip() and a0.strip() != a1.strip()) or \
+                 (a1.strip() == b0.strip() and a0.strip() != a1.strip())
+        if _shared:
+            candidates.append((c1, c2, a0, a1))
+    if refuse_reason is not None:
+        info["reason"] = refuse_reason
+        return None, info
+    if not candidates:
+        info["reason"] = "no argument-order candidate found"
+        return None, info
+    if len(candidates) > 1:
+        info["reason"] = "more than one argument-order candidate"
+        return None, info
+    c1, c2, a0, a1 = candidates[0]
+    # determine reference: majority among other same-callee 2-arg calls in file
+    # fallback: second call (c2) is reference; fix c1 (first in source order)
+    # sort by position
+    if c1.lineno > c2.lineno or (c1.lineno == c2.lineno and c1.col_offset > c2.col_offset):
+        c1, c2 = c2, c1
+        a0, a1 = a1, a0
+    # now c1 is first, c2 is second (reference). fix c1 to match c2's order: (a1, a0) -> (a0? no)
+    # c1 currently (a0, a1) where a0==b1, a1==b0. reference c2 is (b0, b1) = (a1, a0). so new c1 should be (a1, a0).
+    # Actually we want c1's args to follow c2's order: c2 args are (a1, a0). so new c1 = callee(a1, a0).
+    callee_text = ast.unparse(c1.func)
+    new_call_text = callee_text + "(" + a1.strip() + ", " + a0.strip() + ")"
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # build new function
+    cs, ce = _byte_offsets(text, c1)
+    rel_s = cs - func_start
+    rel_e = ce - func_start
+    new_func = raw_func[:rel_s] + new_call_text + raw_func[rel_e:]
+    try:
+        parsed = ast.parse(new_func)
+    except (UnicodeError, SyntaxError, ValueError, RecursionError):
+        info["reason"] = "argument-order edit produced invalid Python"
+        return None, info
+    _bare_name = name.split(".")[-1] if isinstance(name, str) else name
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+            parsed.body[0].name != _bare_name):
+        info["reason"] = "argument-order edit changed the named function shape"
+        return None, info
+    _changed_field = _identity_changed(target, new_func)
+    if _changed_field is not None:
+        info["reason"] = "edit changed the target identity: " + _changed_field
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build a unique argument-order edit"
+        return None, info
+    info["steps"] = 1
+    info["reason"] = "aligned argument order to sibling call"
+    return edit, info
+
 def _rename_ambiguous(files: dict, old: str) -> bool:
     for data in files.values():
         tree = data["tree"]
@@ -10723,6 +10857,34 @@ def task_requires_failure_discovery(work, task: str, *, named_paths=None) -> boo
     return True
 
 
+def _weak_patch_reason(old: str, new: str) -> str | None:
+    """Return a reason if the patch weakens a boolean condition, else None."""
+    try:
+        old_tree = ast.parse(old)
+        new_tree = ast.parse(new)
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    def _boolops(tree):
+        out = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.BoolOp):
+                op = "and" if isinstance(node.op, ast.And) else "or"
+                out.append((op, len(node.values)))
+        return out
+    old_sigs = _boolops(old_tree)
+    new_sigs = _boolops(new_tree)
+    if len(new_sigs) < len(old_sigs):
+        return "dropped a boolean condition"
+    for i, (o_op, o_n) in enumerate(old_sigs):
+        if i >= len(new_sigs):
+            break
+        n_op, n_n = new_sigs[i]
+        if o_op != n_op:
+            return "changed boolean operator " + o_op + " to " + n_op
+        if n_n < o_n:
+            return "dropped a condition clause"
+    return None
+
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
          test_command=None, memory_hint=None, named_paths=None, callers=None,
          test_failure_context=None) -> dict:
@@ -10741,6 +10903,26 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             break
         if first_result is None:
             first_result = result
+        # weak-patch gate: refuse patches that weaken a boolean condition
+        if result.get("status") == "planned" and isinstance(result.get("plan"), dict):
+            _wp_reason = None
+            for _ed in result["plan"].get("edits", []):
+                _old = _ed.get("old")
+                _new = _ed.get("new")
+                if isinstance(_old, str) and isinstance(_new, str):
+                    _r = _weak_patch_reason(_old, _new)
+                    if _r is not None:
+                        _wp_reason = _r
+                        break
+            if _wp_reason is not None:
+                result = {
+                    "status": "refused",
+                    "strategy": "weak_patch",
+                    "summary": "weak_patch: " + _wp_reason,
+                    "plan": None,
+                    "target": result.get("target"),
+                }
+                break
         if result.get("status") == "planned":
             break
         # log per-candidate line
@@ -10771,7 +10953,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             break
     if not isinstance(result, dict):
         result = {"status": "unsupported", "summary": "no plan", "plan": None}
-    if (not isinstance(result, dict) or result.get("status") != "planned") and first_result is not None:
+    if (not isinstance(result, dict) or (result.get("status") not in ("planned", "refused"))) and first_result is not None:
         result = first_result
     if isinstance(result, dict) and isinstance(result.get("plan"), dict):
         result["plan"]["callers"] = list(result.get("callers") or [])
@@ -11113,6 +11295,31 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if emit:
                 emit({"round": 1, "tool": "native_planner", "path": stray_edit["path"],
                       "status": "planned", "reason": "stray-return"})
+            return result
+    argorder_edit, argorder_info = _try_argument_order(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("argument-order", argorder_info)
+    if argorder_edit is not None and not blocked("argument-order"):
+        if argorder_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with argument-order."
+                ),
+                "plan": {"goal": task, "edits": [argorder_edit]},
+                "strategy": "argument-order",
+                "steps": argorder_info.get("steps", 0),
+                "attempts": 1,
+            })
+            result["evidence"].update({
+                "steps_scanned": len(files),
+            })
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": argorder_edit["path"],
+                      "status": "planned", "reason": "argument-order"})
             return result
     exception_edit, exception_info = _try_exception_type(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
