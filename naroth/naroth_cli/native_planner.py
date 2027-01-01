@@ -258,12 +258,12 @@ def _order_pair_firing(text: str) -> bool:
     return False
 
 
-class AttemptCapReached(Exception):
+class AttemptCapReached(BaseException):
     """Raised when the per-run attempt cap is reached."""
     pass
 
 
-class PlanDeadlineReached(Exception):
+class PlanDeadlineReached(BaseException):
     """Raised when the plan-stage deadline is reached."""
     pass
 
@@ -5954,6 +5954,8 @@ def _find_raise_line_via_run(work, target, failure_context):
             else:
                 exec(code, ns)
         except BaseException as e:
+            if isinstance(e, PlanDeadlineReached):
+                raise
             tb = e.__traceback__
             last = None
             while tb is not None:
@@ -6142,6 +6144,8 @@ def _find_raise_line_via_run(work, target, failure_context):
             else:
                 exec(code, ns)
         except BaseException as e:
+            if isinstance(e, PlanDeadlineReached):
+                raise
             tb = e.__traceback__
             last = None
             while tb is not None:
@@ -11201,6 +11205,14 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     _PLAN_START = _time_mod2.monotonic()
     _STRATEGY_LAST = _PLAN_START
     _PLAN_ACTIVE = True
+    # Hard deadline: a signal interrupts even a strategy that is still running.
+    import signal as _sig
+    def _deadline_signal_handler(_signum, _frame):
+        raise PlanDeadlineReached()
+    _prev_sig_handler = _sig.getsignal(_sig.SIGALRM)
+    _prev_sig_alarm = _sig.alarm(0)
+    _sig.signal(_sig.SIGALRM, _deadline_signal_handler)
+    _sig.alarm(_plan_deadline if _plan_deadline > 0 else 45)
     tried = set()
     result = None
     first_result = None
@@ -11327,12 +11339,23 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         result["summary"] = (
             result["summary"].rstrip() + " Memory skipped: " + ", ".join(str(item) for item in skipped) + "."
         )
+    import signal as _sig
+    _sig.alarm(0)
+    _sig.signal(_sig.SIGALRM, _prev_sig_handler)
+    if _prev_sig_alarm and _prev_sig_alarm > 0:
+        _sig.alarm(_prev_sig_alarm)
+    _PLAN_ACTIVE = False
     return result
 
 
 def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
                test_command=None, memory_hint=None, named_paths=None, callers=None,
                test_failure_context=None, excluded_targets=None) -> dict:
+    # Hard deadline check at entry.
+    global _PLAN_DEADLINE, _PLAN_START
+    import time as _tdc
+    if _PLAN_ACTIVE and _PLAN_DEADLINE > 0 and (_tdc.monotonic() - _PLAN_START) >= _PLAN_DEADLINE:
+        raise PlanDeadlineReached()
     caller_list = _clean_callers(callers)
     requested_step_budget = (
         step_budget if type(step_budget) is int and step_budget > 0 else 1

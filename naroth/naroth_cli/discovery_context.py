@@ -1134,6 +1134,110 @@ def _spec_packet_for_target(target: dict | None, work: Path) -> dict:
     return packet
 
 
+def _key_fallback_status(target_frame, work, frames):
+    """Return 'allow', 'refuse', or 'na' for the key-fallback kind."""
+    import re as _re
+    import ast as _ast
+    from pathlib import Path as _P
+    pkt = _spec_packet_for_target(target_frame, work)
+    src = pkt.get("source") or ""
+    keys_read = set(_re.findall(r'\.get\(\s*["\']([A-Za-z_][A-Za-z0-9_]*)["\']\s*\)', src))
+    if len(keys_read) == 0:
+        return "na"
+    if len(keys_read) > 1:
+        return "refuse"
+    read_key = next(iter(keys_read))
+    test_frame = None
+    for f in frames:
+        if f.get("test"):
+            test_frame = f
+            break
+    if not test_frame or not test_frame.get("path"):
+        return "na"
+    test_path = _P(work) / test_frame["path"]
+    try:
+        tree = _ast.parse(test_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, SyntaxError, ValueError):
+        return "na"
+    method_node = None
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.FunctionDef) and getattr(node, "lineno", 0) <= test_frame.get("line", 0) <= getattr(node, "end_lineno", 0):
+            method_node = node
+            break
+    if method_node is None:
+        for node in _ast.walk(tree):
+            if isinstance(node, _ast.FunctionDef):
+                method_node = node
+                break
+    if method_node is None:
+        return "na"
+    dict_arg = None
+    expected_node = None
+    for node in _ast.walk(method_node):
+        if isinstance(node, _ast.Assert) and isinstance(node.test, _ast.Compare):
+            comp = node.test
+            if len(comp.ops) == 1 and isinstance(comp.ops[0], _ast.Eq) and len(comp.comparators) == 1:
+                left = comp.left
+                if isinstance(left, _ast.Call):
+                    for a in left.args:
+                        if isinstance(a, _ast.Dict):
+                            dict_arg = a
+                    expected_node = comp.comparators[0]
+    if dict_arg is None or expected_node is None:
+        return "na"
+    imports = _test_import_map(test_path, work)
+    ns = {}
+    import sys as _sys
+    _sys.path.insert(0, str(_P(work)))
+    for name, modpath in imports.items():
+        try:
+            modname = modpath.replace("/", ".").replace("\\", ".")
+            if modname.endswith(".py"):
+                modname = modname[:-3]
+            import importlib as _il
+            m = _il.import_module(modname)
+            short = modpath.rsplit("/", 1)[-1].replace(".py", "")
+            ns[name] = m
+            ns[short] = m
+        except Exception:
+            pass
+    def _eval(n):
+        try:
+            if isinstance(n, _ast.Constant):
+                return n.value, True
+            if isinstance(n, _ast.Name):
+                return ns.get(n.id, None), n.id in ns
+            if isinstance(n, _ast.Attribute):
+                base, ok = _eval(n.value)
+                if ok and hasattr(base, n.attr):
+                    return getattr(base, n.attr), True
+                return None, False
+            return None, False
+        except Exception:
+            return None, False
+    dkeys = []
+    dvals = []
+    for k, v in zip(dict_arg.keys, dict_arg.values):
+        kv, kok = _eval(k)
+        vv, vok = _eval(v)
+        dkeys.append((kv, kok))
+        dvals.append((vv, vok))
+    read_key_present = any(kok and kv == read_key for kv, kok in dkeys)
+    if read_key_present:
+        return "na"
+    exp_val, exp_ok = _eval(expected_node)
+    if not exp_ok or not isinstance(exp_val, str):
+        return "refuse"
+    matching = 0
+    for (kv, kok), (vv, vok) in zip(dkeys, dvals):
+        if vok and isinstance(vv, str) and vv == exp_val:
+            matching += 1
+    if matching == 0:
+        return "na"
+    if matching >= 2:
+        return "refuse"
+    return "allow"
+
 def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                    error_line: str | None, work: Path) -> dict:
     test_frame = next(
@@ -1265,18 +1369,27 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                     "could not find a target frame in the failing test traceback; "
                     "refusing to guess an oracle"
                 )
-            elif (not meta.get("expected_constant", True) or not has_traceback):
-                # Rule: refuse only when the expected value cannot be read as a
-                # constant at all (a call, an attribute on a computed object, a
-                # comprehension, or a name that is not a literal assignment). A
-                # literal inside an assert, or a value from a literal-only
-                # expression, passes through to the planner.
-                refusal_reason = (
-                    "failing assertion does not expose a direct literal expected value; "
-                    "expected value is computed, aggregated, or indirect; refusing to guess an oracle"
-                )
             else:
-                refusal_reason = None
+                kf = _key_fallback_status(target_frame, work, frames)
+                if kf == "allow":
+                    refusal_reason = None
+                elif kf == "refuse":
+                    refusal_reason = (
+                        "failing assertion does not expose a direct literal expected value; "
+                        "expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+                    )
+                elif (not meta.get("expected_constant", True) or not has_traceback):
+                    # Rule: refuse only when the expected value cannot be read as a
+                    # constant at all (a call, an attribute on a computed object, a
+                    # comprehension, or a name that is not a literal assignment). A
+                    # literal inside an assert, or a value from a literal-only
+                    # expression, passes through to the planner.
+                    refusal_reason = (
+                        "failing assertion does not expose a direct literal expected value; "
+                        "expected value is computed, aggregated, or indirect; refusing to guess an oracle"
+                    )
+                else:
+                    refusal_reason = None
         else:
             if has_traceback:
                 refusal_reason = None
