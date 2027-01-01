@@ -1196,14 +1196,33 @@ def verify(source,name,args,cases,constants=None):
         if type(f) is not ast.FunctionDef or f.name!=name or f.decorator_list or f.returns or f.type_comment or getattr(f,'type_params',[]): return False
         a=f.args
         if a.posonlyargs or a.kwonlyargs or a.vararg or a.kwarg or a.defaults or a.kw_defaults or any(x.annotation for x in a.args): return False
-        if [x.arg for x in a.args]!=list(args) or len(f.body)!=1 or type(f.body[0]) is not ast.Return: return False
-        validate_expression(f.body[0].value,set(args)|set(globals_))
+        if [x.arg for x in a.args]!=list(args): return False
+        body=list(f.body)
+        if body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant) and type(body[0].value.value) is str:
+            body=body[1:]
+        # Single-return shape (existing).
+        single_return = (len(body)==1 and isinstance(body[0],ast.Return) and body[0].value is not None)
+        # Guard-return shape: one leading `if <cond>: return <expr>` then `return <expr>`.
+        guard_return = (len(body)==2 and isinstance(body[0],ast.If)
+                        and not body[0].orelse and len(body[0].body)==1
+                        and isinstance(body[0].body[0],ast.Return) and body[0].body[0].value is not None
+                        and isinstance(body[1],ast.Return) and body[1].value is not None)
+        if not (single_return or guard_return): return False
+        if single_return:
+            validate_expression(f.body if False else body[0].value,set(args)|set(globals_))
+        else:
+            validate_expression(body[0].test,set(args)|set(globals_))
+            validate_expression(body[0].body[0].value,set(args)|set(globals_))
+            validate_expression(body[1].value,set(args)|set(globals_))
         for values,expected in cases:
             if type(values) not in (list,tuple) or len(values)!=len(args): return False
             for v in values: bounded(v)
             bounded(expected)
-            env=dict(globals_); env.update(zip(args,values))
-            value=evaluate(f.body[0].value,env,[MAX_FUEL])
+            if single_return:
+                env=dict(globals_); env.update(zip(args,values))
+                value=evaluate(body[0].value,env,[MAX_FUEL])
+            else:
+                value=evaluate_function(f,values,globals_,[MAX_FUEL],{},0,(name,))
             if not exact(value,expected): return False
         return True
     except (SyntaxError,ValueError,TypeError,KeyError,ArithmeticError,IndexError,RecursionError): return False
