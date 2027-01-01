@@ -5811,6 +5811,382 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
     return edit, info
 
 
+def _find_raise_line_via_run(work, target, failure_context):
+    """Return the source line number of the raise that fires for the failing call, or None."""
+    import os
+    import sys
+    import importlib.util
+    from pathlib import Path as _Path
+    if not isinstance(failure_context, dict):
+        return None
+    fa = failure_context.get("failing_assertion")
+    if not isinstance(fa, str):
+        return None
+    call_line = None
+    for line in fa.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if "assertRaises" in s or "assertRaisesRegex" in s or "raises" in s:
+            continue
+        call_line = s
+        break
+    if not call_line:
+        return None
+    tpath = target.get("path") if isinstance(target, dict) else None
+    if not tpath and isinstance(target, dict):
+        tpath = (target.get("data") or {}).get("path")
+    if not tpath:
+        return None
+    mod_file = os.path.join(work, tpath)
+    if not os.path.exists(mod_file):
+        return None
+    base_dir = os.path.dirname(os.path.join(work, tpath))
+    old_path = list(sys.path)
+    try:
+        if work not in sys.path:
+            sys.path.insert(0, work)
+        if base_dir not in sys.path:
+            sys.path.insert(0, base_dir)
+        spec = importlib.util.spec_from_file_location("_rt_mod", mod_file)
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(mod)
+        except Exception:
+            return None
+        ns = dict(mod.__dict__)
+        ns.setdefault("Path", _Path)
+        # allow dotted module access
+        mod_name = os.path.splitext(os.path.basename(tpath))[0]
+        ns.setdefault(mod_name, mod)
+        try:
+            code = compile(call_line, "<call>", "eval")
+            is_eval = True
+        except SyntaxError:
+            code = compile(call_line, "<call>", "exec")
+            is_eval = False
+        try:
+            if is_eval:
+                eval(code, ns)
+            else:
+                exec(code, ns)
+        except BaseException as e:
+            tb = e.__traceback__
+            last = None
+            while tb is not None:
+                if tb.tb_frame.f_code.co_filename.endswith(os.path.basename(tpath)):
+                    last = tb.tb_lineno
+                tb = tb.tb_next
+            return last
+        return None
+    except Exception:
+        return None
+    finally:
+        sys.path[:] = old_path
+
+
+def _try_raise_type(name: str, target: dict, task: str, failure_context, budget: int = 8, *,
+                    test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "raise-type", "steps": 0, "reason": ""}
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    ee = failure_context.get("exception_expectation")
+    if not isinstance(ee, dict) or not ee.get("exception"):
+        info["reason"] = "test does not assert a specific exception type"
+        return None, info
+    wanted = ee.get("exception")
+    import builtins
+    wanted_cls = getattr(builtins, wanted, None)
+    if not (isinstance(wanted_cls, type) and issubclass(wanted_cls, BaseException)):
+        info["reason"] = "wanted exception type is not a built-in exception"
+        return None, info
+    raises, current_types, error = _target_raise_nodes(target["node"])
+    if error:
+        info["reason"] = error
+        return None, info
+    if not raises:
+        info["reason"] = "target function has no simple raise statement to edit"
+        return None, info
+    wrong_raises = [r for r in raises if getattr(r[1], "id", None) != wanted]
+    if not wrong_raises:
+        info["reason"] = "target function already raises " + wanted
+        return None, info
+    # parent map for except-block detection
+    node = target["node"]
+    parent = {}
+    def _walk(n, p=None):
+        parent[id(n)] = p
+        for c in ast.iter_child_nodes(n):
+            _walk(c, n)
+    _walk(node)
+    def in_except(raise_node):
+        cur = raise_node
+        while cur is not None:
+            p = parent.get(id(cur))
+            if isinstance(p, ast.ExceptHandler):
+                return True
+            cur = p
+        return False
+    non_except = [r for r in wrong_raises if not in_except(r[0])]
+    if not non_except:
+        info["reason"] = "raise is inside an except block that re-raises"
+        return None, info
+    wrong_raises = non_except
+    # select target raise
+    selected = None
+    if len(wrong_raises) == 1:
+        selected = wrong_raises[0]
+    else:
+        raise_line = _find_raise_line_via_run(work, target, failure_context)
+        if raise_line is not None:
+            for r in wrong_raises:
+                if r[0].lineno == raise_line:
+                    selected = r
+                    break
+        if selected is None:
+            info["reason"] = "could not determine which raise to change"
+            return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, target["node"])
+    raw_func = raw[func_start:func_end]
+    raise_node, exc_name = selected
+    start, end = _byte_offsets(text, exc_name)
+    rel_start = start - func_start
+    rel_end = end - func_start
+    if not (0 <= rel_start < rel_end <= len(raw_func)):
+        info["reason"] = "could not locate the raise exception name inside the target function"
+        return None, info
+    if raw_func[rel_start:rel_end] != exc_name.id.encode("utf-8"):
+        info["reason"] = "raise exception name span did not match the current exception type"
+        return None, info
+    out = bytearray()
+    out.extend(raw_func[:rel_start])
+    out.extend(wanted.encode("utf-8"))
+    out.extend(raw_func[rel_end:])
+    try:
+        new_func = out.decode("utf-8")
+        parsed = ast.parse(new_func)
+    except (UnicodeError, SyntaxError, ValueError, RecursionError):
+        info["reason"] = "raise type edit produced invalid Python"
+        return None, info
+    _bare_name = name.split(".")[-1] if isinstance(name, str) else name
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+            parsed.body[0].name != _bare_name):
+        info["reason"] = "raise type edit changed the named function shape"
+        return None, info
+    _changed_field = _identity_changed(target, new_func)
+    if _changed_field is not None:
+        info["reason"] = "edit changed the target identity: " + _changed_field
+        return None, info
+    new_raises, new_types, new_error = _target_raise_nodes(parsed.body[0])
+    if new_error or not new_raises:
+        info["reason"] = "raise type edit did not cleanly replace the raise type"
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build a unique raise-type edit"
+        return None, info
+    info["steps"] = 1
+    info["previous_exception_type"] = exc_name.id
+    info["exception_type"] = wanted
+    info["reason"] = "changed the raise type from " + exc_name.id + " to " + wanted
+    return edit, info
+
+def _find_raise_line_via_run(work, target, failure_context):
+    """Return the source line number of the raise that fires for the failing call, or None."""
+    import os
+    import sys
+    import importlib.util
+    from pathlib import Path as _Path
+    if not isinstance(failure_context, dict):
+        return None
+    fa = failure_context.get("failing_assertion")
+    if not isinstance(fa, str):
+        return None
+    call_line = None
+    for line in fa.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if "assertRaises" in s or "assertRaisesRegex" in s or "raises" in s:
+            continue
+        call_line = s
+        break
+    if not call_line:
+        return None
+    tpath = target.get("path") if isinstance(target, dict) else None
+    if not tpath and isinstance(target, dict):
+        tpath = (target.get("data") or {}).get("path")
+    if not tpath:
+        return None
+    mod_file = os.path.join(work, tpath)
+    if not os.path.exists(mod_file):
+        return None
+    base_dir = os.path.dirname(os.path.join(work, tpath))
+    old_path = list(sys.path)
+    try:
+        if work not in sys.path:
+            sys.path.insert(0, work)
+        if base_dir not in sys.path:
+            sys.path.insert(0, base_dir)
+        spec = importlib.util.spec_from_file_location("_rt_mod", mod_file)
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(mod)
+        except Exception:
+            return None
+        ns = dict(mod.__dict__)
+        ns.setdefault("Path", _Path)
+        # allow dotted module access
+        mod_name = os.path.splitext(os.path.basename(tpath))[0]
+        ns.setdefault(mod_name, mod)
+        try:
+            code = compile(call_line, "<call>", "eval")
+            is_eval = True
+        except SyntaxError:
+            code = compile(call_line, "<call>", "exec")
+            is_eval = False
+        try:
+            if is_eval:
+                eval(code, ns)
+            else:
+                exec(code, ns)
+        except BaseException as e:
+            tb = e.__traceback__
+            last = None
+            while tb is not None:
+                if tb.tb_frame.f_code.co_filename.endswith(os.path.basename(tpath)):
+                    last = tb.tb_lineno
+                tb = tb.tb_next
+            return last
+        return None
+    except Exception:
+        return None
+    finally:
+        sys.path[:] = old_path
+
+
+def _try_raise_type(name: str, target: dict, task: str, failure_context, budget: int = 8, *,
+                    test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "raise-type", "steps": 0, "reason": ""}
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    ee = failure_context.get("exception_expectation")
+    if not isinstance(ee, dict) or not ee.get("exception"):
+        info["reason"] = "test does not assert a specific exception type"
+        return None, info
+    wanted = ee.get("exception")
+    import builtins
+    wanted_cls = getattr(builtins, wanted, None)
+    if not (isinstance(wanted_cls, type) and issubclass(wanted_cls, BaseException)):
+        info["reason"] = "wanted exception type is not a built-in exception"
+        return None, info
+    raises, current_types, error = _target_raise_nodes(target["node"])
+    if error:
+        info["reason"] = error
+        return None, info
+    if not raises:
+        info["reason"] = "target function has no simple raise statement to edit"
+        return None, info
+    wrong_raises = [r for r in raises if getattr(r[1], "id", None) != wanted]
+    if not wrong_raises:
+        info["reason"] = "target function already raises " + wanted
+        return None, info
+    # parent map for except-block detection
+    node = target["node"]
+    parent = {}
+    def _walk(n, p=None):
+        parent[id(n)] = p
+        for c in ast.iter_child_nodes(n):
+            _walk(c, n)
+    _walk(node)
+    def in_except(raise_node):
+        cur = raise_node
+        while cur is not None:
+            p = parent.get(id(cur))
+            if isinstance(p, ast.ExceptHandler):
+                return True
+            cur = p
+        return False
+    non_except = [r for r in wrong_raises if not in_except(r[0])]
+    if not non_except:
+        info["reason"] = "raise is inside an except block that re-raises"
+        return None, info
+    wrong_raises = non_except
+    # select target raise
+    selected = None
+    if len(wrong_raises) == 1:
+        selected = wrong_raises[0]
+    else:
+        raise_line = _find_raise_line_via_run(work, target, failure_context)
+        if raise_line is not None:
+            for r in wrong_raises:
+                if r[0].lineno == raise_line:
+                    selected = r
+                    break
+        if selected is None:
+            info["reason"] = "could not determine which raise to change"
+            return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, target["node"])
+    raw_func = raw[func_start:func_end]
+    raise_node, exc_name = selected
+    start, end = _byte_offsets(text, exc_name)
+    rel_start = start - func_start
+    rel_end = end - func_start
+    if not (0 <= rel_start < rel_end <= len(raw_func)):
+        info["reason"] = "could not locate the raise exception name inside the target function"
+        return None, info
+    if raw_func[rel_start:rel_end] != exc_name.id.encode("utf-8"):
+        info["reason"] = "raise exception name span did not match the current exception type"
+        return None, info
+    out = bytearray()
+    out.extend(raw_func[:rel_start])
+    out.extend(wanted.encode("utf-8"))
+    out.extend(raw_func[rel_end:])
+    try:
+        new_func = out.decode("utf-8")
+        parsed = ast.parse(new_func)
+    except (UnicodeError, SyntaxError, ValueError, RecursionError):
+        info["reason"] = "raise type edit produced invalid Python"
+        return None, info
+    _bare_name = name.split(".")[-1] if isinstance(name, str) else name
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+            parsed.body[0].name != _bare_name):
+        info["reason"] = "raise type edit changed the named function shape"
+        return None, info
+    _changed_field = _identity_changed(target, new_func)
+    if _changed_field is not None:
+        info["reason"] = "edit changed the target identity: " + _changed_field
+        return None, info
+    new_raises, new_types, new_error = _target_raise_nodes(parsed.body[0])
+    if new_error or not new_raises:
+        info["reason"] = "raise type edit did not cleanly replace the raise type"
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build a unique raise-type edit"
+        return None, info
+    info["steps"] = 1
+    info["previous_exception_type"] = exc_name.id
+    info["exception_type"] = wanted
+    info["reason"] = "changed the raise type from " + exc_name.id + " to " + wanted
+    return edit, info
+
 def _rename_ambiguous(files: dict, old: str) -> bool:
     for data in files.values():
         tree = data["tree"]
@@ -10573,6 +10949,33 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
         return result
+    raise_edit, raise_info = _try_raise_type(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("raise", raise_info)
+    if raise_edit is not None and not blocked("raise-type"):
+        if raise_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with raise-type."
+                ),
+                "plan": {"goal": task, "edits": [raise_edit]},
+                "strategy": "raise-type",
+                "steps": raise_info.get("steps", 0),
+                "attempts": 1,
+            })
+            result["evidence"].update({
+                "previous_exception_type": raise_info.get("previous_exception_type"),
+                "exception_type": raise_info.get("exception_type"),
+                "steps_scanned": len(files),
+            })
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": raise_edit["path"],
+                      "status": "planned", "reason": "raise-type"})
+            return result
     exception_edit, exception_info = _try_exception_type(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
         failure_context=test_failure_context,

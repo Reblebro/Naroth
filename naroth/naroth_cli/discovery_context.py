@@ -1206,12 +1206,16 @@ def _build_context(kind: str, method: str, test_id: str, frames: list[dict],
                     and not any(c.get("function", "").startswith("assert")
                                 and c.get("function", "") not in ("assertRaises", "assertRaisesRegex",
                                                                   "assertWarns", "assertWarnsRegex")
-                                for c in method_calls)):
+                                for c in method_calls)
+                    and (actual_exception is None
+                         or (isinstance(actual_exception, dict)
+                             and actual_exception.get("type") == "AssertionError"))):
                 # Rule: refuse only when the test expects an exception and the
-                # traceback shows no exception and there is no value assertion
-                # elsewhere in the method (round117 case). A test that expects a
-                # value and a raise at different call sites, or that raises and
-                # asserts, passes through to the planner.
+                # traceback shows no exception (or an AssertionError "did not
+                # raise") and there is no value assertion elsewhere in the
+                # method (round117 case). A test that raises a different
+                # built-in exception (raise-type case) passes through to the
+                # planner.
                 refusal_reason = (
                     "test expects %s to be raised; "
                     "no supported raise/exception edit strategy" % expectation.get("exception", "an exception")
@@ -1379,6 +1383,21 @@ def _parse_pytest_failure(output: str, work: Path) -> dict | None:
             error_line = stripped[1:].strip()
         elif stripped.startswith(("AssertionError:", "ValueError:", "TypeError:", "IndexError:", "KeyError:")) and error_line is None:
             error_line = stripped
+    # Fall back: scan the entire output for an exception line when the first
+    # block (which carries the frames) did not include one, e.g. pytest's
+    # second "_ _ _" block for assertRaises failures that raised a different
+    # exception type.
+    if error_line is None:
+        for raw in lines:
+            stripped = raw.strip()
+            cand = None
+            if raw.startswith("E ") or raw.startswith("E\t"):
+                cand = stripped[1:].strip()
+            elif _ERROR_RE.match(stripped):
+                cand = stripped
+            if cand and _ERROR_RE.match(cand):
+                error_line = cand
+                break
     test_id = None
     for line in lines:
         match = re.match(r"^FAILED\s+(\S+)", line.strip())
