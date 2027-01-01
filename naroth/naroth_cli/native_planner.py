@@ -11837,6 +11837,52 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             emit({"round": 1, "tool": "native_planner", "path": dtl_edit["path"],
                   "status": "planned", "reason": "default-too-low"})
         return result
+    mcf_edit, mcf_info = _try_missing_case_fold(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("missing-case-fold", mcf_info)
+    if mcf_edit is not None and not blocked("missing-case-fold"):
+        if mcf_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with missing-case-fold."
+                ),
+                "plan": {"goal": task, "edits": [mcf_edit]},
+                "strategy": "missing-case-fold",
+                "steps": mcf_info.get("steps", 0),
+                "attempts": 1,
+            })
+            result["evidence"].update({"steps_scanned": len(files)})
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": mcf_edit["path"],
+                      "status": "planned", "reason": "missing-case-fold"})
+            return result
+    tc_edit, tc_info = _try_truncating_cast(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("truncating-cast", tc_info)
+    if tc_edit is not None and not blocked("truncating-cast"):
+        if tc_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with truncating-cast."
+                ),
+                "plan": {"goal": task, "edits": [tc_edit]},
+                "strategy": "truncating-cast",
+                "steps": tc_info.get("steps", 0),
+                "attempts": 1,
+            })
+            result["evidence"].update({"steps_scanned": len(files)})
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": tc_edit["path"],
+                      "status": "planned", "reason": "truncating-cast"})
+            return result
     params = _simple_params(target["node"])
     if params is None:
         result["summary"] = (
@@ -16907,3 +16953,206 @@ def _try_default_too_low(name: str, target: dict, task: str, failure_context=Non
     info["steps"] = 1
     info["reason"] = "changed default to " + new_default_str
     return edit, info
+
+
+def _try_missing_case_fold(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "missing-case-fold", "steps": 0, "reason": "", "applicable": False}
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    path = target["path"]
+    import ast as _ast, re as _re
+    try:
+        tree = _ast.parse(text)
+    except SyntaxError:
+        info["reason"] = "could not parse file"
+        return None, info
+    # find candidate functions: those with exactly one IDENT = IDENT assignment
+    cands = []
+    for fn in _ast.walk(tree):
+        if not isinstance(fn, _ast.FunctionDef):
+            continue
+        seg = _ast.get_source_segment(text, fn)
+        if not seg:
+            continue
+        assign_pat = _re.compile(r'(?m)^(\s*)([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([A-Za-z_][A-Za-z0-9_]*)\s*$')
+        matches = list(assign_pat.finditer(seg))
+        if len(matches) >= 2:
+            info["reason"] = "more than one candidate assignment; refusing"
+            return None, info
+        if len(matches) != 1:
+            continue
+        m = matches[0]
+        lhs, rhs = m.group(2), m.group(3)
+        if lhs == rhs:
+            continue
+        # refuse if already folded
+        if ".lower()" in m.group(0) or ".casefold()" in m.group(0):
+            continue
+        # refuse if comparison target has upper-case letters
+        if _re.search(r'["\'][A-Za-z]*[A-Z][A-Za-z]*["\']', seg):
+            info["reason"] = "comparison target has upper-case letters"
+            return None, info
+        cands.append((fn, seg, m, lhs, rhs))
+    _target_bare = (name.split(".")[-1] if isinstance(name, str) else str(name))
+    preferred = [c for c in cands if c[0].name == _target_bare]
+    if preferred:
+        cands = preferred
+    if not cands:
+        info["reason"] = "no case-foldable assignment found"
+        return None, info
+    if len(cands) > 1:
+        info["reason"] = "more than one candidate function; refusing"
+        return None, info
+    fn, seg, m, lhs, rhs = cands[0]
+    indent = m.group(1)
+    new_seg = seg[:m.start()] + f"{indent}{lhs} = {rhs}.lower()" + seg[m.end():]
+    try:
+        parsed = _ast.parse(new_seg)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "edit produced invalid Python"
+        return None, info
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], _ast.FunctionDef)
+            or parsed.body[0].name != fn.name):
+        info["reason"] = "edit changed function shape"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # build edit manually
+    start, end = _byte_offsets(text, fn)
+    _line_start = text.rfind("\n", 0, start) + 1
+    old_func = raw[_line_start:end].decode("utf-8")
+    new_function = new_seg.rstrip("\n")
+    # re-indent
+    _def_line = text.splitlines()[fn.lineno - 1]
+    _file_indent = len(_def_line) - len(_def_line.lstrip())
+    _new_lines = new_function.splitlines()
+    _un = _new_lines[0] if _new_lines else ""
+    _new_indent = len(_un) - len(_un.lstrip())
+    if _file_indent != _new_indent:
+        _delta = _file_indent - _new_indent
+        if _delta >= 0:
+            new_function = "\n".join((" " * _delta) + ln if ln.strip() else ln for ln in _new_lines)
+    if not old_func or old_func == new_function:
+        info["reason"] = "could not build edit"
+        return None, info
+    if text.count(old_func) != 1:
+        # fall back to col_offset
+        old_func = raw[start:end].decode("utf-8")
+        if not old_func or old_func == new_function or text.count(old_func) != 1:
+            info["reason"] = "could not build edit"
+            return None, info
+    edit = {"path": path, "old": old_func, "new": new_function}
+    info["applicable"] = True
+    info["steps"] = 1
+    info["reason"] = "folded case of " + lhs
+    return edit, info
+
+def _try_truncating_cast(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "truncating-cast", "steps": 0, "reason": "", "applicable": False}
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    path = target["path"]
+    import ast as _ast, re as _re
+    # frac hint: check task, failure_context, and test file
+    frac_hint = False
+    for src in (task or "",):
+        if _re.search(r'\d+\.\d+', src):
+            frac_hint = True
+    if failure_context:
+        try:
+            if _re.search(r'\d+\.\d+', str(failure_context)):
+                frac_hint = True
+        except Exception:
+            pass
+    # read test file
+    test_text = ""
+    if test_command:
+        for arg in (test_command if isinstance(test_command, (list, tuple)) else [test_command]):
+            if isinstance(arg, str) and arg.endswith(".py"):
+                # strip ::...
+                tf = arg.split("::")[0]
+                try:
+                    import os
+                    full = tf if os.path.isabs(tf) else (os.path.join(work, tf) if work else tf)
+                    with open(full) as f:
+                        test_text += f.read() + "\n"
+                except Exception:
+                    pass
+    if _re.search(r'\d+\.\d+', test_text):
+        frac_hint = True
+    if not frac_hint:
+        info["reason"] = "test does not use a fractional value"
+        return None, info
+    try:
+        tree = _ast.parse(text)
+    except SyntaxError:
+        info["reason"] = "could not parse file"
+        return None, info
+    cast_pat = _re.compile(r'\b(int|float)\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\)')
+    cands = []
+    for fn in _ast.walk(tree):
+        if not isinstance(fn, _ast.FunctionDef):
+            continue
+        seg = _ast.get_source_segment(text, fn)
+        if not seg:
+            continue
+        matches = list(cast_pat.finditer(seg))
+        if len(matches) >= 2:
+            info["reason"] = "more than one candidate cast; refusing"
+            return None, info
+        if len(matches) != 1:
+            continue
+        cands.append((fn, seg, matches[0]))
+    _target_bare = (name.split(".")[-1] if isinstance(name, str) else str(name))
+    preferred = [c for c in cands if c[0].name == _target_bare]
+    if preferred:
+        cands = preferred
+    if not cands:
+        info["reason"] = "no truncating cast found"
+        return None, info
+    if len(cands) > 1:
+        info["reason"] = "more than one candidate function; refusing"
+        return None, info
+    fn, seg, m = cands[0]
+    inner = m.group(2)
+    new_seg = seg[:m.start()] + inner + seg[m.end():]
+    try:
+        parsed = _ast.parse(new_seg)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "edit produced invalid Python"
+        return None, info
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], _ast.FunctionDef)
+            or parsed.body[0].name != fn.name):
+        info["reason"] = "edit changed function shape"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    start, end = _byte_offsets(text, fn)
+    _line_start = text.rfind("\n", 0, start) + 1
+    old_func = raw[_line_start:end].decode("utf-8")
+    new_function = new_seg.rstrip("\n")
+    _def_line = text.splitlines()[fn.lineno - 1]
+    _file_indent = len(_def_line) - len(_def_line.lstrip())
+    _new_lines = new_function.splitlines()
+    _un = _new_lines[0] if _new_lines else ""
+    _new_indent = len(_un) - len(_un.lstrip())
+    if _file_indent != _new_indent:
+        _delta = _file_indent - _new_indent
+        if _delta >= 0:
+            new_function = "\n".join((" " * _delta) + ln if ln.strip() else ln for ln in _new_lines)
+    if not old_func or old_func == new_function:
+        info["reason"] = "could not build edit"
+        return None, info
+    if text.count(old_func) != 1:
+        old_func = raw[start:end].decode("utf-8")
+        if not old_func or old_func == new_function or text.count(old_func) != 1:
+            info["reason"] = "could not build edit"
+            return None, info
+    edit = {"path": path, "old": old_func, "new": new_function}
+    info["applicable"] = True
+    info["steps"] = 1
+    info["reason"] = "removed truncating cast"
+    return edit, info
+
