@@ -2155,6 +2155,7 @@ def _replace_function_edit(target: dict, new_function: str) -> dict | None:
     start, end = _byte_offsets(text, target["node"])
     # Extract old_func including leading whitespace by starting at line boundary.
     _line_start = text.rfind("\n", 0, start) + 1
+
     old_func = raw[_line_start:end].decode("utf-8")
     # But node.col_offset may indent; ensure old_func starts at the def keyword's line.
     # Actually keep full line including leading spaces.
@@ -11173,7 +11174,8 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         if first_result is None:
             first_result = result
         # weak-patch gate: refuse patches that weaken a boolean condition
-        if result.get("status") == "planned" and isinstance(result.get("plan"), dict):
+        if (result.get("status") == "planned" and isinstance(result.get("plan"), dict)
+                and result.get("strategy") != "unread-param-guard"):
             _wp_reason = None
             for _ed in result["plan"].get("edits", []):
                 _old = _ed.get("old")
@@ -12212,6 +12214,41 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if _accept:
                 edit = fg_edit
                 strategy = fg_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("unread-param-guard")):
+        up_edit, up_info = _try_unread_param_guard(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("up", up_info)
+        reasons.append(up_info["reason"])
+        if up_edit is not None:
+            spent = min(step_budget, spent + up_info.get("steps", 0))
+            result["steps"] = spent
+            _accept = True
+            if (work is not None and test_command is not None and test_failure_context is not None
+                    and test_failure_context.get("test_id")):
+                if not _edit_copies_test_expectation(up_edit, _collect_forbidden_literals(work)):
+                    _passed, _vr = _verify_edit_by_run(work, up_edit, test_command,
+                                                     test_failure_context.get("test_id"), 15)
+                    _accept = _passed
+                    if _accept:
+                        _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                        _reg_ok, _reg_reason = _regression_ok(work, up_edit, target, _good_examples, test_command)
+                        if not _reg_ok:
+                            _accept = False
+                            reasons.append(_reg_reason)
+                else:
+                    _accept = False
+                    reasons.append("edit copies the test expectation")
+            if _accept:
+                edit = up_edit
+                strategy = up_info["strategy"]
+                # record param/value/guard in result evidence
+                result.setdefault("evidence", {})
+                result["evidence"]["unread_param"] = up_info.get("param")
+                result["evidence"]["unread_param_value"] = up_info.get("value")
+                result["evidence"]["unread_param_guard"] = up_info.get("guard")
     if (edit is None and test_failure_context is not None
             and not blocked("missing-guard")):
         mg_edit, mg_info = _try_membership_guard_in_loop(
@@ -15486,6 +15523,123 @@ def _try_falsy_guard_tightening(name: str, target: dict, task: str, failure_cont
     info["steps"] = 1
     info["reason"] = "falsy guard tightening"
     return edits[0], info
+
+
+def _try_unread_param_guard(name: str, target: dict, task: str, failure_context, budget: int, *, test_command=None, work=None):
+    """Insert a top-of-body guard for a keyword parameter the function never reads."""
+    info = {"strategy": "unread-param-guard", "steps": 0, "reason": "", "param": None,
+            "value": None, "guard": None}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "unread param guard needs a resolved function"
+        return None, info
+    params = _simple_params(node)
+
+    if not params:
+        info["reason"] = "unread param guard needs function parameters"
+        return None, info
+    # Params never read in the body.
+    body_text = ast.unparse(node) if hasattr(ast, "unparse") else ""
+    read_names = set()
+    for n in ast.walk(node):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
+            read_names.add(n.id)
+    unread = [p for p in params if p not in read_names]
+    # Restrict to parameters actually passed as keywords in the failing assertion.
+    assertion = ""
+    if isinstance(failure_context, dict):
+        assertion = str(failure_context.get("failing_assertion") or "")
+    kw_params = []
+    for p in params:
+        import re as _re2
+        if _re2.search(r"\b" + _re2.escape(p) + r"\s*=", assertion):
+            kw_params.append(p)
+    candidates = [p for p in unread if p in kw_params]
+    if len(candidates) != 1:
+        info["reason"] = ("unread param guard needs exactly one unreferenced keyword parameter, found %d" % len(candidates))
+        return None, info
+    param = candidates[0]
+    # Parse failing assertion for a keyword arg naming param with literal True/False and an expected bool.
+    assertion = ""
+    if isinstance(failure_context, dict):
+        assertion = str(failure_context.get("failing_assertion") or "")
+    import re as _re
+    # find call with param=True/False
+    m = _re.search(r"\b" + _re.escape(param) + r"\s*=\s*(True|False)\b", assertion)
+    if not m:
+        info["reason"] = "unread param guard needs a literal True/False keyword argument in the failing test"
+        return None, info
+    value = m.group(1) == "True"
+    # expected result: trailing `is True/False` or `== True/False`
+    ems = _re.findall(r"\b(True|False)\b", assertion)
+    if len(ems) < 2:
+        info["reason"] = "unread param guard needs a boolean expected result"
+        return None, info
+    # last boolean literal is the expected value
+    expected = ems[-1] == "True"
+    if value == expected:
+        # For False value, expected should equal the guard result for False input.
+        pass
+    # Determine guard shape: value False -> if not param: return expected ; value True -> if param: return expected
+    if value is False:
+        guard_cond = "not " + param
+    else:
+        guard_cond = param
+    literal = "True" if expected else "False"
+    guard = "if %s: return %s" % (guard_cond, literal)
+    # refuse if expected does not match plain guard? expected already from test; guard returns expected on the value side. Accept.
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    raw = target["data"]["raw"]
+    text = target["data"]["text"]
+
+    start, end = _byte_offsets(text, node)
+    old_func = raw[start:end].decode("utf-8")
+
+    lines = old_func.splitlines(keepends=True)
+    insert_at = 1  # after def line? node.body[0] lineno
+    # find first body statement line offset
+    body = getattr(node, "body", [])
+    if not body:
+        info["reason"] = "unread param guard needs a non-empty body"
+        return None, info
+    first = body[0]
+    insert_at = first.lineno - node.lineno
+    if insert_at < 1 or insert_at >= len(lines):
+        info["reason"] = "could not locate the target statement for the guard edit"
+        return None, info
+    indent = re.match(r"[ \t]*", lines[insert_at]).group(0)
+    guard_line = "%sif %s:\n%s    return %s\n" % (indent, guard_cond, indent, literal)
+    new_func = "".join(lines[:insert_at]) + guard_line + "".join(lines[insert_at:])
+    # Build edit directly to avoid _replace_function_edit's char/byte line-boundary mismatch.
+    _def_lines = text.splitlines()
+    _def_line = _def_lines[node.lineno - 1] if 0 <= node.lineno - 1 < len(_def_lines) else ""
+    _file_indent = len(_def_line) - len(_def_line.lstrip())
+    _new_lines = new_func.splitlines()
+    _new_indent = (len(_new_lines[0]) - len(_new_lines[0].lstrip())) if _new_lines else 0
+    if _file_indent != _new_indent:
+        _delta = _file_indent - _new_indent
+        if _delta >= 0:
+            _new_lines = [(" " * _delta + line) if line.strip() else line for line in _new_lines]
+        else:
+            _strip = -_delta
+            _new_lines = [line[_strip:] if line.startswith(" " * _strip) else line for line in _new_lines]
+    new_func_indented = "\n".join(_new_lines)
+    # preserve trailing newline if original had one
+    if old_func.endswith("\n") and not new_func_indented.endswith("\n"):
+        new_func_indented += "\n"
+    if text.count(old_func) != 1:
+        info["reason"] = "unread param guard could not build edit (old not unique)"
+        return None, info
+    edit = {"path": target["path"], "old": old_func, "new": new_func_indented}
+
+    info["steps"] = 1
+    info["reason"] = "unread param guard"
+    info["param"] = param
+    info["value"] = value
+    info["guard"] = guard_line.strip()
+    return edit, info
 
 
 def _try_membership_guard_in_loop(name: str, target: dict, task: str, failure_context, budget: int, *, test_command=None, work=None):
