@@ -6187,6 +6187,119 @@ def _try_raise_type(name: str, target: dict, task: str, failure_context, budget:
     info["reason"] = "changed the raise type from " + exc_name.id + " to " + wanted
     return edit, info
 
+def _try_stray_return(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *,
+                    test_command=None, work=None) -> tuple[dict | None, dict]:
+    info = {"strategy": "stray-return", "steps": 0, "reason": ""}
+    node = target["node"]
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end].decode("utf-8")
+    # parent map
+    parent = {}
+    def _walk(n, p=None):
+        parent[id(n)] = p
+        for c in ast.iter_child_nodes(n):
+            _walk(c, n)
+    _walk(node)
+    # find bare returns (Return with value None)
+    bare_returns = []
+    for item in ast.walk(node):
+        if isinstance(item, ast.Return) and item.value is None:
+            bare_returns.append(item)
+    # filter: not inside except/finally
+    def in_except_or_finally(rn):
+        cur = rn
+        while cur is not None:
+            p = parent.get(id(cur))
+            if isinstance(p, (ast.ExceptHandler, ast.Try)):
+                # check if p is a Try and rn is in finalbody
+                if isinstance(p, ast.Try) and rn in getattr(p, "finalbody", []):
+                    return True
+                if isinstance(p, ast.ExceptHandler):
+                    return True
+            cur = p
+        return False
+    # filter: must have a following sibling statement in its containing block
+    def containing_list_and_index(rn):
+        # find the list that contains rn
+        cur = rn
+        while True:
+            p = parent.get(id(cur))
+            if p is None:
+                return None, -1
+            for field in ("body", "orelse", "finalbody"):
+                lst = getattr(p, field, None)
+                if isinstance(lst, list) and rn in lst:
+                    idx = lst.index(rn)
+                    return lst, idx
+            cur = p
+    candidates = []
+    for rn in bare_returns:
+        if in_except_or_finally(rn):
+            continue
+        lst, idx = containing_list_and_index(rn)
+        if lst is None:
+            continue
+        if idx >= len(lst) - 1:
+            # last statement of its block -> refuse this one
+            continue
+        # check alone on its line in source
+        lines = raw_func.split("\n")
+        rel_line = rn.lineno - node.lineno
+        if rel_line < 0 or rel_line >= len(lines):
+            continue
+        if lines[rel_line].strip() != "return":
+            continue
+        candidates.append((rn, lst, idx))
+    if not candidates:
+        # determine refusal reason
+        # check if any bare return existed but was disqualified
+        if not bare_returns:
+            info["reason"] = "target function has no bare return statement to remove"
+            return None, info
+        # if all disqualified due to except/finally
+        disqualified_except = [rn for rn in bare_returns if in_except_or_finally(rn)]
+        if disqualified_except and len(disqualified_except) == len(bare_returns):
+            info["reason"] = "bare return is inside an except or finally block"
+            return None, info
+        # if all last statement
+        info["reason"] = "bare return is the last statement of its block"
+        return None, info
+    if len(candidates) > 1:
+        info["reason"] = "more than one bare return candidate; refusing"
+        return None, info
+    rn, lst, idx = candidates[0]
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # build new function by removing the line
+    lines = raw_func.split("\n")
+    rel_line = rn.lineno - node.lineno
+    new_lines = lines[:rel_line] + lines[rel_line + 1:]
+    new_func = "\n".join(new_lines)
+    try:
+        parsed = ast.parse(new_func)
+    except (UnicodeError, SyntaxError, ValueError, RecursionError):
+        info["reason"] = "stray return removal produced invalid Python"
+        return None, info
+    _bare_name = name.split(".")[-1] if isinstance(name, str) else name
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+            parsed.body[0].name != _bare_name):
+        info["reason"] = "stray return removal changed the named function shape"
+        return None, info
+    _changed_field = _identity_changed(target, new_func)
+    if _changed_field is not None:
+        info["reason"] = "edit changed the target identity: " + _changed_field
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build a unique stray-return edit"
+        return None, info
+    info["steps"] = 1
+    info["reason"] = "removed stray bare return"
+    return edit, info
+
 def _rename_ambiguous(files: dict, old: str) -> bool:
     for data in files.values():
         tree = data["tree"]
@@ -10975,6 +11088,31 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if emit:
                 emit({"round": 1, "tool": "native_planner", "path": raise_edit["path"],
                       "status": "planned", "reason": "raise-type"})
+            return result
+    stray_edit, stray_info = _try_stray_return(
+        name, target, task, test_failure_context, budget=step_budget,
+        test_command=test_command, work=work,
+    )
+    _log_strategy("stray-return", stray_info)
+    if stray_edit is not None and not blocked("stray-return"):
+        if stray_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with stray-return."
+                ),
+                "plan": {"goal": task, "edits": [stray_edit]},
+                "strategy": "stray-return",
+                "steps": stray_info.get("steps", 0),
+                "attempts": 1,
+            })
+            result["evidence"].update({
+                "steps_scanned": len(files),
+            })
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": stray_edit["path"],
+                      "status": "planned", "reason": "stray-return"})
             return result
     exception_edit, exception_info = _try_exception_type(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
