@@ -11194,7 +11194,62 @@ def _weak_patch_reason(old: str, new: str) -> str | None:
     # ``x >= 5`` -> ``(x + 1) >= 5``.  A real fix changes the literal.
     if _is_offset_padding(old, new):
         return "offset padding in numeric comparison"
+    if _is_nonboolean_predicate_swap(old, new):
+        return "swapped boolean predicate for non-boolean expression"
     return None
+
+
+_BOOL_PREDICATE_METHODS = frozenset({
+    "startswith", "endswith", "isdigit", "isalpha", "isalnum", "islower",
+    "isupper", "isspace", "isnumeric", "isdecimal", "isidentifier",
+    "isprintable", "isascii", "istitle", "isnumeric",
+})
+_NONBOOL_STRING_METHODS = frozenset({
+    "split", "rsplit", "splitlines", "strip", "lstrip", "rstrip", "replace",
+    "join", "lower", "upper", "title", "capitalize", "casefold", "encode",
+    "decode", "format", "ljust", "rjust", "center", "zfill", "translate",
+    "removeprefix", "removesuffix", "partition", "rpartition", "swapcase",
+})
+
+
+def _is_nonboolean_predicate_swap(old: str, new: str) -> bool:
+    """True if a boolean predicate call was swapped for a non-boolean one."""
+    if not isinstance(old, str) or not isinstance(new, str) or old == new:
+        return False
+    try:
+        old_tree = ast.parse(old)
+        new_tree = ast.parse(new)
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+
+    def _calls(tree):
+        out = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                out.append(node)
+        return out
+
+    old_calls = _calls(old_tree)
+    new_calls = _calls(new_tree)
+    for oc in old_calls:
+        if oc.func.attr not in _BOOL_PREDICATE_METHODS:
+            continue
+        for nc in new_calls:
+            if nc.func.attr not in _NONBOOL_STRING_METHODS:
+                continue
+            if ast.dump(oc.func.value) != ast.dump(nc.func.value):
+                continue
+            if len(oc.args) != len(nc.args):
+                continue
+            if not all(ast.dump(a) == ast.dump(b) for a, b in zip(oc.args, nc.args)):
+                continue
+            if len(oc.keywords) != len(nc.keywords):
+                continue
+            if not all(k.arg == l.arg and ast.dump(k.value) == ast.dump(l.value)
+                       for k, l in zip(oc.keywords, nc.keywords)):
+                continue
+            return True
+    return False
 
 
 def _is_offset_padding(old: str, new: str) -> bool:
@@ -12654,6 +12709,19 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             result["steps"] = spent
             edit = aa_edit
             strategy = aa_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("boolean-return-flip")):
+        brf_edit, brf_info = _try_boolean_return_flip(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("brf", brf_info)
+        reasons.append(brf_info["reason"])
+        if brf_edit is not None:
+            spent = min(step_budget, spent + brf_info.get("steps", 0))
+            result["steps"] = spent
+            edit = brf_edit
+            strategy = brf_info["strategy"]
     if (edit is None and test_failure_context is not None
             and not blocked("slice-truncation-limit")):
         stl_edit, stl_info = _try_slice_truncation_limit(
@@ -14996,7 +15064,16 @@ def _collect_forbidden_literals(work) -> set:
                         for _iv in re.findall(r"'([^']*)'", val) + re.findall(r'"([^"]*)"', val):
                             if _iv:
                                 forbidden.add(_iv)
-                                forbidden.add(iv)
+            # assertTrue/assertFalse with a call containing string literals (e.g. is_test_path("foo_test.py"))
+            for m in re.finditer(r'assert(?:True|False)\s*\((.+?)\)\s*$', text, re.MULTILINE):
+                expr = m.group(1)
+                for sm in re.finditer(r"(?:'([^'\\\\]*(?:\\\\.[^'\\\\]*)*)'|\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\")", expr):
+                    val = sm.group(1) if sm.group(1) is not None else sm.group(2)
+                    if val is not None:
+                        forbidden.add(val)
+                        for _iv in re.findall(r"'([^']*)'", val) + re.findall(r'\"([^\"]*)\"', val):
+                            if _iv:
+                                forbidden.add(_iv)
             # assertRaisesRegex(Exc, <pattern>)
             for m in re.finditer(r'assertRaisesRegex\s*\([^,]+,\s*(.+?)\)\s*$', text, re.MULTILINE):
                 expr = m.group(1)
@@ -17080,6 +17157,11 @@ def _try_attr_alignment(name: str, target: dict, task: str, failure_context, bud
         edit = _replace_function_edit(target, new_func)
         if edit is None:
             continue
+        if (_is_nonboolean_predicate_swap(raw_func.decode("utf-8") if isinstance(raw_func, (bytes, bytearray)) else raw_func,
+                                            new_func)
+                or _weak_patch_reason(raw_func.decode("utf-8") if isinstance(raw_func, (bytes, bytearray)) else raw_func,
+                                     new_func) is not None):
+            continue
         if work is not None and test_command is not None and failure_context.get("test_id"):
             passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
             if not passed:
@@ -17116,6 +17198,66 @@ def _candidate_strings_from_context(failure_context) -> list:
                     if isinstance(lit, str):
                         _add(lit)
     return out
+
+
+def _try_boolean_return_flip(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "boolean-return-flip", "steps": 0, "reason": "", "applicable": False}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    bool_returns = [r for r in ast.walk(node)
+                    if isinstance(r, ast.Return) and isinstance(r.value, ast.Constant)
+                    and isinstance(r.value.value, bool)]
+    if not bool_returns:
+        info["reason"] = "no boolean return literal found"
+        return None, info
+    if len(bool_returns) > 1:
+        info["reason"] = "more than one boolean return candidate"
+        return None, info
+    text = target["data"]["text"]
+    old_func = ast.get_source_segment(text, node)
+    if not old_func:
+        info["reason"] = "could not extract function source"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+    const_node = bool_returns[0].value
+    const_src = ast.get_source_segment(text, const_node)
+    if not const_src or old_func.count(const_src) != 1:
+        info["reason"] = "could not locate boolean return text"
+        return None, info
+    new_val = "False" if const_node.value else "True"
+    new_func = old_func.replace(const_src, new_val, 1)
+    try:
+        parsed = ast.parse(new_func)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "edit produced invalid Python"
+        return None, info
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+            or parsed.body[0].name != bare):
+        info["reason"] = "edit changed function shape"
+        return None, info
+    if text.count(old_func) != 1:
+        info["reason"] = "could not locate function text"
+        return None, info
+    edit = {"path": target["path"], "old": old_func, "new": new_func}
+    if work is not None and test_command is not None and failure_context.get("test_id"):
+        if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+            info["reason"] = "edit copies the test expectation"
+            return None, info
+        passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+        if not passed:
+            info["reason"] = "boolean return flip did not pass verification"
+            return None, info
+    info["steps"] = 1
+    info["reason"] = "flipped boolean return " + const_src + " to " + new_val
+    return edit, info
 
 
 def _try_slice_truncation_limit(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
@@ -17223,7 +17365,7 @@ def _try_call_arg_string_swap(name: str, target: dict, task: str, failure_contex
     for call in ast.walk(node):
         if not isinstance(call, ast.Call):
             continue
-        if not (isinstance(call.func, ast.Attribute) and call.func.attr in ("split", "replace", "join")):
+        if not (isinstance(call.func, ast.Attribute) and call.func.attr in ("split", "replace", "join", "startswith", "endswith")):
             continue
         for a in call.args:
             if isinstance(a, ast.Constant) and isinstance(a.value, str):
@@ -17240,7 +17382,17 @@ def _try_call_arg_string_swap(name: str, target: dict, task: str, failure_contex
     if not deduped_nodes:
         info["reason"] = "no call-argument string literal"
         return None, info
-    new_candidates = _candidate_strings_from_context(failure_context)
+    _ctx_strings = _candidate_strings_from_context(failure_context)
+    # Prefer proper suffixes of context strings (e.g. "_test.py" from "foo_test.py")
+    # so we do not swap in the full test filename.
+    _suffixes = []
+    for cs in _ctx_strings:
+        if isinstance(cs, str):
+            for i in range(1, len(cs)):
+                suf = cs[i:]
+                if len(suf) >= 4 and suf and suf[0] in ("_", ".") and suf not in _suffixes:
+                    _suffixes.append(suf)
+    new_candidates = _suffixes + [c for c in _ctx_strings if c not in _suffixes]
     for extra in (" ", "\t", ",", "/"):
         if extra not in new_candidates:
             new_candidates.append(extra)
@@ -17267,6 +17419,8 @@ def _try_call_arg_string_swap(name: str, target: dict, task: str, failure_contex
         quote = const_src[0] if const_src and const_src[0] in ('"', "'") else '"'
         for new_val in new_candidates:
             if new_val == base:
+                continue
+            if isinstance(new_val, str) and len(new_val) < 3 and isinstance(base, str) and len(base) >= 3:
                 continue
             new_const_src = _escape_for_quote(new_val, quote)
             new_func = old_func.replace(const_src, new_const_src, 1)
@@ -17467,16 +17621,31 @@ def _try_default_too_low(name: str, target: dict, task: str, failure_context=Non
         return None, info
     entry = int_entries[0]
     constants = target.get("constants") or {}
+    module_text = target["data"]["text"] if isinstance(target.get("data"), dict) else ""
     # prefer a module constant with same meaning (value >= 2)
     chosen_const = None
-    # first try constants whose name shares a token with the parameter name
     param_lower = entry["param"].lower()
+    # Prefer constants that are defined but not used elsewhere in the module
+    # (orphaned constants left behind by the defect), since those are the ones
+    # the defective code stopped referencing.
+    orphaned = []
     for cname, cval in constants.items():
+        if not (isinstance(cval, int) and not isinstance(cval, bool) and cval >= 2):
+            continue
+        if module_text.count(cname) <= 1:
+            orphaned.append((cname, cval))
+    pool = orphaned if orphaned else list(constants.items())
+    for cname, cval in pool:
         if not (isinstance(cval, int) and not isinstance(cval, bool) and cval >= 2):
             continue
         if param_lower in cname.lower() or "edit" in cname.lower() or cname.lower() in param_lower:
             chosen_const = (cname, cval)
             break
+    if chosen_const is None:
+        for cname, cval in pool:
+            if isinstance(cval, int) and not isinstance(cval, bool) and cval >= 2:
+                chosen_const = (cname, cval)
+                break
     if chosen_const is None:
         for cname, cval in constants.items():
             if isinstance(cval, int) and not isinstance(cval, bool) and cval >= 2:
@@ -17885,6 +18054,7 @@ def _try_token_mutation(name: str, target: dict, task: str, failure_context=None
             passed = False
         if passed:
             if (_is_offset_padding(raw_func, new_func)
+                    or _is_nonboolean_predicate_swap(raw_func, new_func)
                     or _weak_patch_reason(raw_func, new_func) is not None):
                 # reject fake/weak candidate; try next mutation
                 with open(full_path, "w") as f:
@@ -18172,6 +18342,7 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                 passed = False
             if passed:
                 if (_is_offset_padding(old_func, nf)
+                        or _is_nonboolean_predicate_swap(old_func, nf)
                         or _weak_patch_reason(old_func, nf) is not None):
                     with open(full_path, "w") as f:
                         f.write(_backup)
