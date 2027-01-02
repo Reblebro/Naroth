@@ -52,7 +52,7 @@ _SCOPE_NOTE = (
 def get_level(name: str) -> LevelSpec:
     """Return the exact level spec. Unknown names, including wrong capitalization, fail."""
     if name not in LEVEL_SPECS:
-        raise CliError("level must be one of: " + ", ".join(LEVEL_NAMES))
+        raise ValueError("level must be one of: " + ", ".join(LEVEL_NAMES))
     return LEVEL_SPECS[name]
 
 

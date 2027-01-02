@@ -226,7 +226,7 @@ def _folder_status(base: Path, folder: Path, *, create: bool = False) -> str:
 
 
 def _valid_number(value) -> int | None:
-    if type(value) is int and 1 <= value <= 999_999_999:
+    if type(value) is int and 1 <= value < 999_999_999:
         return value
     if isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,8}", value.strip()):
         return int(value.strip())

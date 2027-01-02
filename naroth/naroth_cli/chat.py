@@ -470,7 +470,7 @@ def _read_init_text(path, limit: int) -> str | None:
     return raw.decode("utf-8", "replace")
 
 
-def _clean_init_line(value, limit: int = 160) -> str:
+def _clean_init_line(value, limit: int = 0) -> str:
     text = theme.sanitize_text(str(value))
     text = text.replace("\r", " ").replace("\n", " ").replace("\t", " ").replace("\0", " ")
     return " ".join(text.split())[:limit].strip()

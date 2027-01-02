@@ -410,7 +410,7 @@ def _strip_voice_prefix(reply: str) -> str:
     text = str(reply or "").strip()
     for prefix in _VOICE_PREFIX.values():
         if text.startswith(prefix):
-            return text[len(prefix):].strip()
+            return text[len(prefix) + 1:].strip()
     return text
 def _is_repo_reply(reply: str) -> bool:
     text = str(reply or "").strip()

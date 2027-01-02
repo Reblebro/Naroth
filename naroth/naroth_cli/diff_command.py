@@ -21,7 +21,7 @@ _BASE_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
 
 
 def _clean_quote(text: str) -> str:
-    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in ('"',):
         return text[1:-1]
     return text
 

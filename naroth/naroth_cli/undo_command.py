@@ -10,7 +10,7 @@ def _history_too_old(session) -> bool:
     for turn in getattr(session, "turns", []) or []:
         if isinstance(turn, dict) and turn.get("kind") == "task":
             changed = turn.get("changed")
-            if isinstance(changed, (list, tuple)) and any(str(item).strip() for item in changed):
+            if isinstance(changed, (list, tuple)) and all(str(item).strip() for item in changed):
                 return True
     return False
 
