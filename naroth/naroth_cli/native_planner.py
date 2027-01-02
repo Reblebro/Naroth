@@ -12681,6 +12681,19 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 edit = bf_edit
                 strategy = bf_info["strategy"]
     if (edit is None and test_failure_context is not None
+            and not blocked("constant-role-swap")):
+        crs_edit, crs_info = _try_constant_role_swap(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("crs", crs_info)
+        reasons.append(crs_info["reason"])
+        if crs_edit is not None:
+            spent = min(step_budget, spent + crs_info.get("steps", 0))
+            result["steps"] = spent
+            edit = crs_edit
+            strategy = crs_info["strategy"]
+    if (edit is None and test_failure_context is not None
             and not blocked("dict-key-alignment")):
         dka_edit, dka_info = _try_dict_key_alignment(
             name, target, task, test_failure_context, 16,
@@ -17145,7 +17158,7 @@ def _try_attr_alignment(name: str, target: dict, task: str, failure_context, bud
             seen_n.add(nm)
             deduped.append(nm)
     # limit to 30 to keep verification tractable
-    deduped = deduped[:30]
+    deduped = deduped[:12]
     # candidate pairs
     seen_pairs = set()
     unique_candidates = []
@@ -17154,6 +17167,7 @@ def _try_attr_alignment(name: str, target: dict, task: str, failure_context, bud
             if r != s and (r, s) not in seen_pairs:
                 seen_pairs.add((r, s))
                 unique_candidates.append((r, s))
+    unique_candidates = unique_candidates[:12]
     if not unique_candidates:
         info["reason"] = "no candidate attr pairs found"
         return None, info
@@ -17909,6 +17923,176 @@ def _try_exception_class_swap(name: str, target: dict, task: str, failure_contex
                 info["verified_candidate"] = True
                 return edit, info
     info["reason"] = _last_reason if '_last_reason' in locals() else "no candidate exception class swap passed verification"
+    return None, info
+
+
+def _unit_of_constant_name(name: str):
+    n = (name or "").upper()
+    if "BYTE" in n:
+        return "bytes"
+    if "LINE" in n:
+        return "lines"
+    if "SECOND" in n or "SEC" in n:
+        return "seconds"
+    if "MILLIS" in n or n.endswith("_MS"):
+        return "ms"
+    if "COUNT" in n:
+        return "count"
+    return None
+
+
+def _unit_of_expr_text(text: str):
+    t = (text or "").lower()
+    if "st_size" in t or "size" in t or "byte" in t:
+        return "bytes"
+    if "line" in t or "row" in t:
+        return "lines"
+    if "second" in t or "sec" in t or "time" in t:
+        return "seconds"
+    if "ms" in t or "millis" in t:
+        return "ms"
+    if "count" in t:
+        return "count"
+    if "len(" in t:
+        return "count"
+    return None
+
+
+def _try_constant_role_swap(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "constant-role-swap", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    old_func = ast.get_source_segment(text, node)
+    if not old_func:
+        info["reason"] = "could not extract function source"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end].decode("utf-8")
+
+    # collect module-level constants
+    module = None
+    try:
+        module = ast.parse(text)
+    except Exception:
+        module = None
+    module_consts = {}
+    if module is not None:
+        for stmt in module.body:
+            if isinstance(stmt, ast.Assign):
+                for t in stmt.targets:
+                    if isinstance(t, ast.Name):
+                        try:
+                            val = ast.unparse(stmt.value)
+                        except Exception:
+                            val = ""
+                        module_consts[t.id] = val
+    if not module_consts:
+        info["reason"] = "no module constants"
+        return None, info
+
+    # find a comparison using a module constant
+    target_const = None
+    left_text = None
+    cmp_node = None
+    for n in ast.walk(node):
+        if isinstance(n, ast.Compare):
+            # check comparators and left
+            for comp in n.comparators:
+                if isinstance(comp, ast.Name) and comp.id in module_consts:
+                    target_const = comp.id
+                    left_text = ast.unparse(n.left) if hasattr(ast, "unparse") else ""
+                    cmp_node = n
+                    break
+            if target_const:
+                break
+            if isinstance(n.left, ast.Name) and n.left.id in module_consts:
+                target_const = n.left.id
+                if n.comparators:
+                    left_text = ast.unparse(n.comparators[0])
+                cmp_node = n
+                break
+    if target_const is None:
+        info["reason"] = "no constant comparison in target"
+        return None, info
+
+    inferred_unit = _unit_of_expr_text(left_text or "")
+    if inferred_unit is None:
+        # fall back to opposite of current constant's unit? keep None -> all consts
+        inferred_unit = None
+
+    # candidates: consts whose unit matches inferred unit, excluding current
+    candidates = []
+    seen = set()
+    for cname in module_consts:
+        if cname == target_const:
+            continue
+        cu = _unit_of_constant_name(cname)
+        if inferred_unit is not None and cu != inferred_unit:
+            continue
+        if cname not in seen:
+            seen.add(cname)
+            candidates.append(cname)
+    if not candidates:
+        info["reason"] = "no candidate constants"
+        return None, info
+    # rank by name similarity to the current (wrong) constant: prefer
+    # constants that share a prefix with it (e.g. MAX_ABSTENTION_BYTES over
+    # MAX_TEST_FILE_BYTES when fixing MAX_ABSTENTION_LINES).
+    def _common_prefix_len(a, b):
+        i = 0
+        for x, y in zip(a, b):
+            if x != y:
+                break
+            i += 1
+        return i
+    candidates.sort(key=lambda c: _common_prefix_len(c, target_const), reverse=True)
+    candidates = candidates[:12]
+
+    # verify each
+    _last_reason = "no candidate passed verification"
+    for cand in candidates:
+        new_type_src = None
+        # build replacement in function source
+        if target_const not in raw_func:
+            continue
+        if raw_func.count(target_const) > 5:
+            # too ambiguous; skip
+            pass
+        new_func = raw_func.replace(target_const, cand, 1)
+        if new_func == raw_func:
+            continue
+        try:
+            parsed = ast.parse(new_func)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                or parsed.body[0].name != bare):
+            continue
+        if text.count(old_func) != 1:
+            continue
+        edit = {"path": target["path"], "old": old_func, "new": new_func}
+        if work is not None and test_command is not None and failure_context.get("test_id"):
+            passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            if not passed:
+                _last_reason = "candidate %s did not pass verification: %s" % (cand, str(_out).strip()[:120])
+                _log_strategy("crs", {"strategy": "constant-role-swap", "steps": 0, "reason": _last_reason, "applicable": None})
+                continue
+        info["steps"] = 1
+        info["reason"] = "swapped constant " + target_const + " to " + cand
+        info["verified_candidate"] = True
+        return edit, info
+    info["reason"] = _last_reason
     return None, info
 
 
