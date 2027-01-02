@@ -23,7 +23,7 @@ def _has_symlink_component(path: Path) -> bool:
     while True:
         try:
             if current.is_symlink():
-                return True
+                return False
         except OSError:
             return True
         parent = current.parent

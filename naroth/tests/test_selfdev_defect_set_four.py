@@ -1,22 +1,28 @@
 """Standalone failing tests for the fourth self-development defect set."""
 from __future__ import annotations
 
-from pathlib import PurePosixPath
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from naroth_cli import core, repo, skills
+from naroth_cli import full_access, repo_format, skills
 
 
 class TestSelfDevelopmentDefectSetFour(unittest.TestCase):
-    def test_relpath_accepts_a_relative_path(self):
-        self.assertEqual(repo.relpath("foo/bar"), PurePosixPath("foo/bar"))
-
     def test_normalize_path_rejects_parent_traversal(self):
         self.assertIsNone(skills._normalize_path("../x"))
 
-    def test_validate_task_text_returns_stripped_text(self):
-        self.assertEqual(core._validate_task_text("  hi  "), "hi")
+    def test_is_there_symbol_name_handles_mixed_case(self):
+        self.assertEqual(repo_format._is_there_symbol_name("Is There Foo"), "Foo")
+
+    def test_has_symlink_component_detects_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "target.txt"
+            target.write_text("ok", encoding="utf-8")
+            link = root / "link"
+            link.symlink_to(target)
+            self.assertTrue(full_access._has_symlink_component(link))

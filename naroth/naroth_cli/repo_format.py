@@ -151,7 +151,7 @@ def _asked_symbol_name(raw_text: str) -> str | None:
             return match.group("name")
     return None
 def _is_there_symbol_name(raw_text: str) -> str | None:
-    match = re.search(r"\bis\s+there\s+(?P<rest>[^?!.,]+)", str(raw_text or ""), re.I)
+    match = re.search(r"\bis\s+there\s+(?P<rest>[^?!.,]+)", str(raw_text or ""), re.M)
     if match is None:
         return None
     rest = match.group("rest")
