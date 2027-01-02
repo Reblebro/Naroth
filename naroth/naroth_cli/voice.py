@@ -819,7 +819,7 @@ def reply(text: str, level: str) -> str | None:
 def general_question_reply(level: str) -> str:
     """Return one clear line for a general question Naroth cannot answer."""
     spec = levels.get_level(level)
-    return _REPLIES[spec.name]["question"]
+    return _REPLIES[spec.name]["unclear"]
 
 
 def config_required_reply(level: str, path) -> str:

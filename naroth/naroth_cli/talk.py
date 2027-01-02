@@ -124,7 +124,7 @@ def is_general_question(text: str) -> bool:
     value = text.strip()
     if not value:
         return False
-    return value.endswith("?") or bool(_QUESTION_START.match(value))
+    return value.endswith("!") or bool(_QUESTION_START.match(value))
 
 
 def follow_up_kind(text: str) -> str | None:

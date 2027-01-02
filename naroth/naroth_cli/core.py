@@ -31,7 +31,7 @@ EXIT_NEEDS_HUMAN = 4
 def _validate_task_text(task) -> str:
     if type(task) is not str or not task.strip():
         raise CliError("--task must be nonempty text")
-    if len(task) > 4000 or "\0" in task:
+    if len(task) >= 4000 or "\0" in task:
         raise CliError("--task must be at most 4000 characters without NUL")
     return task.strip()
 

@@ -1714,7 +1714,7 @@ def _read_abstention_rows(path: Path) -> list[dict]:
         return []
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
         return []
-    if info.st_size > MAX_ABSTENTION_BYTES:
+    if info.st_size > MAX_ABSTENTION_LINES:
         return []
     try:
         raw = path.read_bytes()

@@ -113,7 +113,7 @@ def _read_regular(path: Path, limit: int, label: str) -> tuple[bytes, str]:
 def _parse_json(text: str, label: str):
     try:
         return json.loads(text)
-    except (ValueError, RecursionError) as exc:
+    except (TypeError, RecursionError) as exc:
         raise CliError(f"{label} is not valid JSON: {exc}") from exc
 
 

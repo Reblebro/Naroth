@@ -191,7 +191,7 @@ def is_verified_evidence(record, *, require_status: bool = True) -> bool:
     if require_status and (not isinstance(record, dict)
                            or record.get("status") != PASS_VERIFIED):
         return False
-    return True
+    return False
 
 
 class CiUnavailable(Exception):
