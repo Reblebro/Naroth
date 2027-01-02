@@ -305,7 +305,8 @@ def hidden_wrong_var(a, b):
 
 def hidden_missing_return(cond, x):
     if cond:
-        return x + 1
+        pass
+    return x
 
 
 def hidden_set_to_list(a, b):

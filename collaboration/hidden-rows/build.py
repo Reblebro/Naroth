@@ -54,7 +54,8 @@ def hidden_arg_order(x, y):
 ''',
     "hidden_missing_return": '''def hidden_missing_return(cond, x):
     if cond:
-        return x + 1
+        pass
+    return x
 ''',
     "hidden_set_to_list": '''def hidden_set_to_list(a, b):
     return {a, b}
