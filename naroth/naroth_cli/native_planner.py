@@ -11868,6 +11868,9 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             else:
                 _mcf_accept = False
                 reasons.append("edit copies the test expectation")
+        else:
+            _mcf_accept = False
+            reasons.append("no test id available to verify missing-case-fold")
         if not _mcf_accept:
             mcf_edit = None
         if mcf_edit is not None:
@@ -12592,6 +12595,10 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 else:
                     _accept = False
                     reasons.append("edit copies the test expectation")
+            else:
+                # No test id to verify against: refuse to accept unverified.
+                _accept = False
+                reasons.append("no test id available to verify boundary-flip")
             if _accept:
                 edit = bf_edit
                 strategy = bf_info["strategy"]
@@ -17454,12 +17461,19 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
         # scan the whole repo (not just naroth/) so keys/attrs defined in
         # hidden rows, tests or any module are available to the pools
         work_root = Path(work)
-        for pyf in work_root.rglob("*.py"):
+        _scan_root = work_root / "naroth"
+        if not _scan_root.is_dir():
+            _scan_root = work_root
+        for pyf in _scan_root.rglob("*.py"):
             try:
                 _rel = pyf.relative_to(work_root)
             except ValueError:
                 _rel = pyf
             if ".git" in _rel.parts:
+                continue
+            if "__pycache__" in _rel.parts:
+                continue
+            if any(part == "tests" or part.startswith("test_") for part in _rel.parts):
                 continue
             try:
                 src = pyf.read_text(encoding="utf-8", errors="replace")
@@ -17574,6 +17588,103 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
         seen_funcs.add(new_func)
         candidates.append((new_func, desc, line, prio, weight))
 
+    # Fast path: try the bool-return flip, quantifier swap and regex-flag
+    # candidate kinds first. They depend only on the target function and run in
+    # O(n), so they stay reachable even when the pool-heavy kinds are slow.
+    _fast = []
+    for node in ast.walk(func):
+        if isinstance(node, ast.Return) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, bool):
+            start, end = off(node.value)
+            new_val = "False" if node.value.value else "True"
+            new_func = old_func[:start] + new_val + old_func[end:]
+            _fast.append((new_func, f"bool return flip {node.value.value}->{not node.value.value}", node.lineno))
+    for node in ast.walk(func):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("any", "all"):
+            start, end = off(node.func)
+            new_name = "all" if node.func.id == "any" else "any"
+            new_func = old_func[:start] + new_name + old_func[end:]
+            _fast.append((new_func, f"quantifier {node.func.id}->{new_name}", node.lineno))
+    _RE_METHODS_FAST = {"search", "match", "findall", "sub", "fullmatch", "split"}
+    _FLAG_OPTS_FAST = ["0", "re.I", "re.M", "re.S", "re.IGNORECASE", "re.MULTILINE"]
+    for node in ast.walk(func):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr in _RE_METHODS_FAST):
+            continue
+        base = node.func.value
+        if not (isinstance(base, ast.Name) and base.id == "re"):
+            continue
+        flags_node = None
+        for kw in node.keywords:
+            if kw.arg == "flags":
+                flags_node = kw.value
+                break
+        if flags_node is None:
+            args = node.args
+            if node.func.attr == "sub":
+                if len(args) >= 5:
+                    flags_node = args[4]
+            else:
+                if len(args) >= 3:
+                    flags_node = args[2]
+        if flags_node is not None:
+            fstart, fend = off(flags_node)
+            orig_text = old_func[fstart:fend]
+            for opt in _FLAG_OPTS_FAST:
+                if opt == orig_text:
+                    continue
+                new_func = old_func[:fstart] + opt + old_func[fend:]
+                _fast.append((new_func, f"regex flag {orig_text}->{opt}", node.lineno))
+        if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+            pstart, pend = off(node.args[0])
+            orig_pat = node.args[0].value
+            for opt in _FLAG_OPTS_FAST:
+                if not opt.startswith("re."):
+                    continue
+                flag_char = opt.split(".")[-1][0].lower()
+                if ("(?%s)" % flag_char) in orig_pat:
+                    continue
+                new_pat = "(?%s)" % flag_char + orig_pat
+                new_func = old_func[:pstart] + repr(new_pat) + old_func[pend:]
+                _fast.append((new_func, f"regex flag inline {opt}", node.lineno))
+    # Try fast candidates immediately.
+    if _fast and test_command and work:
+        full_path = os.path.join(work, path)
+        try:
+            _backup = open(full_path).read()
+        except Exception:
+            _backup = None
+        for nf, desc, _ln in _fast:
+            if _backup is None:
+                break
+            new_text = text.replace(old_func, nf, 1)
+            if new_text == text:
+                continue
+            try:
+                with open(full_path, "w") as f:
+                    f.write(new_text)
+            except Exception:
+                break
+            try:
+                r = subprocess.run(list(test_command), cwd=work, capture_output=True, text=True, timeout=30)
+                passed = (r.returncode == 0)
+            except Exception:
+                passed = False
+            if passed:
+                with open(full_path, "w") as f:
+                    f.write(_backup)
+                edit = {"path": path, "old": old_func, "new": nf}
+                info["applicable"] = True
+                info["steps"] = 1
+                info["reason"] = "structure-mutation: " + desc
+                info["mutations_tried"] = 1
+                info["candidates_tried"] = 1
+                return edit, info
+        if _backup is not None:
+            try:
+                with open(full_path, "w") as f:
+                    f.write(_backup)
+            except Exception:
+                pass
     # 1. variable name swap (prefer locals and parameters, then module names)
     local_first = sorted(locals_set)
     for n in ast.walk(func):
