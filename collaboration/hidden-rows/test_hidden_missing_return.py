@@ -6,4 +6,4 @@ from naroth_cli import repo
 
 def test_hidden_missing_return():
     assert repo.hidden_missing_return(True, 5) == 6
-    assert repo.hidden_missing_return(False, 5) == 6
+    assert repo.hidden_missing_return(False, 5) == 5

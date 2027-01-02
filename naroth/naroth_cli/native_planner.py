@@ -17666,16 +17666,34 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                     if isinstance(node2, ast.Return) and node2.value is not None:
                         s, e = off(node2.value)
                         ret_exprs.append(old_func[s:e])
+                widened = []
                 for expr in ret_exprs:
+                    widened.append(expr)
+                    widened.append(f"({expr}) + 1")
+                    widened.append(f"({expr}) - 1")
+                for pname in ("x", "y", "n", "value", "count"):
+                    if pname in old_func and pname not in ret_exprs:
+                        for expr in ret_exprs[:3]:
+                            widened.append(f"({expr}) + {pname}")
+                for expr in widened:
                     new_func = old_func[:insert_pos] + "\n" + indent + "return " + expr + old_func[insert_pos:]
                     _add(new_func, "add return sibling", last.lineno, 0)
     # also top-level: if function body doesn't end with return, add return None
+    # or a value already returned elsewhere in this function
     if func.body and not isinstance(func.body[-1], ast.Return):
         last = func.body[-1]
         bstart, bend = off(last)
-        indent = ""
+        indent = " " * (func.body[0].col_offset if func.body else 4)
         new_func = old_func[:bend] + "\n" + indent + "return None" + old_func[bend:]
         _add(new_func, "add return None (top)", last.lineno, 0)
+        top_exprs = []
+        for node2 in ast.walk(func):
+            if isinstance(node2, ast.Return) and node2.value is not None:
+                s, e = off(node2.value)
+                top_exprs.append(old_func[s:e])
+        for expr in top_exprs:
+            new_func = old_func[:bend] + "\n" + indent + "return " + expr + old_func[bend:]
+            _add(new_func, "add return sibling (top)", last.lineno, 0)
 
     # 7. call to local helper: change callee to another helper with same arity
     for n in ast.walk(func):
@@ -17710,7 +17728,16 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
         priority_line = func.end_lineno or 0
     candidates.sort(key=lambda item: (abs((item[2] or 0) - priority_line), item[3], item[4]))
     full_candidates = list(candidates)
-    # Cap to 60
+    # Reserve a share of the pool for the small structural edits, so a bulk family
+    # such as variable renames cannot fill the cap on its own.
+    _share = 55
+    _bulk_prefix = ("var ", "attr ", "key ")
+    _small = [c for c in candidates if not str(c[1]).startswith(_bulk_prefix)]
+    _ret = [c for c in _small if str(c[1]).startswith("add return")]
+    _small = _ret + [c for c in _small if not str(c[1]).startswith("add return")]
+    _bulk = [c for c in candidates if str(c[1]).startswith(_bulk_prefix)]
+    candidates = _small[:_share] + _bulk[: max(0, 150 - len(_small[:_share]))] + _small[_share:]
+    # Cap to 150
     candidates = candidates[:150]
     # reach diagnostic
     import os as _os_reach
