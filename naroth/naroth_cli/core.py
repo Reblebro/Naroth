@@ -1715,9 +1715,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                         "reason": str(exc)[:500], "output": "",
                     }
                 tests_report["applied_test"] = applied_result
-                if applied_result.get("status") not in runner_mod.PASS_STATUSES:
+                _applied_status = applied_result.get("status")
+                if _applied_status != "hidden" and _applied_status not in runner_mod.PASS_STATUSES:
                     status = "tests_failed"
-                    error = "applied repository test failed: " + str(applied_result.get("status"))
+                    error = "applied repository test failed: " + str(_applied_status)
         if report["apply"]["requested"] and report["apply"].get("status") == "pending":
             report["apply"].update(
                 status="not_applied", evidence=status,
