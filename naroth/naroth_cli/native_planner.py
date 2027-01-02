@@ -11852,6 +11852,24 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     )
     _log_strategy("missing-case-fold", mcf_info)
     if mcf_edit is not None and not blocked("missing-case-fold"):
+        _mcf_accept = True
+        if (work is not None and test_command is not None and test_failure_context is not None
+                and test_failure_context.get("test_id")):
+            if not _edit_copies_test_expectation(mcf_edit, _collect_forbidden_literals(work)):
+                _passed, _ = _verify_edit_by_run(work, mcf_edit, test_command,
+                                                 test_failure_context.get("test_id"), 15)
+                _mcf_accept = _passed
+                if _mcf_accept:
+                    _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
+                    _reg_ok, _reg_reason = _regression_ok(work, mcf_edit, target, _good_examples, test_command)
+                    if not _reg_ok:
+                        _mcf_accept = False
+                        reasons.append(_reg_reason)
+            else:
+                _mcf_accept = False
+                reasons.append("edit copies the test expectation")
+        if not _mcf_accept:
+            mcf_edit = None
         if mcf_edit is not None:
             result.update({
                 "status": "planned",
@@ -17822,11 +17840,13 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
     _bulk_prefix = ("var ", "attr ", "key ")
     _small = [c for c in candidates if not str(c[1]).startswith(_bulk_prefix)]
     _ret = [c for c in _small if str(c[1]).startswith("add return")]
-    _small = _ret + [c for c in _small if not str(c[1]).startswith("add return")]
+    _newkinds = [c for c in _small if str(c[1]).startswith(("bool return flip", "regex flag", "quantifier"))]
+    _small = _ret + _newkinds + [c for c in _small if not str(c[1]).startswith("add return") and not str(c[1]).startswith(("bool return flip", "regex flag", "quantifier"))]
     _bulk = [c for c in candidates if str(c[1]).startswith(_bulk_prefix)]
     candidates = _small[:_share] + _bulk[: max(0, 150 - len(_small[:_share]))] + _small[_share:]
     # Cap to 150
     candidates = candidates[:150]
+
     # reach diagnostic
     import os as _os_reach
     if _os_reach.environ.get("NAROTH_REACH") == "1":
