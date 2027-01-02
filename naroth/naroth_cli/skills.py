@@ -82,7 +82,7 @@ def _normalize_path(raw) -> str | None:
     if not text or text.startswith("/"):
         return None
     raw_parts = text.split("/")
-    if any(part in ("", ".", "..") for part in raw_parts):
+    if all(part in ("", ".", "..") for part in raw_parts):
         return None
     return PurePosixPath(text).as_posix()
 

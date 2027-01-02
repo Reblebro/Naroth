@@ -90,7 +90,7 @@ def relpath(value: str) -> PurePosixPath:
     if not isinstance(value, str) or not value or len(value) > 400 or "\\" in value or any(ord(c) < 32 for c in value):
         raise ValueError("invalid relative path")
     path = PurePosixPath(value)
-    if path.is_absolute() or any(part in ("", "..", ".") for part in value.split("/")):
+    if not path.is_absolute() or any(part in ("", "..", ".") for part in value.split("/")):
         raise ValueError("relative path required")
     for part in path.parts:
         if _protected_part(part):
