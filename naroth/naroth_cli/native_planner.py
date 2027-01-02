@@ -309,12 +309,8 @@ def _log_strategy(name, info):
         st["counter"] = st.get("counter", 0) + 1
         grp = _attempt_group(name)
         st["groups"][grp] = st["groups"].get(grp, 0) + 1
-        # deadline check
-        global _PLAN_DEADLINE, _PLAN_START
-        import time as _td
-        _dbg_elapsed = _td.monotonic() - _PLAN_START
-        if _PLAN_ACTIVE and _PLAN_DEADLINE > 0 and _dbg_elapsed >= _PLAN_DEADLINE:
-            raise PlanDeadlineReached()
+        # NOTE: deadline is checked at outer-loop boundaries, not here, so a
+        # strategy that has just verified a candidate is not killed mid-return.
         budget = st.get("budget", 40)
         if st["counter"] % 10 == 0:
             print(
@@ -17382,6 +17378,10 @@ def _try_call_arg_string_swap(name: str, target: dict, task: str, failure_contex
     if not deduped_nodes:
         info["reason"] = "no call-argument string literal"
         return None, info
+    # Try suffix-like literals (those beginning with _ or .) before decoys such
+    # as startswith("test_") arguments, and longer literals before shorter ones.
+    deduped_nodes.sort(key=lambda bn: (0 if (isinstance(bn.value, str) and bn.value[:1] in ("_", ".")) else 1,
+                                      -len(bn.value) if isinstance(bn.value, str) else 0))
     _ctx_strings = _candidate_strings_from_context(failure_context)
     # Prefer proper suffixes of context strings (e.g. "_test.py" from "foo_test.py")
     # so we do not swap in the full test filename.
@@ -17393,6 +17393,15 @@ def _try_call_arg_string_swap(name: str, target: dict, task: str, failure_contex
                 if len(suf) >= 4 and suf and suf[0] in ("_", ".") and suf not in _suffixes:
                     _suffixes.append(suf)
     new_candidates = _suffixes + [c for c in _ctx_strings if c not in _suffixes]
+    # Also consider string literals already present in the same function, so a
+    # swap can target a literal that differs only at its tail (e.g. _test.py).
+    _func_strings = []
+    for _cn in ast.walk(node):
+        if isinstance(_cn, ast.Constant) and isinstance(_cn.value, str) and _cn.value not in _func_strings:
+            _func_strings.append(_cn.value)
+    for _fs in _func_strings:
+        if _fs not in new_candidates:
+            new_candidates.append(_fs)
     for extra in (" ", "\t", ",", "/"):
         if extra not in new_candidates:
             new_candidates.append(extra)
@@ -17442,6 +17451,7 @@ def _try_call_arg_string_swap(name: str, target: dict, task: str, failure_contex
                     continue
             info["steps"] = 1
             info["reason"] = "swapped call-arg string " + repr(base) + " to " + repr(new_val)
+            info["verified_candidate"] = True
             return edit, info
     info["reason"] = "no candidate string swap passed verification"
     return None, info
