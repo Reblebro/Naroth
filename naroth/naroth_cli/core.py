@@ -680,7 +680,11 @@ def _tree_snapshot(work: Path, run_dir: Path, label: str) -> str:
         # matches it. This keeps tracked files and prevents a task from hiding
         # a created file behind an ignore pattern.
         git_with_index("read-tree", "HEAD")
-        git_with_index("add", "-A", "-f", "--", ".")
+        git_with_index("add", "-A", "-f", "--", ".",
+                       ":(exclude)**/__pycache__",
+                       ":(exclude).pytest_cache",
+                       ":(exclude)**/.pytest_cache",
+                       ":(exclude)**/*.pyc")
         tree = git_with_index("write-tree").decode("ascii", "strict").strip()
     finally:
         if index.is_file() and not index.is_symlink():

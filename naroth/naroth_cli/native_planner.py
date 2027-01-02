@@ -11189,7 +11189,32 @@ def _weak_patch_reason(old: str, new: str) -> str | None:
     new_not = new.count(" not ")
     if old_not != new_not and ("<" in old or ">" in old or "<=" in old or ">=" in old or "==" in old):
         return "inverted comparison by adding or removing not"
+    # Fake-edit guard: reject candidates whose only change is adding or
+    # removing a constant in a numeric comparison (offset padding), e.g.
+    # ``x >= 5`` -> ``(x + 1) >= 5``.  A real fix changes the literal.
+    if _is_offset_padding(old, new):
+        return "offset padding in numeric comparison"
     return None
+
+
+def _is_offset_padding(old: str, new: str) -> bool:
+    """True if new differs from old only by an added/removed constant in a comparison."""
+    if not isinstance(old, str) or not isinstance(new, str) or old == new:
+        return False
+    # Remove common padding tokens; if the rest matches, it is offset padding.
+    norm_new = new
+    for token in ("+ 1", "+1", "- 1", "-1"):
+        norm_new = norm_new.replace(token, "")
+    # collapse parentheses left behind
+    if norm_new.replace("(", "").replace(")", "") == old.replace("(", "").replace(")", ""):
+        return True
+    # also handle padding added to the threshold side: old x >= 5 -> new x >= 5 + 1
+    norm_new2 = new
+    for token in ("+ 1", "+1"):
+        norm_new2 = norm_new2.replace(token, "")
+    if norm_new2.replace("(", "").replace(")", "") == old.replace("(", "").replace(")", ""):
+        return True
+    return False
 
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
          test_command=None, memory_hint=None, named_paths=None, callers=None,
@@ -12629,6 +12654,45 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             result["steps"] = spent
             edit = aa_edit
             strategy = aa_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("slice-truncation-limit")):
+        stl_edit, stl_info = _try_slice_truncation_limit(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("stl", stl_info)
+        reasons.append(stl_info["reason"])
+        if stl_edit is not None:
+            spent = min(step_budget, spent + stl_info.get("steps", 0))
+            result["steps"] = spent
+            edit = stl_edit
+            strategy = stl_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("call-arg-string-swap")):
+        cass_edit, cass_info = _try_call_arg_string_swap(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("cass", cass_info)
+        reasons.append(cass_info["reason"])
+        if cass_edit is not None:
+            spent = min(step_budget, spent + cass_info.get("steps", 0))
+            result["steps"] = spent
+            edit = cass_edit
+            strategy = cass_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("call-arg-string-grow")):
+        casg_edit, casg_info = _try_call_arg_string_grow(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("casg", casg_info)
+        reasons.append(casg_info["reason"])
+        if casg_edit is not None:
+            spent = min(step_budget, spent + casg_info.get("steps", 0))
+            result["steps"] = spent
+            edit = casg_edit
+            strategy = casg_info["strategy"]
     if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
@@ -17027,6 +17091,304 @@ def _try_attr_alignment(name: str, target: dict, task: str, failure_context, bud
     return None, info
 
 
+def _candidate_strings_from_context(failure_context) -> list:
+    """Extract string candidates (and their chars) from a failing test context."""
+    out = []
+    seen = set()
+    def _add(s):
+        if isinstance(s, str) and s not in seen:
+            seen.add(s)
+            out.append(s)
+        if isinstance(s, str):
+            for ch in s:
+                if ch not in seen:
+                    seen.add(ch)
+                    out.append(ch)
+    if isinstance(failure_context, dict):
+        for key in ("failing_assertion", "error_line"):
+            val = failure_context.get(key)
+            if isinstance(val, str):
+                for m in re.finditer(r"'(?:[^'\\\\]|\\\\.)*'|\"(?:[^\"\\\\]|\\\\.)*\"", val):
+                    try:
+                        lit = ast.literal_eval(m.group(0))
+                    except Exception:
+                        continue
+                    if isinstance(lit, str):
+                        _add(lit)
+    return out
+
+
+def _try_slice_truncation_limit(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "slice-truncation-limit", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # find return statements whose value is a subscript with a slice upper int
+    slice_consts = []
+    for ret in ast.walk(node):
+        if not isinstance(ret, ast.Return) or ret.value is None:
+            continue
+        sub = ret.value
+        if not isinstance(sub, ast.Subscript):
+            continue
+        sl = sub.slice
+        if isinstance(sl, ast.Slice) and isinstance(sl.upper, ast.Constant) and isinstance(sl.upper.value, int) and not isinstance(sl.upper.value, bool):
+            slice_consts.append(sl.upper)
+        elif isinstance(sl, ast.Constant) and isinstance(sl.value, int) and not isinstance(sl.value, bool):
+            # subscript with direct int: arr[5] (not a slice) - skip to be safe
+            pass
+    if not slice_consts:
+        info["reason"] = "no int slice limit in return value"
+        return None, info
+    if len(slice_consts) > 1:
+        info["reason"] = "more than one slice limit candidate"
+        return None, info
+    const_node = slice_consts[0]
+    current = const_node.value
+    # candidate new values from failing context
+    cand_values = []
+    seen_v = set()
+    if isinstance(failure_context, dict):
+        for key in ("failing_assertion", "error_line"):
+            val = failure_context.get(key)
+            if isinstance(val, str):
+                for m in re.finditer(r"\b(\d+)\b", val):
+                    v = int(m.group(1))
+                    if v != current and v not in seen_v:
+                        seen_v.add(v)
+                        cand_values.append(v)
+    if current * 2 not in seen_v:
+        cand_values.append(current * 2)
+    if not cand_values:
+        info["reason"] = "no candidate limit values"
+        return None, info
+    text = target["data"]["text"]
+    old_func = ast.get_source_segment(text, node)
+    if not old_func:
+        info["reason"] = "could not extract function source"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+    const_src = ast.get_source_segment(text, const_node)
+    if not const_src or old_func.count(const_src) != 1:
+        info["reason"] = "could not locate slice limit text"
+        return None, info
+    for new_val in cand_values:
+        new_func = old_func.replace(const_src, str(new_val), 1)
+        try:
+            parsed = ast.parse(new_func)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                or parsed.body[0].name != bare):
+            continue
+        if text.count(old_func) != 1:
+            continue
+        edit = {"path": target["path"], "old": old_func, "new": new_func}
+        if edit is None:
+            continue
+        if work is not None and test_command is not None and failure_context.get("test_id"):
+            if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+                continue
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            if not passed:
+                continue
+        info["steps"] = 1
+        info["reason"] = "changed slice limit " + str(current) + " to " + str(new_val)
+        return edit, info
+    info["reason"] = "no candidate slice limit passed verification"
+    return None, info
+
+
+def _try_call_arg_string_swap(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "call-arg-string-swap", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # collect base string literal nodes that are call arguments
+    base_nodes = []
+    for call in ast.walk(node):
+        if not isinstance(call, ast.Call):
+            continue
+        if not (isinstance(call.func, ast.Attribute) and call.func.attr in ("split", "replace", "join")):
+            continue
+        for a in call.args:
+            if isinstance(a, ast.Constant) and isinstance(a.value, str):
+                base_nodes.append(a)
+        for kw in call.keywords:
+            if kw.value is not None and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                base_nodes.append(kw.value)
+    seen_b = set()
+    deduped_nodes = []
+    for bn in base_nodes:
+        if bn.value not in seen_b:
+            seen_b.add(bn.value)
+            deduped_nodes.append(bn)
+    if not deduped_nodes:
+        info["reason"] = "no call-argument string literal"
+        return None, info
+    new_candidates = _candidate_strings_from_context(failure_context)
+    for extra in (" ", "\t", ",", "/"):
+        if extra not in new_candidates:
+            new_candidates.append(extra)
+    text = target["data"]["text"]
+    old_func = ast.get_source_segment(text, node)
+    if not old_func:
+        info["reason"] = "could not extract function source"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+
+    def _escape_for_quote(s, quote):
+        out = s.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")
+        if quote == '"':
+            out = out.replace('"', '\\"')
+        else:
+            out = out.replace("'", "\\'")
+        return quote + out + quote
+
+    for bn in deduped_nodes:
+        base = bn.value
+        const_src = ast.get_source_segment(text, bn)
+        if not const_src or old_func.count(const_src) != 1:
+            continue
+        quote = const_src[0] if const_src and const_src[0] in ('"', "'") else '"'
+        for new_val in new_candidates:
+            if new_val == base:
+                continue
+            new_const_src = _escape_for_quote(new_val, quote)
+            new_func = old_func.replace(const_src, new_const_src, 1)
+            try:
+                parsed = ast.parse(new_func)
+            except (SyntaxError, ValueError, RecursionError):
+                continue
+            if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                    or parsed.body[0].name != bare):
+                continue
+            if text.count(old_func) != 1:
+                continue
+            edit = {"path": target["path"], "old": old_func, "new": new_func}
+            if work is not None and test_command is not None and failure_context.get("test_id"):
+                if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+                    continue
+                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                if not passed:
+                    continue
+            info["steps"] = 1
+            info["reason"] = "swapped call-arg string " + repr(base) + " to " + repr(new_val)
+            return edit, info
+    info["reason"] = "no candidate string swap passed verification"
+    return None, info
+
+
+def _try_call_arg_string_grow(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "call-arg-string-grow", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    base_nodes = []
+    for call in ast.walk(node):
+        if not isinstance(call, ast.Call):
+            continue
+        if not (isinstance(call.func, ast.Attribute) and call.func.attr == "strip"):
+            continue
+        for a in call.args:
+            if isinstance(a, ast.Constant) and isinstance(a.value, str):
+                base_nodes.append(a)
+        for kw in call.keywords:
+            if kw.value is not None and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                base_nodes.append(kw.value)
+    seen_b = set()
+    deduped_nodes = []
+    for bn in base_nodes:
+        if bn.value not in seen_b:
+            seen_b.add(bn.value)
+            deduped_nodes.append(bn)
+    if not deduped_nodes:
+        info["reason"] = "no call-argument string literal"
+        return None, info
+    additions = []
+    for bn in deduped_nodes:
+        base = bn.value
+        missing = "".join(c for c in "[]{}" if c not in base)
+        if missing:
+            additions.append(missing)
+    for ch in _candidate_strings_from_context(failure_context):
+        if isinstance(ch, str) and len(ch) == 1:
+            additions.append(ch)
+    seen_a = set()
+    deduped_adds = []
+    for a in additions:
+        if a not in seen_a:
+            seen_a.add(a)
+            deduped_adds.append(a)
+    text = target["data"]["text"]
+    old_func = ast.get_source_segment(text, node)
+    if not old_func:
+        info["reason"] = "could not extract function source"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+
+    def _escape_for_quote(s, quote):
+        out = s.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")
+        if quote == '"':
+            out = out.replace('"', '\\"')
+        else:
+            out = out.replace("'", "\\'")
+        return quote + out + quote
+
+    for bn in deduped_nodes:
+        base = bn.value
+        const_src = ast.get_source_segment(text, bn)
+        if not const_src or old_func.count(const_src) != 1:
+            continue
+        quote = const_src[0] if const_src and const_src[0] in ('"', "'") else '"'
+        for add in deduped_adds:
+            new_val = base + add
+            if new_val == base:
+                continue
+            new_const_src = _escape_for_quote(new_val, quote)
+            new_func = old_func.replace(const_src, new_const_src, 1)
+            try:
+                parsed = ast.parse(new_func)
+            except (SyntaxError, ValueError, RecursionError):
+                continue
+            if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                    or parsed.body[0].name != bare):
+                continue
+            if text.count(old_func) != 1:
+                continue
+            edit = {"path": target["path"], "old": old_func, "new": new_func}
+            if work is not None and test_command is not None and failure_context.get("test_id"):
+                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                if not passed:
+                    continue
+            info["steps"] = 1
+            info["reason"] = "grew call-arg string " + repr(base) + " with " + repr(add)
+            return edit, info
+    info["reason"] = "no candidate string grow passed verification"
+    return None, info
+
+
 def _try_wrong_sentinel_return(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *, test_command=None, work=None):
     info = {"strategy": "wrong-sentinel-return", "steps": 0, "reason": "", "applicable": False}
     node = target["node"]
@@ -17522,6 +17884,12 @@ def _try_token_mutation(name: str, target: dict, task: str, failure_context=None
         except Exception:
             passed = False
         if passed:
+            if (_is_offset_padding(raw_func, new_func)
+                    or _weak_patch_reason(raw_func, new_func) is not None):
+                # reject fake/weak candidate; try next mutation
+                with open(full_path, "w") as f:
+                    f.write(backup)
+                continue
             # restore? no, keep the edit; but we need to provide edit dict
             # restore original file first (core will apply edit)
             with open(full_path, "w") as f:
@@ -17803,6 +18171,11 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
             except Exception:
                 passed = False
             if passed:
+                if (_is_offset_padding(old_func, nf)
+                        or _weak_patch_reason(old_func, nf) is not None):
+                    with open(full_path, "w") as f:
+                        f.write(_backup)
+                    continue
                 with open(full_path, "w") as f:
                     f.write(_backup)
                 edit = {"path": path, "old": old_func, "new": nf}
