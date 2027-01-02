@@ -1276,7 +1276,7 @@ def terminal_reflow_enabled(env=None, *more_sources) -> bool:
                 parsed = parse_terminal_reflow(source[key])
                 if parsed is not None:
                     return parsed
-    return True
+    return False
 
 
 def state_terminal_reflow_clean(state) -> dict:

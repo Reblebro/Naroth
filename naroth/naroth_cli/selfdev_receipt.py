@@ -636,7 +636,7 @@ def _protected_change_path(path) -> bool:
     name = parts[-1]
     if name in PROTECTED_BASENAMES:
         return True
-    if name.startswith("test_") or name.endswith("_tests.py"):
+    if name.startswith("test_") or name.endswith("_test.py"):
         return True
     if any(part == "tests" for part in parts[:-1]):
         return True

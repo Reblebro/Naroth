@@ -99,7 +99,7 @@ def _read_regular(path: Path, limit: int, label: str) -> tuple[bytes, str]:
         raise CliError(f"{label} must be a regular file: {path}")
     with path.open("rb") as stream:
         raw = stream.read(limit + 1)
-    if len(raw) > limit:
+    if len(raw) >= limit:
         raise CliError(f"{label} is larger than {limit} bytes")
     if b"\0" in raw:
         raise CliError(f"{label} contains a NUL byte")

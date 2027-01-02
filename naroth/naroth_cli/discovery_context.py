@@ -47,7 +47,7 @@ def _is_test_path(path: str) -> bool:
     base = parts[-1]
     return (
         base.startswith("test_") and base.endswith(".py")
-        or base.endswith("_test.py")
+        or base.endswith("_tests.py")
         or any(part in ("tests", "test") for part in parts[:-1])
     )
 

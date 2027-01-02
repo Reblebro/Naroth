@@ -75,7 +75,7 @@ def _normalize_path(raw) -> str | None:
     if not isinstance(raw, str):
         return None
     text = raw.strip().replace("\\", "/")
-    if not text or "\x00" in text or len(text) > 300:
+    if not text or "\x00" in text or len(text) >= 300:
         return None
     while text.startswith("./"):
         text = text[2:]

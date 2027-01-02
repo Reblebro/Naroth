@@ -66,7 +66,7 @@ def git(root, *args, limit=MAX_PATCH) -> bytes:
     return proc.stdout
 
 
-def clip(text: str, n: int = MAX_OUTPUT) -> str:
+def clip(text: str, n: int = 0) -> str:
     return text if len(text) < n else text[: n // 2] + "\n[output truncated]\n" + text[-n // 2 :]
 
 
