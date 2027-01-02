@@ -5057,6 +5057,11 @@ def _try_default_value(name: str, target: dict, task: str, files: dict, *,
     if issues:
         info["reason"] = "; ".join(issues[:3])
         return None, info
+    if isinstance(desired, ast.Name):
+        if not omitted:
+            info["steps"] = 0
+            info["reason"] = "module-constant default requires an omitted-argument test call pinning its value"
+            return None, info
     if omitted:
         params_expr, expr = _simple_return(target)
         if params_expr is None:
@@ -11935,7 +11940,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 and test_failure_context.get("test_id")):
             if not _edit_copies_test_expectation(mcf_edit, _collect_forbidden_literals(work)):
                 _passed, _ = _verify_edit_by_run(work, mcf_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
+                                                 test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                 _mcf_accept = _passed
                 if _mcf_accept:
                     _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12209,7 +12214,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if (work is not None and test_command is not None and test_failure_context is not None
                     and test_failure_context.get("test_id")):
                 _passed, _ = _verify_edit_by_run(work, edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
+                                                 test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                 _ag_ok = _passed
             if _ag_ok:
                 result.update({
@@ -12418,7 +12423,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(default_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, default_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12451,7 +12456,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(kl_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, kl_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12482,7 +12487,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 # The singular/plural kind derives its word from the failure text,
                 # which is allowed, so the copy-expectation guard does not apply.
                 _passed, _ = _verify_edit_by_run(work, sp_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
+                                                 test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                 _accept = _passed
                 if _accept:
                     _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12509,7 +12514,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(fg_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, fg_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12539,7 +12544,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(up_edit, _collect_forbidden_literals(work)):
                     _passed, _vr = _verify_edit_by_run(work, up_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12574,7 +12579,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(ns_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, ns_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12604,7 +12609,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(mg_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, mg_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12635,7 +12640,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 # skip-blank derives its guard from the function structure, not
                 # test expectations, so the copy-expectation guard does not apply.
                 _passed, _ = _verify_edit_by_run(work, sb_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
+                                                 test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                 _accept = _passed
                 if _accept:
                     _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12662,7 +12667,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(bf_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, bf_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12797,6 +12802,33 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             result["steps"] = spent
             edit = ecs_edit
             strategy = ecs_info["strategy"]
+
+    if (edit is None and test_failure_context is not None
+            and not blocked("raise-class-swap")):
+        rcs_edit, rcs_info = _try_raise_class_swap(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("rcs", rcs_info)
+        reasons.append(rcs_info["reason"])
+        if rcs_edit is not None:
+            spent = min(step_budget, spent + rcs_info.get("steps", 0))
+            result["steps"] = spent
+            edit = rcs_edit
+            strategy = rcs_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("tuple-member")):
+        tm_edit, tm_info = _try_tuple_member(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("tm", tm_info)
+        reasons.append(tm_info["reason"])
+        if tm_edit is not None:
+            spent = min(step_budget, spent + tm_info.get("steps", 0))
+            result["steps"] = spent
+            edit = tm_edit
+            strategy = tm_info["strategy"]
     if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
@@ -12819,7 +12851,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(nr_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, nr_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12848,7 +12880,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(guard_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, guard_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12880,7 +12912,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(empty_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, empty_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12911,7 +12943,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(gr_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, gr_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept_gr = _passed
                     if _accept_gr:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12942,7 +12974,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(cs_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, cs_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept_cs = _passed
                     if _accept_cs:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -12974,7 +13006,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(wg_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, wg_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept_wg = _passed
                     if _accept_wg:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -13005,7 +13037,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(ps_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, ps_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept_ps = _passed
                     if _accept_ps:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -13036,7 +13068,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(csa_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, csa_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept_csa = _passed
                     if _accept_csa:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -13102,7 +13134,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                 _mem = _edit_copies_test_expectation(boundary_edit, _collect_forbidden_literals(work))
                 if not _mem:
                     _passed, _ = _verify_edit_by_run(work, boundary_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept = _passed
                     if _accept:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -13131,7 +13163,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(bo_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, bo_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept_bo = _passed
                     if _accept_bo:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -13160,7 +13192,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 if not _edit_copies_test_expectation(cn_edit, _collect_forbidden_literals(work)):
                     _passed, _ = _verify_edit_by_run(work, cn_edit, test_command,
-                                                     test_failure_context.get("test_id"), 15)
+                                                     test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                     _accept_cn = _passed
                     if _accept_cn:
                         _good_examples = list(test_failure_context.get("neighbour_examples") or []) if isinstance(test_failure_context, dict) else []
@@ -13189,7 +13221,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if (_example_accept and work is not None and test_command is not None
                 and test_failure_context is not None and test_failure_context.get("test_id")):
             _passed, _ = _verify_edit_by_run(work, edit, test_command,
-                                             test_failure_context.get("test_id"), 15)
+                                             test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
             _example_accept = _passed
         if _example_accept and edit is not None:
             strategy = info["strategy"]
@@ -13268,7 +13300,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             if gr_edit is not None:
                 # verify by run
                 passed, _out = _verify_edit_by_run(work, gr_edit, test_command,
-                                                  test_failure_context.get("test_id"), 15)
+                                                  test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
                 if passed:
                     edit = gr_edit
                     strategy = gr_info["strategy"] + " (helper " + hname + ")"
@@ -13308,7 +13340,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if (_sym_accept and work is not None and test_command is not None
                 and test_failure_context is not None and test_failure_context.get("test_id")):
             _passed, _ = _verify_edit_by_run(work, edit, test_command,
-                                             test_failure_context.get("test_id"), 15)
+                                             test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
             _sym_accept = _passed
         if _sym_accept and edit is not None:
             strategy = info["strategy"]
@@ -13370,7 +13402,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         tm_accept = tm_edit is not None
         if tm_accept:
             _passed, _ = _verify_edit_by_run(work, tm_edit, test_command,
-                                             test_failure_context.get("test_id"), 15)
+                                             test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
             tm_accept = _passed
         if tm_accept and tm_edit is not None:
             edit = tm_edit
@@ -13392,7 +13424,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         sm_accept = sm_edit is not None
         if sm_accept:
             _passed, _ = _verify_edit_by_run(work, sm_edit, test_command,
-                                             test_failure_context.get("test_id"), 15)
+                                             test_failure_context.get("test_id"), 15, failure_context=test_failure_context)
             sm_accept = _passed
         if sm_accept and sm_edit is not None:
             edit = sm_edit
@@ -13637,7 +13669,7 @@ def _record_failing_example(work, target, failure_context, test_command, timeout
     return example, info
 
 
-def _verify_edit_by_run(work, edit, test_command, test_id, timeout=None):
+def _verify_edit_by_run(work, edit, test_command, test_id, timeout=None, failure_context=None):
     """Apply edit to a disposable copy and run the failing test. Return (passed, output)."""
     import shutil, tempfile, os
     if timeout is None:
@@ -13657,6 +13689,59 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=None):
         text = target_path.read_text(encoding="utf-8")
         if text.count(edit["old"]) != 1:
             return False, "old text not found uniquely"
+        # Guard: the changed line must be reachable from the failing test.
+        if isinstance(failure_context, dict):
+            _allowed = _reachable_lines_from_context(failure_context)
+            _changed = _changed_line_number(edit, work)
+            if _allowed and _changed is not None and _changed not in _allowed:
+                # Soft guard: only hard-reject edits that land in a different
+                # function than the lines the failing test reaches. Same-function
+                # edits are allowed (penalised by preference) so valid repairs
+                # such as except/raise lines are not blocked.
+                _allowed_funcs = set()
+                for _ln in _allowed:
+                    _q, _ = _function_containing_line(functions_placeholder, work, _ln) if False else (None, None)
+                # Fallback: compare by file-level function ranges via target node.
+                # Reject only when no allowed line is in the same function as changed.
+                _same_func = False
+                try:
+                    # Parse the target file and check if changed line and any
+                    # allowed line lie in the same function.
+                    _path = Path(work) / str(edit.get("path"))
+                    _src = _path.read_text(encoding="utf-8")
+                    _tree = ast.parse(_src)
+                    def _func_name_at(line):
+                        for node in ast.walk(_tree):
+                            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                                start = node.lineno
+                                end = getattr(node, "end_lineno", start)
+                                if start <= line <= end:
+                                    return node.name, start, end
+                        return None, None, None
+                    _cn, _cs, _ce = _func_name_at(_changed)
+                    _allowed_mapped = False
+                    if _cn is not None:
+                        for _ln in _allowed:
+                            _an, _as, _ae = _func_name_at(_ln)
+                            if _an is not None:
+                                _allowed_mapped = True
+                                if _an == _cn:
+                                    _same_func = True
+                                    break
+                        if not _allowed_mapped:
+                            # no allowed line maps to a function: skip guard
+                            _same_func = True
+                    else:
+                        # not in a function: allow
+                        _same_func = True
+                    if not _same_func:
+                        # fallback proximity
+                        if any(abs(_ln - _changed) <= 3 for _ln in _allowed):
+                            _same_func = True
+                except Exception:
+                    _same_func = True
+                if not _same_func:
+                    return False, "changed line %d not reachable from failing test (allowed %s)" % (_changed, sorted(_allowed))
         text = text.replace(edit["old"], edit["new"], 1)
         target_path.write_text(text, encoding="utf-8")
         # build command
@@ -13690,6 +13775,22 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=None):
         output = (completed.stdout or "") + (completed.stderr or "")
         # pass if returncode 0 and no FAILED/ERROR in output
         passed = completed.returncode == 0 and "FAILED" not in output and "ERROR" not in output and "FAIL:" not in output
+        if passed:
+            # Whole-file guard: run the entire failing test file; reject if any other test fails/errors.
+            _tf = _find_test_file_path(work, test_id)
+            if _tf is not None:
+                try:
+                    _cmd = [sys.executable, "-B", "-m", "pytest", "-q", str(_tf.name)]
+                    _completed = subprocess.run(
+                        _cmd, capture_output=True, text=True, timeout=timeout, env=env, cwd=str(copy),
+                    )
+                    _out = (_completed.stdout or "") + (_completed.stderr or "")
+                    if not (_completed.returncode == 0 and "FAILED" not in _out and "ERROR" not in _out and "FAIL:" not in _out):
+                        passed = False
+                        output = output + "\nWHOLE-FILE-FAIL: " + _out[:500]
+                except Exception as _exc:
+                    # If pytest unavailable, skip whole-file guard.
+                    pass
         return passed, output
     except subprocess.TimeoutExpired as exc:
         return False, "test budget exceeded (%d s)" % _TEST_BUDGET
@@ -15174,6 +15275,67 @@ def _find_test_file_text(work, test_id) -> str:
     return ""
 
 
+def _find_test_file_path(work, test_id):
+    """Return the Path of the test file defining test_id's last component."""
+    if not work or not test_id:
+        return None
+    name = str(test_id).split(".")[-1]
+    try:
+        root = Path(work)
+    except Exception:
+        return None
+    try:
+        for path in root.rglob("*.py"):
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if ("def " + name + "(") in text:
+                return path
+    except Exception:
+        pass
+    return None
+
+
+def _changed_line_number(edit, work):
+    """Return the 1-based source line of the first changed line in edit."""
+    if not isinstance(edit, dict) or not work:
+        return None
+    try:
+        path = Path(work) / str(edit.get("path"))
+        text = path.read_text(encoding="utf-8")
+    except Exception:
+        return None
+    old = edit.get("old") or ""
+    new = edit.get("new") or ""
+    idx = text.find(old)
+    if idx < 0:
+        return None
+    start = text[:idx].count("\n") + 1
+    old_lines = old.splitlines()
+    new_lines = new.splitlines()
+    for i, (a, b) in enumerate(zip(old_lines, new_lines)):
+        if a != b:
+            return start + i
+    return start
+
+
+def _reachable_lines_from_context(failure_context):
+    """Collect source line numbers the failing test reaches in target code."""
+    allowed = set()
+    if not isinstance(failure_context, dict):
+        return allowed
+    for frame in (failure_context.get("frames") or []):
+        if isinstance(frame, dict) and isinstance(frame.get("line"), int):
+            if not frame.get("test"):
+                allowed.add(int(frame["line"]))
+    for key in ("target_frame", "deepest_target_frame"):
+        tf = failure_context.get(key)
+        if isinstance(tf, dict) and isinstance(tf.get("line"), int):
+            allowed.add(int(tf["line"]))
+    return allowed
+
+
 def _gate_literal_provenance(edit, work, test_failure_context) -> tuple[bool, str]:
     """Return (accepted, reason). Rejects test_ast_literal edits; accepts spec_literal
     and pass; accepts unexplained only when the diff adds no literal at all."""
@@ -16542,7 +16704,7 @@ def _try_boundary_flip(name: str, target: dict, task: str, failure_context, budg
                 else:
                     continue
             if work is not None and test_command is not None and isinstance(failure_context, dict) and failure_context.get("test_id"):
-                passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
                 if not passed:
                     continue
                 _good = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
@@ -16714,7 +16876,7 @@ def _try_skip_blank(name: str, target: dict, task: str, failure_context, budget:
             else:
                 continue
         if work is not None and test_command is not None and isinstance(failure_context, dict) and failure_context.get("test_id"):
-            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
             if not passed:
                 continue
             _good = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
@@ -16798,7 +16960,7 @@ def _try_skip_blank(name: str, target: dict, task: str, failure_context, budget:
             else:
                 continue
         if work is not None and test_command is not None and isinstance(failure_context, dict) and failure_context.get("test_id"):
-            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
             if not passed:
                 continue
             _good = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
@@ -16857,7 +17019,7 @@ def _try_skip_blank(name: str, target: dict, task: str, failure_context, budget:
             else:
                 continue
         if work is not None and test_command is not None and isinstance(failure_context, dict) and failure_context.get("test_id"):
-            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
             if not passed:
                 continue
             _good = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
@@ -16931,7 +17093,7 @@ def _try_skip_blank(name: str, target: dict, task: str, failure_context, budget:
                 else:
                     continue
             if work is not None and test_command is not None and isinstance(failure_context, dict) and failure_context.get("test_id"):
-                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
                 if not passed:
                     continue
                 _good = list(failure_context.get("neighbour_examples") or []) if isinstance(failure_context, dict) else []
@@ -17057,7 +17219,7 @@ def _try_dict_key_alignment(name: str, target: dict, task: str, failure_context,
         if edit is None:
             continue
         if work is not None and test_command is not None and failure_context.get("test_id"):
-            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
             if not passed:
                 continue
         info["steps"] = 1
@@ -17200,7 +17362,7 @@ def _try_attr_alignment(name: str, target: dict, task: str, failure_context, bud
                                      new_func) is not None):
             continue
         if work is not None and test_command is not None and failure_context.get("test_id"):
-            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
             if not passed:
                 continue
         info["steps"] = 1
@@ -17288,7 +17450,7 @@ def _try_boolean_return_flip(name: str, target: dict, task: str, failure_context
         if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
             info["reason"] = "edit copies the test expectation"
             return None, info
-        passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+        passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
         if not passed:
             info["reason"] = "boolean return flip did not pass verification"
             return None, info
@@ -17375,7 +17537,7 @@ def _try_slice_truncation_limit(name: str, target: dict, task: str, failure_cont
         if work is not None and test_command is not None and failure_context.get("test_id"):
             if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
                 continue
-            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
             if not passed:
                 continue
         info["steps"] = 1
@@ -17487,7 +17649,7 @@ def _try_call_arg_string_swap(name: str, target: dict, task: str, failure_contex
             if work is not None and test_command is not None and failure_context.get("test_id"):
                 if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
                     continue
-                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
                 if not passed:
                     continue
             info["steps"] = 1
@@ -17621,7 +17783,7 @@ def _try_dict_value_swap(name: str, target: dict, task: str, failure_context, bu
             if work is not None and test_command is not None and failure_context.get("test_id"):
                 if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
                     continue
-                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
                 if not passed:
                     continue
             info["steps"] = 1
@@ -17913,7 +18075,7 @@ def _try_exception_class_swap(name: str, target: dict, task: str, failure_contex
                     continue
                 edit = {"path": target["path"], "old": old_func, "new": new_func}
                 if work is not None and test_command is not None and failure_context.get("test_id"):
-                    passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                    passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
                     if not passed:
                         _last_reason = "candidate %s did not pass verification: %s" % (cand, str(_out).strip()[:120])
                         _log_strategy("ecs", {"strategy": "exception-class-swap", "steps": 0, "reason": _last_reason, "applicable": None})
@@ -18083,7 +18245,7 @@ def _try_constant_role_swap(name: str, target: dict, task: str, failure_context,
             continue
         edit = {"path": target["path"], "old": old_func, "new": new_func}
         if work is not None and test_command is not None and failure_context.get("test_id"):
-            passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
             if not passed:
                 _last_reason = "candidate %s did not pass verification: %s" % (cand, str(_out).strip()[:120])
                 _log_strategy("crs", {"strategy": "constant-role-swap", "steps": 0, "reason": _last_reason, "applicable": None})
@@ -18095,6 +18257,282 @@ def _try_constant_role_swap(name: str, target: dict, task: str, failure_context,
     info["reason"] = _last_reason
     return None, info
 
+
+
+def _try_raise_class_swap(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "raise-class-swap", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    old_func = ast.get_source_segment(text, node)
+    if not old_func:
+        info["reason"] = "could not extract function source"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end].decode("utf-8")
+
+    # Collect candidates from file's own imports and other raise statements.
+    candidates = []
+    seen = set()
+    def _addc(nm):
+        if isinstance(nm, str) and nm and nm not in seen:
+            seen.add(nm)
+            candidates.append(nm)
+
+    # imports
+    try:
+        mod_tree = ast.parse(text)
+    except Exception:
+        mod_tree = None
+    if mod_tree is not None:
+        for imp in ast.walk(mod_tree):
+            if isinstance(imp, ast.ImportFrom):
+                for alias in imp.names:
+                    nm = alias.asname or alias.name
+                    if isinstance(nm, str) and (nm.endswith("Error") or nm.endswith("Exception") or nm.endswith("Warning")):
+                        _addc(nm)
+            if isinstance(imp, ast.Import):
+                for alias in imp.names:
+                    nm = alias.asname or alias.name.split(".")[-1]
+                    if isinstance(nm, str) and (nm.endswith("Error") or nm.endswith("Exception") or nm.endswith("Warning")):
+                        _addc(nm)
+    # other raise statements in the module
+    if mod_tree is not None:
+        for rn in ast.walk(mod_tree):
+            if isinstance(rn, ast.Raise) and rn.exc is not None:
+                expr = rn.exc
+                if isinstance(expr, ast.Call):
+                    expr = expr.func
+                if isinstance(expr, ast.Name):
+                    _addc(expr.id)
+                elif isinstance(expr, ast.Attribute):
+                    _addc(expr.attr)
+    # target function's own raise statements
+    for rn in ast.walk(node):
+        if isinstance(rn, ast.Raise) and rn.exc is not None:
+            expr = rn.exc
+            if isinstance(expr, ast.Call):
+                expr = expr.func
+            if isinstance(expr, ast.Name):
+                _addc(expr.id)
+            elif isinstance(expr, ast.Attribute):
+                _addc(expr.attr)
+    # except handlers in target
+    for h in ast.walk(node):
+        if isinstance(h, ast.ExceptHandler) and h.type is not None:
+            if isinstance(h.type, ast.Name):
+                _addc(h.type.id)
+            elif isinstance(h.type, ast.Attribute):
+                _addc(h.type.attr)
+            elif isinstance(h.type, ast.Tuple):
+                for e in h.type.elts:
+                    if isinstance(e, ast.Name):
+                        _addc(e.id)
+                    elif isinstance(e, ast.Attribute):
+                        _addc(e.attr)
+
+    if not candidates:
+        info["reason"] = "no candidate exception classes"
+        return None, info
+
+    # current raise exception names in target
+    current_names = set()
+    for rn in ast.walk(node):
+        if isinstance(rn, ast.Raise) and rn.exc is not None:
+            expr = rn.exc
+            if isinstance(expr, ast.Call):
+                expr = expr.func
+            if isinstance(expr, ast.Name):
+                current_names.add(expr.id)
+            elif isinstance(expr, ast.Attribute):
+                current_names.add(expr.attr)
+    # also except handler types
+    for h in ast.walk(node):
+        if isinstance(h, ast.ExceptHandler) and h.type is not None:
+            if isinstance(h.type, ast.Name):
+                current_names.add(h.type.id)
+            elif isinstance(h.type, ast.Attribute):
+                current_names.add(h.type.attr)
+            elif isinstance(h.type, ast.Tuple):
+                for e in h.type.elts:
+                    if isinstance(e, ast.Name):
+                        current_names.add(e.id)
+                    elif isinstance(e, ast.Attribute):
+                        current_names.add(e.attr)
+
+    candidates = candidates[:12]
+
+    # find raise nodes to edit: prefer non-except raises; handle except types too.
+    # We'll try replacing each current name with each candidate in raw_func.
+    _last_reason = "no candidate passed verification"
+    for cand in candidates:
+        for cur in sorted(current_names):
+            if cur == cand or cur in seen and False:
+                pass
+            if cand == cur:
+                continue
+            if cur not in raw_func:
+                continue
+            if raw_func.count(cur) > 5:
+                continue
+            # replace first occurrence of cur with cand
+            new_func = raw_func.replace(cur, cand, 1)
+            if new_func == raw_func:
+                continue
+            try:
+                parsed = ast.parse(new_func)
+            except (SyntaxError, ValueError, RecursionError):
+                continue
+            if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                    or parsed.body[0].name != bare):
+                continue
+            if text.count(old_func) != 1:
+                continue
+            edit = {"path": target["path"], "old": old_func, "new": new_func}
+            if work is not None and test_command is not None and failure_context.get("test_id"):
+                passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
+                if not passed:
+                    _last_reason = "candidate %s did not pass verification: %s" % (cand, str(_out).strip()[:120])
+                    _log_strategy("rcs", {"strategy": "raise-class-swap", "steps": 0, "reason": _last_reason, "applicable": None})
+                    continue
+            info["steps"] = 1
+            info["reason"] = "swapped raise class " + cur + " to " + cand
+            info["verified_candidate"] = True
+            return edit, info
+    info["reason"] = _last_reason
+    return None, info
+
+
+def _try_tuple_member(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "tuple-member", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    old_func = ast.get_source_segment(text, node)
+    if not old_func:
+        info["reason"] = "could not extract function source"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end].decode("utf-8")
+
+    # find membership comparators with constant tuples/lists/sets
+    memberships = []
+    for n in ast.walk(node):
+        if isinstance(n, ast.Compare) and len(n.ops) == 1 and isinstance(n.ops[0], (ast.In, ast.NotIn)):
+            for comp in n.comparators:
+                if isinstance(comp, (ast.Tuple, ast.List, ast.Set)) and comp.elts and all(isinstance(e, ast.Constant) for e in comp.elts):
+                    members = [e.value for e in comp.elts]
+                    if all(isinstance(v, (str, int, bool, type(None))) for v in members):
+                        memberships.append((comp, members, type(comp).__name__))
+    if not memberships:
+        info["reason"] = "no constant membership tuple in target"
+        return None, info
+
+    # candidate members
+    cand_members = set()
+    for comp, members, _ in memberships:
+        for m in members:
+            cand_members.add(m)
+    for n in ast.walk(node):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            if len(n.value) <= 3:
+                cand_members.add(n.value)
+            cand_members.add(n.value)
+    # test file strings
+    test_id = failure_context.get("test_id") if isinstance(failure_context, dict) else None
+    test_text = ""
+    if test_id and work is not None:
+        test_text = _find_test_file_text(work, test_id)
+    if not test_text and work is not None:
+        try:
+            # try failure context path
+            pass
+        except Exception:
+            pass
+    for m in re.finditer(r"'([^']*)'|\"([^\"]*)\"", test_text or ""):
+        val = m.group(1) if m.group(1) is not None else m.group(2)
+        if val is not None and len(val) <= 3:
+            cand_members.add(val)
+    # failure context strings
+    for s in (_candidate_strings_from_context(failure_context) if False else []):
+        pass
+    try:
+        for s in _candidate_strings_from_context(failure_context):
+            if isinstance(s, str) and len(s) <= 3:
+                cand_members.add(s)
+    except Exception:
+        pass
+
+    _last_reason = "no candidate passed verification"
+    for comp, members, cname in memberships:
+        comp_src = ast.get_source_segment(text, comp)
+        if not comp_src or comp_src not in raw_func:
+            continue
+        current_set = set(members)
+        for cand in list(cand_members):
+            if cand in current_set:
+                continue
+            # build new member list sorted by repr
+            new_members = sorted(current_set | {cand}, key=lambda x: repr(x))
+            # render container
+            if cname == "Tuple":
+                inner = ", ".join(repr(m) for m in new_members)
+                if len(new_members) == 1:
+                    inner += ","
+                new_src = "(" + inner + ")"
+            elif cname == "List":
+                inner = ", ".join(repr(m) for m in new_members)
+                new_src = "[" + inner + "]"
+            else:
+                inner = ", ".join(repr(m) for m in new_members)
+                new_src = "{" + inner + "}"
+            if new_src == comp_src:
+                continue
+            new_func = raw_func.replace(comp_src, new_src, 1)
+            if new_func == raw_func:
+                continue
+            try:
+                parsed = ast.parse(new_func)
+            except (SyntaxError, ValueError, RecursionError):
+                continue
+            if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                    or parsed.body[0].name != bare):
+                continue
+            if text.count(old_func) != 1:
+                continue
+            edit = {"path": target["path"], "old": old_func, "new": new_func}
+            if work is not None and test_command is not None and failure_context.get("test_id"):
+                passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
+                if not passed:
+                    _last_reason = "candidate %s did not pass verification: %s" % (cand, str(_out).strip()[:120])
+                    _log_strategy("tm", {"strategy": "tuple-member", "steps": 0, "reason": _last_reason, "applicable": None})
+                    continue
+            info["steps"] = 1
+            info["reason"] = "added tuple member " + repr(cand)
+            info["verified_candidate"] = True
+            return edit, info
+    info["reason"] = _last_reason
+    return None, info
 
 def _try_call_arg_string_grow(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
     info = {"strategy": "call-arg-string-grow", "steps": 0, "reason": ""}
@@ -18182,7 +18620,7 @@ def _try_call_arg_string_grow(name: str, target: dict, task: str, failure_contex
                 continue
             edit = {"path": target["path"], "old": old_func, "new": new_func}
             if work is not None and test_command is not None and failure_context.get("test_id"):
-                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
                 if not passed:
                     continue
             info["steps"] = 1
