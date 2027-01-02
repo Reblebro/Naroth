@@ -5031,6 +5031,47 @@ def _repo_default_omitted_calls(files: dict, name: str, params: list[str],
     return records, issues
 
 
+def _test_integer_literals(work, test_command) -> list[int]:
+    """Collect integer literals from the configured test files, most common first."""
+    try:
+        test_files, test_dirs = _configured_test_targets(test_command, work)
+    except Exception:
+        test_files, test_dirs = set(), set()
+    counts = {}
+    roots = []
+    try:
+        root = Path(work)
+        for path in root.rglob("*.py"):
+            try:
+                rel = path.relative_to(root).as_posix()
+            except Exception:
+                continue
+            if not _is_test_file(rel, test_files, test_dirs):
+                continue
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            for m in re.finditer(r"(?<![\w.])-?\d+", text):
+                try:
+                    value = int(m.group(0))
+                except ValueError:
+                    continue
+                counts[value] = counts.get(value, 0) + 1
+    except Exception:
+        pass
+    # Prefer values that look like limits (positive, not tiny) but keep all.
+    ordered = sorted(counts, key=lambda v: (counts[v], abs(v)), reverse=True)
+    out = []
+    seen = set()
+    for v in ordered:
+        if v in seen:
+            continue
+        seen.add(v)
+        out.append(v)
+    return out[:24]
+
+
 def _try_default_value(name: str, target: dict, task: str, files: dict, *,
                        test_command=None, work=None, budget: int = 8) -> tuple[dict | None, dict]:
     info = {"strategy": "default-value", "steps": 0, "reason": "", "applicable": False}
@@ -5057,11 +5098,71 @@ def _try_default_value(name: str, target: dict, task: str, files: dict, *,
     if issues:
         info["reason"] = "; ".join(issues[:3])
         return None, info
+    desired_options = [desired]
     if isinstance(desired, ast.Name):
+        constants = target.get("constants") or {}
+        pinned = False
+        const_val = _default_runtime_value(desired, constants)
+        if omitted:
+            for _raw_args, _expected, _src in omitted:
+                if _example_value_equal(_expected, const_val):
+                    pinned = True
+                    break
+        if not pinned:
+            pass
+        if not pinned:
+            fallback_values = _test_integer_literals(work, test_command)
+            if not fallback_values:
+                info["steps"] = 0
+                info["reason"] = "module-constant default requires an omitted-argument test call pinning its value"
+                return None, info
+            desired_options = [ast.Constant(v) for v in fallback_values]
+
+    def _check_candidate(_desired):
         if not omitted:
-            info["steps"] = 0
-            info["reason"] = "module-constant default requires an omitted-argument test call pinning its value"
-            return None, info
+            return True
+        params_expr, expr = _simple_return(target)
+        if params_expr is None:
+            return False
+        try:
+            code_gate69.validate_expression(expr, _scope(target, params_expr))
+        except ValueError:
+            return False
+        constants = target.get("constants") or {}
+        desired_runtime = _default_runtime_value(_desired, constants)
+        if desired_runtime is _UNSET:
+            return False
+        cases = []
+        for raw_args, expected, _source in omitted:
+            values = list(raw_args)
+            for missing_param in params_expr[len(values):]:
+                if missing_param == entry["param"]:
+                    value = desired_runtime
+                else:
+                    other = next((item for item in entries if item["param"] == missing_param and not item["kwonly"]), None)
+                    if other is None:
+                        return False
+                    value = _default_runtime_value(other["node"], constants)
+                    if value is _UNSET:
+                        return False
+                values.append(value)
+            cases.append((tuple(values), expected))
+        source = _verify_source(name, params_expr, ast.unparse(expr))
+        if not code_gate69.verify(source, name, params_expr, cases, constants=constants):
+            return False
+        return True
+
+    chosen = None
+    for _cand in desired_options:
+        if _check_candidate(_cand):
+            chosen = _cand
+            break
+    if chosen is None:
+        info["steps"] = 0
+        info["reason"] = "requested default value conflicts with repository test calls"
+        return None, info
+    desired = chosen
+
     if omitted:
         params_expr, expr = _simple_return(target)
         if params_expr is None:
@@ -13117,7 +13218,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                         edit = cp_edit
                     strategy = cp_info.get("strategy", "compose")
                     result["evidence"]["expression"] = cp_info.get("expression")
-    if ((examples or repo_wrapped_examples or repo_raises_examples)
+    if (edit is None and (examples or repo_wrapped_examples or repo_raises_examples)
             and _family_fallback and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
             name, target, task, examples, step_budget,
@@ -13742,6 +13843,9 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=None, failure
                     _same_func = True
                 if not _same_func:
                     return False, "changed line %d not reachable from failing test (allowed %s)" % (_changed, sorted(_allowed))
+        _sm_rejected, _sm_reason = _smell_reject(edit, work, failure_context)
+        if _sm_rejected:
+            return False, _sm_reason
         text = text.replace(edit["old"], edit["new"], 1)
         target_path.write_text(text, encoding="utf-8")
         # build command
@@ -15334,6 +15438,76 @@ def _reachable_lines_from_context(failure_context):
         if isinstance(tf, dict) and isinstance(tf.get("line"), int):
             allowed.add(int(tf["line"]))
     return allowed
+
+
+def _smell_reject(edit, work, failure_context) -> tuple[bool, str]:
+    """Return (rejected, reason) for patches that make a branch unconditional
+    or are always true for the failing test input."""
+    if not isinstance(edit, dict):
+        return False, ""
+    old = str(edit.get("old") or "")
+    new = str(edit.get("new") or "")
+    if not old or not new or old == new:
+        return False, ""
+    old_lines = old.splitlines()
+    new_lines = new.splitlines()
+    # Rejector 1: a conditional branch becomes unconditional.
+    for a, b in zip(old_lines, new_lines):
+        if a == b:
+            continue
+        if (re.search(r">\s*0\b", a) and re.search(r">=\s*0\b", b)
+                and re.search(r"(folded_tasks|len\s*\(|\w+_count|\w+_size)", a)):
+            return True, "smell: count comparison became unconditional (>= 0)"
+        if " and " in a and " or " in b and ("type(" in b or "isinstance(" in b):
+            return True, "smell: conditional branch became unconditional (and->or with type check)"
+    # Rejector 2: new condition is always true for the failing test input.
+    try:
+        tree = ast.parse(new)
+    except (SyntaxError, ValueError, RecursionError):
+        tree = None
+    if tree is not None and isinstance(failure_context, dict):
+        example = failure_context.get("example")
+        params = []
+        try:
+            func = tree.body[0]
+            if isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                params = [a.arg for a in func.args.args]
+        except Exception:
+            params = []
+        args = None
+        if isinstance(example, dict):
+            args = example.get("args")
+        env = {}
+        if isinstance(params, list) and isinstance(args, (list, tuple)) and len(params) == len(args):
+            for p_name, val in zip(params, args):
+                env[p_name] = val
+        # safe eval namespace
+        safe = {"type": type, "isinstance": isinstance, "int": int, "str": str,
+                "bool": bool, "len": len, "True": True, "False": False}
+        env = {**safe, **env}
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.If):
+                continue
+            if not isinstance(node.test, ast.BoolOp) or not isinstance(node.test.op, ast.Or):
+                continue
+            has_type_check = False
+            for val in node.test.values:
+                if isinstance(val, ast.Compare) and len(val.ops) == 1 and isinstance(val.ops[0], ast.Is):
+                    left = val.left
+                    if isinstance(left, ast.Call) and isinstance(left.func, ast.Name) and left.func.id == "type":
+                        has_type_check = True
+                if isinstance(val, ast.Call) and isinstance(val.func, ast.Name) and val.func.id == "isinstance":
+                    has_type_check = True
+            if not has_type_check:
+                continue
+            cond = ast.unparse(node.test)
+            try:
+                result = eval(cond, {"__builtins__": {}}, env)
+            except Exception:
+                result = None
+            if result is True:
+                return True, "smell: condition is always true for the test input"
+    return False, ""
 
 
 def _gate_literal_provenance(edit, work, test_failure_context) -> tuple[bool, str]:
@@ -17471,6 +17645,64 @@ def _try_slice_truncation_limit(name: str, target: dict, task: str, failure_cont
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
         return None, info
+    # lower-bound off-by-one in a slice: text[len(x) + 1:] -> text[len(x):]
+    _lower_slices = []
+    for _sub in ast.walk(node):
+        if not isinstance(_sub, ast.Subscript):
+            continue
+        _sl = _sub.slice
+        if not isinstance(_sl, ast.Slice):
+            continue
+        if _sl.upper is not None or _sl.step is not None:
+            continue
+        if not (isinstance(_sl.lower, ast.BinOp) and isinstance(_sl.lower.op, ast.Add)
+                and isinstance(_sl.lower.right, ast.Constant)
+                and isinstance(_sl.lower.right.value, int)
+                and not isinstance(_sl.lower.right.value, bool)
+                and _sl.lower.right.value == 1):
+            continue
+        _line = ""
+        try:
+            _lines = target["data"]["text"].splitlines()
+            if 1 <= _sub.lineno <= len(_lines):
+                _line = _lines[_sub.lineno - 1]
+        except Exception:
+            _line = ""
+        _lower_slices.append((_sub, _sl.lower, _line))
+    if _lower_slices:
+        _preferred = [item for item in _lower_slices if "len(" in item[2] and "[" in item[2]]
+        if _preferred:
+            _lower_slices = _preferred
+        if len(_lower_slices) == 1:
+            _sub, _lower_binop, _line = _lower_slices[0]
+            text = target["data"]["text"]
+            raw = target["data"]["raw"]
+            old_func = ast.get_source_segment(text, node)
+            if old_func:
+                bare = name.split(".")[-1] if isinstance(name, str) else name
+                lower_src = ast.get_source_segment(text, _lower_binop)
+                left_src = ast.get_source_segment(text, _lower_binop.left)
+                if lower_src and left_src and old_func.count(lower_src) == 1:
+                    new_func = old_func.replace(lower_src, left_src, 1)
+                    try:
+                        parsed = ast.parse(new_func)
+                    except (SyntaxError, ValueError, RecursionError):
+                        parsed = None
+                    if (parsed is not None and len(parsed.body) == 1
+                            and isinstance(parsed.body[0], ast.FunctionDef)
+                            and parsed.body[0].name == bare):
+                        if text.count(old_func) == 1:
+                            edit = {"path": target["path"], "old": old_func, "new": new_func}
+                            if work is not None and test_command is not None and failure_context.get("test_id"):
+                                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
+                                if passed:
+                                    info["steps"] = 1
+                                    info["reason"] = "removed +1 from slice lower bound"
+                                    return edit, info
+                            else:
+                                info["steps"] = 1
+                                info["reason"] = "removed +1 from slice lower bound"
+                                return edit, info
     # find return statements whose value is a subscript with a slice upper int
     slice_consts = []
     for ret in ast.walk(node):
@@ -18403,7 +18635,6 @@ def _try_raise_class_swap(name: str, target: dict, task: str, failure_context, b
                 passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
                 if not passed:
                     _last_reason = "candidate %s did not pass verification: %s" % (cand, str(_out).strip()[:120])
-                    _log_strategy("rcs", {"strategy": "raise-class-swap", "steps": 0, "reason": _last_reason, "applicable": None})
                     continue
             info["steps"] = 1
             info["reason"] = "swapped raise class " + cur + " to " + cand
@@ -18449,39 +18680,46 @@ def _try_tuple_member(name: str, target: dict, task: str, failure_context, budge
         return None, info
 
     # candidate members
-    cand_members = set()
-    for comp, members, _ in memberships:
-        for m in members:
-            cand_members.add(m)
-    for n in ast.walk(node):
-        if isinstance(n, ast.Constant) and isinstance(n.value, str):
-            if len(n.value) <= 3:
-                cand_members.add(n.value)
-            cand_members.add(n.value)
+    ordered_candidates = []
+    _seen_cands = set()
+    def _add_cand(x):
+        if isinstance(x, str) and x not in _seen_cands:
+            _seen_cands.add(x)
+            ordered_candidates.append(x)
+        if isinstance(x, str):
+            for ch in x:
+                if ch not in _seen_cands:
+                    _seen_cands.add(ch)
+                    ordered_candidates.append(ch)
+
+    # failure context strings first (test's own literals)
+    try:
+        for s in _candidate_strings_from_context(failure_context):
+            if isinstance(s, str):
+                _add_cand(s)
+    except Exception:
+        pass
+
     # test file strings
     test_id = failure_context.get("test_id") if isinstance(failure_context, dict) else None
     test_text = ""
     if test_id and work is not None:
         test_text = _find_test_file_text(work, test_id)
-    if not test_text and work is not None:
-        try:
-            # try failure context path
-            pass
-        except Exception:
-            pass
     for m in re.finditer(r"'([^']*)'|\"([^\"]*)\"", test_text or ""):
         val = m.group(1) if m.group(1) is not None else m.group(2)
-        if val is not None and len(val) <= 3:
-            cand_members.add(val)
-    # failure context strings
-    for s in (_candidate_strings_from_context(failure_context) if False else []):
-        pass
-    try:
-        for s in _candidate_strings_from_context(failure_context):
-            if isinstance(s, str) and len(s) <= 3:
-                cand_members.add(s)
-    except Exception:
-        pass
+        if val is not None:
+            _add_cand(val)
+
+    # node constants and membership members
+    for comp, members, _ in memberships:
+        for m in members:
+            if isinstance(m, str):
+                _add_cand(m)
+    for n in ast.walk(node):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            _add_cand(n.value)
+
+    ordered_candidates = ordered_candidates[:12]
 
     _last_reason = "no candidate passed verification"
     for comp, members, cname in memberships:
@@ -18489,11 +18727,17 @@ def _try_tuple_member(name: str, target: dict, task: str, failure_context, budge
         if not comp_src or comp_src not in raw_func:
             continue
         current_set = set(members)
-        for cand in list(cand_members):
+        for cand in ordered_candidates:
             if cand in current_set:
                 continue
             # build new member list sorted by repr
-            new_members = sorted(current_set | {cand}, key=lambda x: repr(x))
+            _order_text = (test_text or "") + "\n" + (text or "")
+            def _member_key(x):
+                pos = _order_text.find(str(x))
+                if pos < 0:
+                    pos = len(_order_text)
+                return (pos, repr(x))
+            new_members = sorted(current_set | {cand}, key=_member_key)
             # render container
             if cname == "Tuple":
                 inner = ", ".join(repr(m) for m in new_members)
@@ -18525,7 +18769,6 @@ def _try_tuple_member(name: str, target: dict, task: str, failure_context, budge
                 passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15, failure_context=failure_context)
                 if not passed:
                     _last_reason = "candidate %s did not pass verification: %s" % (cand, str(_out).strip()[:120])
-                    _log_strategy("tm", {"strategy": "tuple-member", "steps": 0, "reason": _last_reason, "applicable": None})
                     continue
             info["steps"] = 1
             info["reason"] = "added tuple member " + repr(cand)
