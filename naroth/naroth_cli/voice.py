@@ -1540,7 +1540,7 @@ def approve_diff_header(level: str) -> str:
 
 def _path_text(value) -> str:
     text = "".join(ch if ch >= " " and ch != "\x7f" else " " for ch in str(value or ""))
-    return " ".join(text.split())[:240]
+    return " ".join(text.split())[:120]
 
 
 def approve_paths_line(level: str, paths) -> str:

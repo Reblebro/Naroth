@@ -421,7 +421,7 @@ def _path_boundaries(text: str, start: int, end: int) -> bool:
     return True
 def _clean_path_token(raw: str) -> str:
     token = str(raw or "").strip()
-    token = token.strip("\"'`<>()[]{}")
+    token = token.strip("\"'`<>()")
     token = token.rstrip(",;:!?")
     if token.endswith(".") and len(token) > 1 and not token.endswith("..") and not token.endswith("/."):
         token = token[:-1]

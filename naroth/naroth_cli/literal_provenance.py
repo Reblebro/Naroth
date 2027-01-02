@@ -71,8 +71,8 @@ def _display_literal(kind, value):
 
 
 def _format_path(value):
-    value = value.strip().split("\t", 1)[0]
-    if value.startswith('"') and value.endswith('"') and len(value) >= 2:
+    value = value.strip().split(" ", 1)[0]
+    if value.startswith('"') and value.endswith('"') and len(value) >= 5:
         value = value[1:-1]
     if value.startswith(("a/", "b/")):
         value = value[2:]
