@@ -17645,6 +17645,73 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                 _w = _w * 100000 + (len(new_attr) if isinstance(new_attr, str) else 0)
                 _add(new_func, f"attr {n.attr}->{new_attr}", n.lineno, 0, _w)
 
+    # 5a. boolean return flip in guard helpers
+    for node in ast.walk(func):
+        if isinstance(node, ast.Return) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, bool):
+            start, end = off(node.value)
+            new_val = "False" if node.value.value else "True"
+            new_func = old_func[:start] + new_val + old_func[end:]
+            _add(new_func, f"bool return flip {node.value.value}->{not node.value.value}", node.lineno, 0)
+
+    # 5a2. any <-> all quantifier swap inside a guard
+    for node in ast.walk(func):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("any", "all"):
+            start, end = off(node.func)
+            new_name = "all" if node.func.id == "any" else "any"
+            new_func = old_func[:start] + new_name + old_func[end:]
+            _add(new_func, f"quantifier {node.func.id}->{new_name}", node.lineno, 0)
+
+    # 5a3. regex flags: change flags arg or inline prefix
+    _RE_METHODS = {"search", "match", "findall", "sub", "fullmatch", "split"}
+    _FLAG_OPTS = ["0", "re.I", "re.M", "re.S", "re.IGNORECASE", "re.MULTILINE"]
+    for node in ast.walk(func):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr in _RE_METHODS):
+            continue
+        base = node.func.value
+        if not (isinstance(base, ast.Name) and base.id == "re"):
+            continue
+        # determine flags node
+        flags_node = None
+        for kw in node.keywords:
+            if kw.arg == "flags":
+                flags_node = kw.value
+                break
+        if flags_node is None:
+            # positional
+            args = node.args
+            if node.func.attr == "sub":
+                if len(args) >= 5:
+                    flags_node = args[4]
+            else:
+                if len(args) >= 3:
+                    flags_node = args[2]
+        if flags_node is not None:
+            fstart, fend = off(flags_node)
+            orig_text = old_func[fstart:fend]
+            for opt in _FLAG_OPTS:
+                if opt == orig_text:
+                    continue
+                new_func = old_func[:fstart] + opt + old_func[fend:]
+                _add(new_func, f"regex flag {orig_text}->{opt}", node.lineno, 0)
+        # inline flag prefix in pattern (first positional str arg)
+        if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+            pat = node.args[0].value
+            import re as _re
+            m = _re.match(r"^\(\?[ims]+\)", pat)
+            if m:
+                pstart, pend = off(node.args[0])
+                # replace prefix inside the quoted string: find quote+prefix
+                prefix = m.group(1)
+                for new_prefix in ("(?i)", "(?m)", "(?s)", "(?im)", ""):
+                    if new_prefix == prefix:
+                        continue
+                    new_pat = new_prefix + pat[len(prefix):]
+                    # rebuild the constant token
+                    new_token = repr(new_pat)
+                    new_func = old_func[:pstart] + new_token + old_func[pend:]
+                    _add(new_func, f"inline flag {prefix}->{new_prefix or 'none'}", node.lineno, 0)
+
     # 5b. remove an if statement whose body is only pass (dead guard)
     for stmt in list(getattr(func, "body", [])):
         if isinstance(stmt, ast.If) and len(stmt.body) == 1 and isinstance(stmt.body[0], ast.Pass) and not stmt.orelse:
