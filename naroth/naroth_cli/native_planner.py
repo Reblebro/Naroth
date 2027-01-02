@@ -38,7 +38,7 @@ import synthesis65
 from . import repo
 
 MODULES = ("project_structure", "code_gate69", "synthesis65")
-MAX_SCAN_FILES = 400
+MAX_SCAN_FILES = 1000
 # The planner only needs a parsed tree per file, so it reads larger files than
 # the general 256 KiB repo limit. Anything above this cap is still skipped.
 PLANNER_MAX_FILE = 2 * 1024 * 1024
@@ -17731,12 +17731,41 @@ def _try_exception_class_swap(name: str, target: dict, task: str, failure_contex
     if not handlers:
         info["reason"] = "no except handler in target"
         return None, info
-    candidates = _candidate_exceptions_from_context(failure_context, work, target)
-    if not candidates:
-        info["reason"] = "no candidate exception classes"
-        return None, info
     func_start, func_end = _byte_offsets(text, node)
     raw_func = raw[func_start:func_end].decode("utf-8")
+    _CURATED_BUILTINS = (
+        "ValueError", "TypeError", "KeyError", "AttributeError", "IndexError",
+        "RuntimeError", "RecursionError", "OSError", "UnicodeError",
+        "ZeroDivisionError", "OverflowError", "ArithmeticError", "LookupError",
+        "FileNotFoundError", "PermissionError", "IsADirectoryError",
+    )
+    _EXCEPTION_TABLE = {
+        "json.loads": ("ValueError", "RecursionError"),
+        "json.load": ("ValueError", "RecursionError"),
+        "loads": ("ValueError", "RecursionError"),
+        "load": ("ValueError", "RecursionError"),
+        "int": ("ValueError", "TypeError"),
+        "float": ("ValueError", "TypeError"),
+        "re.compile": ("re.error",),
+        "compile": ("re.error",),
+        "os.stat": ("OSError", "FileNotFoundError", "PermissionError"),
+        "stat": ("OSError", "FileNotFoundError", "PermissionError"),
+        "open": ("OSError", "FileNotFoundError", "PermissionError", "IsADirectoryError"),
+        "datetime.fromisoformat": ("ValueError",),
+        "fromisoformat": ("ValueError",),
+    }
+
+    def _find_try_for_handler(root, handler):
+        for tn in ast.walk(root):
+            if isinstance(tn, ast.Try) and handler in tn.handlers:
+                return tn
+        return None
+
+    def _addc(seen, out, nm):
+        if isinstance(nm, str) and nm and nm not in seen:
+            seen.add(nm)
+            out.append(nm)
+
     # collect current exception names per handler
     for handler in handlers:
         if handler.type is None:
@@ -17757,11 +17786,91 @@ def _try_exception_class_swap(name: str, target: dict, task: str, failure_contex
             current_names.add(handler.type.id)
         elif isinstance(handler.type, ast.Attribute):
             current_names.add(handler.type.attr)
+        # ranked candidates
+        seen_c = set()
+        candidates = []
+        trynode = _find_try_for_handler(node, handler)
+        # (a) try body raises + mapped callee exceptions
+        if trynode is not None:
+            _try_mod = ast.Module(body=list(trynode.body), type_ignores=[])
+            for sub in ast.walk(_try_mod):
+                if isinstance(sub, ast.Raise) and sub.exc is not None:
+                    expr = sub.exc
+                    if isinstance(expr, ast.Call):
+                        expr = expr.func
+                    if isinstance(expr, ast.Name):
+                        _addc(seen_c, candidates, expr.id)
+                    elif isinstance(expr, ast.Attribute):
+                        _addc(seen_c, candidates, expr.attr)
+            _try_mod2 = ast.Module(body=list(trynode.body), type_ignores=[])
+            for sub in ast.walk(_try_mod2):
+                if isinstance(sub, ast.Call):
+                    fn = sub.func
+                    keys = []
+                    if isinstance(fn, ast.Name):
+                        keys.append(fn.id)
+                    elif isinstance(fn, ast.Attribute):
+                        keys.append(fn.attr)
+                        if isinstance(fn.value, ast.Name):
+                            keys.append(fn.value.id + "." + fn.attr)
+                    for k in keys:
+                        for exc in _EXCEPTION_TABLE.get(k, ()):
+                            _addc(seen_c, candidates, exc)
+        _try_exceptions = set(candidates)
+        # (b) uncaught exception names from failure context
+        if isinstance(failure_context, dict):
+            for key in ("failing_assertion", "error_line", "error", "traceback"):
+                val = failure_context.get(key)
+                if isinstance(val, str):
+                    for m in re.finditer(r"\b([A-Z][A-Za-z0-9_]*(?:Error|Exception|Warning))\b", val):
+                        _addc(seen_c, candidates, m.group(1))
+        # (c) test expectation
+        test_id = failure_context.get("test_id") if isinstance(failure_context, dict) else None
+        if isinstance(test_id, str) and work is not None:
+            if "::" in test_id:
+                rel = test_id.split("::")[0]
+            else:
+                toks = test_id.split(".")
+                mod_only = []
+                for t in toks:
+                    if t.startswith("Test"):
+                        break
+                    mod_only.append(t)
+                    if t.startswith("test_"):
+                        break
+                rel = "/".join(mod_only) + ".py"
+            test_path = Path(work) / rel
+            try:
+                src = test_path.read_text(encoding="utf-8")
+            except Exception:
+                src = ""
+            if src:
+                for m in re.finditer(r"assertRaises\(([^)]+)\)|raises\(([^)]+)\)", src):
+                    for g in m.groups():
+                        if not g:
+                            continue
+                        for part in g.split(","):
+                            part = part.strip().split(".")[-1]
+                            if part and part[0].isupper():
+                                _addc(seen_c, candidates, part)
+        # (d) tuple partners
+        for cn in current_names:
+            _addc(seen_c, candidates, cn)
+        # (e) curated builtins
+        for b in _CURATED_BUILTINS:
+            _addc(seen_c, candidates, b)
+        if not candidates:
+            info["reason"] = "no candidate exception classes"
+            # continue to next handler? break out
+            continue
+        # verification loop
+        _last_reason = "no candidate passed verification"
         for cand in candidates:
             if cand in current_names:
                 continue
-            # try replacing each current name with cand, one at a time
-            for cur in list(current_names):
+            # try replacing each current name with cand, one at a time;
+            # prefer replacing the class least supported by try-body evidence
+            for cur in sorted(current_names, key=lambda c: (0 if c not in _try_exceptions else 1)):
                 if cur == cand:
                     continue
                 new_type_src = type_src.replace(cur, cand, 1)
@@ -17787,15 +17896,17 @@ def _try_exception_class_swap(name: str, target: dict, task: str, failure_contex
                 edit = {"path": target["path"], "old": old_func, "new": new_func}
                 if work is not None and test_command is not None and failure_context.get("test_id"):
                     if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+                        _last_reason = "candidate %s rejected: copies test expectation" % cand
                         continue
-                    passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                    passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
                     if not passed:
+                        _last_reason = "candidate %s did not pass verification: %s" % (cand, str(_out).strip()[:120])
                         continue
                 info["steps"] = 1
                 info["reason"] = "swapped exception class " + cur + " to " + cand
                 info["verified_candidate"] = True
                 return edit, info
-    info["reason"] = "no candidate exception class swap passed verification"
+    info["reason"] = _last_reason if '_last_reason' in locals() else "no candidate exception class swap passed verification"
     return None, info
 
 
