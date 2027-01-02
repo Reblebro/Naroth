@@ -12403,7 +12403,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                     and test_failure_context.get("test_id")):
                 # The singular/plural kind derives its word from the failure text,
                 # which is allowed, so the copy-expectation guard does not apply.
-                _passed, _out = _verify_edit_by_run(work, sp_edit, test_command,
+                _passed, _ = _verify_edit_by_run(work, sp_edit, test_command,
                                                  test_failure_context.get("test_id"), 15)
                 _accept = _passed
                 if _accept:
@@ -13475,15 +13475,7 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=None):
         shutil.copytree(work, copy, symlinks=True)
         if _TIMING:
             print("step copytree %.3fs" % (_t_ct.monotonic() - _ct0), file=sys.stderr, flush=True)
-        # reset the target file to HEAD so a previous edit cannot stack
-        try:
-            subprocess.run(
-                ["git", "checkout", "HEAD", "--", edit["path"]],
-                cwd=str(copy), capture_output=True, check=False,
-            )
-        except Exception:
-            pass
-        # apply edit
+        # apply edit (work may carry an uncommitted defect; keep it)
         target_path = copy / edit["path"]
         text = target_path.read_text(encoding="utf-8")
         if text.count(edit["old"]) != 1:

@@ -35,7 +35,7 @@ LEVEL_SPECS = {
     "Smart": LevelSpec("Smart", 8, 8, 1, 120, 180, "quiet", False, 40, 45),
     "Super": LevelSpec("Super", 16, 20, 2, 180, 300, "accent", False, 60, 60),
     "Ultra": LevelSpec("Ultra", 24, 40, 3, 300, 600, "strong", False, 80, 75),
-    "MAX": LevelSpec("MAX", MAX_EDITS, 80, 5, 480, MAX_TIMEOUT, "full", True, 120, 90),
+    "MAX": LevelSpec("MAX", MAX_EDITS, 80, 5, 480, MAX_TIMEOUT, "full", True, 120, 180),
 }
 
 _SCOPE_NOTE = (
