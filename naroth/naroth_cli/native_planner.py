@@ -11197,6 +11197,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
          plan_deadline: int = 45, hide_pinned_test: bool = False) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
     global _ATTEMPT_STATE, _PLAN_DEADLINE, _PLAN_START, _PLAN_ACTIVE, _STRATEGY_TIMING, _STRATEGY_LAST
+    reset_scan_cache()
     _STRATEGY_TIMING = {}
     _STRATEGY_LAST = 0.0
     _ATTEMPT_STATE = {"budget": attempt_budget if isinstance(attempt_budget, int) and attempt_budget > 0 else 40,
@@ -12613,15 +12614,21 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if dka_edit is not None:
             spent = min(step_budget, spent + dka_info.get("steps", 0))
             result["steps"] = spent
-            _accept = True
-            if (work is not None and test_command is not None and test_failure_context is not None
-                    and test_failure_context.get("test_id")):
-                _passed, _ = _verify_edit_by_run(work, dka_edit, test_command,
-                                                 test_failure_context.get("test_id"), 15)
-                _accept = _passed
-            if _accept:
-                edit = dka_edit
-                strategy = dka_info["strategy"]
+            edit = dka_edit
+            strategy = dka_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("attr-alignment")):
+        aa_edit, aa_info = _try_attr_alignment(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("aa", aa_info)
+        reasons.append(aa_info["reason"])
+        if aa_edit is not None:
+            spent = min(step_budget, spent + aa_info.get("steps", 0))
+            result["steps"] = spent
+            edit = aa_edit
+            strategy = aa_info["strategy"]
     if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
@@ -13472,7 +13479,9 @@ def _verify_edit_by_run(work, edit, test_command, test_id, timeout=None):
     try:
         import time as _t_ct
         _ct0 = _t_ct.monotonic()
-        shutil.copytree(work, copy, symlinks=True)
+        import sys as _dbg
+        import os as _os
+        shutil.copytree(work, copy, symlinks=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         if _TIMING:
             print("step copytree %.3fs" % (_t_ct.monotonic() - _ct0), file=sys.stderr, flush=True)
         # apply edit (work may carry an uncommitted defect; keep it)
@@ -16772,7 +16781,7 @@ def _try_dict_key_alignment(name: str, target: dict, task: str, failure_context,
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
         return None, info
-    # collect .get("str", default) keys in the resolved function
+    # collect read keys: .get("str", ...) and obj["str"] (subscript)
     read_keys = []
     for n in ast.walk(node):
         if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
@@ -16780,7 +16789,13 @@ def _try_dict_key_alignment(name: str, target: dict, task: str, failure_context,
                 and isinstance(n.args[0], ast.Constant)
                 and isinstance(n.args[0].value, str)):
             read_keys.append(n.args[0].value)
+        if (isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant)
+                and isinstance(n.slice.value, str)):
+            read_keys.append(n.slice.value)
     read_set = set(read_keys)
+    if not read_set:
+        info["reason"] = "no string read key in target"
+        return None, info
     # collect supplied keys from the test's dict literals
     supplied_set = set()
     test_id = failure_context.get("test_id")
@@ -16810,80 +16825,206 @@ def _try_dict_key_alignment(name: str, target: dict, task: str, failure_context,
                     for k in n.keys:
                         if isinstance(k, ast.Constant) and isinstance(k.value, str):
                             supplied_set.add(k.value)
-    supplied_only = supplied_set - read_set
-    read_only = read_set - supplied_set
-    # aligned pairs: one key contains the other (substring)
-    aligned = []
-    for r in read_only:
-        for s in supplied_only:
-            if r != s and (r in s or s in r):
-                aligned.append((r, s))
-    if len(aligned) != 1:
-        info["reason"] = "need exactly one aligned key pair, found " + str(len(aligned))
-        return None, info
-    r_key, s_key = aligned[0]
-    # refuse if both keys appear in the test
-    if r_key in supplied_set and s_key in supplied_set:
-        info["reason"] = "both keys appear in the test"
-        return None, info
-    if len(aligned) > 1:
-        info["reason"] = "more than one aligned key pair"
-        return None, info
-    # locate the .get call with r_key
-    target_get_node = None
+    # also collect from dict literals in the function itself
     for n in ast.walk(node):
-        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-                and n.func.attr == "get" and len(n.args) >= 1
-                and isinstance(n.args[0], ast.Constant)
-                and n.args[0].value == r_key):
-            target_get_node = n
-            break
-    if target_get_node is None:
-        info["reason"] = "could not locate the get call"
+        if isinstance(n, ast.Dict):
+            for k in n.keys:
+                if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                    supplied_set.add(k.value)
+    if not supplied_set:
+        info["reason"] = "no supplied keys found"
+        return None, info
+    # candidate pairs: (r, s) where r is a read key, s is a supplied key, r != s
+    seen_pairs = set()
+    unique_candidates = []
+    for r in read_set:
+        for s in supplied_set:
+            if r != s and (r, s) not in seen_pairs:
+                seen_pairs.add((r, s))
+                unique_candidates.append((r, s))
+    if not unique_candidates:
+        info["reason"] = "no candidate key pairs found"
         return None, info
     raw = target["data"]["raw"]
     text = target["data"]["text"]
     func_start, func_end = _byte_offsets(text, node)
     raw_func = raw[func_start:func_end]
-    old_key_repr = repr(r_key)
-    idx = raw_func.find(old_key_repr.encode("utf-8"))
-    if idx == -1:
-        old_key_repr = '"' + r_key + '"'
-        idx = raw_func.find(old_key_repr.encode("utf-8"))
-    if idx == -1:
-        old_key_repr = "'" + r_key + "'"
-        idx = raw_func.find(old_key_repr.encode("utf-8"))
-    if idx == -1:
-        info["reason"] = "could not locate key string in function source"
-        return None, info
-    if raw_func.count(old_key_repr.encode("utf-8")) != 1:
-        info["reason"] = "key string not unique in function"
-        return None, info
-    new_key_repr = old_key_repr[0] + s_key + old_key_repr[-1]
-    new_func = (raw_func[:idx].decode("utf-8") + new_key_repr
-                + raw_func[idx + len(old_key_repr):].decode("utf-8"))
-    try:
-        parsed = ast.parse(new_func)
-    except (SyntaxError, ValueError, RecursionError):
-        info["reason"] = "edit produced invalid Python"
-        return None, info
     bare = name.split(".")[-1] if isinstance(name, str) else name
-    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
-            or parsed.body[0].name != bare):
-        info["reason"] = "edit changed function shape"
+    for r_key, s_key in unique_candidates:
+        old_key_repr = None
+        for repr_candidate in (repr(r_key), '"' + r_key + '"', "'" + r_key + "'"):
+            if repr_candidate.encode("utf-8") in raw_func:
+                old_key_repr = repr_candidate
+                break
+        if old_key_repr is None:
+            continue
+        if raw_func.count(old_key_repr.encode("utf-8")) != 1:
+            continue
+        idx = raw_func.find(old_key_repr.encode("utf-8"))
+        if old_key_repr.startswith("'"):
+            new_key_repr = "'" + s_key + "'"
+        elif old_key_repr.startswith('"'):
+            new_key_repr = '"' + s_key + '"'
+        else:
+            new_key_repr = repr(s_key)
+        new_func = (raw_func[:idx].decode("utf-8") + new_key_repr
+                    + raw_func[idx + len(old_key_repr):].decode("utf-8"))
+        try:
+            parsed = ast.parse(new_func)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                or parsed.body[0].name != bare):
+            continue
+        edit = _replace_function_edit(target, new_func)
+        if edit is None:
+            continue
+        if work is not None and test_command is not None and failure_context.get("test_id"):
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            if not passed:
+                continue
+        info["steps"] = 1
+        info["reason"] = "aligned key " + r_key + " to " + s_key
+        return edit, info
+    info["reason"] = "no candidate key pair passed verification"
+    return None, info
+
+
+
+def _try_attr_alignment(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "attr-alignment", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
         return None, info
-    edit = _replace_function_edit(target, new_func)
-    if edit is None:
-        info["reason"] = "could not build edit"
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
         return None, info
-    if work is not None and test_command is not None and failure_context.get("test_id"):
-        passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
-        if not passed:
-            info["reason"] = "edit did not pass the test"
-            return None, info
-    info["steps"] = 1
-    info["reason"] = "aligned key " + r_key + " to " + s_key
-    return edit, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    # collect read attrs in the function: obj.attr or self.attr
+    read_attrs = set()
+    for n in ast.walk(node):
+        if isinstance(n, ast.Attribute):
+            read_attrs.add(n.attr)
+    if not read_attrs:
+        info["reason"] = "no attribute read in target"
+        return None, info
+    # collect candidate names, test-file first
+    test_names = []
+    module_names = []
+    # test file
+    test_id = failure_context.get("test_id")
+    if isinstance(test_id, str) and work is not None:
+        if "::" in test_id:
+            rel = test_id.split("::")[0]
+        else:
+            toks = test_id.split(".")
+            mod_only = []
+            for t in toks:
+                if t.startswith("Test"):
+                    break
+                mod_only.append(t)
+                if t.startswith("test_"):
+                    break
+            rel = "/".join(mod_only) + ".py"
+        test_path = Path(work) / rel
+        try:
+            src = test_path.read_text(encoding="utf-8")
+            tree = ast.parse(src)
+        except Exception:
+            tree = None
+        if tree is not None:
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Attribute):
+                    if n.attr not in test_names:
+                        test_names.append(n.attr)
+                if isinstance(n, ast.keyword) and n.arg is not None:
+                    if n.arg not in test_names:
+                        test_names.append(n.arg)
+                if isinstance(n, ast.Dict):
+                    for k in n.keys:
+                        if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                            if k.value not in test_names:
+                                test_names.append(k.value)
+    # module text
+    module_text = target["data"].get("text", "")
+    try:
+        mod_tree = ast.parse(module_text)
+        for n in ast.walk(mod_tree):
+            if isinstance(n, ast.Attribute):
+                if n.attr not in test_names and n.attr not in module_names:
+                    module_names.append(n.attr)
+            if isinstance(n, ast.keyword) and n.arg is not None:
+                if n.arg not in test_names and n.arg not in module_names:
+                    module_names.append(n.arg)
+    except Exception:
+        pass
+    # function itself
+    for n in ast.walk(node):
+        if isinstance(n, ast.keyword) and n.arg is not None:
+            if n.arg not in test_names and n.arg not in module_names:
+                module_names.append(n.arg)
+        if isinstance(n, ast.Dict):
+            for k in n.keys:
+                if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                    if k.value not in test_names and k.value not in module_names:
+                        module_names.append(k.value)
+    # ordered candidate names: test first, then module
+    ordered_names = test_names + module_names
+    # dedup preserving order
+    seen_n = set()
+    deduped = []
+    for nm in ordered_names:
+        if nm not in seen_n:
+            seen_n.add(nm)
+            deduped.append(nm)
+    # limit to 30 to keep verification tractable
+    deduped = deduped[:30]
+    # candidate pairs
+    seen_pairs = set()
+    unique_candidates = []
+    for r in read_attrs:
+        for s in deduped:
+            if r != s and (r, s) not in seen_pairs:
+                seen_pairs.add((r, s))
+                unique_candidates.append((r, s))
+    if not unique_candidates:
+        info["reason"] = "no candidate attr pairs found"
+        return None, info
+    raw = target["data"]["raw"]
+    text = target["data"]["text"]
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end]
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+    for r_attr, s_attr in unique_candidates:
+        old_repr = "." + r_attr
+        if raw_func.count(old_repr.encode("utf-8")) != 1:
+            continue
+        idx = raw_func.find(old_repr.encode("utf-8"))
+        new_repr = "." + s_attr
+        new_func = (raw_func[:idx].decode("utf-8") + new_repr
+                    + raw_func[idx + len(old_repr):].decode("utf-8"))
+        try:
+            parsed = ast.parse(new_func)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                or parsed.body[0].name != bare):
+            continue
+        edit = _replace_function_edit(target, new_func)
+        if edit is None:
+            continue
+        if work is not None and test_command is not None and failure_context.get("test_id"):
+            passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+            if not passed:
+                continue
+        info["steps"] = 1
+        info["reason"] = "aligned attr " + r_attr + " to " + s_attr
+        return edit, info
+    info["reason"] = "no candidate attr pair passed verification"
+    return None, info
 
 
 def _try_wrong_sentinel_return(name: str, target: dict, task: str, failure_context=None, budget: int = 8, *, test_command=None, work=None):

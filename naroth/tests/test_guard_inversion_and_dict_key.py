@@ -123,3 +123,70 @@ class TestGuardInversionAndDictKey(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDictKeyAlignmentHiddenCase(unittest.TestCase):
+    def test_dict_key_alignment_hidden_case_passes(self):
+        code = (
+            "def _lookup(item):\n"
+            "    if type(item) is not dict:\n"
+            "        return None\n"
+            "    return item[\"foo\"]\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import _lookup\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_lookup(self):\n"
+            "        self.assertEqual(_lookup({\"bar\": 7, \"foo\": 9}), 7)\n"
+        )
+        repo, temp = _make_repo(code, test)
+        self.addCleanup(temp.cleanup)
+        proc = subprocess.run(
+            ["python3", "-B", "-m", "unittest", "-q"],
+            cwd=str(repo), capture_output=True, text=True,
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        ctx = discovery_context.parse_failing_test_context(proc.stdout + proc.stderr, str(repo))
+        self.assertIsNotNone(ctx)
+        res = native_planner.plan(
+            repo, "calc._lookup", step_budget=8, retry_budget=1,
+            test_command=["python3", "-m", "unittest", "-q"],
+            test_failure_context=ctx,
+        )
+        self.assertEqual(res.get("status"), "planned", res.get("summary"))
+        self.assertEqual(res.get("strategy"), "dict-key-alignment")
+
+
+class TestAttrAlignmentHiddenCase(unittest.TestCase):
+    def test_attr_alignment_hidden_case_passes(self):
+        code = (
+            "class Box:\n"
+            "    pass\n\n"
+            "def _read(obj):\n"
+            "    return obj.foo\n"
+        )
+        test = (
+            "import unittest\n"
+            "from types import SimpleNamespace\n"
+            "from calc import _read\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_read(self):\n"
+            "        self.assertEqual(_read(SimpleNamespace(bar=7, foo=9)), 7)\n"
+        )
+        repo, temp = _make_repo(code, test)
+        self.addCleanup(temp.cleanup)
+        proc = subprocess.run(
+            ["python3", "-B", "-m", "unittest", "-q"],
+            cwd=str(repo), capture_output=True, text=True,
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        ctx = discovery_context.parse_failing_test_context(proc.stdout + proc.stderr, str(repo))
+        self.assertIsNotNone(ctx)
+        res = native_planner.plan(
+            repo, "calc._read", step_budget=8, retry_budget=1,
+            test_command=["python3", "-m", "unittest", "-q"],
+            test_failure_context=ctx,
+        )
+        self.assertEqual(res.get("status"), "planned", res.get("summary"))
+        self.assertEqual(res.get("strategy"), "attr-alignment")
