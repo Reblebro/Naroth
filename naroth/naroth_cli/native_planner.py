@@ -17645,6 +17645,27 @@ def _try_structure_mutation(name: str, target: dict, task: str, failure_context=
                 _w = _w * 100000 + (len(new_attr) if isinstance(new_attr, str) else 0)
                 _add(new_func, f"attr {n.attr}->{new_attr}", n.lineno, 0, _w)
 
+    # 5b. remove an if statement whose body is only pass (dead guard)
+    for stmt in list(getattr(func, "body", [])):
+        if isinstance(stmt, ast.If) and len(stmt.body) == 1 and isinstance(stmt.body[0], ast.Pass) and not stmt.orelse:
+            start, end = off(stmt)
+            # include one trailing newline so the removal leaves clean lines
+            while end < len(old_func) and old_func[end:end+1] == "\n":
+                end += 1
+                break
+            new_func = old_func[:start] + old_func[end:]
+            _add(new_func, "remove dead if", stmt.lineno, 0)
+
+    # 5c. return-value arithmetic: name -> name +/-/* k
+    for node in ast.walk(func):
+        if isinstance(node, ast.Return) and isinstance(node.value, ast.Name):
+            start, end = off(node.value)
+            name = node.value.id
+            for op in ("+", "-", "*"):
+                for k in (1, 2):
+                    new_func = old_func[:start] + f"{name} {op} {k}" + old_func[end:]
+                    _add(new_func, f"return arith {name}->{name} {op} {k}", node.lineno, 0)
+
     # 6. missing return: add return None or sibling expr
     for n in ast.walk(func):
         if isinstance(n, ast.If):
