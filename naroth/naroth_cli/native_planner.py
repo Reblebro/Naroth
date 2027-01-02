@@ -11545,7 +11545,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": None,
                   "status": "unsupported", "reason": detail[:300]})
-        return result
+        # Continue to function-targeted kinds; ordinary unsupported must not
+        # block a verified candidate from being explored.
     if named_paths:
         allowed_paths = {str(item) for item in named_paths}
         functions = {
@@ -12156,7 +12157,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": target["path"], "status": "unsupported",
                   "reason": detail[:300]})
-        return result
+        # Do not block later function-targeted kinds from running.
     if not blocked("missing-import"):
         edit, info = _try_missing_import(name, target, task)
         if edit is not None:
@@ -12336,7 +12337,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
-        return result
+        # Do not block later function-targeted kinds from running.
     return_edit, return_info = _try_explicit_return(name, target, task, examples, step_budget)
     _log_strategy("return", return_info)
     if return_info.get("applicable"):
@@ -12374,7 +12375,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
-        return result
+        # Do not block later function-targeted kinds from running.
     edit = None
     strategy = None
     spent = branch_failure_steps
@@ -12757,6 +12758,32 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             result["steps"] = spent
             edit = casg_edit
             strategy = casg_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("dict-value-swap")):
+        dvs_edit, dvs_info = _try_dict_value_swap(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("dvs", dvs_info)
+        reasons.append(dvs_info["reason"])
+        if dvs_edit is not None:
+            spent = min(step_budget, spent + dvs_info.get("steps", 0))
+            result["steps"] = spent
+            edit = dvs_edit
+            strategy = dvs_info["strategy"]
+    if (edit is None and test_failure_context is not None
+            and not blocked("exception-class-swap")):
+        ecs_edit, ecs_info = _try_exception_class_swap(
+            name, target, task, test_failure_context, 16,
+            test_command=test_command, work=work,
+        )
+        _log_strategy("ecs", ecs_info)
+        reasons.append(ecs_info["reason"])
+        if ecs_edit is not None:
+            spent = min(step_budget, spent + ecs_info.get("steps", 0))
+            result["steps"] = spent
+            edit = ecs_edit
+            strategy = ecs_info["strategy"]
     if (edit is None and test_failure_context is not None
             and not blocked("no-return-repair")
             and not _expects_raise(test_failure_context)):
@@ -17454,6 +17481,321 @@ def _try_call_arg_string_swap(name: str, target: dict, task: str, failure_contex
             info["verified_candidate"] = True
             return edit, info
     info["reason"] = "no candidate string swap passed verification"
+    return None, info
+
+
+def _try_dict_value_swap(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "dict-value-swap", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    # collect read keys: subscript constants and .get first arg
+    read_keys = []
+    for n in ast.walk(node):
+        if (isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant)
+                and isinstance(n.slice.value, str)):
+            read_keys.append(n.slice.value)
+        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr == "get" and len(n.args) >= 1
+                and isinstance(n.args[0], ast.Constant)
+                and isinstance(n.args[0].value, str)):
+            read_keys.append(n.args[0].value)
+    read_set = set(read_keys)
+    if not read_set:
+        info["reason"] = "no string read key in target"
+        return None, info
+    # collect candidate keys from module-level dict literals that contain the read key
+    try:
+        mod_tree = ast.parse(text)
+    except Exception:
+        mod_tree = None
+    candidate_keys = []
+    seen_ck = set()
+    if mod_tree is not None:
+        # dicts containing the read key
+        for dn in ast.walk(mod_tree):
+            if not isinstance(dn, ast.Dict):
+                continue
+            keys = [k.value for k in dn.keys
+                    if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+            if not any(rk in keys for rk in read_set):
+                continue
+            for k in keys:
+                if k not in seen_ck:
+                    seen_ck.add(k)
+                    candidate_keys.append(k)
+    # fallback: all dict keys in module
+    if not candidate_keys and mod_tree is not None:
+        for dn in ast.walk(mod_tree):
+            if not isinstance(dn, ast.Dict):
+                continue
+            for k in dn.keys:
+                if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                    if k.value not in seen_ck:
+                        seen_ck.add(k.value)
+                        candidate_keys.append(k.value)
+    if not candidate_keys:
+        info["reason"] = "no candidate keys found in module dicts"
+        return None, info
+    old_func = ast.get_source_segment(text, node)
+    if not old_func:
+        info["reason"] = "could not extract function source"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end]
+    # order candidate keys: prefer those whose value appears in failing context strings
+    ctx_strings = set(_candidate_strings_from_context(failure_context))
+    def _key_priority(k):
+        # lower first
+        return (0 if k in ctx_strings else 1,)
+    # build list of keys to try per read key
+    for r_key in read_set:
+        for s_key in candidate_keys:
+            if s_key == r_key:
+                continue
+            # find the const src for r_key in raw_func
+            # locate a subscript constant matching r_key
+            pass
+    # Generic: try replacing each distinct occurrence of a read key constant with each candidate key.
+    # We'll iterate over read keys and candidates, verifying.
+    for r_key in sorted(read_set):
+        # find repr used in source
+        old_repr = None
+        for repr_candidate in (repr(r_key), '"' + r_key + '"', "'" + r_key + "'"):
+            if repr_candidate.encode("utf-8") in raw_func:
+                old_repr = repr_candidate
+                break
+        if old_repr is None:
+            continue
+        if raw_func.count(old_repr.encode("utf-8")) != 1:
+            # if multiple, still try first occurrence
+            pass
+        for s_key in candidate_keys:
+            if s_key == r_key:
+                continue
+            if old_repr.startswith("'"):
+                new_repr = "'" + s_key + "'"
+            elif old_repr.startswith('"'):
+                new_repr = '"' + s_key + '"'
+            else:
+                new_repr = repr(s_key)
+            if raw_func.count(old_repr.encode("utf-8")) == 0:
+                continue
+            idx = raw_func.find(old_repr.encode("utf-8"))
+            new_func = (raw_func[:idx].decode("utf-8") + new_repr
+                        + raw_func[idx + len(old_repr):].decode("utf-8"))
+            try:
+                parsed = ast.parse(new_func)
+            except (SyntaxError, ValueError, RecursionError):
+                continue
+            if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                    or parsed.body[0].name != bare):
+                continue
+            if text.count(old_func) != 1:
+                continue
+            edit = {"path": target["path"], "old": old_func, "new": new_func}
+            if work is not None and test_command is not None and failure_context.get("test_id"):
+                if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+                    continue
+                passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                if not passed:
+                    continue
+            info["steps"] = 1
+            info["reason"] = "swapped dict value key " + repr(r_key) + " to " + repr(s_key)
+            info["verified_candidate"] = True
+            return edit, info
+    info["reason"] = "no candidate dict value swap passed verification"
+    return None, info
+
+
+def _candidate_exceptions_from_context(failure_context, work, target) -> list:
+    """Collect candidate exception class names from failure context, test, and code."""
+    node = target.get("node") if isinstance(target, dict) else target
+    out = []
+    seen = set()
+    def _add(name):
+        if isinstance(name, str) and name and name not in seen:
+            seen.add(name)
+            out.append(name)
+    if isinstance(failure_context, dict):
+        # error messages / tracebacks often contain ExceptionType
+        for key in ("failing_assertion", "error_line", "error", "traceback", "output"):
+            val = failure_context.get(key)
+            if isinstance(val, str):
+                for m in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception|Warning)?)\b", val):
+                    # only keep names that look like exceptions
+                    nm = m.group(1)
+                    if nm in ("Error", "Exception", "Warning"):
+                        continue
+                    _add(nm)
+        # frames may include exception? no
+    # test file assertRaises / raises
+    test_id = failure_context.get("test_id") if isinstance(failure_context, dict) else None
+    if isinstance(test_id, str) and work is not None:
+        if "::" in test_id:
+            rel = test_id.split("::")[0]
+        else:
+            toks = test_id.split(".")
+            mod_only = []
+            for t in toks:
+                if t.startswith("Test"):
+                    break
+                mod_only.append(t)
+                if t.startswith("test_"):
+                    break
+            rel = "/".join(mod_only) + ".py"
+        test_path = Path(work) / rel
+        try:
+            src = test_path.read_text(encoding="utf-8")
+        except Exception:
+            src = ""
+        if src:
+            for m in re.finditer(r"assertRaises\(([^)]+)\)|raises\(([^)]+)\)", src):
+                for g in m.groups():
+                    if not g:
+                        continue
+                    for part in g.split(","):
+                        part = part.strip().split(".")[-1]
+                        if part and part[0].isupper():
+                            _add(part)
+    # raise statements in target function
+    if node is not None:
+        for n in ast.walk(node):
+            if isinstance(n, ast.Raise) and n.exc is not None:
+                expr = n.exc
+                if isinstance(expr, ast.Call):
+                    expr = expr.func
+                if isinstance(expr, ast.Name):
+                    _add(expr.id)
+                elif isinstance(expr, ast.Attribute):
+                    _add(expr.attr)
+    # Known callee -> exception map for common stdlib calls (not blind builtin guessing).
+    module_text = ""
+    try:
+        module_text = target["data"].get("text", "") if isinstance(target, dict) else ""
+    except Exception:
+        module_text = ""
+    if "json" in (module_text or "") or "json" in (getattr(node, "_source", "") or ""):
+        _add("ValueError")
+        _add("RecursionError")
+    if "int(" in (module_text or ""):
+        _add("ValueError")
+    # callees raise statements: try to read repo functions? skip for now; rely on context
+    # also include current exception names from except handlers (the "other" class)
+    if node is not None:
+        for n in ast.walk(node):
+            if isinstance(n, ast.ExceptHandler) and n.type is not None:
+                if isinstance(n.type, ast.Tuple):
+                    for e in n.type.elts:
+                        if isinstance(e, ast.Name):
+                            _add(e.id)
+                        elif isinstance(e, ast.Attribute):
+                            _add(e.attr)
+                elif isinstance(n.type, ast.Name):
+                    _add(n.type.id)
+                elif isinstance(n.type, ast.Attribute):
+                    _add(n.type.attr)
+    return out
+
+
+def _try_exception_class_swap(name: str, target: dict, task: str, failure_context, budget: int = 8, *, test_command=None, work=None):
+    info = {"strategy": "exception-class-swap", "steps": 0, "reason": ""}
+    node = target.get("node") if isinstance(target, dict) else None
+    if node is None:
+        info["reason"] = "no target function"
+        return None, info
+    if not isinstance(failure_context, dict):
+        info["reason"] = "no failing test context"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    old_func = ast.get_source_segment(text, node)
+    if not old_func:
+        info["reason"] = "could not extract function source"
+        return None, info
+    bare = name.split(".")[-1] if isinstance(name, str) else name
+    handlers = [h for h in ast.walk(node) if isinstance(h, ast.ExceptHandler)]
+    if not handlers:
+        info["reason"] = "no except handler in target"
+        return None, info
+    candidates = _candidate_exceptions_from_context(failure_context, work, target)
+    if not candidates:
+        info["reason"] = "no candidate exception classes"
+        return None, info
+    func_start, func_end = _byte_offsets(text, node)
+    raw_func = raw[func_start:func_end].decode("utf-8")
+    # collect current exception names per handler
+    for handler in handlers:
+        if handler.type is None:
+            continue
+        # type source segment
+        type_src = ast.get_source_segment(text, handler.type)
+        if not type_src or type_src not in raw_func:
+            continue
+        # current names in this handler
+        current_names = set()
+        if isinstance(handler.type, ast.Tuple):
+            for e in handler.type.elts:
+                if isinstance(e, ast.Name):
+                    current_names.add(e.id)
+                elif isinstance(e, ast.Attribute):
+                    current_names.add(e.attr)
+        elif isinstance(handler.type, ast.Name):
+            current_names.add(handler.type.id)
+        elif isinstance(handler.type, ast.Attribute):
+            current_names.add(handler.type.attr)
+        for cand in candidates:
+            if cand in current_names:
+                continue
+            # try replacing each current name with cand, one at a time
+            for cur in list(current_names):
+                if cur == cand:
+                    continue
+                new_type_src = type_src.replace(cur, cand, 1)
+                if new_type_src == type_src:
+                    continue
+                if type_src.count(cur) > 1:
+                    # ambiguous; skip to be safe
+                    continue
+                if new_type_src not in raw_func.replace(type_src, new_type_src, 1):
+                    pass
+                new_func = raw_func.replace(type_src, new_type_src, 1)
+                if new_func == raw_func:
+                    continue
+                try:
+                    parsed = ast.parse(new_func)
+                except (SyntaxError, ValueError, RecursionError):
+                    continue
+                if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef)
+                        or parsed.body[0].name != bare):
+                    continue
+                if text.count(old_func) != 1:
+                    continue
+                edit = {"path": target["path"], "old": old_func, "new": new_func}
+                if work is not None and test_command is not None and failure_context.get("test_id"):
+                    if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
+                        continue
+                    passed, _ = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
+                    if not passed:
+                        continue
+                info["steps"] = 1
+                info["reason"] = "swapped exception class " + cur + " to " + cand
+                info["verified_candidate"] = True
+                return edit, info
+    info["reason"] = "no candidate exception class swap passed verification"
     return None, info
 
 
