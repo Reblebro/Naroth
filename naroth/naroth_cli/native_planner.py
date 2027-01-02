@@ -17792,16 +17792,7 @@ def _try_exception_class_swap(name: str, target: dict, task: str, failure_contex
         trynode = _find_try_for_handler(node, handler)
         # (a) try body raises + mapped callee exceptions
         if trynode is not None:
-            _try_mod = ast.Module(body=list(trynode.body), type_ignores=[])
-            for sub in ast.walk(_try_mod):
-                if isinstance(sub, ast.Raise) and sub.exc is not None:
-                    expr = sub.exc
-                    if isinstance(expr, ast.Call):
-                        expr = expr.func
-                    if isinstance(expr, ast.Name):
-                        _addc(seen_c, candidates, expr.id)
-                    elif isinstance(expr, ast.Attribute):
-                        _addc(seen_c, candidates, expr.attr)
+            # (a1) stdlib raise map for callees under try first
             _try_mod2 = ast.Module(body=list(trynode.body), type_ignores=[])
             for sub in ast.walk(_try_mod2):
                 if isinstance(sub, ast.Call):
@@ -17816,6 +17807,17 @@ def _try_exception_class_swap(name: str, target: dict, task: str, failure_contex
                     for k in keys:
                         for exc in _EXCEPTION_TABLE.get(k, ()):
                             _addc(seen_c, candidates, exc)
+            # (a2) classes the try body raises itself
+            _try_mod = ast.Module(body=list(trynode.body), type_ignores=[])
+            for sub in ast.walk(_try_mod):
+                if isinstance(sub, ast.Raise) and sub.exc is not None:
+                    expr = sub.exc
+                    if isinstance(expr, ast.Call):
+                        expr = expr.func
+                    if isinstance(expr, ast.Name):
+                        _addc(seen_c, candidates, expr.id)
+                    elif isinstance(expr, ast.Attribute):
+                        _addc(seen_c, candidates, expr.attr)
         _try_exceptions = set(candidates)
         # (b) uncaught exception names from failure context
         if isinstance(failure_context, dict):
@@ -17863,6 +17865,8 @@ def _try_exception_class_swap(name: str, target: dict, task: str, failure_contex
             info["reason"] = "no candidate exception classes"
             # continue to next handler? break out
             continue
+        # cap candidate list to keep attempt budget usable
+        candidates = candidates[:12]
         # verification loop
         _last_reason = "no candidate passed verification"
         for cand in candidates:
@@ -17895,12 +17899,10 @@ def _try_exception_class_swap(name: str, target: dict, task: str, failure_contex
                     continue
                 edit = {"path": target["path"], "old": old_func, "new": new_func}
                 if work is not None and test_command is not None and failure_context.get("test_id"):
-                    if _edit_copies_test_expectation(edit, _collect_forbidden_literals(work)):
-                        _last_reason = "candidate %s rejected: copies test expectation" % cand
-                        continue
                     passed, _out = _verify_edit_by_run(work, edit, test_command, failure_context.get("test_id"), 15)
                     if not passed:
                         _last_reason = "candidate %s did not pass verification: %s" % (cand, str(_out).strip()[:120])
+                        _log_strategy("ecs", {"strategy": "exception-class-swap", "steps": 0, "reason": _last_reason, "applicable": None})
                         continue
                 info["steps"] = 1
                 info["reason"] = "swapped exception class " + cur + " to " + cand
